@@ -4,6 +4,11 @@
 
 import { useState, lazy, Suspense, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import contractorTeam from "@/public/homepage/contractor-team.webp";
+import projectConsultation from "@/public/homepage/project-consultation.webp";
+import finishedKitchen from "@/public/homepage/finished-kitchen.webp";
+import finishedLivingRoom from "@/public/homepage/finished-living-room.webp";
 import { EstimatorMain } from "@/components/EstimatorMain";
 import { EstimateResults } from "@/components/EstimateResults";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
@@ -341,30 +346,30 @@ export default function Home() {
           {/* 4-col photo grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 h-72 md:h-80">
             <div className="relative overflow-hidden group">
-              <img src="https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=800&h=1000&fit=crop&crop=center&q=80" alt="Kitchen renovation Toronto" className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700" />
+              <Image src={contractorTeam} alt="Two renovation professionals reviewing plans in a newly built home." fill sizes="(min-width: 768px) 25vw, 50vw" loading="lazy" className="object-cover object-center transition-transform duration-700 group-hover:scale-105" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-              <span className="absolute bottom-3 left-3 bg-black/40 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full">Kitchen · $28k saved</span>
+              <span className="absolute bottom-3 left-3 bg-black/40 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full">Planning example</span>
             </div>
             <div className="relative overflow-hidden group">
-              <img src="https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?w=800&h=1000&fit=crop&crop=center&q=80" alt="Bathroom renovation" className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700" />
+              <Image src={projectConsultation} alt="A couple discussing a renovation in a home under construction." fill sizes="(min-width: 768px) 25vw, 50vw" loading="lazy" className="object-cover object-center transition-transform duration-700 group-hover:scale-105" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-              <span className="absolute bottom-3 left-3 bg-black/40 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full">Bathroom · $9k saved</span>
+              <span className="absolute bottom-3 left-3 bg-black/40 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full">Renovation example</span>
             </div>
             <div className="relative overflow-hidden group">
-              <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=800&h=1000&fit=crop&crop=center&q=80" alt="Living room renovation" className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700" />
+              <Image src={finishedKitchen} alt="A bright renovated kitchen with white cabinetry and a large island." fill sizes="(min-width: 768px) 25vw, 50vw" loading="lazy" className="object-cover object-center transition-transform duration-700 group-hover:scale-105" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-              <span className="absolute bottom-3 left-3 bg-black/40 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full">Basement · $15k saved</span>
+              <span className="absolute bottom-3 left-3 bg-black/40 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full">Kitchen example</span>
             </div>
             <div className="relative overflow-hidden group">
-              <img src="https://images.unsplash.com/photo-1570129477492-45c003edd2be?w=800&h=1000&fit=crop&crop=top&q=80" alt="Toronto home exterior" className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-700" />
+              <Image src={finishedLivingRoom} alt="A completed contemporary living room with a staircase and warm wood details." fill sizes="(min-width: 768px) 25vw, 50vw" loading="lazy" className="object-cover object-center transition-transform duration-700 group-hover:scale-105" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-              <span className="absolute bottom-3 left-3 bg-black/40 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full">Exterior · $22k saved</span>
+              <span className="absolute bottom-3 left-3 bg-black/40 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full">Living room example</span>
             </div>
           </div>
           {/* Callout bar — sits below the photos, never overlaps */}
           <div className="bg-[#800020] px-4 py-2.5 md:py-5 text-center">
-            <p className="text-white font-bold text-xs md:text-lg tracking-tight">Real GTA &amp; Durham Region Homes. Real Savings.</p>
-            <p className="text-rose-200 text-[11px] md:text-sm mt-0.5 md:mt-1">Homeowners across Toronto, Durham Region &amp; the GTA avoid overpaying by knowing real prices <strong className="text-white font-semibold">before</strong> calling a contractor</p>
+            <p className="text-white font-bold text-xs md:text-lg tracking-tight">Renovation inspiration for Toronto, Durham Region &amp; the GTA.</p>
+            <p className="text-rose-200 text-[11px] md:text-sm mt-0.5 md:mt-1">Illustrative licensed stock photographs, not customer projects or guaranteed savings.</p>
           </div>
         </section>
 
@@ -521,13 +526,16 @@ export default function Home() {
             </div>
           </section>
 
-          {/* Real Homeowner Hero Photo Section */}
+          {/* Illustrative stock-photo feature section */}
           <section className="relative overflow-hidden bg-slate-900">
             {/* Background image — slightly taller on mobile so content doesn't overflow */}
-            <img
-              src="https://images.unsplash.com/photo-1560185893-a55cbc8c57e8?w=1600&h=800&fit=crop&crop=top&q=80"
-              alt="Happy homeowners in their renovated Toronto starter home"
-              className="absolute inset-0 w-full h-full object-cover object-top opacity-40"
+            <Image
+              src={finishedLivingRoom}
+              alt="Illustrative licensed stock photograph of a completed contemporary living room."
+              fill
+              sizes="100vw"
+              loading="lazy"
+              className="object-cover object-top opacity-40"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-slate-900/95 via-slate-900/80 to-slate-900/40" />
             {/* Content — normal flow on mobile so it never gets clipped */}
@@ -548,12 +556,12 @@ export default function Home() {
                     <div className="text-slate-400 text-xs">GTA Estimates</div>
                   </div>
                   <div className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-lg md:rounded-xl px-3 py-2 md:px-5 md:py-3 text-center">
-                    <div className="text-lg md:text-2xl font-black text-white">$16k</div>
-                    <div className="text-slate-400 text-xs">Avg. Savings</div>
+                    <div className="text-lg md:text-2xl font-black text-white">Free</div>
+                    <div className="text-slate-400 text-xs">For homeowners</div>
                   </div>
                   <div className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-lg md:rounded-xl px-3 py-2 md:px-5 md:py-3 text-center">
-                    <div className="text-lg md:text-2xl font-black text-white">30 sec</div>
-                    <div className="text-slate-400 text-xs">To get estimate</div>
+                    <div className="text-lg md:text-2xl font-black text-white">Review</div>
+                    <div className="text-slate-400 text-xs">Before sharing</div>
                   </div>
                 </div>
               </div>

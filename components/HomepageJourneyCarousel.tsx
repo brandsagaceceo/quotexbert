@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Briefcase, Camera, Images, Palette, Pause, Play, Sparkles, type LucideIcon } from "lucide-react";
 import photoEstimate from "@/public/homepage/photo-estimate.webp";
 import contractorFlooring from "@/public/homepage/contractor-flooring.webp";
-import projectConsultation from "@/public/homepage/project-consultation.webp";
+import contractorTeam from "@/public/homepage/contractor-team.webp";
 import renovationPlanning from "@/public/homepage/renovation-planning.webp";
 import finishedKitchen from "@/public/homepage/finished-kitchen.webp";
 import finishedLivingRoom from "@/public/homepage/finished-living-room.webp";
@@ -36,7 +36,7 @@ const journeys: Journey[] = [
     title: "Take a Picture. Get an Instant Renovation Quote.",
     description: "Explore an AI-assisted cost range before you hire. An estimate is not a binding contractor quote.",
     label: "Start with your photos",
-    action: "Get My Free Estimate",
+    action: "Get My Estimate",
     icon: Camera,
     href: "#estimator-tool",
     photo: photoEstimate,
@@ -47,38 +47,24 @@ const journeys: Journey[] = [
     desktopPosition: "50% 25%",
   },
   {
-    title: "One Photo. Multiple Contractor Bids.",
-    description: "Share your photos and project scope. Review the details before you post and request contractor quotes.",
+    title: "Post a Job From a Picture. Get Local Contractor Bids.",
+    description: "Share project photos and details. Local bids depend on your project area and contractor availability.",
     label: "Review before posting",
-    action: "Post My Project",
+    action: "Post a Job",
     icon: Images,
     href: "/create-lead",
-    photo: contractorFlooring,
-    alt: "A renovation worker fitting laminate flooring with a mallet inside a home.",
-    photographer: "K",
-    source: "https://www.pexels.com/photo/crop-man-installing-laminate-flooring-4263067/",
-    mobilePosition: "78% 30%",
+    photo: contractorTeam,
+    alt: "Two architects reviewing renovation plans inside a newly built home.",
+    photographer: "Thirdman",
+    source: "https://www.pexels.com/photo/people-holding-a-piece-of-paper-while-standing-near-white-walls-8470045/",
+    mobilePosition: "54% 30%",
     desktopPosition: "50% 35%",
   },
   {
-    title: "Find the Right Contractor for Your Next Project.",
-    description: "Tell contractors what you have in mind. Nothing is posted until you review and submit your project.",
-    label: "Homeowner account required",
-    action: "Post a Job",
-    icon: Briefcase,
-    href: "/create-lead",
-    photo: projectConsultation,
-    alt: "Two people discussing renovation plans together in a home under construction.",
-    photographer: "Tima Miroshnichenko",
-    source: "https://www.pexels.com/photo/a-couple-discussing-their-home-under-construction-6474486/",
-    mobilePosition: "52% 30%",
-    desktopPosition: "50% 25%",
-  },
-  {
     title: "Plan Your Renovation Smarter With QuoteXbert AI.",
-    description: "Bring your ideas, materials and budget together. Guided AI planning is a preview and requires an enabled service.",
+    description: "Open the planning assistant. Guided AI planning is a preview and may not be enabled yet.",
     label: "Planning preview",
-    action: "Plan With AI",
+    action: "Plan My Project",
     icon: Sparkles,
     photo: renovationPlanning,
     alt: "Two people comparing fabric and colour samples together at a design table.",
@@ -102,10 +88,10 @@ const journeys: Journey[] = [
     desktopPosition: "50% 45%",
   },
   {
-    title: "Get Inspired for Your Next Renovation.",
-    description: "The social inspiration feed is not released. For now, browse a labelled stock-image design gallery, not customer projects.",
+    title: "Get Inspired by Real Home Renovations.",
+    description: "Browse licensed stock-photo design examples, not customer projects. The social inspiration feed is coming soon.",
     label: "Example gallery",
-    action: "Explore Renovation Ideas",
+    action: "Explore Example Gallery",
     icon: Images,
     href: "/visualizer-library",
     photo: finishedLivingRoom,
@@ -114,6 +100,20 @@ const journeys: Journey[] = [
     source: "https://www.pexels.com/photo/interior-design-of-a-house-1571460/",
     mobilePosition: "57% 35%",
     desktopPosition: "50% 50%",
+  },
+  {
+    title: "Find Local Renovation Opportunities.",
+    description: "Browse renovation leads in your service area. Contractor account and sign-in are required.",
+    label: "For contractors",
+    action: "Browse Jobs",
+    icon: Briefcase,
+    href: "/contractor/jobs",
+    photo: contractorFlooring,
+    alt: "A flooring installer fitting wood flooring inside a home.",
+    photographer: "K",
+    source: "https://www.pexels.com/photo/crop-man-installing-laminate-flooring-4263067/",
+    mobilePosition: "78% 30%",
+    desktopPosition: "50% 35%",
   },
 ];
 

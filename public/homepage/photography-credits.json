@@ -1,5 +1,5 @@
 {
-  "verifiedOn": "2026-11-19",
+  "verifiedOn": "2026-11-24",
   "license": {
     "name": "Pexels License",
     "url": "https://www.pexels.com/license/",
@@ -8,7 +8,7 @@
     "restrictions": "Do not imply endorsement, use as a trademark, resell unaltered stock, redistribute as stock, or portray identifiable people offensively. Third-party rights still apply."
   },
   "usage": "Illustrative licensed stock photography, not QuoteXbert customers, completed customer projects, testimonials or endorsements. No AI-generated images.",
-  "processing": "Downloaded from images.pexels.com/photos/{id}/pexels-photo-{id}.jpeg?auto=compress&cs=tinysrgb&w=1800; orientation normalized, converted to sRGB WebP at quality 80 using Sharp. No enlargement. Existing company artwork and original masters are unchanged. Next.js serves responsive optimized derivatives.",
+  "processing": "Downloaded from images.pexels.com/photos/{id}/pexels-photo-{id}.jpeg?auto=compress&cs=tinysrgb&w=1800; orientation normalized, converted to sRGB WebP at quality 80-82 using Sharp. No enlargement. Existing company artwork and original masters are unchanged. Next.js serves responsive optimized derivatives.",
   "photos": [
     {
       "file": "photo-estimate.webp",
@@ -21,26 +21,14 @@
       "bytes": 104574
     },
     {
-      "file": "contractor-flooring.webp",
-      "pexelsId": 4263067,
-      "photographer": "K",
-      "photographerProfile": "https://www.pexels.com/@kelly/",
-      "source": "https://www.pexels.com/photo/crop-man-installing-laminate-flooring-4263067/",
+      "file": "contractor-team.webp",
+      "pexelsId": 8470045,
+      "photographer": "Thirdman",
+      "source": "https://www.pexels.com/photo/people-holding-a-piece-of-paper-while-standing-near-white-walls-8470045/",
       "license": "Pexels License",
       "width": 1800,
-      "height": 1200,
-      "bytes": 103500
-    },
-    {
-      "file": "project-consultation.webp",
-      "pexelsId": 6474486,
-      "photographer": "Tima Miroshnichenko",
-      "source": "https://www.pexels.com/photo/a-couple-discussing-their-home-under-construction-6474486/",
-      "license": "Pexels License",
-      "width": 1420,
-      "crop": "380 pixels removed from the right edge to omit product packaging and keep people clear of desktop headlines.",
-      "height": 1200,
-      "bytes": 100786
+      "height": 2700,
+      "bytes": 87524
     },
     {
       "file": "renovation-planning.webp",
@@ -71,6 +59,28 @@
       "width": 1800,
       "height": 1157,
       "bytes": 206710
+    },
+    {
+      "file": "contractor-flooring.webp",
+      "pexelsId": 4263067,
+      "photographer": "K",
+      "photographerProfile": "https://www.pexels.com/@kelly/",
+      "source": "https://www.pexels.com/photo/crop-man-installing-laminate-flooring-4263067/",
+      "license": "Pexels License",
+      "width": 1800,
+      "height": 1200,
+      "bytes": 103500
+    },
+    {
+      "file": "project-consultation.webp",
+      "pexelsId": 6474486,
+      "photographer": "Tima Miroshnichenko",
+      "source": "https://www.pexels.com/photo/a-couple-discussing-their-home-under-construction-6474486/",
+      "license": "Pexels License",
+      "width": 1420,
+      "height": 1200,
+      "crop": "380 pixels removed from the right edge to omit product packaging and keep people clear of desktop headlines.",
+      "bytes": 100786
     }
   ]
 }

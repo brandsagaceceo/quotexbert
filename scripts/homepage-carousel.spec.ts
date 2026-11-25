@@ -38,9 +38,9 @@ test("six existing journeys fit mobile/desktop without hidden focus targets or f
     expect(logos.every(logo => logo.loaded)).toBe(true);
     expect(Math.abs((logos[0]?.centre ?? 0) - (logos[1]?.centre ?? 0))).toBeLessThanOrEqual(1);
   }
-  await carousel.getByRole("button", { name: /^Show journey 6:/ }).click();
-  await expect(carousel.locator('[aria-hidden="false"]')).toContainText("social inspiration feed is not released");
-  await expect(carousel.getByRole("link", { name: "Explore Renovation Ideas" })).toHaveAttribute("href", "/visualizer-library");
+  await carousel.getByRole("button", { name: /^Show journey 5:/ }).click();
+  await expect(carousel.locator('[aria-hidden="false"]')).toContainText("social inspiration feed is coming soon");
+  await expect(carousel.getByRole("link", { name: "Explore Example Gallery" })).toHaveAttribute("href", "/visualizer-library");
   await page.goto("/visualizer-library", { waitUntil: "domcontentloaded" });
   await expect(page.getByText(/Illustrative stock-image examples/)).toBeVisible();
 });
@@ -109,25 +109,25 @@ test("reduced motion disables autoplay, horizontal touch works, and existing act
     element.dispatchEvent(new TouchEvent("touchend", { changedTouches: [end], bubbles: true }));
   });
   await expect(active).toHaveAttribute("aria-label", "2 of 6");
-  await expect(carousel.getByRole("link", { name: "Post My Project" })).toHaveAttribute("href", "/create-lead");
+  await expect(carousel.getByRole("link", { name: "Post a Job" })).toHaveAttribute("href", "/create-lead");
   await carousel.getByRole("button", { name: /^Show journey 1:/ }).click();
-  await carousel.getByRole("link", { name: "Get My Free Estimate" }).click();
+  await carousel.getByRole("link", { name: "Get My Estimate" }).click();
   await expect(page.locator("#estimator-tool")).toBeInViewport();
   await carousel.scrollIntoViewIfNeeded();
-  await carousel.getByRole("button", { name: /^Show journey 3:/ }).click();
+  await carousel.getByRole("button", { name: /^Show journey 2:/ }).click();
   await expect(carousel.getByRole("link", { name: "Post a Job" })).toHaveAttribute("href", "/create-lead");
-  await carousel.getByRole("button", { name: /^Show journey 4:/ }).click();
-  await carousel.getByRole("button", { name: "Plan With AI", exact: true }).click();
+  await carousel.getByRole("button", { name: /^Show journey 3:/ }).click();
+  await carousel.getByRole("button", { name: "Plan My Project", exact: true }).click();
   await expect(page.locator("#quotexbert-ai-panel")).toBeVisible();
   await expect(page.getByText(/Guided AI planning is not enabled/)).toBeVisible();
   expect(writes).toEqual([]);
 });
 
-test("six licensed photographs load with a two-image initial budget and stable desktop/mobile composition", async ({ page }) => {
+test("six licensed carousel photographs load with a two-image initial budget and stable desktop/mobile composition", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const carousel = page.getByRole("region", { name: "Renovation journeys" });
   const names = credits.photos.map(photo => photo.file.replace(/\.webp$/, ""));
-  expect(new Set(credits.photos.map(photo => photo.source)).size).toBe(6);
+  expect(new Set(credits.photos.map(photo => photo.source)).size).toBe(7);
   expect(credits.license.url).toBe("https://www.pexels.com/license/");
   const photoResponses = new Map<string, Promise<number>>();
   page.on("response", response => {
@@ -140,11 +140,17 @@ test("six licensed photographs load with a two-image initial budget and stable d
   await expect.poll(() => carousel.locator("img").evaluateAll(images =>
     images.every(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0),
   )).toBe(true);
+  const initialCarouselRequests = new Set(await carousel.locator("img").evaluateAll(images =>
+    images.map(image => image instanceof HTMLImageElement ? image.currentSrc : ""),
+  ));
+  const carouselResponses = [...photoResponses.entries()].filter(([url]) => initialCarouselRequests.has(url));
   const initialMedia = {
-    photos: new Set([...photoResponses.keys()].map(url => new URL(url).searchParams.get("url"))).size,
-    fullSizeRequests: [...photoResponses.keys()].filter(url => Number(new URL(url).searchParams.get("w")) > 8).length,
-    bytes: (await Promise.all(photoResponses.values())).reduce((sum, bytes) => sum + bytes, 0),
-    urls: [...photoResponses.keys()],
+    photos: carouselResponses.length,
+    fullSizeRequests: carouselResponses.filter(([url]) => Number(new URL(url).searchParams.get("w")) > 8).length,
+    bytes: (await Promise.all(carouselResponses.map(([, bytes]) => bytes))).reduce((sum, bytes) => sum + bytes, 0),
+    totalHomepagePhotoCount: new Set([...photoResponses.keys()].map(url => new URL(url).searchParams.get("url"))).size,
+    totalHomepagePhotoBytes: (await Promise.all(photoResponses.values())).reduce((sum, bytes) => sum + bytes, 0),
+    urls: carouselResponses.map(([url]) => url),
   };
   expect(initialMedia.photos).toBe(2);
   expect(initialMedia.fullSizeRequests).toBe(2);
@@ -157,11 +163,11 @@ test("six licensed photographs load with a two-image initial budget and stable d
   await expect(carousel.locator("img").first()).toHaveAttribute("fetchpriority", "high");
   const headings = [
     "Take a Picture. Get an Instant Renovation Quote.",
-    "One Photo. Multiple Contractor Bids.",
-    "Find the Right Contractor for Your Next Project.",
+    "Post a Job From a Picture. Get Local Contractor Bids.",
     "Plan Your Renovation Smarter With QuoteXbert AI.",
     "See Your Renovation Before You Start.",
-    "Get Inspired for Your Next Renovation.",
+    "Get Inspired by Real Home Renovations.",
+    "Find Local Renovation Opportunities.",
   ];
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -206,7 +212,7 @@ test("failed replacement photography reports an error without blanking the curre
   )).toBe(true);
   let failLastPhoto = true;
   await page.route("**/_next/image?**", async route => {
-    if (failLastPhoto && decodeURIComponent(route.request().url()).includes("/finished-living-room.")) {
+    if (failLastPhoto && decodeURIComponent(route.request().url()).includes("/contractor-flooring.")) {
       await route.fulfill({ status: 503, body: "Isolated photo failure" });
     } else {
       await route.continue();
@@ -238,15 +244,22 @@ test("photo project and visualization actions open their existing pages without 
     await route.continue();
   });
   await carousel.getByRole("button", { name: /^Show journey 2:/ }).click();
-  await carousel.getByRole("link", { name: "Post My Project" }).click();
+  await carousel.getByRole("link", { name: "Post a Job" }).click();
   await expect(page).toHaveURL(/\/create-lead$/, { timeout: 20_000 });
   await expect(page.getByRole("heading", { name: "Sign In Required" })).toBeVisible();
   await page.goBack({ waitUntil: "domcontentloaded" });
-  await carousel.getByRole("button", { name: /^Show journey 5:/ }).click();
+  await carousel.getByRole("button", { name: /^Show journey 4:/ }).click();
   await expect(carousel).toContainText("Visualization preview");
   await carousel.getByRole("link", { name: "Try Photo Visualization" }).click();
   await expect(page).toHaveURL(/\/visualizer$/, { timeout: 20_000 });
   await expect(page.getByRole("heading", { level: 1, name: /Visualize Your Dream Space/ })).toBeVisible();
+  await openHomepage(page);
+  await carousel.getByRole("button", { name: /^Show journey 6:/ }).click();
+  await expect(carousel.locator('[aria-label="6 of 6"]')).toHaveAttribute("aria-hidden", "false");
+  await expect(carousel.getByRole("link", { name: "Browse Jobs" })).toHaveAttribute("href", "/contractor/jobs");
+  await carousel.getByRole("link", { name: "Browse Jobs" }).click();
+  await expect(page).toHaveURL(/\/contractor\/jobs$/, { timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Access Restricted" })).toBeVisible();
   expect(writes).toEqual([]);
 });
 
