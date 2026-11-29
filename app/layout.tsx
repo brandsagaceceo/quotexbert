@@ -12,6 +12,7 @@ import "./globals.css";
 import "../styles/mobile.css";
 import "../styles/branding.css";
 import ReferralTracker from "@/components/ReferralTracker";
+import { isRestrictedEnvironment } from "@/lib/preview-isolation";
 
 export const dynamic = 'force-dynamic';
 
@@ -144,6 +145,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const clarityId = process.env.NEXT_PUBLIC_CLARITY_ID;
+  const enableTracking = !isRestrictedEnvironment(process.env);
 
   // Enable real Clerk authentication
   const enableAuth = true;
@@ -151,6 +153,8 @@ export default function RootLayout({
   const content = (
     <html lang="en">
       <head>
+        {enableTracking && (
+        <>
         {/* Microsoft Clarity Analytics */}
         {clarityId && (
           <Script
@@ -214,6 +218,8 @@ export default function RootLayout({
             alt=""
           />
         </noscript>
+        </>
+        )}
         
         {/* Comprehensive Schema.org Structured Data */}
         <Script
@@ -252,10 +258,12 @@ export default function RootLayout({
       >
         <ToastProvider>
           {/* Google Analytics & Tag Manager */}
-          <GoogleAnalytics 
-            GA_MEASUREMENT_ID={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}
-            GTM_ID={process.env.NEXT_PUBLIC_GTM_ID}
-          />
+          {enableTracking && (
+            <GoogleAnalytics
+              GA_MEASUREMENT_ID={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}
+              GTM_ID={process.env.NEXT_PUBLIC_GTM_ID}
+            />
+          )}
           
           {/* Skip to content link for accessibility */}
           <a

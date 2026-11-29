@@ -215,8 +215,12 @@ export async function POST(req: NextRequest) {
     if (isFirstRoleSet) {
       try {
         const { sendWelcomeEmail, sendContractorOnboardingOfferEmail } = await import('@/lib/email');
-        await sendWelcomeEmail({ id: resolvedUserId, email, name: userName, role });
-        console.log(`[USER/ROLE] Role-specific welcome email sent to ${email} (role=${role})`);
+        const welcomeResult = await sendWelcomeEmail({ id: resolvedUserId, email, name: userName, role });
+        if (welcomeResult.success) {
+          console.log(`[USER/ROLE] Role-specific welcome email sent to ${email} (role=${role})`);
+        } else {
+          console.warn(`[USER/ROLE] Welcome email not sent (role=${role}):`, welcomeResult.error);
+        }
         if (role === 'contractor') {
           const offerResult = await sendContractorOnboardingOfferEmail({ id: resolvedUserId, email, name: userName });
           console.log(`[USER/ROLE] Contractor onboarding offer result for ${email}:`, offerResult);

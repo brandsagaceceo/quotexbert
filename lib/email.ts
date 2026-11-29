@@ -3,8 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { buildUnsubscribeUrl } from "@/lib/unsubscribe";
 import { isFoundingOfferEnabled } from "@/lib/founding-contractor-config";
 import { isUnlimitedTestContractor } from "@/lib/god-access";
+import { isRestrictedEnvironment } from "@/lib/preview-isolation";
 
-const resendClient = process.env.RESEND_API_KEY
+if (isRestrictedEnvironment(process.env)) {
+  console.warn("[PREVIEW] Email delivery is disabled by the isolation policy.");
+}
+
+const resendClient = !isRestrictedEnvironment(process.env) && process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
 
