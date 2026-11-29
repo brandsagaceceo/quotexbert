@@ -1,10 +1,27 @@
 # QuoteXbert Master Development Roadmap
 
-Last updated: 2026-11-25
+Last updated: 2026-11-29
 
 ## Current milestone: Release 1 homepage preview
 
-Status: pushed to PR #28 at `7efb94f`; both Vercel project Preview deployments are ready. Owner review and image provenance remain release gates.
+Status: Release 1 remains a draft in PR #28. The photo-first homepage is being prepared for Preview; authenticated end-to-end testing and owner review remain release gates.
+
+### November 29 homepage simplification
+
+- The existing estimator is now the primary homepage action, with a direct computer/mobile photo picker, a concise three-step explanation, homeowner and contractor entry points, and the existing carousel below the main content. The old phone frame component remains in the repository for future use.
+- Signing in after selecting photos temporarily stores compressed photos and project details in the browser tab and restores them on return. The local browser test confirms the draft is saved and the sign-in page opens; an actual Clerk sign-in/sign-up, return and estimate submission still require authorized Preview testing.
+- The previous carousel-first desktop screenshot and mobile banner were compared with new desktop/mobile full-page captures. The new page places the estimator above the carousel and removes repetitive sections.
+- Public Pexels fallback imagery remains in use. The original supplied package remains private because individual rights could not be established. Pexels commercial-use guidance and five active source pages were rechecked on November 29; the contractor-team source page returned HTTP 403 on this recheck, and its previous recorded verification remains in the public photo manifest.
+- Focused homepage Playwright suite: 13 passed, including desktop/mobile selection, guest draft and sign-in navigation, entry links, mobile navigation, assistant visibility, carousel controls, reduced motion and responsive images. This does not establish a successful authenticated estimate.
+- Branding tests: 5 passed. User-role authorization, notification-recipient, jobs API security, multi-contractor routing, quote authorization and private banner route checks passed. Next 15.5.29, Sharp 0.35.5 and Clerk 6.39.3 remain installed; the security patch remains an ancestor.
+- TypeScript still reports the 26 previously documented errors in unrelated files. No database migration, environment configuration, or Stripe changes are included in this work or the release diff.
+- **NO-GO for Production** until authorized Preview review verifies sign-in and sign-up return, restored photos, a real authenticated estimate, and the deployment checks for the final commit. Do not merge or deploy without explicit approval.
+
+### Preview access and rollback
+
+The Preview projects use Vercel deployment protection. Open the PR's Vercel deployment link and sign in to a Vercel account authorized for the project; request project access from its owner if access is denied. Do not disable protection.
+
+If a future approved Production release needs rollback, have an authorized Vercel project member promote the last known-good Production deployment, then revert the release merge through a reviewed PR and verify the live site and authentication. No rollback or Production change is authorized yet.
 
 - Restored the approved QX icon and wordmark across the existing site components and browser/app icons.
 - Kept the existing six-slide carousel, routes, animation, keyboard/touch controls, and responsive layout. Replaced the phone composition with the kitchen photo directly in private local review mode.
@@ -14,7 +31,7 @@ Status: pushed to PR #28 at `7efb94f`; both Vercel project Preview deployments a
 - Twelve desktop/mobile banner screenshots and a homepage desktop capture are retained as session review artifacts.
 - Security patch `b496922` is already an ancestor of this branch; PR #27 is separate. No duplicate security patch was applied.
 
-### Verification
+### Previous session verification (November 25)
 
 - Private banner review carousel: 9 passed, 1 fallback-only test skipped.
 - Licensed public-fallback carousel: 10 passed.
@@ -28,9 +45,9 @@ Status: pushed to PR #28 at `7efb94f`; both Vercel project Preview deployments a
 
 ## Release gates
 
-1. Owner provides original listing or photographer/licence evidence for each of the seven supplied photographs.
-2. Owner reviews the desktop/mobile screenshots and authenticated Vercel Preview.
-3. Keep the supplied unverified photos private and retain licensed public fallbacks.
+1. Keep the supplied unverified photos private and retain licensed public fallbacks; original listings or photographer/licence evidence are required before using the supplied images publicly.
+2. Verify real Clerk sign-in/sign-up, restored photo and authenticated estimate in the protected Preview.
+3. Owner reviews the desktop/mobile screenshots and authenticated Vercel Preview.
 4. Do not merge to Production or deploy until the owner explicitly approves.
 
 ## Subsequent priorities

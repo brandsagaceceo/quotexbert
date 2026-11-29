@@ -1,5 +1,7 @@
 {
   "verifiedOn": "2026-11-24",
+  "recheckedOn": "2026-11-29",
+  "recheckNotes": "Pexels license and commercial-use guidance, and the source listings for photo-estimate, renovation-planning, finished-kitchen, finished-living-room and contractor-flooring were rechecked. The contractor-team listing returned HTTP 403 during this recheck; its recorded 2026-11-24 provenance remains unchanged. Project-consultation is no longer displayed on the homepage.",
   "license": {
     "name": "Pexels License",
     "url": "https://www.pexels.com/license/",
