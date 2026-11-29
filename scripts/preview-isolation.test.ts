@@ -40,6 +40,8 @@ test("Preview fails closed without verified isolated database and development Cl
 test("isolated Preview allows only the intended test journey", async () => {
   for (const [path, method] of [
     ["/", "GET"], ["/sign-in", "GET"], ["/onboarding", "GET"],
+    ["/branding/quotexbert-qx-icon-display.webp", "GET"],
+    ["/branding/quotexbert-wordmark-display.webp", "GET"],
     ["/api/user/role", "GET"], ["/api/user/role", "POST"],
     ["/api/ai-estimates/save", "POST"],
   ] as const) {
@@ -51,6 +53,7 @@ test("isolated Preview allows only the intended test journey", async () => {
     ["/api/cron/seo-drafts", "GET"], ["/api/transcribe", "POST"],
     ["/api/estimate", "POST"], ["/api/auth/anything", "POST"],
     ["/profile", "POST"], ["/api/user/role/anything", "POST"],
+    ["/branding/quotexbert-wordmark-display.webp", "POST"],
     ["/api/user/role", "DELETE"],
   ] as const) {
     assert.equal(await allowPreviewRequest(preview, path, method), false, `${method} ${path}`);

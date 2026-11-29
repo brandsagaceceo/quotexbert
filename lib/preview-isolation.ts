@@ -92,7 +92,9 @@ export async function allowPreviewRequest(
 
   return (
     ["/", "/onboarding", "/onboarding/role", "/select-role", "/profile",
-      "/contractor/dashboard", "/create-lead", "/unauthorized"].includes(pathname) ||
+      "/contractor/dashboard", "/create-lead", "/unauthorized",
+      "/branding/quotexbert-qx-icon-display.webp",
+      "/branding/quotexbert-wordmark-display.webp"].includes(pathname) ||
     /^\/(?:sign-in|sign-up)(?:\/[^/]+)*$/.test(pathname)
   );
 }
