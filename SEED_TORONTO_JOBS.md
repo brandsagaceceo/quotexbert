@@ -34,6 +34,7 @@ node seed-toronto-jobs.js
 2. **Run with the URL:**
    ```bash
    set PRODUCTION_DATABASE_URL=<paste your url here>
+   set CONFIRM_PRODUCTION_SEED=yes
    node seed-toronto-production.js
    ```
 
@@ -71,7 +72,7 @@ node seed-toronto-jobs.js
 ## Files Created
 
 1. ✅ `seed-toronto-jobs.js` - Local development version
-2. ✅ `seed-toronto-production.js` - Production version with hardcoded URL (needs update)
+2. ✅ `seed-toronto-production.js` - Requires `PRODUCTION_DATABASE_URL` and `CONFIRM_PRODUCTION_SEED=yes` after verifying the target
 3. ✅ `SEED_TORONTO_JOBS.md` - This guide
 
 ## Alternative: Create Via API
