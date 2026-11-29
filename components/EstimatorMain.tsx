@@ -1,12 +1,10 @@
 // LIVE PRODUCTION COMPONENT — renamed for clarity (was IPhoneEstimatorMockup.tsx)
 "use client";
 
-import { useState, useRef, ChangeEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useRef, useEffect, ChangeEvent } from "react";
 import { useAuth } from "@clerk/nextjs";
 import Image from "next/image";
-import { CloudArrowUpIcon, XMarkIcon, PhotoIcon, DevicePhoneMobileIcon, SparklesIcon, MicrophoneIcon } from "@heroicons/react/24/outline";
-import { IPhoneFrame } from "./IPhoneFrame";
+import { CloudArrowUpIcon, XMarkIcon, SparklesIcon, MicrophoneIcon } from "@heroicons/react/24/outline";
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 
 interface EstimatorMainProps {
@@ -68,7 +66,6 @@ interface UploadedPhoto {
 }
 
 export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked }: EstimatorMainProps) {
-  const router = useRouter();
   const { isSignedIn } = useAuth();
   const [photos, setPhotos] = useState<UploadedPhoto[]>([]);
   const [description, setDescription] = useState("");
@@ -82,6 +79,40 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
   const [isListening, setIsListening] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (!isSignedIn) return;
+    const raw = sessionStorage.getItem("estimate_form");
+    if (!raw) return;
+    let cancelled = false;
+    const restore = async () => {
+      try {
+        const draft = JSON.parse(raw);
+        if (draft.path !== window.location.pathname) return;
+        if (typeof draft.description !== "string" || typeof draft.projectType !== "string" ||
+            typeof draft.postalCode !== "string" || !Array.isArray(draft.photos) ||
+            !draft.photos.every((photo: unknown) => typeof photo === "string" && photo.startsWith("data:image/jpeg;base64,"))) {
+          throw new Error("Invalid saved estimate");
+        }
+        const restoredPhotos = await Promise.all(draft.photos.map(async (data: string, index: number) => {
+          const blob = await (await fetch(data)).blob();
+          const file = new File([blob], `project-${index + 1}.jpg`, { type: blob.type });
+          return { id: `restored-${index}`, file, preview: data };
+        }));
+        if (cancelled) return;
+        setDescription(draft.description);
+        setProjectType(draft.projectType);
+        setPostalCode(draft.postalCode);
+        setPhotos(restoredPhotos);
+        sessionStorage.removeItem("estimate_form");
+      } catch (restoreError) {
+        console.error("Could not restore estimate draft:", restoreError);
+        if (!cancelled) setError("We couldn't restore your saved project. Please add your details and photos again.");
+      }
+    };
+    void restore();
+    return () => { cancelled = true; };
+  }, [isSignedIn]);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -171,6 +202,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
   const handleFileInput = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     addPhotos(files);
+    e.target.value = "";
   };
 
   const addPhotos = (files: File[]) => {
@@ -222,12 +254,6 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
 
     // GUEST GATE — must be first check: do not call estimate API for unauthenticated users
     if (!isSignedIn) {
-      // Save form data to sessionStorage so it can be restored after sign-in
-      try {
-        sessionStorage.setItem('estimate_form', JSON.stringify({ description, projectType, postalCode }));
-      } catch {
-        // sessionStorage not available — ignore
-      }
       setGuestMessage("Create a free account to get your AI estimate. No credit card needed.");
       return;
     }
@@ -271,7 +297,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
       // Filter out example photos and compress real photos before sending
       const realPhotos = realPhotosForCount;
 
-      // Compress photos — fall back to sending description-only if compression fails
+      // Do not silently drop photos from a photo-based estimate.
       let photoBase64: string[] = [];
       if (realPhotos.length > 0) {
         try {
@@ -279,8 +305,9 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
             realPhotos.map(photo => compressImage(photo.file))
           );
         } catch (compressErr) {
-          console.warn("Photo compression failed, continuing without photos:", compressErr);
-          setLoadingStage("Analyzing project details...");
+          console.error("Photo compression failed:", compressErr);
+          setError("We couldn't process your photos. Please try another image.");
+          return;
         }
       }
 
@@ -351,23 +378,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
       if (err?.name === 'AbortError') {
         setError("Analysis timed out. Try adding a description instead of (or alongside) a photo, then try again.");
       } else {
-        // Never show a dead-end — fall back to a rough estimate
-        onEstimateComplete({
-          success: true,
-          summary: "Rough estimate based on typical project pricing.",
-          totals: {
-            materials: 500,
-            labor: 700,
-            permit_or_fees: 0,
-            overhead_profit: 150,
-            subtotal: 1350,
-            tax_estimate: 175,
-            total_low: 500,
-            total_high: 1500,
-          },
-          confidence: 0.3,
-          warning: "Rough estimate (upload issue fallback)",
-        });
+        setError("We couldn't generate your estimate. Please check your connection and try again.");
       }
     } finally {
       setIsLoading(false);
@@ -376,52 +387,26 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
   };
 
   return (
-    <IPhoneFrame>
-      <div className="px-3 md:px-6 pb-3">
+    <div className="rounded-2xl border border-rose-100 bg-white p-5 shadow-xl sm:p-7">
         {/* Header */}
-        <div className="text-center mb-3 pt-2">
-          <div className="inline-flex items-center gap-2 bg-[#800020] text-white px-3 py-1 rounded-full text-xs font-bold mb-1.5">
-            <SparklesIcon className="w-4 h-4" />
-            AI Instant Estimate — 100% Free
-          </div>
-          <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-1">
-            Upload Photos → Get Instant AI Estimate
-          </h3>
-          <p className="text-xs md:text-sm text-slate-600">
-            Snap your project. Know the fair price in 30 seconds.
-          </p>
-          {/* Trust stat */}
-          <p className="mt-1.5 text-xs font-semibold text-slate-500">
-            🏠 Used by <span className="text-rose-600 font-bold">1,000+ homeowners</span> across Toronto &amp; GTA
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5 text-xs justify-center">
-            <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-semibold">✔ Instant price</span>
-            <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-semibold">✔ No signup</span>
-            <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-semibold">✔ 100% free</span>
-            <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-semibold">✔ No spam</span>
-          </div>
+        <div className="mb-4">
+          <h2 className="text-xl font-bold text-slate-900">Start your estimate</h2>
+          <p className="mt-1 text-sm text-slate-600">Add a photo or describe your project below.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-2.5 md:space-y-4">
           {/* Photo Upload Area - Big Drag & Drop */}
           <div>
-            <label className="block text-sm font-bold text-slate-900 mb-2 flex items-center gap-2">
-              <span className="bg-orange-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">1</span>
-              Upload Project Photos
-            </label>
-            
             <div
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
               className={`
-                border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer
+                border-2 border-dashed rounded-2xl p-4 text-center
                 transition-all duration-200 relative min-h-[148px] flex flex-col items-center justify-center
-                shadow-md
                 ${isDragging
-                  ? "border-orange-500 bg-orange-50 scale-[1.02] shadow-lg"
-                  : "border-orange-400 bg-gradient-to-br from-orange-50 to-amber-50 hover:border-orange-500 hover:shadow-lg ring-2 ring-orange-200"
+                  ? "border-[#800020] bg-rose-100"
+                  : "border-rose-300 bg-rose-50"
                 }
               `}
             >
@@ -429,15 +414,10 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
               <div className="w-12 h-12 rounded-2xl bg-[#800020] flex items-center justify-center mb-2 shadow-lg">
                 <CloudArrowUpIcon className="w-7 h-7 text-white" />
               </div>
-              <p className="text-base font-black text-slate-900 mb-0.5">
-                📷 Upload Your Photos Here
-              </p>
-              <p className="text-sm font-bold text-rose-600">
-                Tap here to browse · or drag &amp; drop
-              </p>
-              <p className="text-xs text-slate-500 mt-1.5 bg-white/70 px-3 py-1 rounded-full">
-                Photos = faster &amp; more accurate estimates
-              </p>
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-11 rounded-xl bg-[#800020] px-6 py-3 text-sm font-bold text-white hover:bg-[#600018] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">
+                Upload a Photo
+              </button>
+              <p className="mt-2 text-xs text-slate-600">Choose up to 3 photos or drag and drop them here.</p>
               
               <input
                 ref={fileInputRef}
@@ -473,11 +453,10 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
                         e.stopPropagation();
                         removePhoto(photo.id);
                       }}
-                      className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full p-0.5 
-                               opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                      className="absolute -top-2 -right-2 flex h-11 w-11 items-center justify-center rounded-full text-white"
                       aria-label="Remove photo"
                     >
-                      <XMarkIcon className="w-3 h-3" />
+                      <XMarkIcon className="h-6 w-6 rounded-full bg-red-600 p-1 shadow-lg" />
                     </button>
                   </div>
                 ))}
@@ -488,8 +467,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
           {/* Description - Compact for mobile */}
           <div>
             <label htmlFor="description" className="block text-xs md:text-sm font-bold text-slate-900 mb-1.5 md:mb-2 flex items-center gap-1.5">
-              <span className="bg-orange-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold">2</span>
-              Describe Your Project
+              Describe your project <span className="font-normal text-slate-500">(optional with a photo)</span>
             </label>
             <div className="relative">
               <textarea
@@ -501,15 +479,15 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
 • Replace bathtub + tile (small bathroom)
 • Install 6 potlights in living room"
                 rows={4}
-                className="w-full px-3 py-2 md:py-3 border-2 border-slate-300 rounded-lg md:rounded-xl focus:border-orange-500 
-                         focus:ring-2 focus:ring-orange-200 outline-none transition-all text-slate-900 text-base
+                className="w-full px-3 py-2 md:py-3 border-2 border-slate-300 rounded-lg md:rounded-xl focus:border-[#800020]
+                         focus:ring-2 focus:ring-rose-200 outline-none transition-all text-slate-900 text-base
                          placeholder:text-slate-400 resize-none"
               />
             </div>
             <button
               type="button"
               onClick={toggleVoiceInput}
-              className="mt-2 text-xs text-slate-600 hover:text-orange-600 underline flex items-center gap-1"
+              className="mt-2 text-xs text-slate-600 hover:text-rose-700 underline flex items-center gap-1"
             >
               <MicrophoneIcon className="w-4 h-4" />
               {isListening ? 'Stop voice input' : 'Prefer to talk? Use voice'}
@@ -524,7 +502,6 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
           {/* Project Type */}
           <div>
             <label htmlFor="projectType" className="block text-xs md:text-sm font-bold text-slate-900 mb-1.5 md:mb-2 flex items-center gap-1.5">
-              <span className="bg-orange-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold">3</span>
               Project Type <span className="text-red-500">*</span>
             </label>
             <select
@@ -532,8 +509,8 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
               value={projectType}
               onChange={(e) => setProjectType(e.target.value)}
               required
-              className="w-full px-3 py-2 md:py-2.5 border-2 border-slate-300 rounded-lg focus:border-orange-500 
-                       focus:ring-2 focus:ring-orange-200 outline-none transition-all text-slate-900 text-base
+              className="w-full px-3 py-2 md:py-2.5 border-2 border-slate-300 rounded-lg focus:border-[#800020]
+                       focus:ring-2 focus:ring-rose-200 outline-none transition-all text-slate-900 text-base
                        bg-white cursor-pointer"
             >
               <option value="">Select project type...</option>
@@ -555,23 +532,31 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
               onChange={(e) => setPostalCode(e.target.value.toUpperCase())}
               placeholder="M5H 2N2"
               maxLength={7}
-              className="w-full px-3 py-2 md:py-2.5 border-2 border-slate-300 rounded-lg focus:border-orange-500 
-                       focus:ring-2 focus:ring-orange-200 outline-none transition-all text-slate-900 text-base
+              className="w-full px-3 py-2 md:py-2.5 border-2 border-slate-300 rounded-lg focus:border-[#800020]
+                       focus:ring-2 focus:ring-rose-200 outline-none transition-all text-slate-900 text-base
                        placeholder:text-slate-400"
             />
           </div>
 
           {/* Guest Sign-In Prompt */}
           {guestMessage && (
-            <div className="bg-orange-50 border-2 border-orange-300 rounded-lg p-3">
+            <div className="bg-rose-50 border-2 border-rose-200 rounded-lg p-3">
               <p className="text-sm text-slate-800 font-semibold mb-2">{guestMessage}</p>
+              <p className="mb-3 text-xs text-slate-600">Your project details and photos will be temporarily saved in this browser tab for your return.</p>
               <button
                 type="button"
-                onClick={() => {
-                  const redirectPath = typeof window !== 'undefined'
-                    ? window.location.pathname + window.location.search
-                    : '/';
-                  router.push(`/sign-in?redirect_url=${encodeURIComponent(redirectPath)}`);
+                onClick={async () => {
+                  try {
+                    const savedPhotos = await Promise.all(photos.filter(photo => !photo.isExample).map(photo => compressImage(photo.file)));
+                    sessionStorage.setItem("estimate_form", JSON.stringify({
+                      path: window.location.pathname, description, projectType, postalCode, photos: savedPhotos,
+                    }));
+                    const redirectPath = window.location.pathname + window.location.search;
+                    window.location.assign(`/sign-in?redirect_url=${encodeURIComponent(redirectPath)}`);
+                  } catch (saveError) {
+                    console.error("Could not preserve estimate draft:", saveError);
+                    setError("We couldn't save your project for sign-in. Please try smaller photos or sign in first.");
+                  }
                 }}
                 className="w-full bg-[#800020] hover:bg-[#600018] text-white font-bold py-2.5 px-4 rounded-lg text-sm
                          transition-all shadow-md"
@@ -595,7 +580,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
             className="w-full bg-[#800020] hover:bg-[#600018] text-white font-bold py-3 md:py-4 px-4 md:px-6 rounded-lg md:rounded-xl text-sm md:text-base
                      transition-all transform hover:scale-[1.02] disabled:opacity-50 
                      disabled:cursor-not-allowed disabled:transform-none shadow-lg md:shadow-xl
-                     focus:outline-none focus:ring-4 focus:ring-orange-300"
+                     focus:outline-none focus:ring-4 focus:ring-rose-300"
           >
             {isLoading ? (
               <span className="flex flex-col items-center justify-center gap-2">
@@ -609,7 +594,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
             ) : (
               <span className="flex items-center justify-center gap-2">
                 <SparklesIcon className="w-5 h-5" />
-                See My Detailed Estimate Now
+                Get My Estimate
               </span>
             )}
           </button>
@@ -617,14 +602,13 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
           {/* Enhanced Reassurance Microcopy */}
           <div className="text-center space-y-1">
             <p className="text-xs text-slate-600 font-medium">
-              ✓ No signup required • ✓ No credit card • ✓ No obligation
+              Sign in to generate your estimate. No credit card required.
             </p>
             <p className="text-xs text-slate-500">
               Contractors won't see your info until you choose to share it
             </p>
           </div>
         </form>
-      </div>
-    </IPhoneFrame>
+    </div>
   );
 }

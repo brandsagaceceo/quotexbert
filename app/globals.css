@@ -403,7 +403,7 @@ textarea:focus-visible,
   position: absolute;
   inset: 0 0 auto;
   z-index: 0;
-  height: clamp(210px, 52vw, 320px);
+  height: clamp(160px, 43vw, 240px);
 }
 
 .journey-photo-image {
@@ -421,7 +421,7 @@ textarea:focus-visible,
   position: absolute;
   inset: 0 0 auto;
   z-index: 1;
-  height: clamp(210px, 52vw, 320px);
+  height: clamp(160px, 43vw, 240px);
   background: linear-gradient(0deg, #29101e 0%, rgba(41, 16, 30, .2) 38%, transparent 78%);
 }
 
@@ -430,7 +430,7 @@ textarea:focus-visible,
   z-index: 3;
   top: 16px;
   left: 16px;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - 100px);
   border-radius: 6px;
   padding: 5px 8px;
   background: rgba(25, 9, 15, .75);
@@ -444,16 +444,16 @@ textarea:focus-visible,
   z-index: 2;
   width: 100%;
   max-width: none;
-  min-height: 460px;
-  margin-top: clamp(210px, 52vw, 320px);
-  padding: 26px 24px 88px;
+  min-height: 320px;
+  margin-top: clamp(160px, 43vw, 240px);
+  padding: 24px 24px 80px;
   background: linear-gradient(115deg, #29101e 2%, #50192f 76%, #681d39 100%);
 }
 
 .journey-heading {
   max-width: 30rem;
   margin-bottom: 16px;
-  font-size: clamp(30px, 7vw, 43px);
+  font-size: clamp(26px, 6vw, 36px);
   font-weight: 750;
   line-height: 1.07;
   letter-spacing: -.035em;
@@ -479,7 +479,7 @@ textarea:focus-visible,
 
 @media (min-width: 761px) {
   .journey-slide {
-    min-height: 560px;
+    min-height: 380px;
   }
 
   .journey-photo {
@@ -499,9 +499,9 @@ textarea:focus-visible,
 
   .journey-photo-credit {
     top: 24px;
-    right: 24px;
-    left: auto;
-    max-width: calc(55% - 48px);
+    right: auto;
+    left: calc(45% + 24px);
+    max-width: calc(55% - 96px);
   }
 
   .journey-photo-credit--private {
@@ -533,7 +533,7 @@ textarea:focus-visible,
   }
 
   .journey-heading {
-    font-size: clamp(32px, 3.8vw, 56px);
+    font-size: clamp(28px, 3vw, 40px);
   }
 
   .journey-description {

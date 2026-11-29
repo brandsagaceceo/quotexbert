@@ -25,6 +25,9 @@ export default function SiteFooter() {
             <ul className="space-y-2 text-sm">
               <li><Link href="/#get-estimate" className="text-ink-600 hover:text-brand transition-colors">Get an estimate</Link></li>
               <li><Link href="/renovation-costs" className="text-ink-600 hover:text-brand transition-colors">Renovation Cost Guides</Link></li>
+              <li><Link href="/renovation-calculator" className="text-ink-600 hover:text-brand transition-colors">Renovation calculators</Link></li>
+              <li><Link href="/visualizer" className="text-ink-600 hover:text-brand transition-colors">Renovation visualizer</Link></li>
+              <li><Link href="/guides" className="text-ink-600 hover:text-brand transition-colors">Renovation guides</Link></li>
               <li><Link href="/renovation-cost/toronto/kitchen" className="text-ink-600 hover:text-brand transition-colors">Kitchen Costs — Toronto</Link></li>
               <li><Link href="/renovation-cost/toronto/bathroom" className="text-ink-600 hover:text-brand transition-colors">Bathroom Costs — Toronto</Link></li>
               <li><Link href="/renovation-cost/toronto/basement" className="text-ink-600 hover:text-brand transition-colors">Basement Costs — Toronto</Link></li>

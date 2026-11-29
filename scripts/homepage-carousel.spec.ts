@@ -19,6 +19,7 @@ async function openHomepage(page: Page) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const carousel = page.getByRole("region", { name: "Renovation journeys" });
   await expect(carousel).toBeVisible();
+  await carousel.scrollIntoViewIfNeeded();
   const journeyPhotos = carousel.locator(".journey-photo img");
   await expect(journeyPhotos).toHaveCount(2);
   await expect.poll(() => journeyPhotos.evaluateAll(images =>
@@ -69,15 +70,77 @@ test("six journeys fit mobile/desktop and the inspiration banner opens the avail
   await expect(page.getByText(/Illustrative stock-image examples/)).toBeVisible();
 });
 
-test("homepage sections use plain language and keep the estimate disclosure", async ({ page }) => {
+test("homepage presents the photo estimator, three steps and estimate disclosure", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await expect(page.getByText("Get an estimate, review it, and choose whether to share your project with local contractors.")).toBeVisible();
-  await expect(page.getByText("Example photos, not customer projects.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Take a Picture. Get an Instant Home Renovation Estimate." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Upload a Photo" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How QuoteXbert works", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Plan your renovation with QuoteXbert" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "What to know about your estimate" })).toBeVisible();
-  await expect(page.getByText("Your estimate is a starting range, not a contractor's final quote", { exact: true })).toBeVisible();
+  await expect(page.getByText("An estimate is a starting range, not a contractor's final quote.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "For homeowners" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "For contractors" })).toBeVisible();
+});
+
+test("desktop and mobile expose the real photo picker and guest sign-in handoff", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const form = page.locator("#estimator-tool");
+    const upload = form.getByRole("button", { name: "Upload a Photo" });
+    await expect(upload).toBeVisible();
+    await expect(page.locator("header img[alt='QuoteXbert']")).toBeVisible();
+    await expect(page.locator("footer img[alt='QuoteXbert']")).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`homepage-${width === 1440 ? "desktop" : "mobile"}-full.png`), fullPage: true, animations: "disabled" });
+
+    const chooserPromise = page.waitForEvent("filechooser");
+    await upload.click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles("public/homepage/finished-kitchen.webp");
+    await expect(form.getByAltText("Upload preview")).toBeVisible();
+    await form.getByLabel("Project Type").selectOption("Kitchen");
+    await form.getByRole("button", { name: "Get My Estimate" }).click();
+    await expect(form.getByText("Create a free account to get your AI estimate. No credit card needed.")).toBeVisible();
+    await expect(form.getByRole("button", { name: "Sign In / Create Free Account" })).toBeVisible();
+  }
+});
+
+test("mobile navigation opens without overlapping the estimator", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/", { waitUntil: "load" });
+  const menu = page.getByRole("button", { name: "Toggle navigation menu" });
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("button", { name: "Upload a Photo" })).toBeVisible();
+});
+
+test("guest photo and details are saved before navigating to sign-in", async ({ page }) => {
+  await page.goto("/", { waitUntil: "load" });
+  const form = page.locator("#estimator-tool");
+  await form.locator('input[type="file"]').setInputFiles("public/homepage/finished-kitchen.webp");
+  await expect(form.getByAltText("Upload preview")).toBeVisible();
+  await form.getByLabel("Project Type").selectOption("Kitchen");
+  await form.getByLabel(/Describe your project/).fill("Replace the cabinets");
+  await form.getByRole("button", { name: "Get My Estimate" }).click();
+  await form.getByRole("button", { name: "Sign In / Create Free Account" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?redirect_url=%2F/, { timeout: 30_000 });
+  const draft = await page.evaluate(() => JSON.parse(sessionStorage.getItem("estimate_form") || "{}"));
+  expect(draft.description).toBe("Replace the cabinets");
+  expect(draft.projectType).toBe("Kitchen");
+  expect(draft.photos).toHaveLength(1);
+  expect(draft.photos[0]).toMatch(/^data:image\/jpeg;base64,/);
+});
+
+test("homeowner and contractor entry points navigate to existing routes", async ({ page }) => {
+  await page.goto("/", { waitUntil: "load" });
+  await page.getByRole("link", { name: "Post a Job", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/(create-lead|sign-in)/, { timeout: 30_000 });
+  await page.goto("/", { waitUntil: "load" });
+  await page.getByRole("link", { name: "Join as a contractor" }).click();
+  await expect(page).toHaveURL(/\/contractors\/join/, { timeout: 30_000 });
 });
 
 test("automatic rotation pauses for hover/focus and manual keyboard/navigation works", async ({ page }) => {
@@ -105,15 +168,6 @@ test("automatic rotation pauses for hover/focus and manual keyboard/navigation w
   await expect(active).toHaveAttribute("aria-label", "6 of 6");
   await carousel.getByRole("button", { name: "Next journey" }).click();
   await expect(active).toHaveAttribute("aria-label", "1 of 6");
-});
-
-test("mobile contractor offer does not cover the sticky estimate action", async ({ page }) => {
-  await page.clock.install();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openHomepage(page);
-  await page.clock.fastForward(1600);
-  await expect(page.locator(".sticky-cta-bar")).toBeVisible();
-  await expect(page.locator('div[role="banner"][aria-label="New Contractor Offer"]')).toBeHidden();
 });
 
 test("reduced motion disables carousel autoplay", async ({ page }) => {
@@ -157,6 +211,8 @@ test("existing homepage actions use available destinations without writing data"
   await carousel.getByRole("button", { name: "Ask QuoteXbert AI", exact: true }).click();
   await expect(page.locator("#quotexbert-ai-panel")).toBeVisible();
   await expect(page.getByText(/Guided AI planning is not enabled/)).toBeVisible();
+  await page.locator("#estimator-tool").scrollIntoViewIfNeeded();
+  await expect(page.locator("#quotexbert-ai-panel")).toBeVisible();
   expect(writes).toEqual([]);
 });
 
