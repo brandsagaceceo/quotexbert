@@ -11,6 +11,12 @@ const DATABASE_PARAMETERS = new Set([
   "sslmode", "channel_binding", "connect_timeout", "pool_timeout",
   "connection_limit", "pgbouncer", "schema",
 ]);
+const PREVIEW_READ_ONLY_API_ROUTES = new Set([
+  "/api/contractors/profile",
+  "/api/jobs",
+  "/api/notifications",
+  "/api/threads",
+]);
 
 export function isRestrictedEnvironment(env: Environment): boolean {
   if (env.VERCEL_ENV === "production" || env.VERCEL_ENV === "development") return false;
@@ -93,7 +99,7 @@ export async function allowPreviewRequest(
   if (!isRestrictedEnvironment(env)) return true;
   if (!isIsolatedReleasePreview(env)) return false;
 
-  if (pathname === "/api/user/role") return method === "GET" || method === "POST";
+  if (pathname === "/api/user/role") return method === "POST";
   if (pathname === "/api/ai-estimates/save") return method === "POST";
   if (pathname === "/api/upload") return method === "POST";
   if (pathname === "/api/estimate") return method === "POST" && await isApprovedPreviewAI(env);
@@ -105,6 +111,8 @@ export async function allowPreviewRequest(
       "/api/private-photo",
       "/branding/quotexbert-qx-icon-display.webp",
       "/branding/quotexbert-wordmark-display.webp"].includes(pathname) ||
+    PREVIEW_READ_ONLY_API_ROUTES.has(pathname) ||
+    /^\/api\/threads\/[^/]+\/messages$/.test(pathname) ||
     /^\/(?:sign-in|sign-up)(?:\/[^/]+)*$/.test(pathname)
   );
 }

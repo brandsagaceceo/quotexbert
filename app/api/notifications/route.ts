@@ -1,30 +1,38 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { matchesResolvedUserId, resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Resolve a Clerk ID or DB UUID to all matching DB user IDs */
-async function resolveUserIds(userId: string): Promise<string[]> {
-  const matches = await prisma.user.findMany({
-    where: { OR: [{ id: userId }, { clerkUserId: userId }] },
-    select: { id: true },
-  });
-  const ids = matches.map((u) => u.id);
-  // Always include the raw value as a fallback (e.g. already a DB UUID)
-  if (!ids.includes(userId)) ids.push(userId);
-  return ids;
+function getAuthenticatedUserIds(user: {
+  dbUserId: string;
+  clerkUserId: string;
+}): string[] {
+  return [...new Set([user.dbUserId, user.clerkUserId])];
 }
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get("userId");
-
-    if (!userId) {
-      return NextResponse.json({ error: "User ID required" }, { status: 400 });
+    const authResult = await resolveAuthUser();
+    if ("error" in authResult) {
+      return NextResponse.json(
+        { error: authResult.error },
+        { status: authResult.status },
+      );
     }
 
-    const userIds = await resolveUserIds(userId);
+    const { user } = authResult;
+    const { searchParams } = new URL(request.url);
+    const requestedUserId = searchParams.get("userId");
+
+    if (
+      requestedUserId &&
+      !matchesResolvedUserId(requestedUserId, user)
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const userIds = getAuthenticatedUserIds(user);
 
     const [notifications, unreadCount] = await Promise.all([
       prisma.notification.findMany({
@@ -46,16 +54,43 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { userId, notificationId, markAllAsRead } = body;
-
-    if (!userId) {
-      return NextResponse.json({ error: "User ID required" }, { status: 400 });
+    const authResult = await resolveAuthUser();
+    if ("error" in authResult) {
+      return NextResponse.json(
+        { error: authResult.error },
+        { status: authResult.status },
+      );
     }
 
-    const userIds = await resolveUserIds(userId);
+    const body: unknown = await request.json();
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
 
-    if (markAllAsRead) {
+    const { userId, notificationId, markAllAsRead } = body as {
+      userId?: unknown;
+      notificationId?: unknown;
+      markAllAsRead?: unknown;
+    };
+    if (userId !== undefined && typeof userId !== "string") {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
+    if (
+      typeof userId === "string" &&
+      !matchesResolvedUserId(userId, authResult.user)
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (markAllAsRead !== undefined && typeof markAllAsRead !== "boolean") {
+      return NextResponse.json(
+        { error: "Invalid mark-all flag" },
+        { status: 400 },
+      );
+    }
+
+    const userIds = getAuthenticatedUserIds(authResult.user);
+
+    if (markAllAsRead === true) {
       await prisma.notification.updateMany({
         where: {
           userId: { in: userIds },
@@ -69,7 +104,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
-    if (!notificationId) {
+    if (typeof notificationId !== "string" || !notificationId) {
       return NextResponse.json({ error: "Notification ID required" }, { status: 400 });
     }
 

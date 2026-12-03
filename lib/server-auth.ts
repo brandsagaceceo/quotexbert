@@ -65,3 +65,10 @@ export async function resolveAuthUser(): Promise<
     },
   };
 }
+
+export function matchesResolvedUserId(
+  requestedUserId: string | null,
+  user: Pick<ResolvedUser, "dbUserId" | "clerkUserId">,
+): boolean {
+  return requestedUserId === user.dbUserId || requestedUserId === user.clerkUserId;
+}

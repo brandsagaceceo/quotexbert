@@ -47,7 +47,12 @@ test("isolated Preview allows only the intended test journey", async () => {
     ["/", "GET"], ["/sign-in", "GET"], ["/onboarding", "GET"],
     ["/branding/quotexbert-qx-icon-display.webp", "GET"],
     ["/branding/quotexbert-wordmark-display.webp", "GET"],
-    ["/api/user/role", "GET"], ["/api/user/role", "POST"],
+    ["/api/jobs", "GET"], ["/api/jobs", "HEAD"],
+    ["/api/notifications", "GET"], ["/api/notifications", "HEAD"],
+    ["/api/threads", "GET"], ["/api/threads", "HEAD"],
+    ["/api/threads/thread-123/messages", "GET"],
+    ["/api/contractors/profile", "GET"],
+    ["/api/user/role", "POST"],
     ["/api/ai-estimates/save", "POST"],
     ["/api/upload", "POST"], ["/api/private-photo", "GET"],
     ["/api/private-photo", "HEAD"],
@@ -59,6 +64,14 @@ test("isolated Preview allows only the intended test journey", async () => {
     ["/api/upload", "GET"], ["/api/upload", "DELETE"],
     ["/api/private-photo", "POST"], ["/api/admin/comp", "POST"],
     ["/api/cron/seo-drafts", "GET"], ["/api/transcribe", "POST"],
+    ["/api/user/role", "GET"], ["/api/jobs", "POST"],
+    ["/api/notifications", "PATCH"], ["/api/threads", "POST"],
+    ["/api/threads/thread-123/messages", "POST"],
+    ["/api/threads/thread-123/messages", "PATCH"],
+    ["/api/contractors/profile", "PUT"],
+    ["/api/contractors/metrics", "GET"],
+    ["/api/threads/thread-123", "GET"],
+    ["/api/not-allowlisted", "GET"],
     ["/api/estimate", "POST"], ["/api/auth/anything", "POST"],
     ["/profile", "POST"], ["/api/user/role/anything", "POST"],
     ["/branding/quotexbert-wordmark-display.webp", "POST"],
@@ -104,6 +117,14 @@ test("Production and local development retain existing behavior", async () => {
   for (const env of [{ VERCEL_ENV: "production" }, { NODE_ENV: "development" }, { VERCEL_ENV: "development" }]) {
     assert.equal(isRestrictedEnvironment(env), false);
     assert.equal(await allowPreviewRequest(env, "/api/admin/comp", "POST"), true);
+    for (const path of [
+      "/api/jobs",
+      "/api/notifications",
+      "/api/threads",
+      "/api/contractors/profile",
+    ]) {
+      assert.equal(await allowPreviewRequest(env, path, "GET"), true);
+    }
   }
   assert.equal(isRestrictedEnvironment({ VERCEL: "1" }), true);
   assert.equal(isRestrictedEnvironment({ VERCEL_ENV: "unknown" }), true);

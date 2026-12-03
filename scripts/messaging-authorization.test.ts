@@ -139,6 +139,7 @@ const routeContracts = [
   ],
   [
     "app/api/threads/route.ts",
+    /matchesResolvedUserId\(requestedUserId, authResult\.user\)/,
     /currentUser\?\.role === "contractor"[\s\S]*senderId: dbUserId/,
     /contractorId: dbUserId/,
   ],
@@ -159,6 +160,32 @@ const serverAuth = source("lib/server-auth.ts");
 assert.match(
   serverAuth,
   /OR: \[\{ id: clerkId \}, \{ clerkUserId: clerkId \}\]/,
+);
+assert.match(
+  serverAuth,
+  /requestedUserId === user\.dbUserId \|\| requestedUserId === user\.clerkUserId/,
+);
+
+const threadListRoute = source("app/api/threads/route.ts");
+assert.doesNotMatch(
+  threadListRoute,
+  /prisma\.\w+\.(create|update|delete|upsert)\(/,
+  "thread list GET performs reads only",
+);
+
+const threadMessagesRoute = source(
+  "app/api/threads/[threadId]/messages/route.ts",
+);
+const threadMessagesGet = threadMessagesRoute.slice(
+  threadMessagesRoute.indexOf("export async function GET"),
+  threadMessagesRoute.indexOf("export async function POST"),
+);
+assert.match(threadMessagesGet, /dbUserId !== conversation\.homeownerId/);
+assert.match(threadMessagesGet, /!isThreadParticipant\(thread, dbUserId\)/);
+assert.doesNotMatch(
+  threadMessagesGet,
+  /prisma\.\w+\.(create|update|delete|upsert)\(/,
+  "thread messages GET performs reads only",
 );
 
 console.log("messaging-authorization tests passed");

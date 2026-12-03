@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { resolveAuthUser } from "@/lib/server-auth";
+import { matchesResolvedUserId, resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -11,15 +11,14 @@ export async function GET(request: NextRequest) {
     if ('error' in authResult) {
       return NextResponse.json({ error: authResult.error }, { status: authResult.status });
     }
-    const { dbUserId, clerkUserId } = authResult.user;
-    const authenticatedIds = new Set([dbUserId, clerkUserId]);
+    const { dbUserId } = authResult.user;
     const { searchParams } = new URL(request.url);
     const requestedUserId = searchParams.get("userId");
 
     if (!requestedUserId) {
       return NextResponse.json({ error: "User ID required" }, { status: 400 });
     }
-    if (!authenticatedIds.has(requestedUserId)) {
+    if (!matchesResolvedUserId(requestedUserId, authResult.user)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
     const dbUserIds = [dbUserId];
