@@ -5,10 +5,10 @@
 import { useState, lazy, Suspense, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import contractorTeam from "@/public/homepage/contractor-team.webp";
-import projectConsultation from "@/public/homepage/project-consultation.webp";
-import finishedKitchen from "@/public/homepage/finished-kitchen.webp";
-import finishedLivingRoom from "@/public/homepage/finished-living-room.webp";
+const contractorTeam = "/homepage/contractor-team.webp";
+const projectConsultation = "/homepage/project-consultation.webp";
+const finishedKitchen = "/homepage/finished-kitchen.webp";
+const finishedLivingRoom = "/homepage/finished-living-room.webp";
 import { EstimatorMain } from "@/components/EstimatorMain";
 import { EstimateResults } from "@/components/EstimateResults";
 import { HowItWorksSection } from "@/components/HowItWorksSection";

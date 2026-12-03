@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Briefcase, Camera, Images, Palette, Pause, Play, Sparkles, type LucideIcon } from "lucide-react";
-import photoEstimate from "@/public/homepage/photo-estimate.webp";
-import contractorFlooring from "@/public/homepage/contractor-flooring.webp";
-import contractorTeam from "@/public/homepage/contractor-team.webp";
-import renovationPlanning from "@/public/homepage/renovation-planning.webp";
-import finishedKitchen from "@/public/homepage/finished-kitchen.webp";
-import finishedLivingRoom from "@/public/homepage/finished-living-room.webp";
+
+const photoEstimate = "/homepage/photo-estimate.webp";
+const contractorFlooring = "/homepage/contractor-flooring.webp";
+const contractorTeam = "/homepage/contractor-team.webp";
+const renovationPlanning = "/homepage/renovation-planning.webp";
+const finishedKitchen = "/homepage/finished-kitchen.webp";
+const finishedLivingRoom = "/homepage/finished-living-room.webp";
 
 interface Journey {
   title: string;
@@ -18,7 +19,7 @@ interface Journey {
   action: string;
   icon: LucideIcon;
   href?: string;
-  photo: StaticImageData;
+  photo: string;
   alt: string;
   photographer: string;
   source: string;

@@ -94,6 +94,7 @@ model User {
   subscriptions       ContractorSubscription[] @relation("ContractorSubscriptions")
   paymentMethods      PaymentMethod[]
   transactions        Transaction[]
+  leadCreditWallet    LeadCreditWallet?
   
   // AI Estimates
   aiEstimates         AIEstimate[]   @relation("HomeownerEstimates")
@@ -163,6 +164,9 @@ model Lead {
   claimedAt        DateTime?        // When lead was first claimed
   published        Boolean          @default(false) // Changed default to false - homeowner controls when to publish
   isSeeded         Boolean          @default(false) // true = demo/seed data, excluded from production job board
+  isVerified       Boolean          @default(false) // Required before a lead can be unlocked with credits
+  verifiedAt       DateTime?
+  verifiedById     String?
   photos           String           @default("[]") @db.Text // JSON array of photo URLs
   userId           String?          // Added userId field for homeowner
   maxContractors   Int              @default(3) // Maximum contractors that can apply
@@ -197,6 +201,7 @@ model Lead {
   quotes           Quote[]
   aiEstimate       AIEstimate?      // Link back to the original AI estimate
   savedProject     SavedProject?    @relation("SavedProjectToLead")
+  creditUnlocks   LeadCreditUnlock[]
   
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
@@ -835,6 +840,57 @@ model Transaction {
   createdAt     DateTime @default(now())
   
   @@map("transactions")
+}
+
+model LeadCreditWallet {
+  id                 String                  @id @default(cuid())
+  contractorId       String?                 @unique
+  contractor         User?                   @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  purchasedBalance   Int                     @default(0)
+  promotionalBalance Int                     @default(0)
+  ledgerEntries      LeadCreditLedgerEntry[]
+  unlocks            LeadCreditUnlock[]
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  @@map("lead_credit_wallets")
+}
+
+model LeadCreditLedgerEntry {
+  id             String           @id @default(cuid())
+  walletId       String
+  wallet         LeadCreditWallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  bucket         String
+  amount         Int
+  reason         String
+  idempotencyKey String           @unique
+  referenceId    String?
+  metadata       Json?
+  createdAt      DateTime         @default(now())
+
+  @@index([walletId, createdAt])
+  @@index([referenceId])
+  @@map("lead_credit_ledger_entries")
+}
+
+model LeadCreditUnlock {
+  id                 String           @id @default(cuid())
+  walletId           String
+  wallet             LeadCreditWallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  leadId             String?
+  lead               Lead?            @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  creditCost         Int
+  purchasedCredits   Int
+  promotionalCredits Int
+  status             String           @default("active")
+  refundedAt         DateTime?
+  refundReason       String?
+  refundReviewedById String?
+  createdAt          DateTime         @default(now())
+
+  @@unique([walletId, leadId])
+  @@index([leadId, status])
+  @@map("lead_credit_unlocks")
 }
 
 // ── Phase 6: Quote Learning Signals ─────────────────────────────────────────
