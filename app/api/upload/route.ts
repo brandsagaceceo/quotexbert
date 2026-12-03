@@ -9,6 +9,7 @@ import {
 import { resolveAuthUser } from "@/lib/server-auth";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
 import { privatePhotoIsReferenced } from "@/lib/private-photo-records";
+import { isAllowedPreviewUploadType } from "@/lib/preview-isolation";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,22 @@ export async function POST(request: NextRequest) {
 
     if (!["profile", "logo", "portfolio", "leads"].includes(uploadType)) {
       return NextResponse.json({ error: "Unsupported upload type" }, { status: 400 });
+    }
+
+    if (
+      !isAllowedPreviewUploadType(
+        {
+          VERCEL_ENV: process.env.VERCEL_ENV,
+          VERCEL: process.env.VERCEL,
+          NODE_ENV: process.env.NODE_ENV,
+        },
+        uploadType,
+      )
+    ) {
+      return NextResponse.json(
+        { error: "Preview uploads are limited to private homeowner photos." },
+        { status: 403 },
+      );
     }
 
     let resolvedUserId: string;

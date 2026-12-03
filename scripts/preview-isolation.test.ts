@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash, webcrypto } from "node:crypto";
 import test from "node:test";
-import { allowPreviewRequest, isRestrictedEnvironment } from "../lib/preview-isolation";
+import {
+  allowPreviewRequest,
+  isAllowedPreviewUploadType,
+  isRestrictedEnvironment,
+} from "../lib/preview-isolation";
 
 if (!globalThis.crypto) {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto });
@@ -11,7 +15,7 @@ const preview = {
   VERCEL_ENV: "preview",
   VERCEL_GIT_COMMIT_REF: "integration/release-1-homepage-security-preview",
   QUOTEXBERT_PREVIEW_ISOLATED: "true",
-  DATABASE_URL: "postgresql://test:test@ep-polished-sky-bc3sq2xz-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require",
+  DATABASE_URL: "postgresql://test:test@ep-polished-sky-bc3sq2xz-pooler.c-16.us-east-1.aws.neon.tech/neondb?sslmode=require",
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: `pk_test_${Buffer.from("sure-horse-2.clerk.accounts.dev$").toString("base64")}`,
   CLERK_SECRET_KEY: "sk_test_abcdefghijklmnop",
 };
@@ -22,7 +26,8 @@ test("Preview fails closed without verified isolated database and development Cl
     { ...preview, VERCEL_GIT_COMMIT_REF: "another-branch" },
     { ...preview, DATABASE_URL: undefined },
     { ...preview, DATABASE_URL: "not-a-url" },
-    { ...preview, DATABASE_URL: preview.DATABASE_URL.replace("-pooler.us-east-1", ".example.com") },
+    { ...preview, DATABASE_URL: preview.DATABASE_URL.replace(".c-16.us-east-1", ".example.com") },
+    { ...preview, DATABASE_URL: preview.DATABASE_URL.replace(".c-16.us-east-1", ".c-17.us-east-1") },
     { ...preview, DATABASE_URL: preview.DATABASE_URL + "&host=production.example.com" },
     { ...preview, DATABASE_URL: preview.DATABASE_URL + "&sslmode=disable" },
     { ...preview, DATABASE_URL: preview.DATABASE_URL.replace("sslmode=require", "sslmode=disable") },
@@ -44,12 +49,15 @@ test("isolated Preview allows only the intended test journey", async () => {
     ["/branding/quotexbert-wordmark-display.webp", "GET"],
     ["/api/user/role", "GET"], ["/api/user/role", "POST"],
     ["/api/ai-estimates/save", "POST"],
+    ["/api/upload", "POST"], ["/api/private-photo", "GET"],
+    ["/api/private-photo", "HEAD"],
   ] as const) {
     assert.equal(await allowPreviewRequest(preview, path, method), true, `${method} ${path}`);
   }
   for (const [path, method] of [
     ["/api/webhooks/clerk", "POST"], ["/api/stripe/webhook", "POST"],
-    ["/api/upload", "POST"], ["/api/admin/comp", "POST"],
+    ["/api/upload", "GET"], ["/api/upload", "DELETE"],
+    ["/api/private-photo", "POST"], ["/api/admin/comp", "POST"],
     ["/api/cron/seo-drafts", "GET"], ["/api/transcribe", "POST"],
     ["/api/estimate", "POST"], ["/api/auth/anything", "POST"],
     ["/profile", "POST"], ["/api/user/role/anything", "POST"],
@@ -57,6 +65,19 @@ test("isolated Preview allows only the intended test journey", async () => {
     ["/api/user/role", "DELETE"],
   ] as const) {
     assert.equal(await allowPreviewRequest(preview, path, method), false, `${method} ${path}`);
+  }
+});
+
+test("restricted environments allow only private homeowner photo uploads", () => {
+  assert.equal(isAllowedPreviewUploadType(preview, "leads"), true);
+  for (const uploadType of ["profile", "logo", "portfolio"]) {
+    assert.equal(isAllowedPreviewUploadType(preview, uploadType), false);
+  }
+  for (const env of [
+    { VERCEL_ENV: "production" },
+    { VERCEL_ENV: "development" },
+  ]) {
+    assert.equal(isAllowedPreviewUploadType(env, "profile"), true);
   }
 });
 

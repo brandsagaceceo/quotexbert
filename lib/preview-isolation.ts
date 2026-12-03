@@ -5,6 +5,7 @@ const CLERK_DEVELOPMENT_DOMAIN = "sure-horse-2.clerk.accounts.dev$";
 const TEST_DATABASE_HOSTS = new Set([
   "ep-polished-sky-bc3sq2xz.us-east-1.aws.neon.tech",
   "ep-polished-sky-bc3sq2xz-pooler.us-east-1.aws.neon.tech",
+  "ep-polished-sky-bc3sq2xz-pooler.c-16.us-east-1.aws.neon.tech",
 ]);
 const DATABASE_PARAMETERS = new Set([
   "sslmode", "channel_binding", "connect_timeout", "pool_timeout",
@@ -15,6 +16,13 @@ export function isRestrictedEnvironment(env: Environment): boolean {
   if (env.VERCEL_ENV === "production" || env.VERCEL_ENV === "development") return false;
   if (env.VERCEL_ENV === "preview") return true;
   return Boolean(env.VERCEL_ENV || env.VERCEL || env.NODE_ENV === "production");
+}
+
+export function isAllowedPreviewUploadType(
+  env: Environment,
+  uploadType: string,
+): boolean {
+  return !isRestrictedEnvironment(env) || uploadType === "leads";
 }
 
 function isTestDatabase(value: string | undefined): boolean {
@@ -87,12 +95,14 @@ export async function allowPreviewRequest(
 
   if (pathname === "/api/user/role") return method === "GET" || method === "POST";
   if (pathname === "/api/ai-estimates/save") return method === "POST";
+  if (pathname === "/api/upload") return method === "POST";
   if (pathname === "/api/estimate") return method === "POST" && await isApprovedPreviewAI(env);
   if (method !== "GET" && method !== "HEAD") return false;
 
   return (
     ["/", "/onboarding", "/onboarding/role", "/select-role", "/profile",
       "/contractor/dashboard", "/create-lead", "/unauthorized",
+      "/api/private-photo",
       "/branding/quotexbert-qx-icon-display.webp",
       "/branding/quotexbert-wordmark-display.webp"].includes(pathname) ||
     /^\/(?:sign-in|sign-up)(?:\/[^/]+)*$/.test(pathname)
