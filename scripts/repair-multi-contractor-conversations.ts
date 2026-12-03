@@ -9,10 +9,11 @@ const activeApplicationStatuses = ["accepted", "in_progress", "completed"];
 
 function parsePairKey(key: string): [string, string, string] {
   const parts = key.split("|");
-  if (parts.length !== 3 || parts.some((part) => !part)) {
+  const [jobId, homeownerId, contractorId] = parts;
+  if (parts.length !== 3 || !jobId || !homeownerId || !contractorId) {
     throw new Error(`Invalid contractor conversation identity: ${key}`);
   }
-  return [parts[0], parts[1], parts[2]];
+  return [jobId, homeownerId, contractorId];
 }
 
 async function main() {

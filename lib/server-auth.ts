@@ -9,8 +9,8 @@
  *     1. Via Clerk webhook — User.id = UUID,       User.clerkUserId = clerkId
  *     2. Via /api/user/role — User.id = clerkId,  User.clerkUserId = null
  *
- *   All ownership checks MUST resolve the Clerk session ID to the DB User
- *   via an OR across both columns so both user paths are handled.
+ *   Resolve the linked Clerk identity first, then fall back to the legacy
+ *   Clerk-ID primary key so both user paths select a deterministic record.
  */
 
 import { auth } from "@clerk/nextjs/server";
@@ -47,10 +47,16 @@ export async function resolveAuthUser(): Promise<
     return { error: "Authentication required", status: 401 };
   }
 
-  const dbUser = await prisma.user.findFirst({
-    where: { OR: [{ id: clerkId }, { clerkUserId: clerkId }] },
-    select: { id: true, email: true, name: true },
-  });
+  const userSelect = { id: true, email: true, name: true } as const;
+  const dbUser =
+    (await prisma.user.findUnique({
+      where: { clerkUserId: clerkId },
+      select: userSelect,
+    })) ??
+    (await prisma.user.findUnique({
+      where: { id: clerkId },
+      select: userSelect,
+    }));
 
   if (!dbUser) {
     return { error: "User not found", status: 404 };

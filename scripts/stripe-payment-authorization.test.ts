@@ -91,8 +91,8 @@ assert.match(
 
 assert.match(
   serverAuth,
-  /OR: \[\{ id: clerkId \}, \{ clerkUserId: clerkId \}\]/,
-  "both legacy Clerk/database identity mappings are resolved",
+  /where: \{ clerkUserId: clerkId \}[\s\S]*?where: \{ id: clerkId \}/,
+  "linked and legacy Clerk/database identity mappings are resolved in a stable order",
 );
 assert.match(
   billingPage,

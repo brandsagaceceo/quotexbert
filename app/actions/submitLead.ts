@@ -528,8 +528,8 @@ export async function submitLead(formData: FormData) {
         title: data.title,
         description: data.description,
         budget: null, // budget is a string range; pass null to avoid type mismatch
-        city: resolvedCity || undefined,
-        province: data.province || undefined,
+        ...(resolvedCity ? { city: resolvedCity } : {}),
+        province: data.province,
         category: data.projectType,
         createdAt: lead.createdAt.toISOString(),
         isSeeded: lead.isSeeded,
@@ -543,15 +543,16 @@ export async function submitLead(formData: FormData) {
     // Send homeowner job-posted confirmation email
     if (user.email) {
       try {
+        const jobEmailCity = data.city || resolvedCity;
         await sendJobPostedEmail({
           homeowner: { id: user.id, email: user.email, name: user.name },
           job: {
             id: lead.id,
             title: data.title,
             category: data.projectType,
-            city: data.city || resolvedCity || undefined,
-            province: data.province || undefined,
-            zipCode: data.postalCode || undefined,
+            ...(jobEmailCity ? { city: jobEmailCity } : {}),
+            province: data.province,
+            ...(data.postalCode ? { zipCode: data.postalCode } : {}),
           },
         });
         console.log(`[submitLead:${requestId}] Job-posted confirmation email sent to ${user.email}`);

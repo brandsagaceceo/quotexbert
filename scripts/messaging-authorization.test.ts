@@ -159,7 +159,8 @@ for (const [path, ...checks] of routeContracts) {
 const serverAuth = source("lib/server-auth.ts");
 assert.match(
   serverAuth,
-  /OR: \[\{ id: clerkId \}, \{ clerkUserId: clerkId \}\]/,
+  /where: \{ clerkUserId: clerkId \}[\s\S]*?where: \{ id: clerkId \}/,
+  "linked Clerk identity is preferred over the legacy primary-key fallback",
 );
 assert.match(
   serverAuth,

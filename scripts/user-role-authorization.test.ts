@@ -37,14 +37,27 @@ const prismaMock = {
               user.clerkUserId === condition.clerkUserId),
         ),
       ) ?? null,
-    findUnique: async (args: { where: { email?: string } }) =>
-      users.find((user) => user.email === args.where.email) ?? null,
+    findUnique: async (args: {
+      where: { email?: string; id?: string; clerkUserId?: string };
+    }) =>
+      users.find(
+        (user) =>
+          (args.where.email !== undefined && user.email === args.where.email) ||
+          (args.where.id !== undefined && user.id === args.where.id) ||
+          (args.where.clerkUserId !== undefined &&
+            user.clerkUserId === args.where.clerkUserId),
+      ) ?? null,
     update: async (args: {
-      where: { email: string };
+      where: { email?: string; id?: string };
       data: Partial<MockUser>;
     }) => {
       userUpdateCount += 1;
-      const user = users.find((entry) => entry.email === args.where.email);
+      const user = users.find(
+        (entry) =>
+          (args.where.email !== undefined &&
+            entry.email === args.where.email) ||
+          (args.where.id !== undefined && entry.id === args.where.id),
+      );
       if (!user) throw new Error("User not found");
       Object.assign(user, args.data);
       return user;
@@ -108,6 +121,7 @@ installModuleMock("@clerk/nextjs/server", {
 });
 installModuleMock("@/lib/prisma", { prisma: prismaMock });
 const roleRoute = require("../app/api/user/role/route") as {
+  GET: () => Promise<Response>;
   POST: (request: Request) => Promise<Response>;
 };
 const usersRoute = require("../app/api/users/route") as {
@@ -201,6 +215,70 @@ async function main() {
   assert.equal(clerkUser.publicMetadata.role, "contractor");
   assert.equal(users[0]?.role, "contractor");
   assert.equal(contractorProfileCount, 1, "contractor profile is created");
+
+  resetState();
+  users = [
+    {
+      id: "clerk-homeowner",
+      email: "legacy@example.test",
+      role: "contractor",
+    },
+    {
+      id: "db-homeowner",
+      email: "homeowner@example.test",
+      role: "homeowner",
+      clerkUserId: "clerk-homeowner",
+    },
+  ];
+  const existingRoleResponse = await roleRoute.GET();
+  assert.equal(
+    (await existingRoleResponse.json()).role,
+    "homeowner",
+    "linked Clerk identity takes precedence over a legacy primary-key row",
+  );
+  assert.equal(createCount, 0, "existing account lookup does not create users");
+
+  resetState();
+  clerkUser.emailAddresses[0]!.emailAddress = "updated@example.test";
+  users = [
+    {
+      id: "db-homeowner",
+      email: "old@example.test",
+      role: "homeowner",
+      clerkUserId: "clerk-homeowner",
+    },
+  ];
+  const changedEmailResponse = await roleRoute.POST(
+    postRequest("/api/user/role", { role: "homeowner" }),
+  );
+  assert.equal(changedEmailResponse.status, 200);
+  assert.equal(createCount, 0, "changed-email accounts are updated, not duplicated");
+  assert.equal(users.length, 1);
+  assert.equal(users[0]?.id, "db-homeowner");
+  assert.equal(users[0]?.email, "updated@example.test");
+
+  resetState();
+  clerkUser.emailAddresses[0]!.emailAddress = "current@example.test";
+  users = [
+    {
+      id: "db-homeowner",
+      email: "old@example.test",
+      role: "homeowner",
+      clerkUserId: "clerk-homeowner",
+    },
+    {
+      id: "other-account",
+      email: "current@example.test",
+      role: "homeowner",
+      clerkUserId: "clerk-other",
+    },
+  ];
+  const identityConflictResponse = await roleRoute.POST(
+    postRequest("/api/user/role", { role: "homeowner" }),
+  );
+  assert.equal(identityConflictResponse.status, 409);
+  assert.equal(metadataUpdateCount, 0, "identity conflicts do not change Clerk metadata");
+  assert.equal(userUpdateCount, 0, "identity conflicts do not update database users");
 
   for (const invalidBody of [
     { role: "admin" },

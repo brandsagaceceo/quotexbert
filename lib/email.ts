@@ -902,7 +902,7 @@ export async function sendContractorJobBoardOfferEmail(contractor: {
       subject: CONTRACTOR_JOB_BOARD_OFFER_SUBJECT,
       html: buildContractorJobBoardOfferHtml({
         firstName,
-        availableJobCount: options.availableJobCount,
+        availableJobCount: options.availableJobCount ?? null,
         unsubscribeUserId: contractor.id,
       }),
     });
@@ -934,8 +934,8 @@ export async function sendContractorJobBoardOfferTestEmail({
     to: testEmail,
     subject,
     html: buildContractorJobBoardOfferHtml({
-      firstName,
-      availableJobCount,
+      firstName: firstName ?? null,
+      availableJobCount: availableJobCount ?? null,
       unsubscribeUserId,
     }),
   });
@@ -1371,7 +1371,7 @@ export async function sendContractorAccountWelcomeTestEmail({
   return sendSharedEmail({
     to: testEmail,
     subject: `[TEST] ${CONTRACTOR_ACCOUNT_WELCOME_SUBJECT}`,
-    html: buildContractorAccountWelcomeHtml({ firstName, unsubscribeUserId }),
+    html: buildContractorAccountWelcomeHtml({ firstName: firstName ?? null, unsubscribeUserId }),
   });
 }
 

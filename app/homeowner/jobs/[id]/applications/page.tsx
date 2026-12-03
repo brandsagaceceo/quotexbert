@@ -152,7 +152,7 @@ export default function JobApplicationsPage({ params }: { params: Promise<{ id: 
   const accepted = job.applications.find(app => app.status === 'accepted');
 
   // Compute best bids for badges
-  const prices = pending.map(a => parseFloat(a.proposedPrice) || 0).filter(p => p > 0);
+  const prices = pending.map(a => Number(a.proposedPrice) || 0).filter(p => p > 0);
   const lowestPrice = prices.length > 0 ? Math.min(...prices) : null;
   const highestRating = pending.reduce((best, a) => {
     const r = a.contractor.contractorProfile?.avgRating || 0;
@@ -164,7 +164,7 @@ export default function JobApplicationsPage({ params }: { params: Promise<{ id: 
   }, 999);
 
   const sorted = [...pending].sort((a, b) => {
-    if (sortKey === 'price') return (parseFloat(a.proposedPrice) || 0) - (parseFloat(b.proposedPrice) || 0);
+    if (sortKey === 'price') return (Number(a.proposedPrice) || 0) - (Number(b.proposedPrice) || 0);
     if (sortKey === 'rating') return (b.contractor.contractorProfile?.avgRating || 0) - (a.contractor.contractorProfile?.avgRating || 0);
     if (sortKey === 'speed') return (a.estimatedDays || 999) - (b.estimatedDays || 999);
     return 0;
@@ -253,7 +253,7 @@ export default function JobApplicationsPage({ params }: { params: Promise<{ id: 
             <div className="space-y-4">
               {sorted.map((app) => {
                 const cp = app.contractor.contractorProfile;
-                const price = parseFloat(app.proposedPrice) || 0;
+                const price = Number(app.proposedPrice) || 0;
                 const isBestPrice = lowestPrice !== null && price === lowestPrice;
                 const isTopRated = highestRating > 0 && cp?.avgRating === highestRating;
                 const isFastest = fastestDays < 999 && app.estimatedDays === fastestDays;
@@ -323,7 +323,7 @@ export default function JobApplicationsPage({ params }: { params: Promise<{ id: 
                           </div>
                           {/* Price */}
                           <div className="text-right flex-shrink-0">
-                            <p className="text-2xl font-black text-gray-900">${parseFloat(app.proposedPrice).toLocaleString()}</p>
+                            <p className="text-2xl font-black text-gray-900">${Number(app.proposedPrice).toLocaleString()}</p>
                             {app.estimatedDays && (
                               <p className="text-xs text-gray-500 flex items-center gap-1 justify-end mt-0.5">
                                 <Clock className="w-3 h-3" /> {app.estimatedDays} days

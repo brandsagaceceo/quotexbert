@@ -355,7 +355,7 @@ async function runJobBoardOfferVariant(request: NextRequest, body: any) {
 
     const result = await sendContractorJobBoardOfferTestEmail({
       testEmail,
-      firstName: internalUser.name?.split(' ')[0] || testEmail.split('@')[0],
+      firstName: internalUser.name?.split(' ')[0] || testEmail.split('@')[0] || 'there',
       availableJobCount: summary.availableJobCount,
       unsubscribeUserId: internalUser.id,
     });
@@ -450,7 +450,7 @@ async function runContractorWelcomePhase1Variant(request: NextRequest, body: any
 
     const result = await sendContractorAccountWelcomeTestEmail({
       testEmail,
-      firstName: internalRecipient.name?.split(' ')[0] || testEmail.split('@')[0],
+      firstName: internalRecipient.name?.split(' ')[0] || testEmail.split('@')[0] || 'there',
       unsubscribeUserId: internalRecipient.id,
     });
 
@@ -518,7 +518,7 @@ export async function POST(request: NextRequest) {
     const authHeader = request.headers.get('authorization');
     const cronAuthorized = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
     if (!cronAuthorized && 'error' in admin) {
-      return NextResponse.json({ error: admin.error }, { status: admin.status });
+      return NextResponse.json({ error: admin.error }, { status: admin.status ?? 401 });
     }
 
     const body = await request.json().catch(() => ({}));
@@ -557,7 +557,7 @@ export async function GET(request: NextRequest) {
     const authHeader = request.headers.get('authorization');
     const cronAuthorized = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
     if (!cronAuthorized && 'error' in admin) {
-      return NextResponse.json({ error: admin.error }, { status: admin.status });
+      return NextResponse.json({ error: admin.error }, { status: admin.status ?? 401 });
     }
 
     const variant = String(new URL(request.url).searchParams.get('variant') || '').trim().toLowerCase();

@@ -7,9 +7,30 @@ import { prisma } from "@/lib/prisma";
 
 type AuthResult = Awaited<ReturnType<typeof resolveAuthUser>>;
 
+interface VisibleJobLead {
+  id: string;
+  title?: string | null;
+  description?: string | null;
+  category?: string | null;
+  budget?: string | null;
+  city?: string | null;
+  province?: string | null;
+  zipCode?: string | null;
+  status?: string | null;
+  homeowner?: { name: string | null; email?: string | null } | null;
+  photos?: string | null;
+  createdAt?: Date | string;
+  claimed?: boolean | null;
+  claimedBy?: string | null;
+  claimedAt?: Date | string | null;
+  acceptedContractors?: string | null;
+  hasAccess?: boolean;
+  _count?: { applications?: number } | null;
+}
+
 interface JobsRouteDeps {
   resolveAuthUserFn: () => Promise<AuthResult>;
-  getVisibleLeadsFn: typeof getVisibleLeads;
+  getVisibleLeadsFn: (contractorId: string) => Promise<VisibleJobLead[]>;
   findActorFn: (dbUserId: string) => Promise<{ id: string; role: string | null; isActive: boolean } | null>;
 }
 
@@ -54,7 +75,7 @@ export function createJobsGetHandler(overrides: Partial<JobsRouteDeps> = {}) {
 
       const leads = await deps.getVisibleLeadsFn(authenticatedContractorId);
 
-      const jobs = leads.map((lead: any) => {
+      const jobs = leads.map((lead) => {
         const hasAccess = Boolean(lead.hasAccess);
         const simpleCategory = normalizeCategory(lead.category || 'Handyman');
         const teaserLocation = lead.city || 'Your area';
