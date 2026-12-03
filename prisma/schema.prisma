@@ -95,6 +95,8 @@ model User {
   paymentMethods      PaymentMethod[]
   transactions        Transaction[]
   leadCreditWallet    LeadCreditWallet?
+  leadCreditPurchases LeadCreditPurchase[]
+  tradeCheckoutAttempts ContractorTradeCheckoutAttempt[]
   
   // AI Estimates
   aiEstimates         AIEstimate[]   @relation("HomeownerEstimates")
@@ -748,6 +750,7 @@ model ContractorSubscription {
   
   // Subscription details
   category          String   // "plumbing", "electrical", "general", etc.
+  billingModel      String   @default("legacy")
   status            String   @default("active") // "active" | "canceled" | "past_due" | "paused"
   
   // Pricing
@@ -891,6 +894,50 @@ model LeadCreditUnlock {
   @@unique([walletId, leadId])
   @@index([leadId, status])
   @@map("lead_credit_unlocks")
+}
+
+model LeadCreditPurchase {
+  id                    String    @id @default(cuid())
+  contractorId          String?
+  contractor            User?     @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  idempotencyKey        String    @unique
+  checkoutSessionId     String?   @unique
+  stripePaymentIntentId String?   @unique
+  packageId             String
+  stripePriceId         String
+  credits               Int
+  amountCents           Int
+  currency              String
+  status                String    @default("pending")
+  failureReason         String?
+  paidAt                DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([contractorId, status, createdAt])
+  @@map("lead_credit_purchases")
+}
+
+model ContractorTradeCheckoutAttempt {
+  id                String    @id @default(cuid())
+  contractorId      String?
+  contractor        User?     @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  category          String
+  stripePriceId     String
+  monthlyAmountCents Int
+  currency          String
+  trialDays         Int       @default(7)
+  promotionalCredits Int      @default(0)
+  idempotencyKey    String    @unique
+  pendingTradeKey   String?   @unique
+  checkoutSessionId String?   @unique
+  status            String    @default("pending")
+  expiresAt         DateTime
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([contractorId, category, status])
+  @@map("contractor_trade_checkout_attempts")
 }
 
 // ── Phase 6: Quote Learning Signals ─────────────────────────────────────────

@@ -5,6 +5,11 @@ import { prisma } from "@/lib/prisma";
 import type Stripe from "stripe";
 import { activateCheckoutSubscription, getSubscriptionBillingPeriod } from "@/lib/subscription-activation";
 import { TIER_PRICING } from "@/lib/subscription-plans";
+import { isBillingFeatureEnabled } from "@/lib/billing-feature-flags";
+import {
+  grantLeadCreditsInTransaction,
+  LeadCreditWalletError,
+} from "@/lib/lead-credit-wallet";
 import {
   sendSubscriptionCreatedEmail,
   sendSubscriptionCancelledEmail,
@@ -47,6 +52,18 @@ export async function POST(request: NextRequest) {
     switch (event.type) {
       case 'checkout.session.completed':
         await handleCheckoutSessionCompleted(event.data.object);
+        break;
+
+      case 'checkout.session.async_payment_succeeded':
+        await handleCheckoutSessionCompleted(event.data.object);
+        break;
+
+      case 'checkout.session.async_payment_failed':
+        await handleCheckoutSessionFailed(event.data.object, "payment_failed");
+        break;
+
+      case 'checkout.session.expired':
+        await handleCheckoutSessionFailed(event.data.object, "expired");
         break;
 
       case 'customer.subscription.created':
@@ -115,7 +132,14 @@ export async function POST(request: NextRequest) {
 // Handle checkout session completed (new tier-based subscriptions)
 async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) {
   try {
+    if (session.mode === "payment") {
+      if (session.metadata?.kind === "lead_credit_purchase") {
+        await handleLeadCreditPurchaseCompleted(session);
+      }
+      return;
+    }
     if (session.mode !== "subscription") return;
+    if (session.metadata?.kind === "trade_subscription") return;
     console.log("[STRIPE WEBHOOK] Checkout session completed:", session.id);
     const result = await activateCheckoutSubscription(session);
     const { contractorId } = result;
@@ -159,9 +183,143 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
   }
 }
 
+function getStripeObjectId(
+  value: string | { id: string } | null,
+): string | null {
+  if (typeof value === "string") return value;
+  return value?.id ?? null;
+}
+
+async function handleLeadCreditPurchaseCompleted(
+  session: Stripe.Checkout.Session,
+) {
+  const purchaseId = session.metadata?.purchaseId;
+  const contractorId = session.metadata?.contractorId;
+  const packageId = session.metadata?.packageId;
+  if (
+    session.status !== "complete" ||
+    session.payment_status !== "paid" ||
+    !purchaseId ||
+    !contractorId ||
+    !packageId
+  ) {
+    throw new Error("Paid lead-credit checkout metadata is incomplete.");
+  }
+
+  const lineItems = await stripe.checkout.sessions.listLineItems(session.id, {
+    limit: 2,
+  });
+  if (lineItems.data.length !== 1) {
+    throw new Error("Lead-credit checkout must contain exactly one line item.");
+  }
+  const lineItem = lineItems.data[0];
+  if (!lineItem) {
+    throw new Error("Lead-credit checkout line item is missing.");
+  }
+  const linePriceId =
+    typeof lineItem.price === "string" ? lineItem.price : lineItem.price?.id;
+  const sessionCustomerId = getStripeObjectId(session.customer);
+  const paymentIntentId = getStripeObjectId(session.payment_intent);
+
+  await prisma.$transaction(async (transaction) => {
+    const purchase = await transaction.leadCreditPurchase.findUnique({
+      where: { id: purchaseId },
+    });
+    if (
+      !purchase ||
+      purchase.contractorId !== contractorId ||
+      purchase.packageId !== packageId ||
+      purchase.stripePriceId !== linePriceId ||
+      lineItem.quantity !== 1 ||
+      purchase.amountCents !== session.amount_total ||
+      purchase.currency !== session.currency
+    ) {
+      throw new Error("Paid lead-credit checkout does not match its saved purchase.");
+    }
+    if (purchase.status === "paid") return;
+    if (purchase.status !== "pending" || !sessionCustomerId) {
+      throw new Error("Lead-credit purchase is not eligible for fulfillment.");
+    }
+
+    const contractor = await transaction.user.findUnique({
+      where: { id: contractorId },
+      include: { billing: { select: { stripeCustomerId: true } } },
+    });
+    if (
+      !contractor ||
+      contractor.role !== "contractor" ||
+      !contractor.isActive ||
+      (contractor.stripeCustomerId &&
+        contractor.stripeCustomerId !== sessionCustomerId) ||
+      (contractor.billing?.stripeCustomerId &&
+        contractor.billing.stripeCustomerId !== sessionCustomerId) ||
+      (!contractor.stripeCustomerId &&
+        !contractor.billing?.stripeCustomerId)
+    ) {
+      throw new Error("Lead-credit checkout customer ownership could not be verified.");
+    }
+
+    await grantLeadCreditsInTransaction(transaction, {
+      contractorId,
+      bucket: "purchased",
+      amount: purchase.credits,
+      reason: "purchase",
+      idempotencyKey: `lead_credit_purchase:${purchase.id}`,
+      referenceId: purchase.id,
+    });
+    await transaction.leadCreditPurchase.update({
+      where: { id: purchase.id },
+      data: {
+        status: "paid",
+        checkoutSessionId: session.id,
+        stripePaymentIntentId: paymentIntentId,
+        paidAt: new Date(),
+        failureReason: null,
+      },
+    });
+  });
+}
+
+async function handleCheckoutSessionFailed(
+  session: Stripe.Checkout.Session,
+  status: "expired" | "payment_failed",
+) {
+  const purchaseId =
+    session.metadata?.kind === "lead_credit_purchase"
+      ? session.metadata.purchaseId
+      : undefined;
+  const attemptId =
+    session.metadata?.kind === "trade_subscription"
+      ? session.metadata.checkoutAttemptId
+      : undefined;
+  if (purchaseId) {
+    await prisma.leadCreditPurchase.updateMany({
+      where: { id: purchaseId, status: "pending" },
+      data: {
+        status,
+        failureReason: status,
+        ...(session.id ? { checkoutSessionId: session.id } : {}),
+      },
+    });
+  }
+  if (attemptId) {
+    await prisma.contractorTradeCheckoutAttempt.updateMany({
+      where: { id: attemptId, status: "pending" },
+      data: {
+        status: status === "expired" ? "expired" : "failed",
+        pendingTradeKey: null,
+      },
+    });
+  }
+}
+
 // Handle subscription created
 async function handleSubscriptionCreated(subscription: Stripe.Subscription) {
   try {
+    if (subscription.metadata?.kind === "trade_subscription") {
+      await handleNewTradeSubscriptionCreated(subscription);
+      return;
+    }
     console.log("Subscription created:", subscription.id);
     
     // Get contractor info from metadata
@@ -171,6 +329,170 @@ async function handleSubscriptionCreated(subscription: Stripe.Subscription) {
     if (!contractorId || !category) {
       console.error("Missing contractor ID or category in subscription metadata");
       return;
+    }
+
+    async function handleNewTradeSubscriptionCreated(
+      subscription: Stripe.Subscription,
+    ) {
+      const metadata = subscription.metadata;
+      const attemptId = metadata.checkoutAttemptId;
+      const contractorId = metadata.contractorId;
+      const category = metadata.category;
+      const stripePriceId = metadata.stripePriceId;
+      if (!attemptId || !contractorId || !category || !stripePriceId) {
+        throw new Error("New trade subscription metadata is incomplete.");
+      }
+      const attempt = await prisma.contractorTradeCheckoutAttempt.findUnique({
+        where: { id: attemptId },
+      });
+      if (
+        !attempt ||
+        attempt.contractorId !== contractorId ||
+        attempt.category !== category ||
+        attempt.stripePriceId !== stripePriceId ||
+        !["pending", "completed"].includes(attempt.status)
+      ) {
+        throw new Error("New trade subscription does not match a valid checkout attempt.");
+      }
+
+      const [item] = subscription.items.data;
+      const subscriptionPrice =
+        typeof item?.price === "string"
+          ? await stripe.prices.retrieve(item.price)
+          : item?.price;
+      const subscriptionPriceId = subscriptionPrice?.id;
+      const customerId = getStripeObjectId(subscription.customer);
+      if (
+        subscription.items.data.length !== 1 ||
+        subscriptionPriceId !== attempt.stripePriceId ||
+        subscriptionPrice?.currency !== attempt.currency ||
+        subscriptionPrice?.unit_amount !== attempt.monthlyAmountCents ||
+        subscriptionPrice?.recurring?.interval !== "month" ||
+        !customerId
+      ) {
+        throw new Error("New trade subscription does not match its configured Stripe price.");
+      }
+
+      const trialStart = subscription.trial_start
+        ? new Date(subscription.trial_start * 1000)
+        : null;
+      const trialEnd = subscription.trial_end
+        ? new Date(subscription.trial_end * 1000)
+        : null;
+      if (attempt.trialDays > 0) {
+        if (!trialStart || !trialEnd) {
+          throw new Error("New trade subscription is missing its approved trial period.");
+        }
+        const trialDurationSeconds = Math.round(
+          (trialEnd.getTime() - trialStart.getTime()) / 1000,
+        );
+        if (trialDurationSeconds !== attempt.trialDays * 24 * 60 * 60) {
+          throw new Error("New trade subscription trial duration does not match checkout terms.");
+        }
+      } else if (trialStart || trialEnd) {
+        throw new Error("This trade subscription checkout was not eligible for a trial.");
+      }
+      const { currentPeriodStart, currentPeriodEnd } =
+        getSubscriptionBillingPeriod(subscription);
+
+      await prisma.$transaction(async (transaction) => {
+        const contractor = await transaction.user.findUnique({
+          where: { id: contractorId },
+          include: { billing: { select: { stripeCustomerId: true } } },
+        });
+        if (
+          !contractor ||
+          contractor.role !== "contractor" ||
+          !contractor.isActive ||
+          (contractor.stripeCustomerId &&
+            contractor.stripeCustomerId !== customerId) ||
+          (contractor.billing?.stripeCustomerId &&
+            contractor.billing.stripeCustomerId !== customerId) ||
+          (!contractor.stripeCustomerId && !contractor.billing?.stripeCustomerId)
+        ) {
+          throw new Error("New trade subscription customer ownership could not be verified.");
+        }
+
+        const subscriptionByStripeId =
+          await transaction.contractorSubscription.findFirst({
+            where: { stripeSubscriptionId: subscription.id },
+          });
+        const subscriptionByCategory =
+          await transaction.contractorSubscription.findUnique({
+            where: {
+              contractorId_category: { contractorId, category },
+            },
+          });
+        if (
+          subscriptionByCategory &&
+          subscriptionByCategory.stripeSubscriptionId !== subscription.id &&
+          !(
+            subscriptionByCategory.billingModel === "per_trade" &&
+            ["canceled", "incomplete_expired"].includes(
+              subscriptionByCategory.status,
+            )
+          )
+        ) {
+          throw new Error("A different subscription already exists for this trade.");
+        }
+
+        const subscriptionData = {
+          billingModel: "per_trade",
+          status: subscription.status,
+          monthlyPrice: attempt.monthlyAmountCents / 100,
+          currency: attempt.currency,
+          stripeSubscriptionId: subscription.id,
+          stripeCustomerId: customerId,
+          stripePriceId: attempt.stripePriceId,
+          currentPeriodStart,
+          currentPeriodEnd,
+          nextBillingDate: currentPeriodEnd,
+          trialStart,
+          trialEnd,
+          canClaimLeads: ["active", "trialing"].includes(subscription.status),
+          canViewLeads: ["active", "trialing"].includes(subscription.status),
+        };
+        if (subscriptionByStripeId) {
+          await transaction.contractorSubscription.update({
+            where: { id: subscriptionByStripeId.id },
+            data: subscriptionData,
+          });
+        } else if (subscriptionByCategory) {
+          await transaction.contractorSubscription.update({
+            where: { id: subscriptionByCategory.id },
+            data: subscriptionData,
+          });
+        } else {
+          await transaction.contractorSubscription.create({
+            data: {
+              contractorId,
+              category,
+              ...subscriptionData,
+            },
+          });
+        }
+
+        if (
+          attempt.promotionalCredits > 0 &&
+          isBillingFeatureEnabled("LEAD_PROMOTIONAL_GRANTS")
+        ) {
+          await grantLeadCreditsInTransaction(transaction, {
+            contractorId,
+            bucket: "promotional",
+            amount: attempt.promotionalCredits,
+            reason: "promotional_grant",
+            idempotencyKey: `new_trade_promo:${attempt.id}`,
+            referenceId: attempt.id,
+          });
+        }
+        await transaction.contractorTradeCheckoutAttempt.update({
+          where: { id: attempt.id },
+          data: {
+            status: "completed",
+            pendingTradeKey: null,
+          },
+        });
+      });
     }
 
     // Check if subscription record already exists

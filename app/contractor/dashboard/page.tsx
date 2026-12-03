@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import LoadingState from "@/components/ui/LoadingState";
 import { ContractorMetricsCard } from "@/components/ContractorMetricsCard";
+import { ContractorLeadCreditWallet } from "@/components/ContractorLeadCreditWallet";
 import { ContractorOnboardingChecklist } from "@/components/ContractorOnboardingChecklist";
 import { formatDistanceToNow } from "date-fns";
 import { calculateUrgency } from "@/lib/urgency";
@@ -216,6 +217,8 @@ export default function ContractorDashboard() {
             <ContractorMetricsCard contractorId={authUser.id} />
           </div>
         )}
+
+        <ContractorLeadCreditWallet />
 
         {/* Quick Actions */}
         <div className="mb-6">

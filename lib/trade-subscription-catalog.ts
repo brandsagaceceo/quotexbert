@@ -11,7 +11,9 @@ export type TradeSubscriptionPriceCatalog = Partial<
   Record<SimpleCategory, string>
 >;
 
-function resolveSimpleCategory(value: string): SimpleCategory | null {
+export function resolveTradeSubscriptionCategory(
+  value: string,
+): SimpleCategory | null {
   const simpleCategory = SIMPLE_CATEGORIES.find(
     (category) => category.toLowerCase() === value.trim().toLowerCase(),
   );
@@ -45,8 +47,9 @@ export function parseTradeSubscriptionPriceCatalog(
   }
 
   const catalog: TradeSubscriptionPriceCatalog = {};
+  const usedPriceIds = new Set<string>();
   for (const [categoryKey, priceId] of Object.entries(parsed)) {
-    const category = resolveSimpleCategory(categoryKey);
+    const category = resolveTradeSubscriptionCategory(categoryKey);
     if (!category) {
       throw new Error(`Unknown contractor trade category: ${categoryKey}.`);
     }
@@ -58,6 +61,10 @@ export function parseTradeSubscriptionPriceCatalog(
         `Conflicting Stripe Price IDs configured for ${category}.`,
       );
     }
+    if (usedPriceIds.has(priceId)) {
+      throw new Error("A Stripe Price ID cannot be assigned to multiple trades.");
+    }
+    usedPriceIds.add(priceId);
     catalog[category] = priceId;
   }
 
@@ -68,7 +75,7 @@ export function getTradeSubscriptionPriceId(
   category: string,
   rawCatalog = process.env.CONTRACTOR_TRADE_STRIPE_PRICE_IDS,
 ): string | null {
-  const resolvedCategory = resolveSimpleCategory(category);
+  const resolvedCategory = resolveTradeSubscriptionCategory(category);
   if (!resolvedCategory) return null;
   return (
     parseTradeSubscriptionPriceCatalog(rawCatalog)[resolvedCategory] ?? null

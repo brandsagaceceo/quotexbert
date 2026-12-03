@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import { getCategoryById, ALL_CATEGORIES } from "@/lib/categories";
 import { resolveAuthUser } from "@/lib/server-auth";
+import { getContractorSubscriptionHistory } from "@/lib/contractor-subscription-history";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,17 @@ export async function POST(request: NextRequest) {
     }
 
     const dbUserId = contractor.id;
+    const history = await getContractorSubscriptionHistory(dbUserId);
+    if (!history.hasLegacyHistory) {
+      return NextResponse.json(
+        {
+          error:
+            "New contractors must use the individually priced trade subscription checkout.",
+          code: "NEW_TRADE_SUBSCRIPTION_REQUIRED",
+        },
+        { status: 409 },
+      );
+    }
 
     // Check if already subscribed to this category
     const existingSubscription = await prisma.contractorSubscription.findUnique({
@@ -208,6 +220,8 @@ export async function GET(request: NextRequest) {
         leadsThisMonth: sub.leadsThisMonth,
         recentTransactions: sub.transactions
       })),
+      newTradeEligible: !(await getContractorSubscriptionHistory(contractor.id))
+        .hasLegacyHistory,
       summary: {
         activeSubscriptions: activeSubscriptions.length,
         totalMonthlyAmount,

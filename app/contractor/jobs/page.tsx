@@ -36,6 +36,8 @@ function ContractorJobsContent() {
   const [message, setMessage] = useState<string>('');
   const [expandedJob, setExpandedJob] = useState<string | null>(null);
   const [accepting, setAccepting] = useState<string | null>(null);
+  const [unlockingJob, setUnlockingJob] = useState<string | null>(null);
+  const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [acceptanceModal, setAcceptanceModal] = useState<{jobId: string; title: string} | null>(null);
   const [filters, setFilters] = useState<JobFilters>({});
@@ -70,6 +72,7 @@ function ContractorJobsContent() {
   useEffect(() => {
     fetchJobs();
     fetchSubscriptions();
+    fetchCreditBalance();
     fetchEmailNudge();
 
     // Mark onboarding checklist: contractor has viewed the jobs page
@@ -111,6 +114,62 @@ function ContractorJobsContent() {
       }
     } catch (error) {
       console.error("Error fetching subscriptions:", error);
+    }
+  };
+
+  const fetchCreditBalance = async () => {
+    try {
+      const response = await fetch("/api/contractor/credits", {
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        throw new Error(`Wallet request failed (HTTP ${response.status}).`);
+      }
+      const data = await response.json();
+      const wallet = data?.wallet;
+      if (
+        !wallet ||
+        typeof wallet.purchasedBalance !== "number" ||
+        typeof wallet.promotionalBalance !== "number"
+      ) {
+        throw new Error("The wallet returned an invalid balance.");
+      }
+      setCreditBalance(wallet.purchasedBalance + wallet.promotionalBalance);
+    } catch (error) {
+      console.error("Could not load lead-credit balance:", error);
+      setCreditBalance(null);
+    }
+  };
+
+  const unlockLead = async (job: any) => {
+    if (!user?.id || typeof job.creditCost !== "number") return;
+    setUnlockingJob(job.id);
+    try {
+      const response = await fetch("/api/contractor/credits/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId: job.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Unable to unlock this lead.");
+      }
+      toast.success(
+        result.status === "included"
+          ? "This lead is included with your active trade subscription."
+          : result.alreadyUnlocked
+            ? "You already have access to this lead."
+            : `${result.creditsCharged} credits were used to unlock this lead.`,
+        { title: "Lead access updated", duration: 5000 },
+      );
+      await Promise.all([fetchJobs(), fetchCreditBalance()]);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Unable to unlock this lead.",
+        { title: "Lead unlock failed", duration: 6000 },
+      );
+    } finally {
+      setUnlockingJob(null);
     }
   };
 
@@ -915,10 +974,38 @@ function ContractorJobsContent() {
                       {job.description?.substring(0, 150) || 'Subscribe to see the full project description and contact details.'}
                     </p>
                     <div className="absolute inset-0 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
-                      <Link href="/contractor/subscriptions"
-                        className="bg-[#800020] text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg hover:shadow-xl transition-all">
-                        Subscribe to {_displayCategory} to unlock
-                      </Link>
+                      {typeof job.creditCost === "number" ? (
+                        <div className="flex flex-col items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void unlockLead(job)}
+                            disabled={
+                              unlockingJob === job.id ||
+                              creditBalance === null ||
+                              creditBalance < job.creditCost
+                            }
+                            className="rounded-full bg-[#800020] px-4 py-2 text-xs font-bold text-white shadow-lg transition-all hover:bg-[#600018] disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {unlockingJob === job.id
+                              ? "Unlocking..."
+                              : `Unlock for ${job.creditCost} credits`}
+                          </button>
+                          <span className="rounded bg-white/90 px-2 py-0.5 text-xs text-gray-700">
+                            {creditBalance === null
+                              ? "Wallet balance unavailable"
+                              : creditBalance < job.creditCost
+                                ? `${creditBalance} credits available · need ${job.creditCost}`
+                                : `${creditBalance} credits available`}
+                          </span>
+                        </div>
+                      ) : (
+                        <Link
+                          href="/contractor/subscriptions"
+                          className="rounded-full bg-[#800020] px-4 py-2 text-xs font-bold text-white shadow-lg transition-all hover:bg-[#600018]"
+                        >
+                          Subscribe to {_displayCategory} to unlock
+                        </Link>
+                      )}
                     </div>
                   </div>
                 )}
@@ -961,12 +1048,29 @@ function ContractorJobsContent() {
                         {expandedJob === job.id ? 'Hide Details' : 'View Job'}
                       </button>
                     ) : (
-                      <Link
-                        href="/contractor/subscriptions"
-                        className="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
-                      >
-                        Upgrade to Unlock
-                      </Link>
+                      typeof job.creditCost === "number" ? (
+                        <button
+                          type="button"
+                          onClick={() => void unlockLead(job)}
+                          disabled={
+                            unlockingJob === job.id ||
+                            creditBalance === null ||
+                            creditBalance < job.creditCost
+                          }
+                          className="rounded-lg bg-[#800020] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#600018] disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {unlockingJob === job.id
+                            ? "Unlocking..."
+                            : `Unlock · ${job.creditCost} credits`}
+                        </button>
+                      ) : (
+                        <Link
+                          href="/contractor/subscriptions"
+                          className="rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-200"
+                        >
+                          Subscribe to Unlock
+                        </Link>
+                      )
                     )}
                     {['open', 'reviewing', 'claimed'].includes(job.status) && (() => {
                       // Access already computed per card above as _hasAccess
@@ -990,18 +1094,40 @@ function ContractorJobsContent() {
                         )
                       ) : (
                         <div className="flex flex-col items-end gap-1">
-                          <button 
-                            disabled
-                            className="bg-gray-400 text-white px-6 py-2 rounded-lg font-semibold opacity-50 cursor-not-allowed"
-                          >
-                            Subscription Required
-                          </button>
-                          <Link 
-                            href="/contractor/subscriptions"
-                            className="text-xs text-rose-600 hover:text-rose-800 underline"
-                          >
-                            Subscribe to {_displayCategory}
-                          </Link>
+                          {typeof job.creditCost === "number" ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void unlockLead(job)}
+                                disabled={
+                                  unlockingJob === job.id ||
+                                  creditBalance === null ||
+                                  creditBalance < job.creditCost
+                                }
+                                className="rounded-lg bg-gray-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {unlockingJob === job.id
+                                  ? "Unlocking..."
+                                  : `Unlock for ${job.creditCost} credits`}
+                              </button>
+                              {creditBalance !== null &&
+                                creditBalance < job.creditCost && (
+                                  <Link
+                                    href="/contractor/dashboard#lead-credit-wallet"
+                                    className="text-xs text-rose-600 underline"
+                                  >
+                                    View credit wallet
+                                  </Link>
+                                )}
+                            </>
+                          ) : (
+                            <Link
+                              href="/contractor/subscriptions"
+                              className="text-xs text-rose-600 hover:text-rose-800 underline"
+                            >
+                              Subscribe to {_displayCategory}
+                            </Link>
+                          )}
                         </div>
                       );
                     })()}

@@ -7,6 +7,7 @@ import { normalizeSubscriptionCategoryList } from "@/lib/subscription-categories
 import { resolveAuthUser } from "@/lib/server-auth";
 import { isSubscriptionTier } from "@/lib/subscription-entitlements";
 import { TIER_PRICING } from "@/lib/subscription-plans";
+import { getContractorSubscriptionHistory } from "@/lib/contractor-subscription-history";
 import {
   resolveOwnedStripeCustomerId,
   StripeCustomerOwnershipError,
@@ -168,6 +169,18 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, checkoutUrl: successUrl, godMode: true });
     }
     // ── END GOD USER BYPASS ────────────────────────────────────────────────────
+
+    if (!(await getContractorSubscriptionHistory(dbUserId)).hasLegacyHistory) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "New contractors must use the individually priced trade subscription checkout.",
+          code: "NEW_TRADE_SUBSCRIPTION_REQUIRED",
+        },
+        { status: 409 },
+      );
+    }
 
     // ── FOUNDING CONTRACTOR OFFER ELIGIBILITY ──────────────────────────────────
     // Only offered to contractors who have NEVER had a ContractorSubscription

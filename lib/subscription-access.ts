@@ -209,25 +209,69 @@ export async function getVisibleLeads(contractorId: string) {
     const dbContractorId = await resolveContractorDbId(contractorId);
     if (!dbContractorId) return [];
 
-    const [activeCategories, leads, user] = await Promise.all([
+    const [activeCategories, leads, user, wallet] = await Promise.all([
       getActiveSubscriptionCategories(dbContractorId),
       getAllOpenLeads(),
       prisma.user.findUnique({
         where: { id: dbContractorId },
         select: { email: true },
       }),
+      prisma.leadCreditWallet.findUnique({
+        where: { contractorId: dbContractorId },
+        select: {
+          unlocks: {
+            where: { status: "active", leadId: { not: null } },
+            select: { leadId: true },
+          },
+        },
+      }),
     ]);
 
     const hasGodAccess = canAccessLeadGod(user?.email);
+    const unlockedLeadIds = new Set(
+      wallet?.unlocks.flatMap((unlock) =>
+        unlock.leadId === null ? [] : [unlock.leadId],
+      ) ?? [],
+    );
 
     return leads.map((lead) => ({
       ...lead,
-      hasAccess: hasGodAccess || activeCategories.includes(normalizeCategory(lead.category)),
+      hasAccess:
+        hasGodAccess ||
+        activeCategories.includes(normalizeCategory(lead.category)) ||
+        unlockedLeadIds.has(lead.id),
     }));
   } catch (error) {
     console.error('Error fetching visible leads:', error);
     return [];
   }
+}
+
+export async function hasActiveLeadCreditUnlock(
+  contractorId: string,
+  leadId: string,
+): Promise<boolean> {
+  const dbContractorId = await resolveContractorDbId(contractorId);
+  if (!dbContractorId) return false;
+  const wallet = await prisma.leadCreditWallet.findUnique({
+    where: { contractorId: dbContractorId },
+    select: { id: true },
+  });
+  if (!wallet) return false;
+  const unlock = await prisma.leadCreditUnlock.findUnique({
+    where: { walletId_leadId: { walletId: wallet.id, leadId } },
+    select: { status: true },
+  });
+  return unlock?.status === "active";
+}
+
+export async function canAccessLeadById(
+  contractorId: string,
+  leadCategory: string,
+  leadId: string,
+): Promise<boolean> {
+  if (await canAccessLead(contractorId, leadCategory)) return true;
+  return hasActiveLeadCreditUnlock(contractorId, leadId);
 }
 
 /**

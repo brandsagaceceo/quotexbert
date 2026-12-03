@@ -12,6 +12,7 @@ import { Elements } from "@stripe/react-stripe-js";
 import { CATEGORY_GROUPS, getCategoryById, normalizeCategory, SIMPLE_CATEGORIES } from "@/lib/categories";
 import FoundingContractorSection from "@/components/FoundingContractorSection";
 import { FOUNDING_OFFER_ENABLED } from "@/lib/founding-contractor-config";
+import { NewContractorTradeSubscriptions } from "@/components/NewContractorTradeSubscriptions";
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
 
@@ -53,6 +54,7 @@ export default function SubscriptionsPage() {
   const { error: toastError } = useToast();
   const searchParams = useSearchParams();
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+  const [newTradeEligible, setNewTradeEligible] = useState<boolean | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +144,7 @@ export default function SubscriptionsPage() {
 
       if (data.success) {
         setSubscriptions(data.subscriptions || []);
+        setNewTradeEligible(data.newTradeEligible === true);
       } else {
         setError(data.error || 'Failed to fetch subscriptions');
       }
@@ -361,6 +364,19 @@ export default function SubscriptionsPage() {
           <h1 className="text-2xl font-bold text-gray-900 mb-4">Access Denied</h1>
           <p className="text-gray-600">This page is only available to contractors.</p>
         </div>
+      </div>
+    );
+  }
+
+  if (newTradeEligible === true) {
+    return <NewContractorTradeSubscriptions />;
+  }
+  if (newTradeEligible === null) {
+    return (
+      <div className="min-h-screen bg-gray-50 p-8 text-center">
+        <p role="alert" className="mx-auto max-w-xl rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-900">
+          We could not verify your subscription history. Refresh the page before starting checkout.
+        </p>
       </div>
     );
   }

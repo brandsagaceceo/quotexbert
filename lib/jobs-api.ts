@@ -4,6 +4,7 @@ import { formatBudgetDisplay } from "@/lib/currency";
 import { normalizeCategory } from "@/lib/categories";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { prisma } from "@/lib/prisma";
+import { getLeadCreditCost } from "@/lib/lead-credit-policy";
 
 type AuthResult = Awaited<ReturnType<typeof resolveAuthUser>>;
 
@@ -60,13 +61,17 @@ export function createJobsGetHandler(overrides: Partial<JobsRouteDeps> = {}) {
         const teaserLocation = lead.city || 'Your area';
 
         if (!hasAccess) {
+          const creditCost =
+            lead.isVerified === true && lead.status === "open"
+              ? getLeadCreditCost(lead.category || "")
+              : null;
           return {
             id: lead.id,
             title: `New ${simpleCategory} job available`,
-            description: `A new ${simpleCategory} job is available in ${teaserLocation}. Subscribe to unlock the full scope and claim this lead.`,
+            description: `A new ${simpleCategory} job is available in ${teaserLocation}. Get access through a matching subscription or an eligible credit unlock.`,
             category: lead.category || 'General',
             simpleCategory,
-            budget: 'Budget hidden until you subscribe',
+            budget: 'Budget hidden until access is granted',
             location: teaserLocation,
             status: lead.status || 'open',
             homeowner: null,
@@ -74,6 +79,7 @@ export function createJobsGetHandler(overrides: Partial<JobsRouteDeps> = {}) {
             createdAt: lead.createdAt,
             hasAccess: false,
             isLocked: true,
+            creditCost,
             city: null,
             zipCode: null,
             claimed: false,
@@ -119,8 +125,11 @@ export function createJobsGetHandler(overrides: Partial<JobsRouteDeps> = {}) {
           : 'Available jobs loaded. Locked jobs require a matching category subscription.'
       });
     } catch (error) {
-      console.error('Error:', error);
-      return NextResponse.json({ error: 'Failed to fetch jobs' }, { status: 500 });
+      console.error('Contractor jobs API failed:', error);
+      return NextResponse.json(
+          { error: 'Failed to fetch jobs or configured lead-credit pricing.' },
+          { status: 500 },
+      );
     }
   };
 }

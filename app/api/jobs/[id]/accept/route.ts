@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { canAccessLead } from "@/lib/subscription-access";
+import { canAccessLeadById } from "@/lib/subscription-access";
 import { isGodUser } from "@/lib/god-access";
 import { sendJobAcceptedEmail } from "@/lib/email";
 import { countPendingAcceptedLeads, MAX_PENDING_ACCEPTED_LEADS_PER_CONTRACTOR } from "@/lib/job-acceptance";
@@ -95,7 +95,11 @@ export async function POST(
     
     if (!isGod) {
       // Check if contractor has subscription for this category (only for non-god users)
-      const hasAccess = await canAccessLead(dbContractorId, currentLead.category);
+      const hasAccess = await canAccessLeadById(
+        dbContractorId,
+        currentLead.category,
+        currentLead.id,
+      );
       if (!hasAccess) {
         return NextResponse.json(
           { error: "You need an active subscription for this category to accept jobs" },

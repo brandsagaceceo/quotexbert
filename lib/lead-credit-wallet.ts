@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { isBillingFeatureEnabled } from "@/lib/billing-feature-flags";
 import { hasClaimableCategoryEntitlement } from "@/lib/subscription-access";
 import {
   allocateLeadCreditDebit,
@@ -25,7 +26,7 @@ type CreditGrantReason =
   | "refund"
   | "adjustment";
 
-interface GrantLeadCreditsInput {
+export interface GrantLeadCreditsInput {
   contractorId: string;
   bucket: LeadCreditBucket;
   amount: number;
@@ -67,6 +68,12 @@ function validateGrant(input: GrantLeadCreditsInput) {
     );
   }
   if (input.reason === "promotional_grant") {
+    if (!isBillingFeatureEnabled("LEAD_PROMOTIONAL_GRANTS")) {
+      throw new LeadCreditWalletError(
+        "Promotional credit grants are disabled.",
+        503,
+      );
+    }
     const cap = getPromotionalCreditGrantCap();
     if (cap === null) {
       throw new LeadCreditWalletError(
@@ -100,67 +107,71 @@ function isMatchingGrant(
   );
 }
 
+export async function grantLeadCreditsInTransaction(
+  transaction: Prisma.TransactionClient,
+  input: GrantLeadCreditsInput,
+) {
+  validateGrant(input);
+  const contractor = await transaction.user.findUnique({
+    where: { id: input.contractorId },
+    select: { id: true, role: true, isActive: true },
+  });
+  if (!contractor || contractor.role !== "contractor" || !contractor.isActive) {
+    throw new LeadCreditWalletError(
+      "An active contractor account is required.",
+      403,
+    );
+  }
+
+  const wallet = await transaction.leadCreditWallet.upsert({
+    where: { contractorId: contractor.id },
+    create: { contractorId: contractor.id },
+    update: {},
+  });
+  const existing = await transaction.leadCreditLedgerEntry.findUnique({
+    where: { idempotencyKey: input.idempotencyKey },
+    include: { wallet: { select: { contractorId: true } } },
+  });
+  if (existing) {
+    if (!isMatchingGrant(existing, input)) {
+      throw new LeadCreditWalletError(
+        "The credit idempotency key was already used for a different transaction.",
+        409,
+      );
+    }
+    return { applied: false, wallet };
+  }
+
+  const updatedWallet = await transaction.leadCreditWallet.update({
+    where: { id: wallet.id },
+    data:
+      input.bucket === "purchased"
+        ? { purchasedBalance: { increment: input.amount } }
+        : { promotionalBalance: { increment: input.amount } },
+  });
+  await transaction.leadCreditLedgerEntry.create({
+    data: {
+      walletId: wallet.id,
+      bucket: input.bucket,
+      amount: input.amount,
+      reason: input.reason,
+      idempotencyKey: input.idempotencyKey,
+      ...(input.referenceId === undefined
+        ? {}
+        : { referenceId: input.referenceId }),
+    },
+  });
+
+  return { applied: true, wallet: updatedWallet };
+}
+
 export async function grantLeadCredits(input: GrantLeadCreditsInput) {
   validateGrant(input);
 
   try {
-    return await prisma.$transaction(async (transaction) => {
-      const contractor = await transaction.user.findUnique({
-        where: { id: input.contractorId },
-        select: { id: true, role: true, isActive: true },
-      });
-      if (
-        !contractor ||
-        contractor.role !== "contractor" ||
-        !contractor.isActive
-      ) {
-        throw new LeadCreditWalletError(
-          "An active contractor account is required.",
-          403,
-        );
-      }
-
-      const wallet = await transaction.leadCreditWallet.upsert({
-        where: { contractorId: contractor.id },
-        create: { contractorId: contractor.id },
-        update: {},
-      });
-      const existing = await transaction.leadCreditLedgerEntry.findUnique({
-        where: { idempotencyKey: input.idempotencyKey },
-        include: { wallet: { select: { contractorId: true } } },
-      });
-      if (existing) {
-        if (!isMatchingGrant(existing, input)) {
-          throw new LeadCreditWalletError(
-            "The credit idempotency key was already used for a different transaction.",
-            409,
-          );
-        }
-        return { applied: false, wallet };
-      }
-
-      const updatedWallet = await transaction.leadCreditWallet.update({
-        where: { id: wallet.id },
-        data:
-          input.bucket === "purchased"
-            ? { purchasedBalance: { increment: input.amount } }
-            : { promotionalBalance: { increment: input.amount } },
-      });
-      await transaction.leadCreditLedgerEntry.create({
-        data: {
-          walletId: wallet.id,
-          bucket: input.bucket,
-          amount: input.amount,
-          reason: input.reason,
-          idempotencyKey: input.idempotencyKey,
-          ...(input.referenceId === undefined
-            ? {}
-            : { referenceId: input.referenceId }),
-        },
-      });
-
-      return { applied: true, wallet: updatedWallet };
-    });
+    return await prisma.$transaction((transaction) =>
+      grantLeadCreditsInTransaction(transaction, input),
+    );
   } catch (error) {
     if (!isUniqueConstraintError(error)) throw error;
 
@@ -178,13 +189,14 @@ export async function grantLeadCredits(input: GrantLeadCreditsInput) {
 export async function unlockVerifiedLeadWithCredits(
   contractorId: string,
   leadId: string,
+  database: typeof prisma = prisma,
 ) {
   if (!contractorId.trim() || !leadId.trim()) {
     throw new LeadCreditWalletError("A contractor and lead are required.", 400);
   }
 
   try {
-    return await prisma.$transaction(async (transaction) => {
+    return await database.$transaction(async (transaction) => {
       const contractor = await transaction.user.findUnique({
         where: { id: contractorId },
         select: { id: true, role: true, isActive: true },
@@ -207,12 +219,24 @@ export async function unlockVerifiedLeadWithCredits(
           status: { in: ["open", "reviewing", "claimed"] },
           isSeeded: false,
         },
-        select: { id: true, category: true, isVerified: true, status: true },
+        select: {
+          id: true,
+          category: true,
+          homeownerId: true,
+          isVerified: true,
+          status: true,
+        },
       });
       if (!lead) {
         throw new LeadCreditWalletError(
           "This lead is not available for credit unlock.",
           404,
+        );
+      }
+      if (lead.homeownerId === contractor.id) {
+        throw new LeadCreditWalletError(
+          "You cannot unlock your own job.",
+          403,
         );
       }
 
@@ -358,12 +382,12 @@ export async function unlockVerifiedLeadWithCredits(
   } catch (error) {
     if (!isUniqueConstraintError(error)) throw error;
 
-    const wallet = await prisma.leadCreditWallet.findUnique({
+    const wallet = await database.leadCreditWallet.findUnique({
       where: { contractorId },
       select: { id: true },
     });
     if (!wallet) throw error;
-    const existing = await prisma.leadCreditUnlock.findUnique({
+    const existing = await database.leadCreditUnlock.findUnique({
       where: { walletId_leadId: { walletId: wallet.id, leadId } },
     });
     if (!existing || existing.status !== "active") throw error;
@@ -375,6 +399,87 @@ export async function unlockVerifiedLeadWithCredits(
       alreadyUnlocked: true,
     };
   }
+}
+
+export async function refundLeadCreditUnlock(input: {
+  unlockId: string;
+  reviewerId: string;
+  reason: string;
+}, database: typeof prisma = prisma) {
+  if (!input.unlockId.trim() || !input.reviewerId.trim() || !input.reason.trim()) {
+    throw new LeadCreditWalletError(
+      "An unlock, reviewer, and refund reason are required.",
+      400,
+    );
+  }
+
+  return database.$transaction(async (transaction) => {
+    const unlock = await transaction.leadCreditUnlock.findUnique({
+      where: { id: input.unlockId },
+      include: { wallet: { select: { id: true } } },
+    });
+    if (!unlock) {
+      throw new LeadCreditWalletError("Lead unlock not found.", 404);
+    }
+    if (unlock.status !== "active") {
+      if (unlock.status === "refunded") {
+        return { refunded: false, alreadyRefunded: true };
+      }
+      throw new LeadCreditWalletError(
+        "This lead unlock cannot be refunded in its current state.",
+        409,
+      );
+    }
+
+    const updated = await transaction.leadCreditUnlock.updateMany({
+      where: { id: unlock.id, status: "active" },
+      data: {
+        status: "refunded",
+        refundedAt: new Date(),
+        refundReason: input.reason.trim(),
+        refundReviewedById: input.reviewerId,
+      },
+    });
+    if (updated.count !== 1) {
+      const current = await transaction.leadCreditUnlock.findUnique({
+        where: { id: unlock.id },
+        select: { status: true },
+      });
+      if (current?.status === "refunded") {
+        return { refunded: false, alreadyRefunded: true };
+      }
+      throw new LeadCreditWalletError(
+        "The lead unlock changed during review; retry the refund.",
+        409,
+      );
+    }
+
+    const wallet = await transaction.leadCreditWallet.update({
+      where: { id: unlock.wallet.id },
+      data: {
+        purchasedBalance: { increment: unlock.purchasedCredits },
+        promotionalBalance: { increment: unlock.promotionalCredits },
+      },
+    });
+    for (const [bucket, amount] of [
+      ["purchased", unlock.purchasedCredits],
+      ["promotional", unlock.promotionalCredits],
+    ] as const) {
+      if (amount === 0) continue;
+      await transaction.leadCreditLedgerEntry.create({
+        data: {
+          walletId: wallet.id,
+          bucket,
+          amount,
+          reason: "refund",
+          idempotencyKey: `lead_unlock_refund:${unlock.id}:${bucket}`,
+          referenceId: unlock.id,
+          metadata: { reviewedById: input.reviewerId },
+        },
+      });
+    }
+    return { refunded: true, alreadyRefunded: false };
+  });
 }
 
 export async function getLeadCreditBalances(contractorId: string) {
@@ -389,6 +494,70 @@ export async function getLeadCreditBalances(contractorId: string) {
     },
   });
   return wallet ?? { purchasedBalance: 0, promotionalBalance: 0 };
+}
+
+export async function getLeadCreditWalletSnapshot(contractorId: string) {
+  if (!contractorId.trim()) {
+    throw new LeadCreditWalletError("A contractor account is required.", 400);
+  }
+  const wallet = await prisma.leadCreditWallet.findUnique({
+    where: { contractorId },
+    select: {
+      id: true,
+      purchasedBalance: true,
+      promotionalBalance: true,
+      ledgerEntries: {
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: {
+          id: true,
+          bucket: true,
+          amount: true,
+          reason: true,
+          referenceId: true,
+          createdAt: true,
+        },
+      },
+      unlocks: {
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: {
+          id: true,
+          creditCost: true,
+          purchasedCredits: true,
+          promotionalCredits: true,
+          status: true,
+          createdAt: true,
+          lead: {
+            select: { id: true, title: true, category: true, status: true },
+          },
+        },
+      },
+    },
+  });
+  const purchases = await prisma.leadCreditPurchase.findMany({
+    where: { contractorId },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+    select: {
+      id: true,
+      packageId: true,
+      credits: true,
+      amountCents: true,
+      currency: true,
+      status: true,
+      failureReason: true,
+      paidAt: true,
+      createdAt: true,
+    },
+  });
+  return {
+    purchasedBalance: wallet?.purchasedBalance ?? 0,
+    promotionalBalance: wallet?.promotionalBalance ?? 0,
+    ledgerEntries: wallet?.ledgerEntries ?? [],
+    unlocks: wallet?.unlocks ?? [],
+    purchases,
+  };
 }
 
 export function isLeadCreditWalletError(
