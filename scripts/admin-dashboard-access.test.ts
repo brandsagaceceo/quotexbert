@@ -56,3 +56,13 @@ test("non-admin users are redirected without seeing admin navigation", () => {
   assert.doesNotMatch(result.html, /SEO Article Review/);
   assert.deepEqual(result.redirects, ["/"]);
 });
+
+test("deployment redirects the legacy admin URL to the real dashboard", () => {
+  const config = JSON.parse(readFileSync("vercel.json", "utf8")) as {
+    redirects: Array<{ source: string; destination: string }>;
+  };
+  assert.equal(config.redirects.some((entry) => entry.source === "/admin"), false);
+  assert.ok(config.redirects.some(
+    (entry) => entry.source === "/admin/dashboard" && entry.destination === "/admin",
+  ));
+});
