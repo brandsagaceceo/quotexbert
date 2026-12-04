@@ -9,6 +9,8 @@ import Link from "next/link";
 import LoadingState from "@/components/ui/LoadingState";
 import { ContractorMetricsCard } from "@/components/ContractorMetricsCard";
 import { ContractorLeadCreditWallet } from "@/components/ContractorLeadCreditWallet";
+import { ContractorRewardsPanel } from "@/components/ContractorRewardsPanel";
+import { ContractorAiCreditWallet } from "@/components/ContractorAiCreditWallet";
 import { ContractorOnboardingChecklist } from "@/components/ContractorOnboardingChecklist";
 import { formatDistanceToNow } from "date-fns";
 import { calculateUrgency } from "@/lib/urgency";
@@ -219,6 +221,8 @@ export default function ContractorDashboard() {
         )}
 
         <ContractorLeadCreditWallet />
+        <ContractorRewardsPanel />
+        <ContractorAiCreditWallet />
 
         {/* Quick Actions */}
         <div className="mb-6">

@@ -10,6 +10,7 @@ import {
   grantLeadCreditsInTransaction,
   LeadCreditWalletError,
 } from "@/lib/lead-credit-wallet";
+import { grantAiCreditsInTransaction } from "@/lib/ai-credit-wallet";
 import {
   sendSubscriptionCreatedEmail,
   sendSubscriptionCancelledEmail,
@@ -135,6 +136,8 @@ async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) 
     if (session.mode === "payment") {
       if (session.metadata?.kind === "lead_credit_purchase") {
         await handleLeadCreditPurchaseCompleted(session);
+      } else if (session.metadata?.kind === "ai_credit_purchase") {
+        await handleAiCreditPurchaseCompleted(session);
       }
       return;
     }
@@ -280,12 +283,102 @@ async function handleLeadCreditPurchaseCompleted(
   });
 }
 
+async function handleAiCreditPurchaseCompleted(
+  session: Stripe.Checkout.Session,
+) {
+  const purchaseId = session.metadata?.purchaseId;
+  const contractorId = session.metadata?.contractorId;
+  const packageId = session.metadata?.packageId;
+  if (
+    session.status !== "complete" ||
+    session.payment_status !== "paid" ||
+    !purchaseId ||
+    !contractorId ||
+    !packageId
+  ) {
+    throw new Error("Paid AI-credit checkout metadata is incomplete.");
+  }
+
+  const lineItems = await stripe.checkout.sessions.listLineItems(session.id, {
+    limit: 2,
+  });
+  if (lineItems.data.length !== 1) {
+    throw new Error("AI-credit checkout must contain exactly one line item.");
+  }
+  const lineItem = lineItems.data[0];
+  if (!lineItem) throw new Error("AI-credit checkout line item is missing.");
+  const linePriceId =
+    typeof lineItem.price === "string" ? lineItem.price : lineItem.price?.id;
+  const sessionCustomerId = getStripeObjectId(session.customer);
+  const paymentIntentId = getStripeObjectId(session.payment_intent);
+
+  await prisma.$transaction(async (transaction) => {
+    const purchase = await transaction.aiCreditPurchase.findUnique({
+      where: { id: purchaseId },
+    });
+    if (
+      !purchase ||
+      purchase.contractorId !== contractorId ||
+      purchase.packageId !== packageId ||
+      purchase.stripePriceId !== linePriceId ||
+      lineItem.quantity !== 1 ||
+      purchase.amountCents !== session.amount_total ||
+      purchase.currency !== session.currency
+    ) {
+      throw new Error("Paid AI-credit checkout does not match its saved purchase.");
+    }
+    if (purchase.status === "paid") return;
+    if (purchase.status !== "pending" || !sessionCustomerId) {
+      throw new Error("AI-credit purchase is not eligible for fulfillment.");
+    }
+
+    const contractor = await transaction.user.findUnique({
+      where: { id: contractorId },
+      include: { billing: { select: { stripeCustomerId: true } } },
+    });
+    if (
+      !contractor ||
+      contractor.role !== "contractor" ||
+      !contractor.isActive ||
+      (contractor.stripeCustomerId &&
+        contractor.stripeCustomerId !== sessionCustomerId) ||
+      (contractor.billing?.stripeCustomerId &&
+        contractor.billing.stripeCustomerId !== sessionCustomerId) ||
+      (!contractor.stripeCustomerId &&
+        !contractor.billing?.stripeCustomerId)
+    ) {
+      throw new Error("AI-credit checkout customer ownership could not be verified.");
+    }
+
+    await grantAiCreditsInTransaction(transaction, {
+      contractorId,
+      amount: purchase.credits,
+      idempotencyKey: `ai_credit_purchase:${purchase.id}`,
+      purchaseId: purchase.id,
+    });
+    await transaction.aiCreditPurchase.update({
+      where: { id: purchase.id },
+      data: {
+        status: "paid",
+        checkoutSessionId: session.id,
+        stripePaymentIntentId: paymentIntentId,
+        paidAt: new Date(),
+        failureReason: null,
+      },
+    });
+  });
+}
+
 async function handleCheckoutSessionFailed(
   session: Stripe.Checkout.Session,
   status: "expired" | "payment_failed",
 ) {
   const purchaseId =
     session.metadata?.kind === "lead_credit_purchase"
+      ? session.metadata.purchaseId
+      : undefined;
+  const aiPurchaseId =
+    session.metadata?.kind === "ai_credit_purchase"
       ? session.metadata.purchaseId
       : undefined;
   const attemptId =
@@ -295,6 +388,16 @@ async function handleCheckoutSessionFailed(
   if (purchaseId) {
     await prisma.leadCreditPurchase.updateMany({
       where: { id: purchaseId, status: "pending" },
+      data: {
+        status,
+        failureReason: status,
+        ...(session.id ? { checkoutSessionId: session.id } : {}),
+      },
+    });
+  }
+  if (aiPurchaseId) {
+    await prisma.aiCreditPurchase.updateMany({
+      where: { id: aiPurchaseId, status: "pending" },
       data: {
         status,
         failureReason: status,

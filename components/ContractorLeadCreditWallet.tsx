@@ -50,6 +50,12 @@ function formatCurrency(amountCents: number, currency: string) {
   }).format(amountCents / 100);
 }
 
+function formatLedgerReason(reason: string) {
+  if (reason === "reward_grant") return "Contractor reward";
+  if (reason === "failed_action_refund") return "Refunded action";
+  return reason.replaceAll("_", " ");
+}
+
 export function ContractorLeadCreditWallet() {
   const searchParams = useSearchParams();
   const [data, setData] = useState<WalletPayload | null>(null);
@@ -84,6 +90,13 @@ export function ContractorLeadCreditWallet() {
 
   useEffect(() => {
     void loadWallet();
+  }, [loadWallet]);
+
+  useEffect(() => {
+    const refresh = () => void loadWallet();
+    window.addEventListener("lead-credit-wallet-updated", refresh);
+    return () =>
+      window.removeEventListener("lead-credit-wallet-updated", refresh);
   }, [loadWallet]);
 
   useEffect(() => {
@@ -286,7 +299,7 @@ export function ContractorLeadCreditWallet() {
                       className="flex items-center justify-between gap-3 py-2 text-sm"
                     >
                       <span className="capitalize text-gray-700">
-                        {entry.reason.replaceAll("_", " ")} · {entry.bucket}
+                        {formatLedgerReason(entry.reason)} · {entry.bucket}
                       </span>
                       <span className="font-semibold tabular-nums text-gray-900">
                         {entry.amount > 0 ? "+" : ""}

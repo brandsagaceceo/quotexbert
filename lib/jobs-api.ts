@@ -4,7 +4,7 @@ import { formatBudgetDisplay } from "@/lib/currency";
 import { normalizeCategory } from "@/lib/categories";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { prisma } from "@/lib/prisma";
-import { getLeadCreditCost } from "@/lib/lead-credit-policy";
+import { getLeadCreditPricing } from "@/lib/lead-credit-policy";
 
 type AuthResult = Awaited<ReturnType<typeof resolveAuthUser>>;
 
@@ -61,9 +61,13 @@ export function createJobsGetHandler(overrides: Partial<JobsRouteDeps> = {}) {
         const teaserLocation = lead.city || 'Your area';
 
         if (!hasAccess) {
-          const creditCost =
+          const creditPricing =
             lead.isVerified === true && lead.status === "open"
-              ? getLeadCreditCost(lead.category || "")
+              ? getLeadCreditPricing({
+                  category: lead.category || "",
+                  createdAt: new Date(lead.createdAt),
+                  isVerified: true,
+                })
               : null;
           return {
             id: lead.id,
@@ -79,7 +83,8 @@ export function createJobsGetHandler(overrides: Partial<JobsRouteDeps> = {}) {
             createdAt: lead.createdAt,
             hasAccess: false,
             isLocked: true,
-            creditCost,
+            creditCost: creditPricing?.cost ?? null,
+            creditDiscountPercent: creditPricing?.discountPercent ?? 0,
             city: null,
             zipCode: null,
             claimed: false,

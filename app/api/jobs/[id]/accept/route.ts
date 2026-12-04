@@ -5,6 +5,7 @@ import { isGodUser } from "@/lib/god-access";
 import { sendJobAcceptedEmail } from "@/lib/email";
 import { countPendingAcceptedLeads, MAX_PENDING_ACCEPTED_LEADS_PER_CONTRACTOR } from "@/lib/job-acceptance";
 import { resolveAuthUser } from "@/lib/server-auth";
+import { grantContractorRewardInTransaction } from "@/lib/contractor-rewards";
 
 function parseAcceptedContractors(value: string | null | undefined): string[] {
   try {
@@ -235,6 +236,12 @@ export async function POST(
               status: "accepted",
             },
           });
+
+      await grantContractorRewardInTransaction(tx, {
+        contractorId: dbContractorId,
+        type: "fast_response",
+        referenceId: jobId,
+      });
 
       return { ok: true as const, acceptance, isFirstClaim };
     });

@@ -4,7 +4,7 @@ import { isBillingFeatureEnabled } from "@/lib/billing-feature-flags";
 import { hasClaimableCategoryEntitlement } from "@/lib/subscription-access";
 import {
   allocateLeadCreditDebit,
-  getLeadCreditCost,
+  getLeadCreditPricing,
   getLeadCreditSpendOrder,
   getPromotionalCreditGrantCap,
   type LeadCreditBucket,
@@ -23,6 +23,7 @@ export class LeadCreditWalletError extends Error {
 type CreditGrantReason =
   | "purchase"
   | "promotional_grant"
+  | "reward_grant"
   | "refund"
   | "adjustment";
 
@@ -33,6 +34,7 @@ export interface GrantLeadCreditsInput {
   reason: CreditGrantReason;
   idempotencyKey: string;
   referenceId?: string;
+  metadata?: Prisma.InputJsonValue;
 }
 
 function isUniqueConstraintError(error: unknown): boolean {
@@ -60,7 +62,8 @@ function validateGrant(input: GrantLeadCreditsInput) {
   }
   if (
     (input.reason === "purchase" && input.bucket !== "purchased") ||
-    (input.reason === "promotional_grant" && input.bucket !== "promotional")
+    (["promotional_grant", "reward_grant"].includes(input.reason) &&
+      input.bucket !== "promotional")
   ) {
     throw new LeadCreditWalletError(
       "Credit grant reason does not match its wallet bucket.",
@@ -84,6 +87,31 @@ function validateGrant(input: GrantLeadCreditsInput) {
     if (input.amount > cap) {
       throw new LeadCreditWalletError(
         "Promotional credit grant exceeds its configured cap.",
+        400,
+      );
+    }
+  }
+  if (input.reason === "reward_grant") {
+    if (!isBillingFeatureEnabled("CONTRACTOR_REWARDS")) {
+      throw new LeadCreditWalletError(
+        "Contractor rewards are disabled.",
+        503,
+      );
+    }
+    const rawCap = process.env.MAX_CONTRACTOR_REWARD_CREDITS_PER_GRANT;
+    const cap =
+      rawCap && /^[1-9]\d*$/.test(rawCap)
+        ? Number(rawCap)
+        : null;
+    if (!cap || !Number.isSafeInteger(cap)) {
+      throw new LeadCreditWalletError(
+        "Contractor reward limits are not configured.",
+        503,
+      );
+    }
+    if (input.amount > cap) {
+      throw new LeadCreditWalletError(
+        "Contractor reward exceeds its configured cap.",
         400,
       );
     }
@@ -142,6 +170,16 @@ export async function grantLeadCreditsInTransaction(
     return { applied: false, wallet };
   }
 
+  const currentBalance =
+    input.bucket === "purchased"
+      ? wallet.purchasedBalance
+      : wallet.promotionalBalance;
+  if (currentBalance > 2_147_483_647 - input.amount) {
+    throw new LeadCreditWalletError(
+      "The lead credit balance is at its supported limit.",
+      409,
+    );
+  }
   const updatedWallet = await transaction.leadCreditWallet.update({
     where: { id: wallet.id },
     data:
@@ -159,6 +197,7 @@ export async function grantLeadCreditsInTransaction(
       ...(input.referenceId === undefined
         ? {}
         : { referenceId: input.referenceId }),
+      ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
     },
   });
 
@@ -190,6 +229,7 @@ export async function unlockVerifiedLeadWithCredits(
   contractorId: string,
   leadId: string,
   database: typeof prisma = prisma,
+  expectedCost?: number,
 ) {
   if (!contractorId.trim() || !leadId.trim()) {
     throw new LeadCreditWalletError("A contractor and lead are required.", 400);
@@ -224,6 +264,7 @@ export async function unlockVerifiedLeadWithCredits(
           category: true,
           homeownerId: true,
           isVerified: true,
+          createdAt: true,
           status: true,
         },
       });
@@ -293,11 +334,25 @@ export async function unlockVerifiedLeadWithCredits(
         };
       }
 
-      const cost = getLeadCreditCost(lead.category);
+      const pricing = getLeadCreditPricing({
+        category: lead.category,
+        createdAt: lead.createdAt,
+        isVerified: lead.isVerified,
+      });
+      const cost = pricing.cost;
       if (cost === null) {
         throw new LeadCreditWalletError(
           "Lead credit pricing is not configured for this trade.",
           503,
+        );
+      }
+      if (
+        expectedCost !== undefined &&
+        (!Number.isSafeInteger(expectedCost) || expectedCost !== cost)
+      ) {
+        throw new LeadCreditWalletError(
+          "The lead credit price changed. Refresh the job board before unlocking.",
+          409,
         );
       }
       const spendOrder = getLeadCreditSpendOrder();

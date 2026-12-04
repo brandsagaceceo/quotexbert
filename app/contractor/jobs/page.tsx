@@ -148,7 +148,10 @@ function ContractorJobsContent() {
       const response = await fetch("/api/contractor/credits/unlock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadId: job.id }),
+        body: JSON.stringify({
+          leadId: job.id,
+          creditCost: job.creditCost,
+        }),
       });
       const result = await response.json();
       if (!response.ok) {
@@ -997,6 +1000,11 @@ function ContractorJobsContent() {
                                 ? `${creditBalance} credits available · need ${job.creditCost}`
                                 : `${creditBalance} credits available`}
                           </span>
+                          {job.creditDiscountPercent > 0 && (
+                            <span className="text-[11px] font-medium text-emerald-800">
+                              Verified older lead · {job.creditDiscountPercent}% off
+                            </span>
+                          )}
                         </div>
                       ) : (
                         <Link
@@ -1049,20 +1057,27 @@ function ContractorJobsContent() {
                       </button>
                     ) : (
                       typeof job.creditCost === "number" ? (
-                        <button
-                          type="button"
-                          onClick={() => void unlockLead(job)}
-                          disabled={
-                            unlockingJob === job.id ||
-                            creditBalance === null ||
-                            creditBalance < job.creditCost
-                          }
-                          className="rounded-lg bg-[#800020] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#600018] disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          {unlockingJob === job.id
-                            ? "Unlocking..."
-                            : `Unlock · ${job.creditCost} credits`}
-                        </button>
+                        <div className="flex flex-col items-start gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void unlockLead(job)}
+                            disabled={
+                              unlockingJob === job.id ||
+                              creditBalance === null ||
+                              creditBalance < job.creditCost
+                            }
+                            className="rounded-lg bg-[#800020] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#600018] disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {unlockingJob === job.id
+                              ? "Unlocking..."
+                              : `Unlock · ${job.creditCost} credits`}
+                          </button>
+                          {job.creditDiscountPercent > 0 && (
+                            <span className="text-xs font-medium text-emerald-800">
+                              Verified older lead · {job.creditDiscountPercent}% off
+                            </span>
+                          )}
+                        </div>
                       ) : (
                         <Link
                           href="/contractor/subscriptions"
@@ -1110,6 +1125,11 @@ function ContractorJobsContent() {
                                   ? "Unlocking..."
                                   : `Unlock for ${job.creditCost} credits`}
                               </button>
+                              {job.creditDiscountPercent > 0 && (
+                                <span className="text-xs font-medium text-emerald-800">
+                                  Verified older lead · {job.creditDiscountPercent}% off
+                                </span>
+                              )}
                               {creditBalance !== null &&
                                 creditBalance < job.creditCost && (
                                   <Link

@@ -318,6 +318,29 @@ async function testConcurrentDuplicateUnlockChargesOnce() {
   }
 }
 
+async function testChangedDisplayedPriceDoesNotCharge() {
+  const db = createWalletDatabase();
+  const previousCosts = process.env.LEAD_CREDIT_COSTS_JSON;
+  const previousOrder = process.env.LEAD_CREDIT_SPEND_ORDER;
+  process.env.LEAD_CREDIT_COSTS_JSON = JSON.stringify({ Plumbing: 2 });
+  process.env.LEAD_CREDIT_SPEND_ORDER = "purchased_first";
+  try {
+    await assert.rejects(
+      unlockVerifiedLeadWithCredits("contractor_1", "lead_1", db, 1),
+      (error: unknown) =>
+        error instanceof LeadCreditWalletError && error.status === 409,
+    );
+    assert.equal(db.snapshot().wallet?.purchasedBalance, 3);
+    assert.equal(db.snapshot().unlocks.length, 0);
+    assert.equal(db.snapshot().ledger.length, 0);
+  } finally {
+    if (previousCosts === undefined) delete process.env.LEAD_CREDIT_COSTS_JSON;
+    else process.env.LEAD_CREDIT_COSTS_JSON = previousCosts;
+    if (previousOrder === undefined) delete process.env.LEAD_CREDIT_SPEND_ORDER;
+    else process.env.LEAD_CREDIT_SPEND_ORDER = previousOrder;
+  }
+}
+
 async function testConcurrentDifferentUnlocksCannotOverspend() {
   const db = createWalletDatabase();
   const previousCosts = process.env.LEAD_CREDIT_COSTS_JSON;
@@ -420,6 +443,7 @@ async function testPurchaseGrantIsIdempotent() {
 async function run() {
   await testIncludedTradeLeadDoesNotCharge();
   await testConcurrentDuplicateUnlockChargesOnce();
+  await testChangedDisplayedPriceDoesNotCharge();
   await testConcurrentDifferentUnlocksCannotOverspend();
   await testRefundRetryDoesNotInflateBalance();
   await testPurchaseGrantIsIdempotent();

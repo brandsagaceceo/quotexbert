@@ -3,8 +3,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendQuoteReceivedEmail } from '@/lib/email';
 import { canSubmitQuote, MAX_ACTIVE_QUOTES_PER_JOB } from '@/lib/quote-limits';
-import { markAcceptanceQuoted } from '@/lib/job-acceptance';
 import { resolveAuthUser } from '@/lib/server-auth';
+import { grantContractorRewardInTransaction } from '@/lib/contractor-rewards';
 
 export async function POST(
   request: NextRequest,
@@ -88,25 +88,43 @@ export async function POST(
     // NOTE: lowercase 'sent' — every other status check/comparison in the app
     // (LiveQuoteBuilder UI, canSubmitQuote, isActiveQuoteStatus) is lowercase.
     // The previous 'SENT' here caused this quote to look un-sent in the UI.
-    const transition = await prisma.quote.updateMany({
-      where: { id: quoteId, contractorId: dbContractorId, status: quote.status },
-      data: {
-        status: 'sent',
-        sentAt: new Date(),
-      },
+    const sentAt = new Date();
+    const sendResult = await prisma.$transaction(async (transaction) => {
+      const transition = await transaction.quote.updateMany({
+        where: { id: quoteId, contractorId: dbContractorId, status: quote.status },
+        data: {
+          status: 'sent',
+          sentAt,
+        },
+      });
+      if (transition.count !== 1) return null;
+      const updatedQuote = await transaction.quote.findUnique({
+        where: { id: quoteId },
+      });
+      if (!updatedQuote) return null;
+      await transaction.jobAcceptance.updateMany({
+        where: {
+          leadId: quote.jobId,
+          contractorId: dbContractorId,
+          status: "accepted",
+        },
+        data: { status: "quoted" },
+      });
+      await grantContractorRewardInTransaction(transaction, {
+        contractorId: dbContractorId,
+        type: "timely_quote",
+        referenceId: quoteId,
+        now: sentAt,
+      });
+      return updatedQuote;
     });
-    if (transition.count !== 1) {
+    if (!sendResult) {
       return NextResponse.json(
         { error: 'Quote status changed; refresh and try again.' },
-        { status: 409 }
+        { status: 409 },
       );
     }
-    const updatedQuote = await prisma.quote.findUnique({ where: { id: quoteId } });
-    if (!updatedQuote) {
-      return NextResponse.json({ error: 'Quote not found' }, { status: 404 });
-    }
-
-    await markAcceptanceQuoted(quote.jobId, quote.contractorId);
+    const updatedQuote = sendResult;
 
     // Create notification for homeowner
     await prisma.notification.create({

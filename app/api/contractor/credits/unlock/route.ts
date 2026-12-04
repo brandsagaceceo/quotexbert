@@ -36,14 +36,34 @@ export async function POST(request: NextRequest) {
       body && typeof body === "object" && "leadId" in body
         ? body.leadId
         : undefined;
+    const expectedCost =
+      body && typeof body === "object" && "creditCost" in body
+        ? body.creditCost
+        : undefined;
     if (typeof leadId !== "string" || !leadId.trim()) {
       return NextResponse.json(
         { error: "A lead ID is required." },
         { status: 400 },
       );
     }
+    if (
+      expectedCost !== undefined &&
+      (typeof expectedCost !== "number" ||
+        !Number.isSafeInteger(expectedCost) ||
+        expectedCost <= 0)
+    ) {
+      return NextResponse.json(
+        { error: "The displayed credit cost is invalid. Refresh the job board." },
+        { status: 400 },
+      );
+    }
 
-    const result = await unlockVerifiedLeadWithCredits(actor.id, leadId);
+    const result = await unlockVerifiedLeadWithCredits(
+      actor.id,
+      leadId,
+      prisma,
+      expectedCost,
+    );
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
     if (isLeadCreditWalletError(error)) {

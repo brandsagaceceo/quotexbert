@@ -18,6 +18,13 @@ import {
   privatePhotoPath,
 } from "@/lib/upload";
 import { prisma } from "@/lib/prisma";
+import { isBillingFeatureEnabled } from "@/lib/billing-feature-flags";
+import {
+  consumeAiCredits,
+  getAiCreditActionCost,
+  isAiCreditWalletError,
+  refundFailedAiAction,
+} from "@/lib/ai-credit-wallet";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -167,6 +174,29 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const contractorAiCharging =
+    role === "contractor" &&
+    isBillingFeatureEnabled("CONTRACTOR_AI_CREDIT_USAGE");
+  const contractorAiCost = contractorAiCharging
+    ? getAiCreditActionCost("contractor_assistant")
+    : null;
+  const aiRequestKey = request.headers.get("Idempotency-Key") ?? "";
+  if (
+    contractorAiCharging &&
+    (contractorAiCost === null ||
+      !/^[A-Za-z0-9._:-]{8,120}$/.test(aiRequestKey))
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          contractorAiCost === null
+            ? "Contractor AI action pricing is not configured."
+            : "A valid AI request idempotency key is required.",
+      },
+      { status: 503 },
+    );
+  }
+
   const withinLimit = await consumeAssistantAllowance(identity.user.dbUserId);
   if (!withinLimit) {
     return NextResponse.json(
@@ -175,6 +205,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let aiCharge: {
+    contractorId: string;
+    idempotencyKey: string;
+    creditsCharged: number;
+    balance: number;
+  } | null = null;
   try {
     const imageParts = await Promise.all(
       chat.photos.map(async (photo) => {
@@ -222,6 +258,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (contractorAiCharging) {
+      const charge = await consumeAiCredits({
+        contractorId: identity.user.dbUserId,
+        action: "contractor_assistant",
+        idempotencyKey: aiRequestKey,
+      });
+      if (charge.duplicate) {
+        return NextResponse.json(
+          { error: "This AI request was already processed. Start a new request to try again." },
+          { status: 409 },
+        );
+      }
+      aiCharge = {
+        contractorId: identity.user.dbUserId,
+        idempotencyKey: aiRequestKey,
+        creditsCharged: charge.creditsCharged,
+        balance: charge.balance,
+      };
+    }
+
     const response = await client.responses.create(
       {
         model: OPENAI_MODELS.homeownerAssistant,
@@ -264,6 +320,10 @@ export async function POST(request: NextRequest) {
     }
     if (!parsed) {
       console.error("[AI Assistant] Invalid structured response");
+      if (aiCharge) {
+        await refundFailedAiAction(aiCharge);
+        aiCharge = null;
+      }
       return NextResponse.json(
         { error: "Assistant response could not be validated" },
         { status: 502 },
@@ -310,8 +370,36 @@ export async function POST(request: NextRequest) {
         parsed.jobDraft && savedProjectId
           ? { ...parsed.jobDraft, id: savedProjectId }
           : null,
+      ...(aiCharge ? { aiCreditsBalance: aiCharge.balance } : {}),
     });
   } catch (error) {
+    if (aiCharge) {
+      try {
+        await refundFailedAiAction(aiCharge);
+        aiCharge = null;
+      } catch (refundError) {
+        console.error("[AI Assistant] Failed to reverse the AI credit charge", {
+          errorType:
+            refundError instanceof Error &&
+            /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(refundError.name)
+              ? refundError.name
+              : "UnknownError",
+        });
+        return NextResponse.json(
+          {
+            error:
+              "The assistant request failed and its credit reversal could not be confirmed. Contact support before retrying.",
+          },
+          { status: 503 },
+        );
+      }
+    }
+    if (isAiCreditWalletError(error)) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
     console.error("[AI Assistant] Request failed", {
       errorType:
         error instanceof Error &&
