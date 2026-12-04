@@ -65,16 +65,23 @@ export default function CreateLeadPage() {
     const savedFormData = localStorage.getItem('create_lead_draft');
     const savedPhotos = localStorage.getItem('create_lead_draft_photos');
     let estimateData = localStorage.getItem('estimate_data');
-    const estimatePhotos = localStorage.getItem('estimate_photos');
+    let estimatePhotos = localStorage.getItem('estimate_photos');
     const hasSavedDraft = Boolean(savedFormData || savedPhotos);
     let draftHandoffId: unknown;
-    let estimate: { projectDescription?: string; min?: number; max?: number; aiEstimateId?: string; handoffId?: string } | null = null;
+    let estimate: { projectDescription?: string; min?: number; max?: number; aiEstimateId?: string; handoffId?: string; handoffPhotos?: unknown } | null = null;
     if (estimateData) {
       try {
         estimate = JSON.parse(estimateData);
         if (!estimate || typeof estimate !== 'object' || Array.isArray(estimate) ||
             typeof estimate.projectDescription !== 'string' || !estimate.projectDescription.trim()) {
           throw new Error('Invalid saved estimate');
+        }
+        if ('handoffPhotos' in estimate) {
+          if (!Array.isArray(estimate.handoffPhotos) ||
+              !estimate.handoffPhotos.every((photo) => typeof photo === 'string')) {
+            throw new Error('Invalid saved estimate photos');
+          }
+          estimatePhotos = JSON.stringify(estimate.handoffPhotos);
         }
       } catch (error) {
         estimate = null;
@@ -156,10 +163,15 @@ export default function CreateLeadPage() {
   useEffect(() => {
     if (!user?.id || draftBlocksEstimate.current || uploadingEstimatePhotos.current) return;
     const estimateData = localStorage.getItem('estimate_data');
-    const estimatePhotos = localStorage.getItem('estimate_photos');
-    if (!estimateData || !estimatePhotos) return;
+    if (!estimateData) return;
 
     try {
+      const estimate = JSON.parse(estimateData);
+      const embeddedPhotos = Object.prototype.hasOwnProperty.call(estimate, 'handoffPhotos');
+      const estimatePhotos = embeddedPhotos
+        ? JSON.stringify(estimate.handoffPhotos)
+        : localStorage.getItem('estimate_photos');
+      if (!estimatePhotos) return;
       const photosArray = JSON.parse(estimatePhotos);
       if (!Array.isArray(photosArray) || photosArray.some((photo) => typeof photo !== 'string')) {
         throw new Error('Invalid saved estimate photos');
@@ -169,7 +181,7 @@ export default function CreateLeadPage() {
       uploadBase64Photos(photosArray)
         .then((uploadedUrls) => {
           if (localStorage.getItem('estimate_data') !== estimateData ||
-              localStorage.getItem('estimate_photos') !== estimatePhotos) {
+              (!embeddedPhotos && localStorage.getItem('estimate_photos') !== estimatePhotos)) {
             setError('The waiting estimate changed during upload. Refresh before saving or posting.');
             return;
           }
@@ -180,7 +192,7 @@ export default function CreateLeadPage() {
           localStorage.setItem('create_lead_draft_photos', JSON.stringify(Array.from(new Set([...draftPhotos, ...uploadedUrls]))));
           setPhotos((previous) => Array.from(new Set([...previous, ...uploadedUrls])));
           localStorage.removeItem('estimate_data');
-          localStorage.removeItem('estimate_photos');
+          if (!embeddedPhotos) localStorage.removeItem('estimate_photos');
           setEstimatePhotosPending(false);
         })
         .catch((error) => {

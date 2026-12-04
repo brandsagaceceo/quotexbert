@@ -182,9 +182,11 @@ async function main() {
           totals: { total_low: 100, total_high: 200 },
         },
         savedEstimate: null,
+        estimatePhotos: [],
         isSignedIn: signedIn,
         localStorage: storage,
         window: { location },
+        confirm: () => true,
         toast: {
           error: () => {
             errors++;
@@ -250,13 +252,23 @@ async function main() {
     [{ result: {}, id: "older-estimate-id" }, undefined],
   ] as const) {
     const handler = runInNewContext(bidsCode, {
-      estimateResult, savedEstimate: saved, isSignedIn: true, localStorage: storage,
+      estimateResult, savedEstimate: saved, estimatePhotos: [], isSignedIn: true, localStorage: storage,
       window: { location: { href: "" } }, toast: { error: () => {} },
-      trackCTAClick: () => {}, trackCreateAccountClicked: () => {},
+      confirm: () => true, trackCTAClick: () => {}, trackCreateAccountClicked: () => {},
     }) as () => void;
     handler();
     assert.equal(JSON.parse(storage.getItem("estimate_data") || "{}").aiEstimateId, expected);
   }
+  const previousWaitingEstimate = storage.getItem("estimate_data");
+  const cancelledLocation = { href: "initial" };
+  const cancelledHandler = runInNewContext(bidsCode, {
+    estimateResult, savedEstimate: null, estimatePhotos: [], isSignedIn: true, localStorage: storage,
+    window: { location: cancelledLocation }, toast: { error: () => {} }, confirm: () => false,
+    trackCTAClick: () => {}, trackCreateAccountClicked: () => {},
+  }) as () => void;
+  cancelledHandler();
+  assert.equal(storage.getItem("estimate_data"), previousWaitingEstimate);
+  assert.equal(cancelledLocation.href, "initial");
   storage.clear();
 
   const createLeadSource = ts.createSourceFile(
@@ -329,7 +341,7 @@ async function main() {
     setSuccessMessage: () => {},
     setError: (message: string) => { uploadError = message; },
     detectCategoryFromDescription: () => "Renovation",
-    uploadBase64Photos: async (): Promise<string[]> => { uploaded++; return ["uploaded-photo"]; },
+    uploadBase64Photos: async (_photos: string[]): Promise<string[]> => { uploaded++; return ["uploaded-photo"]; },
     setTimeout: () => {},
     confirm: () => confirmed,
     window: { location: { reload: () => { reloaded++; } } },
@@ -371,7 +383,7 @@ async function main() {
   const handoffId = JSON.parse(cachedEstimate || "{}").handoffId as string;
   assert.ok(handoffId);
   storage.setItem("create_lead_draft", JSON.stringify({ title: "New kitchen", estimateHandoffId: handoffId }));
-  context.uploadBase64Photos = async () => {
+  context.uploadBase64Photos = async (_photos: string[]) => {
     throw new Error("Fixture photo upload failed");
   };
   const originalConsoleError = console.error;
@@ -391,7 +403,7 @@ async function main() {
   context.loadedSavedData.current = false;
   loadDraft();
   assert.equal(pending, false, "a draft created by this estimate permits photo retry");
-  context.uploadBase64Photos = async () => { uploaded++; return ["uploaded-photo"]; };
+  context.uploadBase64Photos = async (_photos: string[]) => { uploaded++; return ["uploaded-photo"]; };
   uploadEstimatePhotos();
   await new Promise<void>((resolve) => setImmediate(resolve));
   assert.equal(uploaded, 1);
@@ -419,7 +431,7 @@ async function main() {
   loadDraft();
   let releaseUpload!: () => void;
   const uploadGate = new Promise<void>((resolve) => { releaseUpload = resolve; });
-  context.uploadBase64Photos = async () => {
+  context.uploadBase64Photos = async (_photos: string[]) => {
     await uploadGate;
     return ["stale-upload"];
   };
@@ -432,6 +444,23 @@ async function main() {
   assert.equal(storage.getItem("estimate_data"), newerEstimate);
   assert.equal(storage.getItem("estimate_photos"), waitingPhotos);
   assert.ok(!restoredPhotos.includes("stale-upload"));
+  storage.clear();
+
+  context.loadedSavedData.current = false;
+  restoredPhotos = [];
+  let uploadedInput: string[] | undefined;
+  context.uploadBase64Photos = async (photos: string[]) => {
+    uploadedInput = photos;
+    return [];
+  };
+  storage.setItem("estimate_data", JSON.stringify({ projectDescription: "New description only", handoffPhotos: [] }));
+  storage.setItem("estimate_photos", waitingPhotos);
+  loadDraft();
+  uploadEstimatePhotos();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(uploadedInput?.length, 0, "a photo-free estimate must not reuse older photos");
+  assert.equal(restoredPhotos.length, 0);
+  assert.equal(storage.getItem("estimate_photos"), waitingPhotos, "legacy photo cache remains untouched");
   storage.clear();
 
   let prefilled: Record<string, unknown> = {};

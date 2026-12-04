@@ -5,7 +5,8 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, Sparkles, BookOpen, Upload, Trash2, ExternalLink } from "lucide-react";
+import { Plus, Sparkles, BookOpen, Upload, Trash2, ExternalLink, Pencil } from "lucide-react";
+import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 
 interface SavedProject {
   id: string;
@@ -29,6 +30,15 @@ interface SavedProject {
   } | null;
 }
 
+interface ProjectEdit {
+  id: string;
+  title: string;
+  description: string;
+  city: string;
+  province: string;
+  zipCode: string;
+}
+
 export default function SavedProjectsPage() {
   const { authUser: user, isSignedIn, authLoading } = useAuth();
   const router = useRouter();
@@ -36,6 +46,8 @@ export default function SavedProjectsPage() {
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ProjectEdit | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -160,6 +172,64 @@ export default function SavedProjectsPage() {
     }
   };
 
+  const startEditing = (project: SavedProject) => {
+    setError("");
+    setMessage("");
+    setEditing({
+      id: project.id,
+      title: project.title,
+      description: project.description,
+      city: project.city || project.location?.split(",")[0]?.trim() || "",
+      province: project.province || project.location?.split(",")[1]?.trim() || "",
+      zipCode: project.zipCode || "",
+    });
+  };
+
+  const handleSaveEdit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editing) return;
+    const title = editing.title.trim();
+    const description = editing.description.trim();
+    const zipCode = editing.zipCode.trim().toUpperCase();
+    if (!title || !description) {
+      setError("A title and description are required.");
+      return;
+    }
+    if (zipCode && !CANADIAN_POSTAL_CODE_REGEX.test(zipCode)) {
+      setError("Please enter a valid postal code like L1B 1E4.");
+      return;
+    }
+    setSavingEdit(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/saved-projects/${encodeURIComponent(editing.id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title, description,
+          city: editing.city.trim() || null,
+          province: editing.province.trim() || null,
+          zipCode: zipCode || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.savedProject) {
+        setError(data.error || "Failed to update project.");
+        return;
+      }
+      setProjects((previous) => previous.map((project) =>
+        project.id === editing.id ? data.savedProject : project
+      ));
+      setEditing(null);
+      setMessage("Project updated.");
+    } catch (error) {
+      console.error("Error updating saved project:", error);
+      setError("Could not update the project. Please try again.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const displayLocation = (p: SavedProject) => {
     if (p.city && p.province) return `${p.city}, ${p.province}`;
     if (p.city) return p.city;
@@ -267,7 +337,7 @@ export default function SavedProjectsPage() {
                     {project.status !== "posted" && (
                       <button
                         onClick={() => handlePublish(project)}
-                        disabled={publishing === project.id || deleting === project.id}
+                        disabled={publishing === project.id || deleting === project.id || editing !== null}
                         className="inline-flex items-center gap-1.5 bg-[#800020] text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-[#600018] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {publishing === project.id ? (
@@ -293,9 +363,20 @@ export default function SavedProjectsPage() {
                         Posted
                       </button>
                     )}
+                    {project.status === "draft" && (
+                      <button
+                        type="button"
+                        onClick={() => startEditing(project)}
+                        disabled={editing !== null || publishing !== null || deleting !== null}
+                        className="inline-flex items-center gap-1.5 bg-gray-100 text-gray-700 text-xs font-semibold px-3 py-2 rounded-lg hover:bg-gray-200 disabled:opacity-50"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        Edit Project
+                      </button>
+                    )}
                     <button
                       onClick={() => handleDelete(project)}
-                      disabled={deleting === project.id || publishing === project.id}
+                      disabled={deleting === project.id || publishing === project.id || editing !== null}
                       className="inline-flex items-center gap-1.5 bg-gray-100 text-gray-600 text-xs font-semibold px-3 py-2 rounded-lg hover:bg-red-50 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {deleting === project.id ? (
@@ -307,6 +388,40 @@ export default function SavedProjectsPage() {
                     </button>
                   </div>
                 </div>
+                {editing?.id === project.id && (
+                  <form onSubmit={handleSaveEdit} className="mt-4 space-y-3 border-t border-gray-200 pt-4">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Title
+                      <input className="mt-1 w-full rounded border border-gray-300 p-2" maxLength={120} required value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} />
+                    </label>
+                    <label className="block text-sm font-medium text-gray-700">
+                      Description
+                      <textarea className="mt-1 w-full rounded border border-gray-300 p-2" maxLength={3000} required value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} />
+                    </label>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <label className="block text-sm font-medium text-gray-700">
+                        City
+                        <input className="mt-1 w-full rounded border border-gray-300 p-2" maxLength={100} value={editing.city} onChange={(event) => setEditing({ ...editing, city: event.target.value })} />
+                      </label>
+                      <label className="block text-sm font-medium text-gray-700">
+                        Province
+                        <input className="mt-1 w-full rounded border border-gray-300 p-2" maxLength={50} value={editing.province} onChange={(event) => setEditing({ ...editing, province: event.target.value })} />
+                      </label>
+                      <label className="block text-sm font-medium text-gray-700">
+                        Postal code
+                        <input className="mt-1 w-full rounded border border-gray-300 p-2" maxLength={20} value={editing.zipCode} onChange={(event) => setEditing({ ...editing, zipCode: event.target.value })} />
+                      </label>
+                    </div>
+                    <div className="flex gap-2">
+                      <button type="submit" disabled={savingEdit} className="rounded bg-[#800020] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                        {savingEdit ? "Saving..." : "Save Changes"}
+                      </button>
+                      <button type="button" disabled={savingEdit} onClick={() => setEditing(null)} className="rounded bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 disabled:opacity-50">
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
             ))}
           </div>

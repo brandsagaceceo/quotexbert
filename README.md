@@ -148,6 +148,9 @@ before importing the estimate. A homepage estimate saved before starting a
 project is linked to the saved project using the existing ownership-checked
 estimate ID. Interrupted guest estimate saves retain their browser cache until
 the server confirms the save; retries use an owner-checked request ID.
+The photo handoff stays paired with its estimate, including estimates with no
+photos. Saved project drafts can be edited privately from the Saved Projects
+dashboard before the homeowner chooses whether to post them.
 
 ### 3. Messaging System
 - Real-time conversations

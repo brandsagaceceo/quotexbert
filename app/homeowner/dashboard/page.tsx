@@ -19,57 +19,69 @@ import {
 } from "lucide-react";
 
 export default function HomeownerDashboard() {
-  const { authUser, isSignedIn } = useAuth();
+  const { authUser, isSignedIn, authLoading } = useAuth();
   const router = useRouter();
   const [statsLoaded, setStatsLoaded] = useState(false);
+  const [statsError, setStatsError] = useState("");
   const [stats, setStats] = useState({
     savedEstimates: 0,
+    savedProjects: 0,
     postedJobs: 0,
     activeProjects: 0,
     unreadMessages: 0
   });
 
   useEffect(() => {
+    if (authLoading) return;
     if (!isSignedIn) {
       router.push("/sign-in");
       return;
     }
 
-    if (authUser?.role !== "homeowner") {
+    if (!authUser) return;
+    if (authUser.role !== "homeowner") {
       router.push("/");
       return;
     }
 
-    fetchStats();
-  }, [authUser, isSignedIn]);
+    fetchStats(authUser.id);
+  }, [authUser, isSignedIn, authLoading]);
 
-  const fetchStats = async () => {
+  const fetchStats = async (userId: string) => {
     try {
-      // Fetch saved estimates
-      const estimatesRes = await fetch("/api/saved-projects");
-      const estimatesData = await estimatesRes.json();
-      
-      // Fetch posted jobs
-      const jobsRes = await fetch("/api/homeowner/jobs");
-      const jobsData = await jobsRes.json();
-      const homeownerJobs = Array.isArray(jobsData) ? jobsData : [];
-
-      // Fetch real unread message count from notifications
-      const notifRes = await fetch(`/api/notifications?userId=${authUser?.id}`);
-      const notifData = await notifRes.json();
-      const unreadMsgCount = (notifData.notifications || []).filter(
-        (n: any) => !n.read && n.type === 'NEW_MESSAGE'
+      const responses = await Promise.all([
+        fetch("/api/ai-estimates"),
+        fetch("/api/saved-projects"),
+        fetch("/api/homeowner/jobs"),
+        fetch(`/api/notifications?userId=${encodeURIComponent(userId)}`),
+      ]);
+      if (responses.some((response) => !response.ok)) {
+        throw new Error("Dashboard data request failed");
+      }
+      const [estimatesData, projectsData, jobsData, notifData] = await Promise.all(
+        responses.map((response) => response.json()),
+      );
+      if (!estimatesData.success || !Array.isArray(estimatesData.estimates) ||
+          !projectsData.success || !Array.isArray(projectsData.savedProjects) ||
+          !Array.isArray(jobsData) || !Array.isArray(notifData.notifications)) {
+        throw new Error("Unexpected dashboard data");
+      }
+      const unreadMsgCount = notifData.notifications.filter(
+        (n: { read: boolean; type: string }) => !n.read && n.type === 'NEW_MESSAGE'
       ).length;
 
       setStats({
-        savedEstimates: estimatesData.savedProjects?.length || 0,
-        postedJobs: homeownerJobs.length,
-        activeProjects: homeownerJobs.filter((j: any) => j.status === 'open').length,
+        savedEstimates: estimatesData.estimates.length,
+        savedProjects: projectsData.savedProjects.length,
+        postedJobs: jobsData.length,
+        activeProjects: jobsData.filter((j: { status: string }) => j.status === 'open').length,
         unreadMessages: unreadMsgCount
       });
-      setStatsLoaded(true);
+      setStatsError("");
     } catch (error) {
-      console.error("Error fetching stats:");
+      console.error("Error fetching homeowner dashboard stats:", error);
+      setStatsError("Could not load dashboard counts. Refresh to try again.");
+    } finally {
       setStatsLoaded(true);
     }
   };
@@ -93,11 +105,19 @@ export default function HomeownerDashboard() {
     },
     {
       title: "My Saved Estimates",
-      description: "View and manage your saved project estimates",
-      href: "/homeowner/saved-projects",
+      description: "View and manage your saved AI estimates",
+      href: "/homeowner/estimates",
       icon: FileText,
       color: "from-blue-600 to-cyan-600",
       stat: stats.savedEstimates > 0 ? `${stats.savedEstimates} saved` : null
+    },
+    {
+      title: "My Saved Projects",
+      description: "View and manage your private project drafts",
+      href: "/homeowner/saved-projects",
+      icon: FileText,
+      color: "from-blue-600 to-cyan-600",
+      stat: stats.savedProjects > 0 ? `${stats.savedProjects} saved` : null
     },
     {
       title: "My Posted Jobs",
@@ -108,12 +128,12 @@ export default function HomeownerDashboard() {
       stat: stats.postedJobs > 0 ? `${stats.postedJobs} jobs` : null
     },
     {
-      title: "Active Projects",
-      description: "Monitor in-progress renovation projects",
-      href: "/homeowner/jobs?filter=active",
+      title: "Open Jobs",
+      description: "View your open renovation jobs",
+      href: "/homeowner/jobs",
       icon: TrendingUp,
       color: "from-purple-600 to-violet-600",
-      stat: stats.activeProjects > 0 ? `${stats.activeProjects} active` : null
+      stat: stats.activeProjects > 0 ? `${stats.activeProjects} open` : null
     },
     {
       title: "Messages",
@@ -147,7 +167,8 @@ export default function HomeownerDashboard() {
         </div>
 
         {/* First-time onboarding banner */}
-        {statsLoaded && stats.postedJobs === 0 && (
+        {statsError && <p role="alert" className="mb-4 text-sm text-red-700">{statsError}</p>}
+        {statsLoaded && !statsError && stats.postedJobs === 0 && (
           <div className="mb-6 bg-[#800020] rounded-xl p-4 sm:p-5 text-white shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2 mb-1">
@@ -171,7 +192,7 @@ export default function HomeownerDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {dashboardCards.map((card) => (
             <Link
-              key={card.href}
+              key={card.title}
               href={card.href}
               className="group relative bg-white rounded-xl p-4 sm:p-5 shadow-sm hover:shadow-md transition-all duration-200 border border-gray-200 hover:border-rose-200 overflow-hidden"
             >

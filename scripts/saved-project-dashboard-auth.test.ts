@@ -5,6 +5,7 @@ import vm from "node:vm";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { CANADIAN_POSTAL_CODE_REGEX } from "../lib/validation/schemas";
 
 const source = ts.createSourceFile(
   "page.tsx",
@@ -61,4 +62,53 @@ test("saved projects load for homeowners and deny other sessions", () => {
   ]);
   assert.deepEqual(render(false, false, null).redirects, ["/sign-in"]);
   assert.deepEqual(render(false, true, "contractor").redirects, ["/"]);
+});
+
+test("editing a private draft uses the existing update API without changing photos", async () => {
+  let handler: ts.Expression | undefined;
+  const findHandler = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(source) === "handleSaveEdit") {
+      handler = node.initializer;
+    }
+    ts.forEachChild(node, findHandler);
+  };
+  findHandler(dashboard);
+  assert.ok(handler);
+  const handlerCode = ts.transpileModule(`(${handler.getText(source)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const requests: Array<{ url: string; body: Record<string, unknown> }> = [];
+  let error = "";
+  let closed = false;
+  const editing = {
+    id: "project-1", title: " Updated ", description: " Description ",
+    city: " Toronto ", province: " ON ", zipCode: "m5h 2n2",
+  };
+  const context = {
+    editing, CANADIAN_POSTAL_CODE_REGEX,
+    setError: (message: string) => { error = message; },
+    setMessage: () => {}, setSavingEdit: () => {},
+    setEditing: (value: unknown) => { closed = value === null; },
+    setProjects: () => {},
+    fetch: async (url: string, init: RequestInit) => {
+      requests.push({ url, body: JSON.parse(String(init.body)) });
+      return { ok: true, json: async () => ({ success: true, savedProject: { id: editing.id } }) };
+    },
+    console,
+  };
+  const save = vm.runInNewContext(handlerCode, context) as (event: { preventDefault(): void }) => Promise<void>;
+  await save({ preventDefault() {} });
+  const request = requests[0];
+  assert.ok(request);
+  assert.equal(request.url, "/api/saved-projects/project-1");
+  assert.equal(request.body.title, "Updated");
+  assert.equal(request.body.zipCode, "M5H 2N2");
+  assert.equal("photos" in request.body, false);
+  assert.equal("status" in request.body, false);
+  assert.equal(closed, true);
+
+  editing.zipCode = "bad";
+  await save({ preventDefault() {} });
+  assert.match(error, /postal code/);
+  assert.equal(requests.length, 1);
 });

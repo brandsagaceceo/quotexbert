@@ -16,6 +16,7 @@ import { queueEstimateForSignIn, resumePendingEstimate } from "@/lib/estimate-ha
 
 export default function Home() {
   const [estimateResult, setEstimateResult] = useState<any>(null);
+  const [estimatePhotos, setEstimatePhotos] = useState<string[]>([]);
   const [hasUsedFree, setHasUsedFree] = useState(false);
   const [showSignUpGate, setShowSignUpGate] = useState(false);
   const [savingEstimate, setSavingEstimate] = useState(false);
@@ -92,12 +93,16 @@ export default function Home() {
         projectDescription: estimateResult.summary,
         min: estimateResult.totals?.total_low || 0,
         max: estimateResult.totals?.total_high || 0,
-        photos: [], // Photos will be re-uploaded in create-lead page
+        handoffPhotos: estimatePhotos,
         scope: estimateResult.scope || [],
         lineItems: estimateResult.line_items || [],
         aiEstimateId: savedEstimate && savedEstimate.result === estimateResult ? savedEstimate.id : undefined,
       };
       try {
+        if (localStorage.getItem('estimate_data') &&
+            !confirm('Another estimate is waiting in this browser. Replace it with this estimate?')) {
+          return;
+        }
         localStorage.setItem('estimate_data', JSON.stringify(estimateData));
       } catch {
         toast.error('Your browser could not preserve this estimate for your project. Keep this page open and allow browser storage before continuing.');
@@ -172,8 +177,9 @@ export default function Home() {
     }
   };
 
-  const handleEstimateComplete = async (result: any) => {
+  const handleEstimateComplete = async (result: any, photos: string[]) => {
     setEstimateResult(result);
+    setEstimatePhotos(photos);
     trackEstimateComplete(result?.total);
 
     // Track Custom EstimateCompleted event for Meta Pixel (Requirement 2)

@@ -9,7 +9,7 @@ import { CloudArrowUpIcon, XMarkIcon, PhotoIcon, DevicePhoneMobileIcon, Sparkles
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 
 interface EstimatorMainProps {
-  onEstimateComplete: (result: any) => void;
+  onEstimateComplete: (result: any, photos: string[]) => void;
   userId?: string | undefined;
   isBlocked?: boolean;
   onBlocked?: () => void;
@@ -24,7 +24,7 @@ async function compressImage(file: File): Promise<string> {
       const img = new window.Image();
       img.onerror = () => reject(new Error('Image failed to load'));
       img.onload = () => {
-        try {
+            try {
           const canvas = document.createElement("canvas");
           const ctx = canvas.getContext("2d");
           const MAX_WIDTH = 1024;
@@ -266,12 +266,12 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
       ? `Analyzing your ${realPhotosForCount.length} photo${realPhotosForCount.length !== 1 ? 's' : ''}...`
       : "Analyzing project details...");
 
+    let photoBase64: string[] = [];
     try {
       // Filter out example photos and compress real photos before sending
       const realPhotos = realPhotosForCount;
 
       // Compress photos — fall back to sending description-only if compression fails
-      let photoBase64: string[] = [];
       if (realPhotos.length > 0) {
         try {
           photoBase64 = await Promise.all(
@@ -279,16 +279,8 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
           );
         } catch (compressErr) {
           console.warn("Photo compression failed, continuing without photos:", compressErr);
+          setError("The photos could not be processed, so this estimate will use the description only.");
           setLoadingStage("Analyzing project details...");
-        }
-      }
-
-      // Save compressed photos to localStorage for later use
-      if (photoBase64.length > 0) {
-        try {
-          localStorage.setItem('estimate_photos', JSON.stringify(photoBase64));
-        } catch {
-          // localStorage quota exceeded — non-fatal
         }
       }
 
@@ -324,7 +316,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
         console.error("Estimate failed:", data);
         // If the API still sent a usable estimate shape despite non-ok, use it
         if (data?.totals || data?.estimate) {
-          onEstimateComplete(data);
+          onEstimateComplete(data, photoBase64);
         } else {
           setError(data?.error || "Something went wrong. Please try again.");
           return;
@@ -336,7 +328,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
       // Small delay to show final stage
       await new Promise(resolve => setTimeout(resolve, 500));
 
-      onEstimateComplete(data);
+      onEstimateComplete(data, photoBase64);
       
       // Scroll to results
       setTimeout(() => {
@@ -366,7 +358,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
           },
           confidence: 0.3,
           warning: "Rough estimate (upload issue fallback)",
-        });
+        }, photoBase64);
       }
     } finally {
       setIsLoading(false);

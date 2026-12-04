@@ -76,6 +76,7 @@ export default function LandingEstimatePage() {
   const { isSignedIn, authUser } = useAuth();
   const toast = useToast();
   const [estimateResult, setEstimateResult] = useState<any>(null);
+  const [estimatePhotos, setEstimatePhotos] = useState<string[]>([]);
   const [showGate, setShowGate] = useState(false);
   const [hasUsedFree, setHasUsedFree] = useState(false);
   const [startTracked, setStartTracked] = useState(false);
@@ -95,8 +96,9 @@ export default function LandingEstimatePage() {
 
   const isBlocked = !isSignedIn && hasUsedFree;
 
-  const handleEstimateComplete = async (result: any) => {
+  const handleEstimateComplete = async (result: any, photos: string[]) => {
     setEstimateResult(result);
+    setEstimatePhotos(photos);
     trackEstimateCompleted(result?.totals?.total_high, "landing_estimate");
 
     // Track Custom EstimateCompleted event for Meta Pixel (Requirement 2)
@@ -128,8 +130,13 @@ export default function LandingEstimatePage() {
         min: estimateResult.totals?.total_low || 0,
         max: estimateResult.totals?.total_high || 0,
         lineItems: estimateResult.line_items || [],
+        handoffPhotos: estimatePhotos,
       };
       try {
+        if (localStorage.getItem("estimate_data") &&
+            !confirm("Another estimate is waiting in this browser. Replace it with this estimate?")) {
+          return;
+        }
         localStorage.setItem("estimate_data", JSON.stringify(data));
       } catch {
         toast.error("Your browser could not preserve this estimate for your project. Keep this page open and allow browser storage before continuing.");
