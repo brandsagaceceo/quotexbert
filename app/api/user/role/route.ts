@@ -29,15 +29,21 @@ export async function GET() {
     // Must search by BOTH id and clerkUserId because webhook-created users
     // have User.id = UUID and User.clerkUserId = clerkId, while role-selection
     // created users have User.id = clerkId directly.
-    let user = await prisma.user.findFirst({
-      where: { OR: [{ id: userId }, { clerkUserId: userId }] },
-      select: {
-        id: true,
-        role: true,
-        contractorProfile: { select: { profilePhoto: true } },
-        homeownerProfile: { select: { profilePhoto: true } }
-      }
-    });
+    const userSelect = {
+      id: true,
+      role: true,
+      contractorProfile: { select: { profilePhoto: true } },
+      homeownerProfile: { select: { profilePhoto: true } },
+    } as const;
+    let user =
+      (await prisma.user.findUnique({
+        where: { clerkUserId: userId },
+        select: userSelect,
+      })) ??
+      (await prisma.user.findUnique({
+        where: { id: userId },
+        select: userSelect,
+      }));
     
     // If user doesn't exist, auto-create them WITHOUT a role (they must select during onboarding)
     if (!user) {
@@ -122,13 +128,21 @@ export async function POST(req: NextRequest) {
 
     // Administrator status is provisioned outside self-service onboarding.
     // Keep existing DB, Clerk-metadata, and allowlisted admins unchanged.
-    const [existingIdentityUser, existingUser] = await Promise.all([
-      prisma.user.findFirst({
-        where: { OR: [{ id: userId }, { clerkUserId: userId }] },
-        select: { role: true },
+    const [linkedIdentityUser, directIdentityUser, existingUser] = await Promise.all([
+      prisma.user.findUnique({
+        where: { clerkUserId: userId },
+        select: { id: true, role: true },
       }),
-      prisma.user.findUnique({ where: { email } }),
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, role: true },
+      }),
+      prisma.user.findUnique({
+        where: { email },
+        select: { id: true, role: true },
+      }),
     ]);
+    const existingIdentityUser = linkedIdentityUser ?? directIdentityUser;
     const isProvisionedAdmin =
       existingIdentityUser?.role === "admin" ||
       existingUser?.role === "admin" ||
@@ -141,6 +155,19 @@ export async function POST(req: NextRequest) {
         { status: 403 },
       );
     }
+
+    if (
+      existingIdentityUser &&
+      existingUser &&
+      existingIdentityUser.id !== existingUser.id
+    ) {
+      return NextResponse.json(
+        { error: "Account identity conflict; contact support" },
+        { status: 409 },
+      );
+    }
+
+    const userToUpdate = existingIdentityUser ?? existingUser;
 
     // Update user metadata in Clerk
     await client.users.updateUserMetadata(userId, {
@@ -169,13 +196,12 @@ export async function POST(req: NextRequest) {
     // Check if a user already exists by email to avoid duplicate email constraint errors
     let resolvedUserId: string;
 
-    if (existingUser) {
-      // User exists — update role, name, and ensure clerkUserId is stored
+    if (userToUpdate) {
       await prisma.user.update({
-        where: { email },
-        data: { role, name: userName, clerkUserId: userId },
+        where: { id: userToUpdate.id },
+        data: { email, role, name: userName, clerkUserId: userId },
       });
-      resolvedUserId = existingUser.id;
+      resolvedUserId = userToUpdate.id;
     } else {
       // No user with this email — create fresh record
       await prisma.user.create({
@@ -211,12 +237,16 @@ export async function POST(req: NextRequest) {
     console.log('User role updated successfully:', role);
 
     // Send role-specific welcome email — only on first role selection (was null before)
-    const isFirstRoleSet = !existingUser || existingUser.role === null;
+    const isFirstRoleSet = !userToUpdate || userToUpdate.role === null;
     if (isFirstRoleSet) {
       try {
         const { sendWelcomeEmail, sendContractorOnboardingOfferEmail } = await import('@/lib/email');
-        await sendWelcomeEmail({ id: resolvedUserId, email, name: userName, role });
-        console.log(`[USER/ROLE] Role-specific welcome email sent to ${email} (role=${role})`);
+        const welcomeResult = await sendWelcomeEmail({ id: resolvedUserId, email, name: userName, role });
+        if (welcomeResult.success) {
+          console.log(`[USER/ROLE] Role-specific welcome email sent to ${email} (role=${role})`);
+        } else {
+          console.warn(`[USER/ROLE] Welcome email not sent (role=${role}):`, welcomeResult.error);
+        }
         if (role === 'contractor') {
           const offerResult = await sendContractorOnboardingOfferEmail({ id: resolvedUserId, email, name: userName });
           console.log(`[USER/ROLE] Contractor onboarding offer result for ${email}:`, offerResult);

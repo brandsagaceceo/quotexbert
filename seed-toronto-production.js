@@ -1,8 +1,16 @@
 const { PrismaClient } = require("@prisma/client");
 
-// Use production database URL
-const DATABASE_URL = process.env.PRODUCTION_DATABASE_URL || 
-  "postgresql://neondb_owner:npg_h1DmvsUPiC5G@ep-gentle-shape-a09bdry8-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+const DATABASE_URL = process.env.PRODUCTION_DATABASE_URL;
+
+if (!DATABASE_URL?.trim()) {
+  console.error("PRODUCTION_DATABASE_URL must be set before running this seed script.");
+  process.exit(1);
+}
+
+if (process.env.CONFIRM_PRODUCTION_SEED !== "yes") {
+  console.error("Set CONFIRM_PRODUCTION_SEED=yes only after verifying the target database.");
+  process.exit(1);
+}
 
 const prisma = new PrismaClient({
   datasources: {
@@ -396,7 +404,6 @@ const jobLeads = [
 async function seedTorontoProductionJobs() {
   try {
     console.log("🏗️  Starting Toronto GTA Job Board Seeding (PRODUCTION)...\n");
-    console.log(`📡 Connecting to: ${DATABASE_URL.substring(0, 50)}...\n`);
 
     // Find or create test homeowners
     let homeowners = await prisma.user.findMany({
@@ -479,7 +486,7 @@ async function seedTorontoProductionJobs() {
       } catch (error) {
         errors.push({
           job: jobTemplate.title,
-          error: error.message,
+          error: /^P\d{4}$/.test(error.code || "") ? error.code : "Unknown error",
         });
         console.error(`❌ Failed to create: ${jobTemplate.title.substring(0, 40)}...`);
       }
@@ -505,7 +512,7 @@ async function seedTorontoProductionJobs() {
     console.log("📍 Focus areas: Scarborough, North York, Markham, Mississauga, Ajax, Pickering");
     console.log("=".repeat(70) + "\n");
   } catch (error) {
-    console.error("\n❌ SEEDING FAILED:", error);
+    console.error("\n❌ SEEDING FAILED:", /^P\d{4}$/.test(error.code || "") ? error.code : "Unknown error");
     throw error;
   } finally {
     await prisma.$disconnect();
@@ -519,6 +526,6 @@ seedTorontoProductionJobs()
     process.exit(0);
   })
   .catch((error) => {
-    console.error("💥 Database seeding failed:", error);
+    console.error("💥 Database seeding failed:", /^P\d{4}$/.test(error.code || "") ? error.code : "Unknown error");
     process.exit(1);
   });

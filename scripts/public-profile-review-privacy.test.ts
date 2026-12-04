@@ -32,11 +32,24 @@ type TestReview = {
   lead: { category: string };
 };
 
+type TestAuthResult =
+  | {
+      user: {
+        dbUserId: string;
+        clerkUserId: string;
+        email: string;
+        name: string;
+      };
+    }
+  | { error: string; status: 401 | 404 };
+
 let users: TestUser[];
 let reviews: TestReview[];
 let currentClerkUserId: string;
 let metricsUserIds: string[];
 let upsertedProfileData: Record<string, unknown> | null;
+let upsertedProfileUserId: string | null;
+let resolveAuthUserResult: TestAuthResult;
 
 const publicPortfolioItem = {
   id: "portfolio-public-id",
@@ -148,7 +161,7 @@ const prismaMock = {
           | { select: Record<string, unknown> }
           | undefined;
         if (!profileSelection || !user.contractorProfile) {
-          return { id: user.id };
+          return { id: user.id, role: user.role };
         }
 
         const selectedProfile: Record<string, unknown> = {};
@@ -173,7 +186,11 @@ const prismaMock = {
             );
           }
         }
-        return { id: user.id, contractorProfile: selectedProfile };
+        return {
+          id: user.id,
+          role: user.role,
+          contractorProfile: selectedProfile,
+        };
       })(),
     findUnique: async (args: { where: { id: string } }) =>
       users.find((user) => user.id === args.where.id) ?? null,
@@ -182,8 +199,12 @@ const prismaMock = {
   contractorProfile: {
     findUnique: async (args: { where: { slug?: string } }) =>
       args.where.slug === "public-contractor" ? contractorProfile : null,
-    upsert: async (args: { update: Record<string, unknown> }) => {
+    upsert: async (args: {
+      where: { userId: string };
+      update: Record<string, unknown>;
+    }) => {
       upsertedProfileData = args.update;
+      upsertedProfileUserId = args.where.userId;
       return {
         ...contractorProfile,
         ...args.update,
@@ -258,14 +279,7 @@ installModuleMock("@/lib/email", {
   sendReviewReceivedEmail: async () => ({ success: true }),
 });
 installModuleMock("@/lib/server-auth", {
-  resolveAuthUser: async () => ({
-    user: {
-      dbUserId: "contractor-db-id",
-      clerkUserId: currentClerkUserId,
-      email: "private@example.test",
-      name: "Contractor",
-    },
-  }),
+  resolveAuthUser: async () => resolveAuthUserResult,
 });
 
 const profileRoute = require("../app/api/contractors/profile/route") as {
@@ -307,6 +321,15 @@ function resetState() {
   currentClerkUserId = "contractor-db-id";
   metricsUserIds = [];
   upsertedProfileData = null;
+  upsertedProfileUserId = null;
+  resolveAuthUserResult = {
+    user: {
+      dbUserId: "contractor-db-id",
+      clerkUserId: "clerk-contractor-id",
+      email: "private@example.test",
+      name: "Contractor",
+    },
+  };
 }
 
 function request(url: string, method = "GET", body?: unknown): Request {
@@ -339,7 +362,59 @@ async function main() {
     assert.equal(field in profileBody.profile, false, `profile omits ${field}`);
   }
 
-  currentClerkUserId = "contractor-db-id";
+  metricsUserIds = [];
+  const selfProfileResponse = await profileRoute.GET(
+    request("/api/contractors/profile"),
+  );
+  const selfProfileBody = await selfProfileResponse.json();
+  assert.equal(selfProfileResponse.status, 200);
+  assert.equal(selfProfileBody.profile.companyName, "Public Contractor Co");
+  assert.equal(metricsUserIds[0], "contractor-db-id");
+
+  resolveAuthUserResult = {
+    error: "Authentication required",
+    status: 401,
+  };
+  const unauthenticatedSelfResponse = await profileRoute.GET(
+    request("/api/contractors/profile"),
+  );
+  assert.equal(unauthenticatedSelfResponse.status, 401);
+
+  const unauthenticatedPublicResponse = await profileRoute.GET(
+    request("/api/contractors/profile?userId=clerk-contractor-id"),
+  );
+  const unauthenticatedPublicBody = await unauthenticatedPublicResponse.json();
+  assert.equal(unauthenticatedPublicResponse.status, 200);
+  assert.equal(
+    unauthenticatedPublicBody.profile.companyName,
+    "Public Contractor Co",
+  );
+  for (const field of ["id", "userId", "user", "email", "stripeCustomerId"]) {
+    assert.equal(
+      field in unauthenticatedPublicBody.profile,
+      false,
+      `public profile omits ${field}`,
+    );
+  }
+
+  resolveAuthUserResult = {
+    user: {
+      dbUserId: "contractor-db-id",
+      clerkUserId: "clerk-contractor-id",
+      email: "private@example.test",
+      name: "Contractor",
+    },
+  };
+  const contractorUser = users[0];
+  assert.ok(contractorUser);
+  contractorUser.role = "homeowner";
+  const wrongRoleResponse = await profileRoute.GET(
+    request("/api/contractors/profile"),
+  );
+  assert.equal(wrongRoleResponse.status, 403);
+  contractorUser.role = "contractor";
+
+  currentClerkUserId = "clerk-contractor-id";
   const editResponse = await profileRoute.PUT(
     request("/api/contractors/profile", "PUT", {
       companyName: "Edited Contractor Co",
@@ -357,6 +432,11 @@ async function main() {
     "contractor profile editing remains available",
   );
   assert.equal(upsertedProfileData?.companyName, "Edited Contractor Co");
+  assert.equal(
+    upsertedProfileUserId,
+    "contractor-db-id",
+    "profile updates use the canonical Prisma user ID",
+  );
 
   const slugResponse = await slugRoute.GET(
     request("/api/contractors/by-slug/public-contractor"),

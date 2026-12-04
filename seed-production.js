@@ -1,7 +1,16 @@
 const { PrismaClient } = require("@prisma/client");
 
-// Use production database URL from Vercel environment variable
-const DATABASE_URL = "postgresql://neondb_owner:npg_h1DmvsUPiC5G@ep-gentle-shape-a09bdry8-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+const DATABASE_URL = process.env.PRODUCTION_DATABASE_URL;
+
+if (!DATABASE_URL?.trim()) {
+  console.error("PRODUCTION_DATABASE_URL must be set before running this seed script.");
+  process.exit(1);
+}
+
+if (process.env.CONFIRM_PRODUCTION_SEED !== "yes") {
+  console.error("Set CONFIRM_PRODUCTION_SEED=yes only after verifying the target database.");
+  process.exit(1);
+}
 
 const prisma = new PrismaClient({
   datasources: {
@@ -120,16 +129,17 @@ async function main() {
     console.log(`Created ${lead4.title} - ${lead4.category}`);
     console.log(`Created ${lead5.title} - ${lead5.category}`);
   } catch (error) {
-    console.error("❌ Error seeding:", error.message);
+    console.error("❌ Error seeding:", /^P\d{4}$/.test(error.code || "") ? error.code : "Unknown error");
     if (error.code === 'P2002') {
       console.log("⚠️  Database already has data. If you want to re-seed, clear the database first.");
     }
+    process.exitCode = 1;
   }
 }
 
 main()
   .catch((e) => {
-    console.error("❌ Seeding failed:", e);
+    console.error("❌ Seeding failed:", /^P\d{4}$/.test(e.code || "") ? e.code : "Unknown error");
     process.exit(1);
   })
   .finally(async () => {

@@ -1,27 +1,33 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { contractorProfileSchema } from "@/lib/validation/schemas";
-import { auth } from "@clerk/nextjs/server";
 import { getContractorMetrics } from "@/lib/contractor-metrics";
+import { resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get("userId");
+    const requestedUserId = searchParams.get("userId");
+    let userId = requestedUserId;
 
     if (!userId) {
-      return NextResponse.json(
-        { error: "User ID is required" },
-        { status: 400 },
-      );
+      const authResult = await resolveAuthUser();
+      if ("error" in authResult) {
+        return NextResponse.json(
+          { error: authResult.error },
+          { status: authResult.status },
+        );
+      }
+      userId = authResult.user.dbUserId;
     }
 
     const user = await prisma.user.findFirst({
       where: { OR: [{ id: userId }, { clerkUserId: userId }] },
       select: {
         id: true,
+        role: true,
         contractorProfile: {
           select: {
             companyName: true,
@@ -56,11 +62,16 @@ export async function GET(request: NextRequest) {
         },
       },
     });
-    const profile = user?.contractorProfile;
-
-    if (!profile) {
+    if (!user || !user.contractorProfile) {
       return NextResponse.json({ error: "Profile not found" }, { status: 404 });
     }
+    if (user.role !== "contractor") {
+      return NextResponse.json(
+        { error: "Contractor profile access required" },
+        { status: requestedUserId ? 404 : 403 },
+      );
+    }
+    const profile = user.contractorProfile;
 
     // Compute metrics from the shared utility (single source of truth)
     const metrics = await getContractorMetrics(user.id);
@@ -84,12 +95,14 @@ export async function GET(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
-    const authResult = await auth();
-    const userId = authResult.userId;
-
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const authResult = await resolveAuthUser();
+    if ("error" in authResult) {
+      return NextResponse.json(
+        { error: authResult.error },
+        { status: authResult.status },
+      );
     }
+    const userId = authResult.user.dbUserId;
 
     const body = await request.json();
     const { displayName, ...contractorData } = body;

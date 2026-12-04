@@ -1,10 +1,12 @@
 import { PostHog } from "posthog-node";
+import { isRestrictedEnvironment } from "@/lib/preview-isolation";
 
 // Server-side PostHog instance
 let posthogServerInstance: PostHog | null = null;
 
 // Initialize PostHog server instance
 function getPosthogServer(): PostHog | null {
+  if (isRestrictedEnvironment(process.env)) return null;
   const apiKey = process.env.POSTHOG_API_KEY;
   const host = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.posthog.com";
   

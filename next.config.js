@@ -57,9 +57,6 @@ const nextConfig = {
   eslint: {
     ignoreDuringBuilds: true,
   },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     remotePatterns: [
       {
@@ -94,7 +91,6 @@ const nextConfig = {
   compress: true,
   poweredByHeader: false,
   reactStrictMode: true,
-  swcMinify: true,
   // Optimize production bundles
   experimental: {
     optimizePackageImports: ['lucide-react', '@clerk/nextjs', 'date-fns'],

@@ -47,7 +47,9 @@ export default function SubscriptionSuccess() {
             }
           }
           
-          trackPurchase(amount, sessionId);
+          if (sessionId) {
+            trackPurchase(amount, sessionId);
+          }
         } catch (trackErr) {
           console.error("Meta Pixel Purchase tracking failed in verification success screen:", trackErr);
         }

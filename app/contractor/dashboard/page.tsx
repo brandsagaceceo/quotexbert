@@ -65,25 +65,32 @@ export default function ContractorDashboard() {
   const fetchDashboardData = async () => {
     try {
       // Fetch contractor profile
-      const profileRes = await fetch(`/api/contractors/${authUser?.id}`);
-      const profileData = await profileRes.json();
+      const profileRes = await fetch("/api/contractors/profile");
       
-      if (profileData.success) {
-        setContractorProfile(profileData.contractor);
+      if (profileRes.ok) {
+        const profileData = await profileRes.json();
+        setContractorProfile(profileData.profile ?? null);
+      } else {
+        console.error("Error fetching contractor profile:", profileRes.status);
       }
 
       // Fetch recent jobs (last 5)
-      const jobsRes = await fetch(`/api/jobs?contractorId=${authUser?.id}`);
-      const jobsData = await jobsRes.json();
+      const jobsRes = await fetch("/api/jobs");
+      const jobsData = jobsRes.ok ? await jobsRes.json() : null;
       
-      if (jobsRes.ok) {
+      if (Array.isArray(jobsData?.jobs)) {
         setRecentJobs(jobsData.jobs.slice(0, 5));
+      } else if (!jobsRes.ok) {
+        console.error("Error fetching contractor jobs:", jobsRes.status);
       }
 
       // Fetch real unread message count
-      const notifRes = await fetch(`/api/notifications?userId=${authUser?.id}`);
-      const notifData = await notifRes.json();
-      const unreadMsgCount = (notifData.notifications || []).filter(
+      const notifRes = await fetch("/api/notifications");
+      const notifData = notifRes.ok ? await notifRes.json() : null;
+      if (!notifRes.ok) {
+        console.error("Error fetching contractor notifications:", notifRes.status);
+      }
+      const unreadMsgCount = (Array.isArray(notifData?.notifications) ? notifData.notifications : []).filter(
         (n: any) => !n.read && n.type === 'NEW_MESSAGE'
       ).length;
       setUnreadMessages(unreadMsgCount);
@@ -94,7 +101,7 @@ export default function ContractorDashboard() {
         if (unreadMsgCount > 0) {
           localStorage.setItem('checklist_sent_message', '1');
         }
-        const hasAccepted = (jobsData.jobs || []).some(
+        const hasAccepted = (Array.isArray(jobsData?.jobs) ? jobsData.jobs : []).some(
           (j: any) => j.status === 'claimed' || j.status === 'completed'
         );
         if (hasAccepted) {

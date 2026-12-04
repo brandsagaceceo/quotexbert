@@ -1,24 +1,34 @@
 const { execSync } = require('child_process');
 
-const dbUrl = 'postgresql://neondb_owner:npg_h1DmvsUPiC5G@ep-gentle-shape-ah9bdry8-pooler.c-3.us-east-1.aws.neon.tech/neondb?sslmode=require';
+const dbUrl = process.env.PRODUCTION_DATABASE_URL;
+
+if (!dbUrl?.trim()) {
+  console.error('PRODUCTION_DATABASE_URL must be set before updating Vercel.');
+  process.exit(1);
+}
+
+if (process.env.CONFIRM_PRODUCTION_DATABASE_UPDATE !== 'yes') {
+  console.error('Set CONFIRM_PRODUCTION_DATABASE_UPDATE=yes only after verifying the target project and database.');
+  process.exit(1);
+}
 
 console.log('Removing old DATABASE_URL...');
 try {
-  execSync('vercel env rm DATABASE_URL production --yes', { stdio: 'inherit' });
+  execSync('vercel env rm DATABASE_URL production --yes', { stdio: 'pipe' });
 } catch (e) {
-  console.log('No existing DATABASE_URL to remove');
+  console.error('Unable to remove the existing DATABASE_URL; no replacement was attempted.');
+  process.exit(1);
 }
 
 console.log('Adding new DATABASE_URL...');
-console.log('URL length:', dbUrl.length);
-console.log('URL:', dbUrl);
-
-// Write to temp file and pipe it
-const fs = require('fs');
-fs.writeFileSync('temp_db_url.txt', dbUrl, { encoding: 'utf8', flag: 'w' });
-
-execSync('type temp_db_url.txt | vercel env add DATABASE_URL production', { stdio: 'inherit', shell: 'cmd.exe' });
-
-fs.unlinkSync('temp_db_url.txt');
+try {
+  execSync('vercel env add DATABASE_URL production', {
+    input: dbUrl,
+    stdio: 'pipe',
+  });
+} catch (e) {
+  console.error('Unable to add DATABASE_URL; restore the Vercel Production setting before deploying.');
+  process.exit(1);
+}
 
 console.log('Done!');
