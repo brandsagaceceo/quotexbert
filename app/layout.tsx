@@ -9,6 +9,7 @@ import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { ToastProvider } from "@/components/ToastProvider";
 import dynamicImport from "next/dynamic";
 import "./globals.css";
+import "../styles/branding.css";
 import "../styles/mobile.css";
 import ReferralTracker from "@/components/ReferralTracker";
 
