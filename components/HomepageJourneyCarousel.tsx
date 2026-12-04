@@ -3,18 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Briefcase,
-  Camera,
-  Images,
-  Palette,
-  Pause,
-  Play,
-  Sparkles,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import photoEstimate from "@/public/homepage/photo-estimate.webp";
 import contractorFlooring from "@/public/homepage/contractor-flooring.webp";
 import contractorTeam from "@/public/homepage/contractor-team.webp";
@@ -25,11 +14,10 @@ import finishedLivingRoom from "@/public/homepage/finished-living-room.webp";
 interface Journey {
   title: string;
   description: string;
-  label: string;
   action: string;
-  icon: LucideIcon;
   href?: string;
   photo: StaticImageData;
+  reviewImage: ReviewImage;
   alt: string;
   photographer: string;
   source: string;
@@ -37,68 +25,85 @@ interface Journey {
   desktopPosition: string;
 }
 
+interface ReviewImage {
+  desktop: string;
+  mobile: string;
+  alt?: string;
+}
+
 interface PhotoStyle extends CSSProperties {
   "--journey-mobile-position": string;
   "--journey-desktop-position": string;
 }
 
+const privateReviewEnabled =
+  process.env.NODE_ENV === "development" &&
+  process.env.NEXT_PUBLIC_QX_BANNER_REVIEW === "1";
+
+const privateReviewAsset = (file: string) => `/api/local-banner-review/${file}`;
+
 const journeys: Journey[] = [
   {
-    title: "Take a Picture. Get an Instant Renovation Quote.",
-    description:
-      "Explore an AI-assisted cost range before you hire. An estimate is not a binding contractor quote.",
-    label: "Start with your photos",
-    action: "Get My Estimate",
-    icon: Camera,
+    title: "Take a picture. Get an instant quote.",
+    description: "Upload a photo and let AI estimate the cost of your renovation.",
+    action: "Get an estimate",
     href: "#estimator-tool",
     photo: photoEstimate,
+    reviewImage: {
+      desktop: "estimate.webp",
+      mobile: "estimate-mobile.webp",
+      alt: "A homeowner photographing a bright renovated living space with a smartphone.",
+    },
     alt: "A woman taking smartphone photos inside a bright kitchen and living space.",
     photographer: "MART PRODUCTION",
-    source:
-      "https://www.pexels.com/photo/woman-taking-photos-using-her-cellphone-7414962/",
+    source: "https://www.pexels.com/photo/woman-taking-photos-using-her-cellphone-7414962/",
     mobilePosition: "52% 25%",
     desktopPosition: "50% 25%",
   },
   {
-    title: "Post a Job From a Picture. Get Local Contractor Bids.",
-    description:
-      "Share project photos and details. Local bids depend on your project area and contractor availability.",
-    label: "Review before posting",
-    action: "Post a Job",
-    icon: Images,
+    title: "Post a job. Get local quotes.",
+    description: "Upload a picture of what you need done and receive quotes from local contractors.",
+    action: "Post a job",
     href: "/create-lead",
     photo: contractorTeam,
+    reviewImage: {
+      desktop: "local-bids.webp",
+      mobile: "local-bids-mobile.webp",
+      alt: "Two renovators reviewing a project together at a worksite.",
+    },
     alt: "Two architects reviewing renovation plans inside a newly built home.",
     photographer: "Thirdman",
-    source:
-      "https://www.pexels.com/photo/people-holding-a-piece-of-paper-while-standing-near-white-walls-8470045/",
+    source: "https://www.pexels.com/photo/people-holding-a-piece-of-paper-while-standing-near-white-walls-8470045/",
     mobilePosition: "54% 30%",
     desktopPosition: "50% 35%",
   },
   {
-    title: "Plan Your Renovation Smarter With QuoteXbert AI.",
-    description:
-      "Open the planning assistant. Guided AI planning is a preview and may not be enabled yet.",
-    label: "Planning preview",
-    action: "Plan My Project",
-    icon: Sparkles,
+    title: "Get help with your renovation.",
+    description: "Explore estimates, cost guides and design ideas for your next project.",
+    action: "Ask QuoteXbert AI",
     photo: renovationPlanning,
+    reviewImage: {
+      desktop: "ai-planning.webp",
+      mobile: "ai-planning-mobile.webp",
+      alt: "A renovation planner reviewing material samples beside a laptop.",
+    },
     alt: "Two people comparing fabric and colour samples together at a design table.",
     photographer: "Thirdman",
-    source:
-      "https://www.pexels.com/photo/women-looking-through-fabric-samples-8485587/",
+    source: "https://www.pexels.com/photo/women-looking-through-fabric-samples-8485587/",
     mobilePosition: "60% 48%",
     desktopPosition: "50% 38%",
   },
   {
-    title: "See Your Renovation Before You Start.",
-    description:
-      "Explore the room-design preview. Sign-in, an enabled AI service and an available usage allowance are required.",
-    label: "Visualization preview",
-    action: "Try Photo Visualization",
-    icon: Palette,
+    title: "See it before you build it.",
+    description: "Upload a photo of your space and see how it could look after a renovation.",
+    action: "Visualize your space",
     href: "/visualizer",
     photo: finishedKitchen,
+    reviewImage: {
+      desktop: "visualize-kitchen.webp",
+      mobile: "visualize-kitchen-mobile.webp",
+      alt: "A luxury kitchen with a marble backsplash and a warm wood island.",
+    },
     alt: "A finished white kitchen with a large island, pendant lighting and a sunny dining area.",
     photographer: "Mark McCammon",
     source: "https://www.pexels.com/photo/kitchen-and-dining-area-1080721/",
@@ -106,14 +111,16 @@ const journeys: Journey[] = [
     desktopPosition: "50% 45%",
   },
   {
-    title: "Browse the Feed to Get Inspired.",
-    description:
-      "Explore approved homeowner projects, contractor work and renovation ideas from the QuoteXbert community.",
-    label: "Example gallery",
-    action: "Browse the Feed",
-    icon: Images,
+    title: "Your dream home starts here.",
+    description: "Explore renovation ideas and find inspiration for your next home project.",
+    action: "Get inspired",
     href: "/feed",
     photo: finishedLivingRoom,
+    reviewImage: {
+      desktop: "inspiration.webp",
+      mobile: "inspiration-mobile.webp",
+      alt: "A bright luxury kitchen with a marble backsplash and a warm wood island.",
+    },
     alt: "A completed contemporary living room with a curved sofa, warm wood stairs and detailed lighting.",
     photographer: "Viaceslav Kat",
     source: "https://www.pexels.com/photo/interior-design-of-a-house-1571460/",
@@ -121,28 +128,25 @@ const journeys: Journey[] = [
     desktopPosition: "50% 50%",
   },
   {
-    title: "Find Local Renovation Opportunities.",
-    description:
-      "Browse renovation leads in your service area. Contractor account and sign-in are required.",
-    label: "For contractors",
-    action: "Browse Jobs",
-    icon: Briefcase,
+    title: "More jobs. More opportunities.",
+    description: "Find local renovation jobs, send quotes and grow your contracting business.",
+    action: "Find local jobs",
     href: "/contractor/jobs",
     photo: contractorFlooring,
+    reviewImage: {
+      desktop: "contractor.webp",
+      mobile: "contractor-mobile.webp",
+      alt: "A contractor using a tablet while reviewing a renovation project.",
+    },
     alt: "A flooring installer fitting wood flooring inside a home.",
     photographer: "K",
-    source:
-      "https://www.pexels.com/photo/crop-man-installing-laminate-flooring-4263067/",
+    source: "https://www.pexels.com/photo/crop-man-installing-laminate-flooring-4263067/",
     mobilePosition: "78% 30%",
     desktopPosition: "50% 35%",
   },
 ];
 
-export default function HomepageJourneyCarousel({
-  onOpenAssistant,
-}: {
-  onOpenAssistant: () => void;
-}) {
+export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAssistant: () => void }) {
   const [active, setActive] = useState(0);
   const [target, setTarget] = useState(0);
   const [preparedPhotos, setPreparedPhotos] = useState<number[]>([0]);
@@ -153,6 +157,7 @@ export default function HomepageJourneyCarousel({
   const [hovered, setHovered] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const imageRefs = useRef(new Map<number, HTMLImageElement>());
   const rotating = playing && !reducedMotion && !hovered && pageVisible;
 
   useEffect(() => {
@@ -160,9 +165,7 @@ export default function HomepageJourneyCarousel({
     setActive(target);
     // Warm only the next photograph, and keep the previous scene until its replacement is ready.
     const next = (target + 1) % journeys.length;
-    setPreparedPhotos((previous) =>
-      previous.includes(next) ? previous : [...previous, next],
-    );
+    setPreparedPhotos(previous => previous.includes(next) ? previous : [...previous, next]);
   }, [target, loadedPhotos]);
 
   useEffect(() => {
@@ -184,10 +187,7 @@ export default function HomepageJourneyCarousel({
 
   useEffect(() => {
     if (!rotating) return;
-    const timer = window.setInterval(
-      () => setTarget((current) => (current + 1) % journeys.length),
-      6000,
-    );
+    const timer = window.setInterval(() => setTarget(current => (current + 1) % journeys.length), 6000);
     return () => window.clearInterval(timer);
   }, [rotating]);
 
@@ -195,10 +195,28 @@ export default function HomepageJourneyCarousel({
     setPlaying(false);
     setTarget((index + journeys.length) % journeys.length);
   };
-  const actionClass =
-    "inline-flex max-w-full items-center justify-center gap-3 rounded-full bg-white px-6 py-3.5 text-center text-sm font-bold text-[#800020] shadow-lg transition-colors hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
-  const controlClass =
-    "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/50 bg-black/40 text-white backdrop-blur-sm hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+  const markPhotoLoaded = (index: number) => {
+    setLoadedPhotos(previous => previous.includes(index) ? previous : [...previous, index]);
+    setPreparedPhotos(previous => previous.includes(index) ? previous : [...previous, index]);
+    setFailedPhotos(previous => previous.includes(index) ? previous.filter(failed => failed !== index) : previous);
+  };
+  const markPhotoFailed = (index: number) => {
+    setFailedPhotos(previous => previous.includes(index) ? previous : [...previous, index]);
+  };
+  const setImageRef = (index: number, image: HTMLImageElement | null) => {
+    if (image) imageRefs.current.set(index, image);
+    else imageRefs.current.delete(index);
+  };
+
+  useEffect(() => {
+    for (const index of new Set([...preparedPhotos, target])) {
+      const image = imageRefs.current.get(index);
+      if (image?.complete && image.naturalWidth > 0) markPhotoLoaded(index);
+    }
+  }, [preparedPhotos, target]);
+
+  const actionClass = "inline-flex max-w-full items-center justify-center gap-3 rounded-full bg-white px-6 py-3.5 text-center text-sm font-bold text-[#800020] shadow-lg transition-colors hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+  const controlClass = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/50 bg-black/40 text-white backdrop-blur-sm hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
   return (
     <section
@@ -212,47 +230,32 @@ export default function HomepageJourneyCarousel({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setPlaying(false)}
-      onKeyDown={(event) => {
+      onKeyDown={event => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
-        const index =
-          event.key === "ArrowRight"
-            ? target + 1
-            : event.key === "ArrowLeft"
-              ? target - 1
-              : event.key === "Home"
-                ? 0
-                : event.key === "End"
-                  ? journeys.length - 1
-                  : null;
+        const index = event.key === "ArrowRight" ? target + 1
+          : event.key === "ArrowLeft" ? target - 1
+          : event.key === "Home" ? 0
+          : event.key === "End" ? journeys.length - 1 : null;
         if (index === null) return;
         event.preventDefault();
         event.currentTarget.focus();
         showJourney(index);
       }}
-      onTouchStart={(event) => {
+      onTouchStart={event => {
         touchStart.current = null;
-        if (
-          event.touches.length !== 1 ||
-          (event.target instanceof Element && event.target.closest("a,button"))
-        )
-          return;
+        if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest("a,button"))) return;
         const point = event.touches[0];
         if (point) touchStart.current = { x: point.clientX, y: point.clientY };
         setPlaying(false);
       }}
-      onTouchCancel={() => {
-        touchStart.current = null;
-      }}
-      onTouchEnd={(event) => {
+      onTouchCancel={() => { touchStart.current = null; }}
+      onTouchEnd={event => {
         const start = touchStart.current;
         const point = event.changedTouches[0];
         touchStart.current = null;
         if (!start || !point) return;
         const distance = point.clientX - start.x;
-        if (
-          Math.abs(distance) >= 60 &&
-          Math.abs(distance) > Math.abs(point.clientY - start.y) * 1.25
-        ) {
+        if (Math.abs(distance) >= 60 && Math.abs(distance) > Math.abs(point.clientY - start.y) * 1.25) {
           showJourney(target + (distance < 0 ? 1 : -1));
         }
       }}
@@ -261,31 +264,17 @@ export default function HomepageJourneyCarousel({
         <button
           type="button"
           disabled={reducedMotion}
-          aria-label={
-            reducedMotion
-              ? "Automatic rotation disabled for reduced motion"
-              : playing
-                ? "Pause automatic rotation"
-                : "Start automatic rotation"
-          }
-          onClick={() => setPlaying((current) => !current)}
+          aria-label={reducedMotion ? "Automatic rotation disabled for reduced motion" : playing ? "Pause automatic rotation" : "Start automatic rotation"}
+          onClick={() => setPlaying(current => !current)}
           className={`${controlClass} disabled:opacity-60`}
         >
-          {playing && !reducedMotion ? (
-            <Pause size={18} aria-hidden="true" />
-          ) : (
-            <Play size={18} aria-hidden="true" />
-          )}
+          {playing && !reducedMotion ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
         </button>
       </div>
-      <div
-        className="grid"
-        aria-live={rotating ? "off" : "polite"}
-        aria-atomic="true"
-      >
+      <div className="grid" aria-live={rotating ? "off" : "polite"} aria-atomic="true">
         {journeys.map((journey, index) => {
           const current = index === active;
-          const Icon = journey.icon;
+          const reviewImage = privateReviewEnabled ? journey.reviewImage : undefined;
           const photoStyle: PhotoStyle = {
             "--journey-mobile-position": journey.mobilePosition,
             "--journey-desktop-position": journey.desktopPosition,
@@ -301,85 +290,68 @@ export default function HomepageJourneyCarousel({
             >
               <div className="journey-photo" style={photoStyle}>
                 {(index === target || preparedPhotos.includes(index)) && (
-                  <Image
-                    src={journey.photo}
-                    alt={journey.alt}
-                    fill
-                    sizes="(min-width: 1600px) 1536px, 100vw"
-                    priority={index === 0}
-                    loading={index === 0 ? "eager" : "lazy"}
-                    placeholder="blur"
-                    className="journey-photo-image"
-                    onLoad={() => {
-                      setLoadedPhotos((previous) =>
-                        previous.includes(index)
-                          ? previous
-                          : [...previous, index],
-                      );
-                      setPreparedPhotos((previous) =>
-                        previous.includes(index)
-                          ? previous
-                          : [...previous, index],
-                      );
-                      setFailedPhotos((previous) =>
-                        previous.includes(index)
-                          ? previous.filter((failed) => failed !== index)
-                          : previous,
-                      );
-                    }}
-                    onError={() =>
-                      setFailedPhotos((previous) =>
-                        previous.includes(index)
-                          ? previous
-                          : [...previous, index],
-                      )
-                    }
-                  />
+                  reviewImage ? (
+                    <picture className="journey-review-picture">
+                      <source media="(max-width: 760px)" srcSet={privateReviewAsset(reviewImage.mobile)} />
+                      <Image
+                        src={privateReviewAsset(reviewImage.desktop)}
+                        alt={reviewImage.alt ?? journey.alt}
+                        fill
+                        sizes="(min-width: 761px) 55vw, 100vw"
+                        priority={index === 0}
+                        fetchPriority={index === 0 ? "high" : "auto"}
+                        loading={index === 0 ? "eager" : "lazy"}
+                        unoptimized
+                        className="journey-photo-image"
+                        ref={image => setImageRef(index, image)}
+                        onLoad={() => markPhotoLoaded(index)}
+                        onError={() => markPhotoFailed(index)}
+                      />
+                    </picture>
+                  ) : (
+                    <Image
+                      src={journey.photo}
+                      alt={journey.alt}
+                      fill
+                      sizes="(min-width: 761px) 55vw, 100vw"
+                      priority={index === 0}
+                      fetchPriority={index === 0 ? "high" : "auto"}
+                      loading={index === 0 ? "eager" : "lazy"}
+                      placeholder="blur"
+                      className="journey-photo-image"
+                      ref={image => setImageRef(index, image)}
+                      onLoad={() => markPhotoLoaded(index)}
+                      onError={() => markPhotoFailed(index)}
+                    />
+                  )
                 )}
               </div>
               <div className="journey-photo-overlay" aria-hidden="true" />
-              <a
-                href={journey.source}
-                target="_blank"
-                rel="noopener noreferrer"
-                tabIndex={current ? 0 : -1}
-                className="journey-photo-credit"
-              >
-                Stock photo: {journey.photographer} / Pexels
-              </a>
-              <div className="journey-copy">
-                <span className="mb-4 inline-flex max-w-full items-center gap-2 text-xs font-semibold uppercase tracking-widest text-white">
-                  <Icon size={16} className="shrink-0" aria-hidden="true" />
-                  {journey.label}
+              {reviewImage ? (
+                <span className="journey-photo-credit journey-photo-credit--private">
+                  Private image review · attribution unverified
                 </span>
+              ) : (
+                <a
+                  href={journey.source}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  tabIndex={current ? 0 : -1}
+                  className="journey-photo-credit"
+                >
+                  Stock photo: {journey.photographer} / Pexels
+                </a>
+              )}
+              <div className="journey-copy">
                 <h2 className="journey-heading">{journey.title}</h2>
                 <p className="journey-description">{journey.description}</p>
                 {journey.href ? (
-                  <Link
-                    href={journey.href}
-                    tabIndex={current ? 0 : -1}
-                    className={actionClass}
-                  >
-                    {journey.action}
-                    <ArrowRight
-                      size={18}
-                      className="shrink-0"
-                      aria-hidden="true"
-                    />
+                  <Link href={journey.href} tabIndex={current ? 0 : -1} className={actionClass}>
+                    {journey.action}<ArrowRight size={18} className="shrink-0" aria-hidden="true" />
                   </Link>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={onOpenAssistant}
-                    tabIndex={current ? 0 : -1}
-                    className={actionClass}
-                  >
-                    {journey.action}
-                    <ArrowRight
-                      size={18}
-                      className="shrink-0"
-                      aria-hidden="true"
-                    />
+                  <button type="button" onClick={onOpenAssistant} tabIndex={current ? 0 : -1} className={actionClass}>
+                    {journey.action}<ArrowRight size={18} className="shrink-0" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -388,37 +360,20 @@ export default function HomepageJourneyCarousel({
         })}
       </div>
       {failedPhotos.includes(target) ? (
-        <p
-          role="alert"
-          className="absolute inset-x-5 top-20 z-20 rounded-lg bg-[#260611] p-3 text-sm text-white"
-        >
-          This photograph could not load. Choose another slide or refresh to try
-          again.
+        <p role="alert" className="absolute inset-x-5 top-20 z-20 rounded-lg bg-[#260611] p-3 text-sm text-white">
+          This photograph could not load. Choose another slide or refresh to try again.
         </p>
       ) : target !== active ? (
-        <p
-          role="status"
-          className="absolute inset-x-5 top-20 z-20 text-center text-sm text-white"
-        >
+        <p role="status" className="absolute inset-x-5 top-20 z-20 text-center text-sm text-white">
           Loading photograph...
         </p>
       ) : null}
-      <div className="journey-navigation absolute inset-x-0 bottom-5 z-20 flex items-center justify-between gap-3 px-5 lg:px-12">
+      <div className="journey-navigation absolute z-20 flex items-center gap-3">
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => showJourney(target - 1)}
-            aria-label="Previous journey"
-            className={controlClass}
-          >
+          <button type="button" onClick={() => showJourney(target - 1)} aria-label="Previous journey" className={controlClass}>
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
-          <button
-            type="button"
-            onClick={() => showJourney(target + 1)}
-            aria-label="Next journey"
-            className={controlClass}
-          >
+          <button type="button" onClick={() => showJourney(target + 1)} aria-label="Next journey" className={controlClass}>
             <ArrowRight size={18} aria-hidden="true" />
           </button>
         </div>
@@ -432,10 +387,7 @@ export default function HomepageJourneyCarousel({
               aria-current={index === active ? "true" : undefined}
               className="flex h-11 w-6 items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 rounded-full ${index === active ? "bg-white" : "bg-white/40"}`}
-              />
+              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${index === active ? "bg-white" : "bg-white/40"}`} />
             </button>
           ))}
         </div>
