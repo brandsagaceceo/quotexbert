@@ -51,9 +51,11 @@ export async function resolveHomeownerIdentity(
     linkedUsers.length > 0 &&
     linkedUsers.every(
       (user) =>
-        user.contractorProfile === null &&
-        (user.role === "homeowner" ||
-          (user.role === null && user.homeownerProfile !== null)),
+        (user.role === "homeowner" &&
+          (user.contractorProfile === null || user.homeownerProfile !== null)) ||
+        (user.role === null &&
+          user.homeownerProfile !== null &&
+          user.contractorProfile === null),
     );
 
   if (!isHomeowner) {

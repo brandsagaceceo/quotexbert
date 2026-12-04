@@ -189,6 +189,74 @@ async function main() {
     "legacy Clerk/database identities must both be recognized",
   );
 
+  const homeownerWithBothProfiles = {
+    id: "database-homeowner",
+    role: "homeowner",
+    homeownerProfile: { userId: "database-homeowner" },
+    contractorProfile: { userId: "database-homeowner" },
+  };
+  const resolveProfiles = (
+    users: Array<{
+      id: string;
+      role: string | null;
+      homeownerProfile: { userId: string } | null;
+      contractorProfile: { userId: string } | null;
+    }>,
+  ) =>
+    resolveHomeownerIdentity({
+      resolveAuthUser: async () => ({
+        user: {
+          dbUserId: "database-homeowner",
+          clerkUserId: "clerk-homeowner",
+          email: "owner@example.test",
+          name: "Homeowner",
+        },
+      }),
+      user: {
+        findMany: async () => users,
+      } as unknown as Pick<typeof prisma.user, "findMany">,
+    });
+
+  const dualProfileIdentity = await resolveProfiles([homeownerWithBothProfiles]);
+  assert.equal(
+    dualProfileIdentity.success,
+    true,
+    "an explicit homeowner with both profiles can access their own projects",
+  );
+  if (dualProfileIdentity.success) {
+    assert.deepEqual(
+      new Set(dualProfileIdentity.homeownerIds),
+      new Set(["database-homeowner", "clerk-homeowner"]),
+    );
+  }
+
+  for (const role of ["contractor", "admin", null]) {
+    const identity = await resolveProfiles([{ ...homeownerWithBothProfiles, role }]);
+    assert.equal(
+      identity.success,
+      false,
+      "dual profiles alone must not grant homeowner access",
+    );
+  }
+  const noHomeownerProfile = await resolveProfiles([
+    { ...homeownerWithBothProfiles, homeownerProfile: null },
+  ]);
+  assert.equal(
+    noHomeownerProfile.success,
+    false,
+    "a contractor profile requires an explicit homeowner profile",
+  );
+
+  const conflictingIdentity = await resolveProfiles([
+    homeownerWithBothProfiles,
+    { ...homeownerWithBothProfiles, id: "clerk-homeowner", role: "contractor" },
+  ]);
+  assert.equal(
+    conflictingIdentity.success,
+    false,
+    "a linked contractor role must still deny access",
+  );
+
   const contractorIdentity = await resolveHomeownerIdentity({
     resolveAuthUser: async () => ({
       user: {
