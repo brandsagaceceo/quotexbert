@@ -100,7 +100,6 @@ export function EstimateResults({ data, onGetContractorBids, onSaveEstimate, sav
     .header { background: linear-gradient(to right, #e11d48, #ea580c); color: white; padding: 30px; border-radius: 10px; margin-bottom: 30px; }
     .header h1 { margin: 0 0 10px 0; font-size: 28px; }
     .header p { margin: 5px 0; opacity: 0.9; }
-    .trust-badge { background: rgba(255,255,255,0.2); padding: 15px; border-radius: 8px; margin-top: 15px; }
     .section { margin-bottom: 30px; }
     .section h2 { color: #1e293b; border-bottom: 2px solid #e11d48; padding-bottom: 10px; }
     table { width: 100%; border-collapse: collapse; margin: 20px 0; }
@@ -117,9 +116,6 @@ export function EstimateResults({ data, onGetContractorBids, onSaveEstimate, sav
     <p><strong>Project:</strong> ${data.summary}</p>
     <p><strong>Confidence:</strong> ${getConfidenceLabel(data.confidence)} (${Math.round(data.confidence * 100)}%)</p>
     <p><strong>Generated:</strong> ${new Date().toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
-    <div class="trust-badge">
-      ✓ Based on ${Math.floor(Math.random() * 500) + 200} similar projects in the GTA
-    </div>
   </div>
 
   <div class="section">
@@ -224,19 +220,6 @@ export function EstimateResults({ data, onGetContractorBids, onSaveEstimate, sav
           <div className={`px-3 sm:px-4 py-2 rounded-full ${getConfidenceColor(data.confidence)} font-semibold text-xs sm:text-sm whitespace-nowrap flex-shrink-0 max-w-full text-center`}>
             {Math.round(data.confidence * 100)}%
           </div>
-        </div>
-        
-        {/* Historical Data Trust Signal */}
-        <div className="bg-white/10 backdrop-blur-sm rounded-lg px-3 sm:px-4 py-3 border border-white/20">
-          <div className="flex items-center gap-2 text-xs sm:text-sm">
-            <CheckCircleIcon className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
-            <span className="font-semibold overflow-wrap-anywhere">
-              Based on {Math.floor(Math.random() * 500) + 200} similar GTA projects
-            </span>
-          </div>
-          <p className="text-xs text-rose-100 mt-1 overflow-wrap-anywhere">
-            AI analyzed real contractor quotes from Toronto area
-          </p>
         </div>
       </div>
 
