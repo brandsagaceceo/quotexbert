@@ -13,6 +13,10 @@
   flex-shrink: 0;
 }
 
+.qx-logo-icon:not(:last-child) {
+  transform: translateY(1px);
+}
+
 .qx-logo-wordmark {
   display: block;
   width: calc(var(--qx-logo-size, 36px) * 5.5);
