@@ -2,7 +2,7 @@
 // Homeowner job posting form. Edit THIS file for job creation form changes.
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -23,7 +23,9 @@ export default function CreateLeadPage() {
     budget: "",
     city: "",
     province: "ON",
-    zipCode: ""
+    zipCode: "",
+    aiEstimateId: "",
+    estimateHandoffId: ""
   });
   const [photos, setPhotos] = useState<string[]>([]);
   const [approvePhotosForPublication, setApprovePhotosForPublication] =
@@ -33,7 +35,11 @@ export default function CreateLeadPage() {
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [hasLoadedSavedData, setHasLoadedSavedData] = useState(false);
+  const [hasPendingEstimate, setHasPendingEstimate] = useState(false);
+  const [estimatePhotosPending, setEstimatePhotosPending] = useState(false);
+  const loadedSavedData = useRef(false);
+  const draftBlocksEstimate = useRef(false);
+  const uploadingEstimatePhotos = useRef(false);
 
   // Function to determine category from description
   const detectCategoryFromDescription = (description: string): string => {
@@ -53,15 +59,36 @@ export default function CreateLeadPage() {
 
   // Load estimate data on component mount
   useEffect(() => {
+    if (loadedSavedData.current) return;
+    loadedSavedData.current = true;
     // First, try to restore any previously saved form data (from interrupted session)
     const savedFormData = localStorage.getItem('create_lead_draft');
     const savedPhotos = localStorage.getItem('create_lead_draft_photos');
+    let estimateData = localStorage.getItem('estimate_data');
+    const estimatePhotos = localStorage.getItem('estimate_photos');
+    const hasSavedDraft = Boolean(savedFormData || savedPhotos);
+    let draftHandoffId: unknown;
+    let estimate: { projectDescription?: string; min?: number; max?: number; aiEstimateId?: string; handoffId?: string } | null = null;
+    if (estimateData) {
+      try {
+        estimate = JSON.parse(estimateData);
+        if (!estimate || typeof estimate !== 'object' || Array.isArray(estimate) ||
+            typeof estimate.projectDescription !== 'string' || !estimate.projectDescription.trim()) {
+          throw new Error('Invalid saved estimate');
+        }
+      } catch (error) {
+        estimate = null;
+        draftBlocksEstimate.current = true;
+        console.error('Error loading estimate data:', error);
+        setError('Saved estimate data could not be loaded. It remains in this browser.');
+      }
+    }
     
-    if (savedFormData && !hasLoadedSavedData) {
+    if (savedFormData) {
       try {
         const draft = JSON.parse(savedFormData);
+        draftHandoffId = draft.estimateHandoffId;
         setFormData(draft);
-        setHasLoadedSavedData(true);
         
         // Show notification that data was restored
         setSuccessMessage("✓ Your previous form data has been restored!");
@@ -70,8 +97,12 @@ export default function CreateLeadPage() {
         console.error('Error loading saved form data:', error);
       }
     }
+    const sameHandoff = typeof draftHandoffId === 'string' && draftHandoffId.length > 0 &&
+      draftHandoffId === estimate?.handoffId;
+    draftBlocksEstimate.current = Boolean(estimateData && !estimate) || (hasSavedDraft && !sameHandoff);
+    setHasPendingEstimate(Boolean(draftBlocksEstimate.current && estimateData));
     
-    if (savedPhotos && !hasLoadedSavedData) {
+    if (savedPhotos) {
       try {
         const photoUrls = JSON.parse(savedPhotos);
         setPhotos(photoUrls);
@@ -79,33 +110,32 @@ export default function CreateLeadPage() {
         console.error('Error loading saved photos:', error);
       }
     }
-    if (savedFormData) {
-      localStorage.removeItem('estimate_data');
-      localStorage.removeItem('estimate_photos');
-    }
-    
     // Then check for estimate data from the AI estimator (only if no saved form data)
-    const estimateData = localStorage.getItem('estimate_data');
-    const estimatePhotos = localStorage.getItem('estimate_photos');
-    
-    if (estimateData && !savedFormData) {
+    if (estimate && !hasSavedDraft) {
       try {
-        const estimate = JSON.parse(estimateData);
+        if (estimatePhotos && !estimate.handoffId) {
+          estimate.handoffId = crypto.randomUUID();
+          estimateData = JSON.stringify(estimate);
+          localStorage.setItem('estimate_data', estimateData);
+        }
         
         // Pre-fill form with estimate data
-        if (estimate.projectDescription) {
-          const detectedCategory = detectCategoryFromDescription(estimate.projectDescription);
+        const description = estimate.projectDescription;
+        if (typeof description === 'string' && description) {
+          const detectedCategory = detectCategoryFromDescription(description);
           
           setFormData(prev => ({
             ...prev,
-            title: estimate.projectDescription.length > 50 
-              ? estimate.projectDescription.substring(0, 50) + '...'
-              : estimate.projectDescription,
-            description: estimate.projectDescription,
+            title: description.length > 50
+              ? description.substring(0, 50) + '...'
+              : description,
+            description,
             category: detectedCategory,
             budget: estimate.min && estimate.max 
               ? `$${estimate.min.toLocaleString()} - $${estimate.max.toLocaleString()}`
-              : ""
+              : "",
+            aiEstimateId: typeof estimate.aiEstimateId === "string" ? estimate.aiEstimateId : "",
+            estimateHandoffId: estimate.handoffId || ""
           }));
         }
         
@@ -114,12 +144,17 @@ export default function CreateLeadPage() {
         }
       } catch (error) {
         console.error('Error loading estimate data:', error);
+        draftBlocksEstimate.current = true;
+        setError('Saved estimate data could not be prepared. It remains in this browser.');
       }
     }
-  }, [hasLoadedSavedData]);
+    if (estimateData && estimatePhotos && !draftBlocksEstimate.current) {
+      setEstimatePhotosPending(true);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || draftBlocksEstimate.current || uploadingEstimatePhotos.current) return;
     const estimateData = localStorage.getItem('estimate_data');
     const estimatePhotos = localStorage.getItem('estimate_photos');
     if (!estimateData || !estimatePhotos) return;
@@ -130,14 +165,30 @@ export default function CreateLeadPage() {
         throw new Error('Invalid saved estimate photos');
       }
 
+      uploadingEstimatePhotos.current = true;
       uploadBase64Photos(photosArray)
-        .then(() => {
+        .then((uploadedUrls) => {
+          if (localStorage.getItem('estimate_data') !== estimateData ||
+              localStorage.getItem('estimate_photos') !== estimatePhotos) {
+            setError('The waiting estimate changed during upload. Refresh before saving or posting.');
+            return;
+          }
+          const draftPhotos: unknown = JSON.parse(localStorage.getItem('create_lead_draft_photos') || '[]');
+          if (!Array.isArray(draftPhotos) || !draftPhotos.every((photo) => typeof photo === 'string')) {
+            throw new Error('Invalid saved draft photos');
+          }
+          localStorage.setItem('create_lead_draft_photos', JSON.stringify(Array.from(new Set([...draftPhotos, ...uploadedUrls]))));
+          setPhotos((previous) => Array.from(new Set([...previous, ...uploadedUrls])));
           localStorage.removeItem('estimate_data');
           localStorage.removeItem('estimate_photos');
+          setEstimatePhotosPending(false);
         })
         .catch((error) => {
           console.error('Error uploading estimate photos:', error);
-          setError('Sign in and retry to securely attach your estimate photos.');
+          setError('Your estimate photos were not attached. Refresh this page to retry before saving or posting.');
+        })
+        .finally(() => {
+          uploadingEstimatePhotos.current = false;
         });
     } catch (error) {
       console.error('Error loading estimate photos:', error);
@@ -192,11 +243,15 @@ export default function CreateLeadPage() {
       return uploadedUrl as string;
     }));
 
-    setPhotos(uploadedUrls);
+    return uploadedUrls;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (estimatePhotosPending) {
+      setError("Wait for your estimate photos to finish uploading, or refresh to retry.");
+      return;
+    }
     if (photos.length > 0 && !approvePhotosForPublication) {
       setError("Approve sharing the attached photos with contractors, or remove them before posting.");
       return;
@@ -282,7 +337,9 @@ export default function CreateLeadPage() {
           budget: "",
           city: "",
           province: "ON",
-          zipCode: ""
+          zipCode: "",
+          aiEstimateId: "",
+          estimateHandoffId: ""
         });
         setPhotos([]);
         setApprovePhotosForPublication(false);
@@ -370,9 +427,20 @@ export default function CreateLeadPage() {
   };
 
   const clearDraft = () => {
-    if (confirm("Are you sure you want to clear your saved form data and start fresh?")) {
+    if (estimatePhotosPending) {
+      setError("Wait for your estimate photos to finish uploading, or refresh to retry.");
+      return;
+    }
+    const message = hasPendingEstimate
+      ? "Clear your saved draft and its photos to use the waiting estimate? This cannot be undone."
+      : "Are you sure you want to clear your saved form data and start fresh?";
+    if (confirm(message)) {
       localStorage.removeItem('create_lead_draft');
       localStorage.removeItem('create_lead_draft_photos');
+      if (hasPendingEstimate) {
+        window.location.reload();
+        return;
+      }
       setFormData({
         title: "",
         description: "",
@@ -380,7 +448,9 @@ export default function CreateLeadPage() {
         budget: "",
         city: "",
         province: "ON",
-        zipCode: ""
+        zipCode: "",
+        aiEstimateId: "",
+        estimateHandoffId: ""
       });
       setPhotos([]);
       setSuccessMessage("Draft cleared! Starting fresh.");
@@ -390,6 +460,10 @@ export default function CreateLeadPage() {
 
   // Save project privately to the homeowner's profile (no job board posting, no notifications)
   const handleSaveToProfile = async () => {
+    if (estimatePhotosPending) {
+      setError("Wait for your estimate photos to finish uploading, or refresh to retry.");
+      return;
+    }
     if (!user) {
       setError("You must be signed in to save a project.");
       return;
@@ -422,6 +496,7 @@ export default function CreateLeadPage() {
           zipCode: formData.zipCode.trim().toUpperCase() || null,
           budget: formData.budget || null,
           photos,
+          aiEstimateId: formData.aiEstimateId || null,
         }),
       });
 
@@ -452,7 +527,7 @@ export default function CreateLeadPage() {
           <h1 className="text-2xl font-bold text-center mb-4">Sign In Required</h1>
           <p className="text-center mb-6">You need to sign in to create a lead.</p>
           <div className="text-center">
-            <a href="/sign-in" className="block bg-gradient-to-r from-burgundy-600 to-teal-600 text-white px-6 py-3 rounded-lg font-semibold">
+            <a href="/sign-in?redirect_url=%2Fcreate-lead" className="block bg-gradient-to-r from-burgundy-600 to-teal-600 text-white px-6 py-3 rounded-lg font-semibold">
               Sign In
             </a>
           </div>
@@ -512,8 +587,15 @@ export default function CreateLeadPage() {
             </div>
           </div>
           
+          {hasPendingEstimate && (
+            <div role="status" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Your saved draft is shown. An estimate and its photos remain in this browser.
+              Save or submit the draft, or use Clear &amp; Start Fresh to load the estimate.
+            </div>
+          )}
+
           {/* Auto-save indicator */}
-          {(formData.title || formData.description || photos.length > 0) && (
+          {(formData.title || formData.description || photos.length > 0 || hasPendingEstimate) && (
             <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
@@ -831,7 +913,7 @@ export default function CreateLeadPage() {
                           Refresh Page
                         </button>
                         <Link 
-                          href="/sign-in" 
+                          href="/sign-in?redirect_url=%2Fcreate-lead"
                           className="text-sm text-red-700 bg-white border border-red-300 hover:bg-red-50 px-4 py-2 rounded-lg transition-colors inline-block"
                         >
                           Sign In Again
@@ -839,7 +921,7 @@ export default function CreateLeadPage() {
                       </div>
                     )}
                     {error.includes("sign in") && !error.includes("session") && !error.includes("Session") && (
-                      <Link href="/sign-in" className="text-sm text-red-700 underline hover:no-underline mt-2 inline-block">
+                      <Link href="/sign-in?redirect_url=%2Fcreate-lead" className="text-sm text-red-700 underline hover:no-underline mt-2 inline-block">
                         Sign in now
                       </Link>
                     )}

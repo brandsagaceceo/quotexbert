@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
 import { privatePhotosBelongTo } from "@/lib/private-photo-records";
+import type { Prisma } from "@prisma/client";
 
 interface SaveEstimateItem {
   category: string;
@@ -15,6 +16,7 @@ interface SaveEstimateItem {
 }
 
 interface SaveEstimateBody {
+  clientRequestId?: string;
   homeownerId?: string | null;
   description: string;
   minCost: number | string;
@@ -41,6 +43,17 @@ export async function POST(request: NextRequest) {
     }
 
     const body = (await request.json()) as SaveEstimateBody;
+    const clientRequestId = body.clientRequestId;
+    if (
+      clientRequestId !== undefined &&
+      (typeof clientRequestId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientRequestId))
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Invalid estimate save identifier" },
+        { status: 400 },
+      );
+    }
     const {
       description,
       minCost,
@@ -63,9 +76,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create the AI estimate
-    const estimate = await prisma.aIEstimate.create({
-      data: {
+    const data = {
         homeownerId: identity.user.dbUserId,
         description,
         minCost: typeof minCost === "number" ? minCost : parseFloat(minCost),
@@ -108,11 +119,39 @@ export async function POST(request: NextRequest) {
               },
             }
           : {}),
-      },
-      include: {
-        items: true,
-      },
-    });
+    };
+    let estimate: Prisma.AIEstimateGetPayload<{ include: { items: true } }>;
+    if (clientRequestId) {
+      try {
+        estimate = await prisma.aIEstimate.upsert({
+          where: { id: clientRequestId },
+          create: { ...data, id: clientRequestId },
+          update: {},
+          include: { items: true },
+        });
+      } catch (error) {
+        if (!error || typeof error !== "object" || !("code" in error) || error.code !== "P2002") {
+          throw error;
+        }
+        const existing = await prisma.aIEstimate.findUnique({
+          where: { id: clientRequestId },
+          include: { items: true },
+        });
+        if (!existing) throw error;
+        estimate = existing;
+      }
+      if (estimate.homeownerId !== identity.user.dbUserId) {
+        return NextResponse.json(
+          { success: false, error: "This save identifier cannot be reused. Save a fresh estimate." },
+          { status: 409 },
+        );
+      }
+    } else {
+      estimate = await prisma.aIEstimate.create({
+        data,
+        include: { items: true },
+      });
+    }
 
     return NextResponse.json({
       success: true,

@@ -142,6 +142,13 @@ quotexbert/
 - Status tracking and updates
 - File attachments support
 
+The estimate-to-job handoff keeps a waiting estimate and photos when a browser
+draft already exists. The homeowner can save the draft or explicitly clear it
+before importing the estimate. A homepage estimate saved before starting a
+project is linked to the saved project using the existing ownership-checked
+estimate ID. Interrupted guest estimate saves retain their browser cache until
+the server confirms the save; retries use an owner-checked request ID.
+
 ### 3. Messaging System
 - Real-time conversations
 - File sharing capabilities
