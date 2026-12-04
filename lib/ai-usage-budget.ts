@@ -3,7 +3,10 @@ import { prisma } from "@/lib/prisma";
 export const AI_USAGE_RESERVATION_EVENT = "ai_application_usage";
 export const AI_USAGE_COST_EVENT = "ai_application_cost";
 
-export type AiUsageFeature = "homeowner_assistant" | "seo_drafting";
+export type AiUsageFeature =
+  | "homeowner_assistant"
+  | "seo_drafting"
+  | "inspiration_bundle";
 
 export function getGlobalAiDailyRequestLimit(): number | null {
   const configuredLimit = process.env.AI_GLOBAL_DAILY_REQUEST_LIMIT;
@@ -105,7 +108,12 @@ export async function recordGlobalAiUsage(
 }
 
 export function getAiCostRates(feature: AiUsageFeature) {
-  const prefix = feature === "seo_drafting" ? "AI_SEO" : "AI_ASSISTANT";
+  const prefix =
+    feature === "seo_drafting"
+      ? "AI_SEO"
+      : feature === "inspiration_bundle"
+        ? "AI_INSPIRATION"
+        : "AI_ASSISTANT";
   const inputPerMillionUsd = parseRate(
     process.env[`${prefix}_INPUT_COST_PER_MILLION_USD`],
   );

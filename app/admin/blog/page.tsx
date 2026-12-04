@@ -495,6 +495,7 @@ export default function BlogStudioPage() {
               ["/admin/insights", "Analytics"],
               ["/admin/leads", "Leads"],
               ["/admin/contractors", "Contractors"],
+              ["/admin/inspiration", "Inspiration & Products"],
             ] as const
           ).map(([href, label]) => (
             <Link

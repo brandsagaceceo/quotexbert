@@ -11,37 +11,37 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?  // Added name field
+  id          String   @id @default(cuid())
+  email       String   @unique
+  name        String? // Added name field
   displayName String? // User-chosen display name instead of email
-  role      String?  // "admin" | "contractor" | "homeowner" (null until user selects role during onboarding)
-  lastSeen  DateTime @default(now())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  
+  role        String? // "admin" | "contractor" | "homeowner" (null until user selects role during onboarding)
+  lastSeen    DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
   // Stripe integration
-  stripeCustomerId     String?  @unique
-  stripeSubscriptionId String?  @unique
-  subscriptionPlan     String?  // 'handyman' | 'renovation' | 'general' for tier subscriptions
-  subscriptionStatus   String?  // 'active' | 'canceled' | 'past_due' | 'unpaid'
-  subscriptionInterval String?  // 'month' | 'year'
+  stripeCustomerId               String?   @unique
+  stripeSubscriptionId           String?   @unique
+  subscriptionPlan               String? // 'handyman' | 'renovation' | 'general' for tier subscriptions
+  subscriptionStatus             String? // 'active' | 'canceled' | 'past_due' | 'unpaid'
+  subscriptionInterval           String? // 'month' | 'year'
   subscriptionCurrentPeriodStart DateTime?
   subscriptionCurrentPeriodEnd   DateTime?
-  selectedCategories   String?  @default("[]") // JSON array of category IDs contractor selected
-  
+  selectedCategories             String?   @default("[]") // JSON array of category IDs contractor selected
+
   // Manual subscription override (for COMP accounts, testing, etc.)
-  proOverrideEnabled   Boolean? @default(false) // If true, override takes precedence
-  proOverrideTier      String?  // 'FREE' | 'HANDYMAN' | 'RENOVATION' | 'GENERAL' (highest tier)
+  proOverrideEnabled   Boolean?  @default(false) // If true, override takes precedence
+  proOverrideTier      String? // 'FREE' | 'HANDYMAN' | 'RENOVATION' | 'GENERAL' (highest tier)
   proOverrideExpiresAt DateTime? // Null means no expiration
-  proOverrideReason    String?  // Explanation for the override (e.g., "internal testing", "partnership")
-  proOverrideSetBy     String?  // Admin email who set the override
+  proOverrideReason    String? // Explanation for the override (e.g., "internal testing", "partnership")
+  proOverrideSetBy     String? // Admin email who set the override
   proOverrideSetAt     DateTime? // When the override was set
-  
+
   // Clerk integration
-  clerkUserId          String?  @unique
-  isActive             Boolean  @default(true)
-  
+  clerkUserId String? @unique
+  isActive    Boolean @default(true)
+
   // Notification preferences (JSON) — defaults applied in app code
   notifyJobEmail       Boolean @default(true)
   notifyJobInApp       Boolean @default(true)
@@ -59,134 +59,146 @@ model User {
   referredByAffiliateId String?
 
   // Relations
-  contractorProfile    ContractorProfile?
-  homeownerProfile     HomeownerProfile?
+  contractorProfile   ContractorProfile?
+  homeownerProfile    HomeownerProfile?
   billing             ContractorBilling?
-  leads               Lead[]            @relation("HomeownerLeads")
-  claimedLeads        Lead[]            @relation("ContractorLeads")
-  acceptedLeads       Lead[]            @relation("AcceptedLeads")
-  jobApplications     JobApplication[]  @relation("ContractorApplications")
-  jobAcceptances      JobAcceptance[]   @relation("ContractorAcceptances")
+  leads               Lead[]             @relation("HomeownerLeads")
+  claimedLeads        Lead[]             @relation("ContractorLeads")
+  acceptedLeads       Lead[]             @relation("AcceptedLeads")
+  jobApplications     JobApplication[]   @relation("ContractorApplications")
+  jobAcceptances      JobAcceptance[]    @relation("ContractorAcceptances")
   savedJobs           SavedJob[]
-  messagesSent        Message[]         @relation("MessageSender")
-  messagesReceived    Message[]         @relation("MessageReceiver")
-  typingIndicators    TypingIndicator[] @relation("TypingIndicators")
+  messagesSent        Message[]          @relation("MessageSender")
+  messagesReceived    Message[]          @relation("MessageReceiver")
+  typingIndicators    TypingIndicator[]  @relation("TypingIndicators")
   notifications       Notification[]
-  homeownerContracts  Contract[]        @relation("HomeownerContracts")
-  contractorContracts Contract[]        @relation("ContractorContracts")
-  reviewsGiven        Review[]          @relation("HomeownerReviews")
-  reviewsReceived     Review[]          @relation("ContractorReviews")
+  homeownerContracts  Contract[]         @relation("HomeownerContracts")
+  contractorContracts Contract[]         @relation("ContractorContracts")
+  reviewsGiven        Review[]           @relation("HomeownerReviews")
+  reviewsReceived     Review[]           @relation("ContractorReviews")
 
   // Private contractor -> homeowner experience ratings (never public)
   homeownerRatingsGiven    HomeownerRating[] @relation("ContractorGivenHomeownerRatings")
   homeownerRatingsReceived HomeownerRating[] @relation("HomeownerReceivedRatings")
-  avgHomeownerRating      Float             @default(0) // Private aggregate — never exposed publicly
-  homeownerRatingCount    Int               @default(0) // Private aggregate — never exposed publicly
-  
+  avgHomeownerRating       Float             @default(0) // Private aggregate — never exposed publicly
+  homeownerRatingCount     Int               @default(0) // Private aggregate — never exposed publicly
+
   // New conversation relations
-  homeownerConversations Conversation[] @relation("HomeownerConversations")
-  contractorConversations Conversation[] @relation("ContractorConversations")
-  sentMessages        ConversationMessage[] @relation("SentMessages")
-  receivedMessages    ConversationMessage[] @relation("ReceivedMessages")
-  quotes              Quote[]
-  
+  homeownerConversations  Conversation[]        @relation("HomeownerConversations")
+  contractorConversations Conversation[]        @relation("ContractorConversations")
+  sentMessages            ConversationMessage[] @relation("SentMessages")
+  receivedMessages        ConversationMessage[] @relation("ReceivedMessages")
+  quotes                  Quote[]
+
   // Payment relations - UPDATED FOR SUBSCRIPTION MODEL
-  subscriptions       ContractorSubscription[] @relation("ContractorSubscriptions")
-  paymentMethods      PaymentMethod[]
-  transactions        Transaction[]
-  
+  subscriptions  ContractorSubscription[] @relation("ContractorSubscriptions")
+  paymentMethods PaymentMethod[]
+  transactions   Transaction[]
+
   // AI Estimates
-  aiEstimates         AIEstimate[]   @relation("HomeownerEstimates")
-  savedProjects       SavedProject[] @relation("HomeownerSavedProjects")
-  
+  aiEstimates   AIEstimate[]   @relation("HomeownerEstimates")
+  savedProjects SavedProject[] @relation("HomeownerSavedProjects")
+
   // AI Visualizer
   visualizerSubscription VisualizerSubscription?
   visualizerGenerations  VisualizerGeneration[]
-  
+
   // Portfolio likes
-  portfolioLikes         PortfolioLike[]
-  
+  portfolioLikes PortfolioLike[]
+
+  // Public inspiration content. Private project photos remain on their existing paths.
+  inspirationPosts            InspirationPost[]            @relation("InspirationAuthor")
+  inspirationComments         InspirationComment[]
+  inspirationLikes            InspirationPostLike[]
+  inspirationSaves            InspirationPostSave[]
+  inspirationFollowsGiven     InspirationFollow[]          @relation("InspirationFollowActor")
+  inspirationFollowsReceived  InspirationFollow[]          @relation("InspirationFollowCreator")
+  inspirationBlocksGiven      InspirationBlock[]           @relation("InspirationBlockActor")
+  inspirationBlocksReceived   InspirationBlock[]           @relation("InspirationBlockTarget")
+  inspirationReports          InspirationReport[]          @relation("InspirationReporter")
+  inspirationModerationEvents InspirationModerationEvent[] @relation("InspirationModerator")
+
   @@map("users")
 }
 
 model ContractorProfile {
-  id              String   @id @default(cuid())
-  userId          String   @unique
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   companyName     String
-  slug            String?  @unique // SEO-friendly URL slug (e.g., "mikes-plumbing-toronto")
-  trade           String   // "plumbing", "electrical", "general", etc.
+  slug            String? @unique // SEO-friendly URL slug (e.g., "mikes-plumbing-toronto")
+  trade           String // "plumbing", "electrical", "general", etc.
   bio             String?
   city            String?
-  serviceRadiusKm Int      @default(25)
+  serviceRadiusKm Int     @default(25)
   website         String?
   phone           String?
-  verified        Boolean  @default(false)
-  avgRating       Float    @default(0)
-  reviewCount     Int      @default(0)
-  completedJobs   Int      @default(0)  // Track completed jobs for contractor
-  categories      String   @default("[]") @db.Text // JSON array of service categories contractor offers
-  isActive        Boolean  @default(true)
-  profilePhoto    String?  // Added for profile photo storage
-  coverPhoto      String?  // Added for cover photo storage
-  businessLogo    String?  // Secondary business/company logo (separate from profile photo)
-  
+  verified        Boolean @default(false)
+  avgRating       Float   @default(0)
+  reviewCount     Int     @default(0)
+  completedJobs   Int     @default(0) // Track completed jobs for contractor
+  categories      String  @default("[]") @db.Text // JSON array of service categories contractor offers
+  isActive        Boolean @default(true)
+  profilePhoto    String? // Added for profile photo storage
+  coverPhoto      String? // Added for cover photo storage
+  businessLogo    String? // Secondary business/company logo (separate from profile photo)
+
   // Response time tracking
-  avgResponseTimeMinutes Int?     // Average response time in minutes
-  responseTimeLabel      String?  // Human-readable label (e.g., "~2 hours", "~30 minutes")
-  totalResponses         Int      @default(0) // Total number of responses tracked
+  avgResponseTimeMinutes Int? // Average response time in minutes
+  responseTimeLabel      String? // Human-readable label (e.g., "~2 hours", "~30 minutes")
+  totalResponses         Int       @default(0) // Total number of responses tracked
   lastResponseCalculated DateTime? // Last time response metrics were calculated
-  
-  portfolio       PortfolioItem[]
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
-  notifications   ContractorNotification[]
-  
+
+  portfolio PortfolioItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  notifications ContractorNotification[]
+
   @@map("contractor_profiles")
 }
 
 model Lead {
-  id               String           @id @default(cuid())
-  title            String
-  description      String
-  budget           String?
-  city             String?
-  province         String?
-  zipCode          String?
-  category         String
-  status           String           @default("draft") // "draft" | "open" | "reviewing" | "assigned" | "pending_completion" | "completed" | "closed"
-  claimed          Boolean          @default(false)
-  claimedBy        String?          // Contractor ID who claimed first
-  claimedAt        DateTime?        // When lead was first claimed
-  published        Boolean          @default(false) // Changed default to false - homeowner controls when to publish
-  isSeeded         Boolean          @default(false) // true = demo/seed data, excluded from production job board
-  photos           String           @default("[]") @db.Text // JSON array of photo URLs
-  userId           String?          // Added userId field for homeowner
-  maxContractors   Int              @default(3) // Maximum contractors that can apply
-  acceptedContractors String        @default("[]") // JSON array of contractor IDs who accepted the job (max 3)
-  
+  id                  String    @id @default(cuid())
+  title               String
+  description         String
+  budget              String?
+  city                String?
+  province            String?
+  zipCode             String?
+  category            String
+  status              String    @default("draft") // "draft" | "open" | "reviewing" | "assigned" | "pending_completion" | "completed" | "closed"
+  claimed             Boolean   @default(false)
+  claimedBy           String? // Contractor ID who claimed first
+  claimedAt           DateTime? // When lead was first claimed
+  published           Boolean   @default(false) // Changed default to false - homeowner controls when to publish
+  isSeeded            Boolean   @default(false) // true = demo/seed data, excluded from production job board
+  photos              String    @default("[]") @db.Text // JSON array of photo URLs
+  userId              String? // Added userId field for homeowner
+  maxContractors      Int       @default(3) // Maximum contractors that can apply
+  acceptedContractors String    @default("[]") // JSON array of contractor IDs who accepted the job (max 3)
+
   // Auto-follow-up tracking
-  viewCount        Int              @default(0) // Track how many contractors viewed the job
-  followUpSent     Boolean          @default(false) // Track if 48hr no-response follow-up was sent
-  viewedNoBidFollowUpSent Boolean   @default(false) // Track if viewed-but-no-bid follow-up was sent
-  
-  homeownerId      String
-  homeowner        User             @relation("HomeownerLeads", fields: [homeownerId], references: [id])
-  
-  contractorId     String?
-  contractor       User?            @relation("ContractorLeads", fields: [contractorId], references: [id])
-  
-  completedAt      DateTime?        // When the job was completed (homeowner confirmed)
-  contractorCompletedAt DateTime?   // When the contractor marked the work as complete
-  homeownerConfirmedAt  DateTime?   // When the homeowner confirmed completion (unlocks reviews/ratings)
-  acceptedById     String?          // Final selected contractor
-  acceptedBy       User?            @relation("AcceptedLeads", fields: [acceptedById], references: [id])
-  
+  viewCount               Int     @default(0) // Track how many contractors viewed the job
+  followUpSent            Boolean @default(false) // Track if 48hr no-response follow-up was sent
+  viewedNoBidFollowUpSent Boolean @default(false) // Track if viewed-but-no-bid follow-up was sent
+
+  homeownerId String
+  homeowner   User   @relation("HomeownerLeads", fields: [homeownerId], references: [id])
+
+  contractorId String?
+  contractor   User?   @relation("ContractorLeads", fields: [contractorId], references: [id])
+
+  completedAt           DateTime? // When the job was completed (homeowner confirmed)
+  contractorCompletedAt DateTime? // When the contractor marked the work as complete
+  homeownerConfirmedAt  DateTime? // When the homeowner confirmed completion (unlocks reviews/ratings)
+  acceptedById          String? // Final selected contractor
+  acceptedBy            User?     @relation("AcceptedLeads", fields: [acceptedById], references: [id])
+
   applications     JobApplication[] // Multiple contractor applications
-  acceptances      JobAcceptance[]  // Multiple contractor acceptances (max 3)
+  acceptances      JobAcceptance[] // Multiple contractor acceptances (max 3)
   Thread           Thread?
   savedBy          SavedJob[]
   charges          Charge[]
@@ -195,12 +207,12 @@ model Lead {
   homeownerRatings HomeownerRating[] // Private contractor ratings of the homeowner for this job
   conversations    Conversation[]
   quotes           Quote[]
-  aiEstimate       AIEstimate?      // Link back to the original AI estimate
-  savedProject     SavedProject?    @relation("SavedProjectToLead")
-  
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  
+  aiEstimate       AIEstimate? // Link back to the original AI estimate
+  savedProject     SavedProject?     @relation("SavedProjectToLead")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([category])
   @@index([zipCode])
   @@index([status])
@@ -209,22 +221,22 @@ model Lead {
 }
 
 model JobApplication {
-  id            String           @id @default(cuid())
-  
-  leadId        String
-  lead          Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  
-  contractorId  String
-  contractor    User             @relation("ContractorApplications", fields: [contractorId], references: [id], onDelete: Cascade)
-  
-  status        String           @default("pending") // "pending" | "accepted" | "rejected" | "withdrawn"
-  message       String?          // Optional application message from contractor
-  proposedPrice String?          // Contractor's price quote
-  estimatedDays Int?             // Estimated completion time
-  
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
-  
+  id String @id @default(cuid())
+
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  contractorId String
+  contractor   User   @relation("ContractorApplications", fields: [contractorId], references: [id], onDelete: Cascade)
+
+  status        String  @default("pending") // "pending" | "accepted" | "rejected" | "withdrawn"
+  message       String? // Optional application message from contractor
+  proposedPrice String? // Contractor's price quote
+  estimatedDays Int? // Estimated completion time
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([leadId, contractorId]) // One application per contractor per job
   @@index([contractorId])
   @@index([leadId])
@@ -233,22 +245,22 @@ model JobApplication {
 }
 
 model JobAcceptance {
-  id            String           @id @default(cuid())
-  
-  leadId        String
-  lead          Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  
-  contractorId  String
-  contractor    User             @relation("ContractorAcceptances", fields: [contractorId], references: [id], onDelete: Cascade)
-  
-  status        String           @default("accepted") // "accepted" | "quoted" | "selected" | "withdrawn"
-  message       String?          // Optional message from contractor
-  quoteAmount   String?          // Contractor's quote amount
-  estimatedDays Int?             // Estimated completion time
-  
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
-  
+  id String @id @default(cuid())
+
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  contractorId String
+  contractor   User   @relation("ContractorAcceptances", fields: [contractorId], references: [id], onDelete: Cascade)
+
+  status        String  @default("accepted") // "accepted" | "quoted" | "selected" | "withdrawn"
+  message       String? // Optional message from contractor
+  quoteAmount   String? // Contractor's quote amount
+  estimatedDays Int? // Estimated completion time
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([leadId, contractorId]) // One acceptance per contractor per job
   @@index([contractorId])
   @@index([leadId])
@@ -262,22 +274,22 @@ model SavedJob {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   jobId  String
   job    Lead   @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  
+
   createdAt DateTime @default(now())
-  
+
   @@unique([userId, jobId])
   @@map("saved_jobs")
 }
 
 model Thread {
-  id        String    @id @default(cuid())
-  leadId    String    @unique
-  lead      Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  
-  messages  Message[]
-  
-  createdAt DateTime  @default(now())
-  
+  id     String @id @default(cuid())
+  leadId String @unique
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  messages Message[]
+
+  createdAt DateTime @default(now())
+
   @@map("threads")
 }
 
@@ -286,17 +298,17 @@ model Message {
   threadId String
   thread   Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   body     String
-  
+
   fromUserId String
   fromUser   User   @relation("MessageSender", fields: [fromUserId], references: [id])
-  
-  toUserId   String
-  toUser     User   @relation("MessageReceiver", fields: [toUserId], references: [id])
-  
-  createdAt  DateTime @default(now())
-  readAt     DateTime?
+
+  toUserId String
+  toUser   User   @relation("MessageReceiver", fields: [toUserId], references: [id])
+
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
   deliveredAt DateTime?
-  
+
   @@index([threadId, createdAt])
   @@map("messages")
 }
@@ -306,56 +318,56 @@ model TypingIndicator {
   threadId String
   userId   String
   user     User   @relation("TypingIndicators", fields: [userId], references: [id], onDelete: Cascade)
-  
+
   startedAt DateTime @default(now())
   expiresAt DateTime
-  
+
   @@unique([threadId, userId])
   @@map("typing_indicators")
 }
 
 model Notification {
-  id          String  @id @default(cuid())
-  userId      String
-  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  type        String  // "job_accepted" | "new_message" | "quote_received" | "quote_accepted"
-  title       String  // Notification title
-  message     String  // Notification message
-  payload     Json?   // Additional flexible data
-  read        Boolean @default(false)
-  
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type    String // "job_accepted" | "new_message" | "quote_received" | "quote_accepted"
+  title   String // Notification title
+  message String // Notification message
+  payload Json? // Additional flexible data
+  read    Boolean @default(false)
+
   relatedId   String? // ID of related job, conversation, quote, etc.
   relatedType String? // "job" | "conversation" | "quote"
-  
-  createdAt   DateTime @default(now())
-  
+
+  createdAt DateTime @default(now())
+
   @@index([userId, read, createdAt(sort: Desc)])
   @@map("notifications")
 }
 
 // Legacy models for existing affiliate system
 model Affiliate {
-  id            String   @id @default(cuid())
-  createdAt     DateTime @default(now())
+  id            String                @id @default(cuid())
+  createdAt     DateTime              @default(now())
   name          String?
-  email         String?  @unique
-  referralCode  String   @unique
-  payoutPercent Int      @default(20)
+  email         String?               @unique
+  referralCode  String                @unique
+  payoutPercent Int                   @default(20)
   notes         String?
   commissions   AffiliateCommission[]
-  
+
   @@map("affiliates")
 }
 
 model Referral {
-  id           String   @id @default(cuid())
-  createdAt    DateTime @default(now())
-  affiliateId  String
-  leadId       String?
-  visitorIp    String?
-  userAgent    String?
-  
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  affiliateId String
+  leadId      String?
+  visitorIp   String?
+  userAgent   String?
+
   @@map("referrals")
 }
 
@@ -364,12 +376,12 @@ model AffiliateCommission {
   id              String    @id @default(cuid())
   affiliateId     String
   affiliate       Affiliate @relation(fields: [affiliateId], references: [id])
-  userId          String    // contractor who triggered the payment
-  subscriptionId  String?   // ContractorSubscription.id
-  stripeInvoiceId String?   @unique  // prevents double-counting per invoice
-  amount          Float     // commission amount in CAD
+  userId          String // contractor who triggered the payment
+  subscriptionId  String? // ContractorSubscription.id
+  stripeInvoiceId String?   @unique // prevents double-counting per invoice
+  amount          Float // commission amount in CAD
   rate            Float     @default(0.20)
-  period          DateTime  // billing period start from invoice
+  period          DateTime // billing period start from invoice
   status          String    @default("pending") // "pending" | "paid"
   paidAt          DateTime?
   createdAt       DateTime  @default(now())
@@ -386,157 +398,158 @@ model ProMembership {
   status    String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   @@map("pro_memberships")
 }
 
 model ContractorBilling {
-  id                   String   @id @default(cuid())
-  userId               String   @unique
-  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  stripeCustomerId     String?  @unique
-  monthlyCapCents      Int      @default(5000) // $50.00 default cap
-  isPaused             Boolean  @default(false)
-  spendThisMonthCents  Int      @default(0)
-  resetOn              DateTime @default(now())
-  
-  charges              Charge[]
-  
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
-  
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  stripeCustomerId    String?  @unique
+  monthlyCapCents     Int      @default(5000) // $50.00 default cap
+  isPaused            Boolean  @default(false)
+  spendThisMonthCents Int      @default(0)
+  resetOn             DateTime @default(now())
+
+  charges Charge[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@map("contractor_billing")
 }
 
 model Charge {
-  id            String           @id @default(cuid())
-  contractorId  String
-  contractor    ContractorBilling @relation(fields: [contractorId], references: [id], onDelete: Cascade)
-  leadId        String
-  lead          Lead             @relation(fields: [leadId], references: [id])
-  amountCents   Int
-  stripePaymentIntentId String? @unique
-  status        String           @default("pending") // "pending" | "succeeded" | "failed"
-  
-  createdAt     DateTime         @default(now())
-  
+  id                    String            @id @default(cuid())
+  contractorId          String
+  contractor            ContractorBilling @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  leadId                String
+  lead                  Lead              @relation(fields: [leadId], references: [id])
+  amountCents           Int
+  stripePaymentIntentId String?           @unique
+  status                String            @default("pending") // "pending" | "succeeded" | "failed"
+
+  createdAt DateTime @default(now())
+
   @@map("charges")
 }
 
 model LeadPricing {
-  id          String @id @default(cuid())
-  trade       String @unique
-  city        String @default("default") // "default" for general pricing
-  priceCents  Int    @default(900) // $9.00 default
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
+  id         String @id @default(cuid())
+  trade      String @unique
+  city       String @default("default") // "default" for general pricing
+  priceCents Int    @default(900) // $9.00 default
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([trade, city])
   @@map("lead_pricing")
 }
 
 model Contract {
-  id                String   @id @default(cuid())
-  leadId            String   @unique
-  lead              Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  
-  homeownerId       String
-  homeowner         User     @relation("HomeownerContracts", fields: [homeownerId], references: [id])
-  
-  contractorId      String
-  contractor        User     @relation("ContractorContracts", fields: [contractorId], references: [id])
-  
-  title             String
-  description       String
-  scope             String   @default("") // Detailed scope of work
-  totalAmountCents  Int      // Total contract amount in cents
-  
-  status            String   @default("draft") // "draft" | "sent" | "accepted" | "completed" | "cancelled"
-  homeownerAccepted Boolean  @default(false)
+  id     String @id @default(cuid())
+  leadId String @unique
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  homeownerId String
+  homeowner   User   @relation("HomeownerContracts", fields: [homeownerId], references: [id])
+
+  contractorId String
+  contractor   User   @relation("ContractorContracts", fields: [contractorId], references: [id])
+
+  title            String
+  description      String
+  scope            String @default("") // Detailed scope of work
+  totalAmountCents Int // Total contract amount in cents
+
+  status             String  @default("draft") // "draft" | "sent" | "accepted" | "completed" | "cancelled"
+  homeownerAccepted  Boolean @default(false)
   contractorAccepted Boolean @default(false)
-  
-  pdfUrl            String?  // URL to generated PDF
-  
-  items             ContractItem[]
-  
-  sentAt            DateTime?
-  acceptedAt        DateTime? // When both parties accepted
-  
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
+
+  pdfUrl String? // URL to generated PDF
+
+  items ContractItem[]
+
+  sentAt     DateTime?
+  acceptedAt DateTime? // When both parties accepted
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@map("contracts")
 }
 
 model ContractItem {
-  id          String   @id @default(cuid())
-  contractId  String
-  contract    Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  
+  id         String   @id @default(cuid())
+  contractId String
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
   description String
-  quantity    Int      @default(1)
-  unitPrice   Int      // Price per unit in cents
-  totalPrice  Int      // quantity * unitPrice
-  
-  createdAt   DateTime @default(now())
-  
+  quantity    Int    @default(1)
+  unitPrice   Int // Price per unit in cents
+  totalPrice  Int // quantity * unitPrice
+
+  createdAt DateTime @default(now())
+
   @@map("contract_items")
 }
 
 model HomeownerProfile {
-  id       String  @id @default(cuid())
-  userId   String  @unique
-  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   name         String?
   city         String?
   phone        String?
-  profilePhoto String?  // Profile photo storage
-  coverPhoto   String?  // Cover photo storage
-  
+  profilePhoto String? // Profile photo storage
+  coverPhoto   String? // Cover photo storage
+
   // New fields for enhanced homeowner profile
-  bio          String?  @db.Text // Short bio about homeowner
-  homeType     String?  // "house" | "condo" | "townhouse" | "apartment"
-  preferredRenovationTypes String @default("[]") // JSON array of renovation interests
-  budgetRange  String?  // Budget range preference (e.g., "5000-10000", "10000-25000")
-  
+  bio                      String? @db.Text // Short bio about homeowner
+  homeType                 String? // "house" | "condo" | "townhouse" | "apartment"
+  preferredRenovationTypes String  @default("[]") // JSON array of renovation interests
+  budgetRange              String? // Budget range preference (e.g., "5000-10000", "10000-25000")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   @@map("homeowner_profiles")
 }
 
 model PortfolioItem {
-  id           String   @id @default(cuid())
+  id           String            @id @default(cuid())
   contractorId String
   contractor   ContractorProfile @relation(fields: [contractorId], references: [id], onDelete: Cascade)
-  
+
   title        String
-  description  String?  // Detailed project description
-  caption      String?  // Short social media style caption
-  projectType  String   @default("general") // "kitchen", "bathroom", "electrical", "plumbing", etc.
-  beforeImages String   @default("[]") // JSON array of before photo URLs
-  afterImages  String   @default("[]")  // JSON array of after photo URLs
-  imageUrl     String?  // Legacy single image support
-  
+  description  String? // Detailed project description
+  caption      String? // Short social media style caption
+  projectType  String  @default("general") // "kitchen", "bathroom", "electrical", "plumbing", etc.
+  beforeImages String  @default("[]") // JSON array of before photo URLs
+  afterImages  String  @default("[]") // JSON array of after photo URLs
+  imageUrl     String? // Legacy single image support
+
   // Project details
-  projectCost  String?  // "1000-2000" format for budget ranges
-  duration     String?  // "2 weeks", "3 days", etc.
-  materials    String?  // Materials used
-  location     String?  // City or general area
-  clientStory  String?  // Client testimonial or story
-  
+  projectCost String? // "1000-2000" format for budget ranges
+  duration    String? // "2 weeks", "3 days", etc.
+  materials   String? // Materials used
+  location    String? // City or general area
+  clientStory String? // Client testimonial or story
+
   // Social features
-  isPublic     Boolean  @default(true)  // Whether visible to potential clients
-  isPinned     Boolean  @default(false) // Pin to top of contractor profile
-  tags         String   @default("[]")  // JSON array of tags like ["modern", "luxury", "eco-friendly"]
-  
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  
-  likes        PortfolioLike[]
-  
+  isPublic Boolean @default(true) // Whether visible to potential clients
+  isPinned Boolean @default(false) // Pin to top of contractor profile
+  tags     String  @default("[]") // JSON array of tags like ["modern", "luxury", "eco-friendly"]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  likes            PortfolioLike[]
+  inspirationPosts InspirationPost[]
+
   @@map("portfolio_items")
 }
 
@@ -547,66 +560,67 @@ model PortfolioLike {
   createdAt       DateTime      @default(now())
   portfolioItem   PortfolioItem @relation(fields: [portfolioItemId], references: [id], onDelete: Cascade)
   user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@unique([portfolioItemId, userId])
   @@map("portfolio_likes")
 }
 
 model Review {
-  id           String   @id @default(cuid())
+  id           String @id @default(cuid())
   leadId       String
   contractorId String
   homeownerId  String
-  
-  lead         Lead     @relation(fields: [leadId], references: [id])
-  contractor   User     @relation("ContractorReviews", fields: [contractorId], references: [id])
-  homeowner    User     @relation("HomeownerReviews", fields: [homeownerId], references: [id])
-  
-  rating       Int      // 1-5 star rating
-  title        String?  // Review title/summary
-  text         String?  // Detailed review text
-  
+
+  lead       Lead @relation(fields: [leadId], references: [id])
+  contractor User @relation("ContractorReviews", fields: [contractorId], references: [id])
+  homeowner  User @relation("HomeownerReviews", fields: [homeownerId], references: [id])
+
+  rating Int // 1-5 star rating
+  title  String? // Review title/summary
+  text   String? // Detailed review text
+
   // Detailed rating categories
-  qualityRating      Int? // Quality of work (1-5)
-  timelinessRating   Int? // On-time completion (1-5)
+  qualityRating       Int? // Quality of work (1-5)
+  timelinessRating    Int? // On-time completion (1-5)
   communicationRating Int? // Communication skills (1-5)
-  cleanlinessRating  Int? // Cleanup after work (1-5)
-  valueRating        Int? // Value for money (1-5)
-  
+  cleanlinessRating   Int? // Cleanup after work (1-5)
+  valueRating         Int? // Value for money (1-5)
+
   // Project details
-  projectType  String?  // Type of work done
-  projectCost  Float?   // Actual cost of project
+  projectType     String? // Type of work done
+  projectCost     Float? // Actual cost of project
   projectDuration String? // How long project took
-  
+
   // Review status and moderation
-  status       String   @default("published") // "published", "pending", "hidden"
-  isVerified   Boolean  @default(false) // Verified by platform
-  
+  status     String  @default("published") // "published", "pending", "hidden"
+  isVerified Boolean @default(false) // Verified by platform
+
   // Helpful/response metrics
-  helpfulCount Int      @default(0)
-  responseText String?  // Contractor's response to review
+  helpfulCount Int       @default(0)
+  responseText String? // Contractor's response to review
   responseDate DateTime?
-  
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([leadId, homeownerId]) // One review per homeowner per lead
   @@map("reviews")
 }
 
 model ContractorNotification {
-  id             String   @id @default(cuid())
-  contractorId   String
-  contractor     ContractorProfile @relation(fields: [contractorId], references: [id], onDelete: Cascade)
-  
-  type           String   // "new_job_match", "job_accepted", "job_completed", "new_review"
-  title          String
-  message        String
-  jobId          String?
-  leadId         String?
-  
-  read           Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  
+  id           String            @id @default(cuid())
+  contractorId String
+  contractor   ContractorProfile @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+
+  type    String // "new_job_match", "job_accepted", "job_completed", "new_review"
+  title   String
+  message String
+  jobId   String?
+  leadId  String?
+
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
   @@index([contractorId, read])
   @@index([createdAt])
   @@map("contractor_notifications")
@@ -614,25 +628,25 @@ model ContractorNotification {
 
 // New Conversation System for Job Communication
 model Conversation {
-  id           String   @id @default(cuid())
-  jobId        String
-  job          Lead     @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  
-  homeownerId  String
-  homeowner    User     @relation("HomeownerConversations", fields: [homeownerId], references: [id])
-  
+  id    String @id @default(cuid())
+  jobId String
+  job   Lead   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  homeownerId String
+  homeowner   User   @relation("HomeownerConversations", fields: [homeownerId], references: [id])
+
   contractorId String
-  contractor   User     @relation("ContractorConversations", fields: [contractorId], references: [id])
-  
-  status       String   @default("active") // "active" | "closed" | "archived"
+  contractor   User   @relation("ContractorConversations", fields: [contractorId], references: [id])
+
+  status        String   @default("active") // "active" | "closed" | "archived"
   lastMessageAt DateTime @default(now())
-  
-  messages     ConversationMessage[]
-  quotes       Quote[]
-  
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  
+
+  messages ConversationMessage[]
+  quotes   Quote[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([jobId, homeownerId, contractorId])
   @@map("conversations")
 }
@@ -641,27 +655,27 @@ model ConversationMessage {
   id             String       @id @default(cuid())
   conversationId String
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  
-  senderId       String
-  sender         User         @relation("SentMessages", fields: [senderId], references: [id])
-  
-  senderRole     String       // "homeowner" | "contractor" | "system"
-  
-  receiverId     String
-  receiver       User         @relation("ReceivedMessages", fields: [receiverId], references: [id])
-  
-  receiverRole   String       // "homeowner" | "contractor" | "system"
-  
-  content        String
-  type           String       @default("text") // "text" | "notification" | "quote" | "image"
-  
-  attachments    String       @default("[]") // JSON array of attachment URLs
-  
-  readAt         DateTime?
-  deliveredAt    DateTime?    @default(now())
-  
-  createdAt      DateTime     @default(now())
-  
+
+  senderId String
+  sender   User   @relation("SentMessages", fields: [senderId], references: [id])
+
+  senderRole String // "homeowner" | "contractor" | "system"
+
+  receiverId String
+  receiver   User   @relation("ReceivedMessages", fields: [receiverId], references: [id])
+
+  receiverRole String // "homeowner" | "contractor" | "system"
+
+  content String
+  type    String @default("text") // "text" | "notification" | "quote" | "image"
+
+  attachments String @default("[]") // JSON array of attachment URLs
+
+  readAt      DateTime?
+  deliveredAt DateTime? @default(now())
+
+  createdAt DateTime @default(now())
+
   @@index([conversationId, createdAt])
   @@map("conversation_messages")
 }
@@ -671,169 +685,169 @@ model Quote {
   id             String       @id @default(cuid())
   conversationId String
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  
-  jobId          String
-  job            Lead         @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  
-  contractorId   String
-  contractor     User         @relation(fields: [contractorId], references: [id])
-  
+
+  jobId String
+  job   Lead   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  contractorId String
+  contractor   User   @relation(fields: [contractorId], references: [id])
+
   // Quote content generated by AI
-  title          String
-  description    String
-  scope          String       // Detailed scope of work extracted from conversation
-  
+  title       String
+  description String
+  scope       String // Detailed scope of work extracted from conversation
+
   // Pricing breakdown
-  laborCost      Float        @default(0)
-  materialCost   Float        @default(0)
-  totalCost      Float
-  
-  items          QuoteItem[]
-  
+  laborCost    Float @default(0)
+  materialCost Float @default(0)
+  totalCost    Float
+
+  items QuoteItem[]
+
   // AI analysis metadata
-  aiAnalysis     String?      // AI's analysis of the conversation
+  aiAnalysis            String? // AI's analysis of the conversation
   extractedRequirements String? // Requirements extracted from chat
-  confidenceScore Float       @default(0) // AI confidence in the quote (0-1)
-  
+  confidenceScore       Float   @default(0) // AI confidence in the quote (0-1)
+
   // Phase 4 — Quote versioning (additive only, nullable/defaulted)
-  version        Int      @default(1)   // Increments on each revision; v1 = original
-  parentQuoteId  String?               // ID of the quote this revises (no FK — avoids circular ref)
-  revisionNote   String?               // Homeowner's change request text, populated on revision_requested
+  version       Int     @default(1) // Increments on each revision; v1 = original
+  parentQuoteId String? // ID of the quote this revises (no FK — avoids circular ref)
+  revisionNote  String? // Homeowner's change request text, populated on revision_requested
 
   // Quote status and workflow
   // Valid values: "draft" | "sent" | "accepted" | "rejected" | "expired"
   //               "revision_requested" | "superseded"
-  status         String       @default("draft")
-  isEdited       Boolean      @default(false) // True if contractor edited AI-generated quote
-  
+  status   String  @default("draft")
+  isEdited Boolean @default(false) // True if contractor edited AI-generated quote
+
   // Timeline
-  sentAt         DateTime?
-  acceptedAt     DateTime?
-  rejectedAt     DateTime?
-  expiresAt      DateTime?    // Optional expiration date
-  
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  
+  sentAt     DateTime?
+  acceptedAt DateTime?
+  rejectedAt DateTime?
+  expiresAt  DateTime? // Optional expiration date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@map("quotes")
 }
 
 model QuoteItem {
-  id          String  @id @default(cuid())
-  quoteId     String
-  quote       Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
-  
-  category    String  // "labor" | "materials" | "permits" | "other"
+  id      String @id @default(cuid())
+  quoteId String
+  quote   Quote  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  category    String // "labor" | "materials" | "permits" | "other"
   description String
-  quantity    Float   @default(1)
+  quantity    Float  @default(1)
   unitPrice   Float
   totalPrice  Float
-  
-  notes       String? // Additional notes for this item
-  
-  createdAt   DateTime @default(now())
-  
+
+  notes String? // Additional notes for this item
+
+  createdAt DateTime @default(now())
+
   @@map("quote_items")
 }
 
 model ContractorSubscription {
-  id                String   @id @default(cuid())
-  contractorId      String
-  contractor        User     @relation("ContractorSubscriptions", fields: [contractorId], references: [id], onDelete: Cascade)
-  
+  id           String @id @default(cuid())
+  contractorId String
+  contractor   User   @relation("ContractorSubscriptions", fields: [contractorId], references: [id], onDelete: Cascade)
+
   // Subscription details
-  category          String   // "plumbing", "electrical", "general", etc.
-  status            String   @default("active") // "active" | "canceled" | "past_due" | "paused"
-  
+  category String // "plumbing", "electrical", "general", etc.
+  status   String @default("active") // "active" | "canceled" | "past_due" | "paused"
+
   // Pricing
-  monthlyPrice      Float    @default(29.99)
-  currency          String   @default("usd")
-  
+  monthlyPrice Float  @default(29.99)
+  currency     String @default("usd")
+
   // Stripe integration
   stripeSubscriptionId String?
   stripeCustomerId     String?
   stripePriceId        String? // Stripe price ID for this category
-  
+
   // Billing cycle
-  currentPeriodStart   DateTime?
-  currentPeriodEnd     DateTime?
-  nextBillingDate      DateTime?
-  
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  nextBillingDate    DateTime?
+
   // Trial and cancellation
-  trialStart          DateTime?
-  trialEnd            DateTime?
-  canceledAt          DateTime?
-  cancelAtPeriodEnd   Boolean  @default(false)
-  
+  trialStart        DateTime?
+  trialEnd          DateTime?
+  canceledAt        DateTime?
+  cancelAtPeriodEnd Boolean   @default(false)
+
   // Access control
-  canClaimLeads       Boolean  @default(true)
-  canViewLeads        Boolean  @default(true)
-  leadsThisMonth      Int      @default(0)
-  monthlyLeadLimit    Int      @default(100) // Optional lead limit
-  
+  canClaimLeads    Boolean @default(true)
+  canViewLeads     Boolean @default(true)
+  leadsThisMonth   Int     @default(0)
+  monthlyLeadLimit Int     @default(100) // Optional lead limit
+
   // Relations
-  transactions        Transaction[]
-  
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
-  
+  transactions Transaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([contractorId, category])
   @@map("contractor_subscriptions")
 }
 
 model PaymentMethod {
-  id               String   @id @default(cuid())
-  userId           String
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   // Stripe data
   stripePaymentMethodId String @unique
-  type             String   // "card" | "bank_account"
-  
+  type                  String // "card" | "bank_account"
+
   // Card/Bank details (from Stripe)
-  last4            String?
-  brand            String?  // "visa", "mastercard", etc.
-  expMonth         Int?
-  expYear          Int?
-  
+  last4    String?
+  brand    String? // "visa", "mastercard", etc.
+  expMonth Int?
+  expYear  Int?
+
   // Status
-  isDefault        Boolean  @default(false)
-  isActive         Boolean  @default(true)
-  
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  
+  isDefault Boolean @default(false)
+  isActive  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@map("payment_methods")
 }
 
 model Transaction {
-  id            String   @id @default(cuid())
+  id             String                  @id @default(cuid())
   subscriptionId String?
-  subscription  ContractorSubscription? @relation(fields: [subscriptionId], references: [id])
-  
-  userId        String
-  user          User     @relation(fields: [userId], references: [id])
-  
-  type          String   // "subscription_payment" | "refund" | "credit"
-  amount        Float
-  description   String
-  category      String?  // Which category this payment is for
-  
+  subscription   ContractorSubscription? @relation(fields: [subscriptionId], references: [id])
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  type        String // "subscription_payment" | "refund" | "credit"
+  amount      Float
+  description String
+  category    String? // Which category this payment is for
+
   // External references
   stripeTransactionId String?
   stripeInvoiceId     String?
-  
+
   // Status
-  status        String   @default("pending") // "pending" | "completed" | "failed"
-  
+  status String @default("pending") // "pending" | "completed" | "failed"
+
   // Billing period this transaction covers
-  periodStart   DateTime?
-  periodEnd     DateTime?
-  
-  metadata      String?  // JSON for additional data
-  
-  createdAt     DateTime @default(now())
-  
+  periodStart DateTime?
+  periodEnd   DateTime?
+
+  metadata String? // JSON for additional data
+
+  createdAt DateTime @default(now())
+
   @@map("transactions")
 }
 
@@ -856,8 +870,8 @@ model QuoteLearningSignal {
   version           Int?
   isRevision        Boolean  @default(false)
   outcome           String?
-  createdByRole     String?  // "contractor" | "homeowner" | "system"
-  priceDelta        Float?   // quoteTotalCost minus AI estimate midpoint
+  createdByRole     String? // "contractor" | "homeowner" | "system"
+  priceDelta        Float? // quoteTotalCost minus AI estimate midpoint
   isAcceptedVersion Boolean  @default(false)
   createdAt         DateTime @default(now())
 
@@ -870,15 +884,15 @@ model QuoteLearningSignal {
 }
 
 model Analytics {
-  id          String    @id @default(cuid())
-  eventName   String
-  eventData   Json?
-  timestamp   DateTime  @default(now())
-  userId      String?
-  sessionId   String?
-  ipAddress   String?
-  userAgent   String?
-  createdAt   DateTime  @default(now())
+  id        String   @id @default(cuid())
+  eventName String
+  eventData Json?
+  timestamp DateTime @default(now())
+  userId    String?
+  sessionId String?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
 
   @@index([eventName, timestamp])
   @@index([userId, timestamp])
@@ -886,29 +900,31 @@ model Analytics {
 }
 
 model SeoArticle {
-  id                  String   @id @default(cuid())
-  slotKey             String?  @unique
+  id                  String                     @id @default(cuid())
+  slotKey             String?                    @unique
   topicId             String
   title               String
-  slug                String   @unique
+  slug                String                     @unique
   excerpt             String
-  content             String   @db.Text
-  author              String   @default("QuoteXbert Editorial Team")
+  content             String                     @db.Text
+  author              String                     @default("QuoteXbert Editorial Team")
   category            String
-  tags                String   @default("[]") @db.Text
+  tags                String                     @default("[]") @db.Text
   seoTitle            String
   seoDescription      String
   canonicalUrl        String
-  affiliateProductIds String   @default("[]") @db.Text
-  sourceNotes         String   @default("[]") @db.Text
-  status              String   @default("draft")
+  affiliateProductIds String                     @default("[]") @db.Text
+  sourceNotes         String                     @default("[]") @db.Text
+  status              String                     @default("draft")
   scheduledFor        DateTime?
   scheduleSource      String?
   approvedAt          DateTime?
   publishedAt         DateTime?
   generationError     String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  createdAt           DateTime                   @default(now())
+  updatedAt           DateTime                   @updatedAt
+  affiliateProducts   AffiliateProductArticle[]
+  contentBundles      InspirationContentBundle[]
 
   @@index([status, scheduledFor])
   @@index([topicId, status])
@@ -916,14 +932,238 @@ model SeoArticle {
   @@map("seo_articles")
 }
 
+model InspirationPost {
+  id                      String                       @id @default(cuid())
+  slug                    String                       @unique
+  authorId                String
+  author                  User                         @relation("InspirationAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  portfolioItemId         String?                      @unique
+  portfolioItem           PortfolioItem?               @relation(fields: [portfolioItemId], references: [id], onDelete: SetNull)
+  title                   String
+  caption                 String                       @db.Text
+  category                String
+  contentType             String                       @default("homeowner")
+  imagePath               String?
+  imageUrl                String?
+  imageAlt                String
+  imageRightsSource       String
+  aiGenerated             Boolean                      @default(false)
+  beforeAfter             Boolean                      @default(false)
+  ownershipConfirmedAt    DateTime?
+  publicationPermissionAt DateTime?
+  clientPermissionAt      DateTime?
+  status                  String                       @default("pending")
+  moderatedAt             DateTime?
+  approvedAt              DateTime?
+  moderatorId             String?
+  moderationNote          String?                      @db.Text
+  relatedBlogSlug         String?
+  scheduledFor            DateTime?
+  publishedAt             DateTime?
+  createdAt               DateTime                     @default(now())
+  updatedAt               DateTime                     @updatedAt
+  comments                InspirationComment[]
+  likes                   InspirationPostLike[]
+  saves                   InspirationPostSave[]
+  reports                 InspirationReport[]
+  products                InspirationPostProduct[]
+  moderationEvents        InspirationModerationEvent[]
+  contentBundles          InspirationContentBundle[]
+
+  @@index([status, publishedAt(sort: Desc), id])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([category, status, publishedAt(sort: Desc)])
+  @@index([status, scheduledFor])
+  @@map("inspiration_posts")
+}
+
+model InspirationComment {
+  id          String          @id @default(cuid())
+  postId      String
+  post        InspirationPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body        String          @db.VarChar(1000)
+  status      String          @default("published")
+  moderatedAt DateTime?
+  moderatorId String?
+  createdAt   DateTime        @default(now())
+
+  @@index([postId, status, createdAt])
+  @@index([authorId, createdAt])
+  @@map("inspiration_comments")
+}
+
+model InspirationPostLike {
+  postId    String
+  post      InspirationPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+
+  @@id([postId, userId])
+  @@index([userId, createdAt])
+  @@map("inspiration_post_likes")
+}
+
+model InspirationPostSave {
+  postId    String
+  post      InspirationPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+
+  @@id([postId, userId])
+  @@index([userId, createdAt])
+  @@map("inspiration_post_saves")
+}
+
+model InspirationFollow {
+  followerId String
+  follower   User     @relation("InspirationFollowActor", fields: [followerId], references: [id], onDelete: Cascade)
+  creatorId  String
+  creator    User     @relation("InspirationFollowCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([followerId, creatorId])
+  @@index([creatorId, createdAt])
+  @@map("inspiration_follows")
+}
+
+model InspirationBlock {
+  blockerId String
+  blocker   User     @relation("InspirationBlockActor", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("InspirationBlockTarget", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId, createdAt])
+  @@map("inspiration_blocks")
+}
+
+model InspirationReport {
+  id         String          @id @default(cuid())
+  postId     String
+  post       InspirationPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reporterId String
+  reporter   User            @relation("InspirationReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     String
+  details    String?         @db.VarChar(1000)
+  status     String          @default("pending")
+  reviewedBy String?
+  reviewedAt DateTime?
+  createdAt  DateTime        @default(now())
+
+  @@unique([postId, reporterId])
+  @@index([status, createdAt])
+  @@map("inspiration_reports")
+}
+
+model InspirationModerationEvent {
+  id          String           @id @default(cuid())
+  postId      String?
+  post        InspirationPost? @relation(fields: [postId], references: [id], onDelete: SetNull)
+  moderatorId String
+  moderator   User             @relation("InspirationModerator", fields: [moderatorId], references: [id], onDelete: Restrict)
+  action      String
+  note        String?          @db.VarChar(1000)
+  createdAt   DateTime         @default(now())
+
+  @@index([postId, createdAt])
+  @@index([moderatorId, createdAt])
+  @@map("inspiration_moderation_events")
+}
+
+model AffiliateProduct {
+  id                 String                     @id @default(cuid())
+  productIdentifier  String                     @unique
+  asin               String?                    @unique
+  name               String
+  merchant           String                     @default("Amazon.ca")
+  category           String
+  destinationUrl     String
+  trackingUrl        String
+  description        String                     @db.Text
+  relatedBlogSlug    String?
+  imageRightsSource  String?
+  relatedCategories  String                     @default("[]") @db.Text
+  verificationStatus String                     @default("unverified")
+  editorialStatus    String                     @default("pending")
+  lastVerifiedAt     DateTime?
+  active             Boolean                    @default(false)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  feedPosts          InspirationPostProduct[]
+  articles           AffiliateProductArticle[]
+  contentBundles     InspirationContentBundle[]
+
+  @@index([active, editorialStatus, category])
+  @@index([verificationStatus, updatedAt])
+  @@map("affiliate_products")
+}
+
+model InspirationPostProduct {
+  postId    String
+  post      InspirationPost  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  productId String
+  product   AffiliateProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+
+  @@id([postId, productId])
+  @@map("inspiration_post_products")
+}
+
+model AffiliateProductArticle {
+  productId String
+  product   AffiliateProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  articleId String
+  article   SeoArticle       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+
+  @@id([productId, articleId])
+  @@map("affiliate_product_articles")
+}
+
+model InspirationContentBundle {
+  id                 String            @id @default(cuid())
+  idempotencyKey     String            @unique
+  productId          String?
+  product            AffiliateProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  articleId          String?
+  article            SeoArticle?       @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  relatedBlogSlug    String?
+  postId             String?
+  post               InspirationPost?  @relation(fields: [postId], references: [id], onDelete: SetNull)
+  status             String            @default("draft")
+  caption            String?           @db.Text
+  articleUpdateDraft String?           @db.Text
+  imagePrompt        String?           @db.Text
+  imageAlt           String?
+  shareTitle         String?
+  shareDescription   String?           @db.Text
+  imageRightsSource  String?
+  discoverySource    String?
+  scheduledFor       DateTime?
+  publishedAt        DateTime?
+  failureType        String?
+  createdBy          String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([status, scheduledFor])
+  @@index([productId, createdAt])
+  @@map("inspiration_content_bundles")
+}
+
 model SeoPublishingSettings {
-  id                    String   @id @default("default")
-  autoPublish           Boolean  @default(false)
-  paused                Boolean  @default(false)
-  weeklyLimit           Int      @default(3)
-  lastPublishedAt       DateTime?
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  id              String    @id @default("default")
+  autoPublish     Boolean   @default(false)
+  paused          Boolean   @default(false)
+  weeklyLimit     Int       @default(3)
+  lastPublishedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@map("seo_publishing_settings")
 }
@@ -942,17 +1182,17 @@ model SeoPublishingEvent {
 }
 
 model SeoContentUpdateProposal {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   articleId     String
   baseUpdatedAt DateTime
   proposedData  Json
-  reason        String?  @db.Text
-  status        String   @default("pending")
+  reason        String?   @db.Text
+  status        String    @default("pending")
   proposedBy    String
   reviewedBy    String?
   reviewedAt    DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([articleId, status, createdAt])
   @@index([status, createdAt])
@@ -961,44 +1201,44 @@ model SeoContentUpdateProposal {
 
 // AI Estimate Model - Stores all AI-generated estimates for homeowners
 model AIEstimate {
-  id                String           @id @default(cuid())
-  
+  id String @id @default(cuid())
+
   // User relationship
-  homeownerId       String?          // Optional - can be anonymous initially
-  homeowner         User?            @relation("HomeownerEstimates", fields: [homeownerId], references: [id], onDelete: Cascade)
-  
+  homeownerId String? // Optional - can be anonymous initially
+  homeowner   User?   @relation("HomeownerEstimates", fields: [homeownerId], references: [id], onDelete: Cascade)
+
   // Estimate details
-  description       String           // Original description from user
-  minCost           Float            // Minimum estimated cost
-  maxCost           Float            // Maximum estimated cost
-  confidence        Float            // AI confidence score (0-100)
-  
+  description String // Original description from user
+  minCost     Float // Minimum estimated cost
+  maxCost     Float // Maximum estimated cost
+  confidence  Float // AI confidence score (0-100)
+
   // AI analysis
-  aiPowered         Boolean          @default(true)
-  enhancedDescription String?        // AI-enhanced description
-  factors           String           @default("[]") // JSON array of cost factors
-  reasoning         String?          // AI reasoning for the estimate
-  
+  aiPowered           Boolean @default(true)
+  enhancedDescription String? // AI-enhanced description
+  factors             String  @default("[]") // JSON array of cost factors
+  reasoning           String? // AI reasoning for the estimate
+
   // Media attachments
-  hasVoice          Boolean          @default(false)
-  imageCount        Int              @default(0)
-  images            String           @default("[]") // JSON array of image URLs
-  
+  hasVoice   Boolean @default(false)
+  imageCount Int     @default(0)
+  images     String  @default("[]") // JSON array of image URLs
+
   // Status and visibility
-  status            String           @default("draft") // "draft" | "saved" | "posted"
-  isPublic          Boolean          @default(false)  // Whether posted to job board
-  
+  status   String  @default("draft") // "draft" | "saved" | "posted"
+  isPublic Boolean @default(false) // Whether posted to job board
+
   // Breakdown items (renovation items)
-  items             EstimateItem[]
-  
+  items EstimateItem[]
+
   // Lead relationship (if posted to job board)
-  leadId            String?          @unique
-  lead              Lead?            @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  savedProject      SavedProject?    @relation("SavedProjectEstimate")
-  
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  
+  leadId       String?       @unique
+  lead         Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  savedProject SavedProject? @relation("SavedProjectEstimate")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([homeownerId])
   @@index([status])
   @@index([isPublic])
@@ -1008,69 +1248,69 @@ model AIEstimate {
 
 // Individual items within an AI estimate
 model EstimateItem {
-  id            String       @id @default(cuid())
-  
-  estimateId    String
-  estimate      AIEstimate   @relation(fields: [estimateId], references: [id], onDelete: Cascade)
-  
+  id String @id @default(cuid())
+
+  estimateId String
+  estimate   AIEstimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+
   // Item details
-  category      String       // "flooring", "painting", "plumbing", etc.
-  description   String       // Description of the item
-  minCost       Float        // Minimum cost for this item
-  maxCost       Float        // Maximum cost for this item
-  
+  category    String // "flooring", "painting", "plumbing", etc.
+  description String // Description of the item
+  minCost     Float // Minimum cost for this item
+  maxCost     Float // Maximum cost for this item
+
   // Item selection
-  selected      Boolean      @default(true) // Whether homeowner wants to include this in job posting
-  
+  selected Boolean @default(true) // Whether homeowner wants to include this in job posting
+
   // Additional details
-  quantity      Float?       // Optional quantity (sq ft, units, etc.)
-  unit          String?      // Optional unit of measurement
-  notes         String?      // Optional notes from homeowner or AI
-  
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  
+  quantity Float? // Optional quantity (sq ft, units, etc.)
+  unit     String? // Optional unit of measurement
+  notes    String? // Optional notes from homeowner or AI
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([estimateId])
   @@map("estimate_items")
 }
 
 // SavedProject - Combines AI Estimates with Visualizer results for easy management
 model SavedProject {
-  id                  String           @id @default(cuid())
-  
+  id String @id @default(cuid())
+
   // User relationship
-  homeownerId         String
-  homeowner           User             @relation("HomeownerSavedProjects", fields: [homeownerId], references: [id], onDelete: Cascade)
-  
+  homeownerId String
+  homeowner   User   @relation("HomeownerSavedProjects", fields: [homeownerId], references: [id], onDelete: Cascade)
+
   // Project details
-  title               String           // User-friendly project name
-  description         String           // Project description
-  category            String           // Job category
-  city                String?          // City or location
-  province            String?          // Province code (e.g. ON)
-  zipCode             String?          // Postal code (optional)
-  location            String?          // Legacy free-text location field
-  budget              String?          // Budget range or estimate
-  
+  title       String // User-friendly project name
+  description String // Project description
+  category    String // Job category
+  city        String? // City or location
+  province    String? // Province code (e.g. ON)
+  zipCode     String? // Postal code (optional)
+  location    String? // Legacy free-text location field
+  budget      String? // Budget range or estimate
+
   // Media
-  photos              String           @default("[]") @db.Text // JSON array of uploaded photo URLs
-  visualizerImages    String           @default("[]") // JSON array of AI visualizer result URLs
-  
+  photos           String @default("[]") @db.Text // JSON array of uploaded photo URLs
+  visualizerImages String @default("[]") // JSON array of AI visualizer result URLs
+
   // AI Data
-  aiEstimateId        String?          @unique
-  aiEstimate          AIEstimate?      @relation("SavedProjectEstimate", fields: [aiEstimateId], references: [id], onDelete: SetNull)
-  
-  estimateSummary     String?          // JSON object with cost range, materials, etc.
-  
+  aiEstimateId String?     @unique
+  aiEstimate   AIEstimate? @relation("SavedProjectEstimate", fields: [aiEstimateId], references: [id], onDelete: SetNull)
+
+  estimateSummary String? // JSON object with cost range, materials, etc.
+
   // Status
-  status              String           @default("draft") // "draft" | "posted" | "archived"
-  postedAsLeadId      String?          @unique
-  postedAsLead        Lead?            @relation("SavedProjectToLead", fields: [postedAsLeadId], references: [id], onDelete: SetNull)
-  
+  status         String  @default("draft") // "draft" | "posted" | "archived"
+  postedAsLeadId String? @unique
+  postedAsLead   Lead?   @relation("SavedProjectToLead", fields: [postedAsLeadId], references: [id], onDelete: SetNull)
+
   // Metadata
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
-  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([homeownerId])
   @@index([status])
   @@index([category])
@@ -1084,55 +1324,55 @@ model SavedProject {
 
 // Tracks AI visualizer subscription and usage
 model VisualizerSubscription {
-  id                    String   @id @default(cuid())
-  userId                String   @unique
-  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   // Subscription details
-  isPaid                Boolean  @default(false)
-  stripeSubscriptionId  String?  @unique
-  monthlyGenerationsUsed Int     @default(0)
-  lastResetDate         DateTime @default(now())
-  
+  isPaid                 Boolean  @default(false)
+  stripeSubscriptionId   String?  @unique
+  monthlyGenerationsUsed Int      @default(0)
+  lastResetDate          DateTime @default(now())
+
   // Limits
-  freeMonthlyLimit      Int      @default(10)
-  
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
-  
+  freeMonthlyLimit Int @default(10)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@map("visualizer_subscriptions")
 }
 
 // Stores AI visualizer generations
 model VisualizerGeneration {
-  id              String   @id @default(cuid())
-  userId          String
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   // Images
-  beforeImageUrl  String   // Original room photo
-  afterImageUrl   String   // AI-generated result
-  
+  beforeImageUrl String // Original room photo
+  afterImageUrl  String // AI-generated result
+
   // User selections
-  roomType        String?  // "living_room", "kitchen", "bedroom", "bathroom", "basement"
-  flooringStyle   String?  // "tile", "vinyl", "hardwood", "laminate", "carpet"
-  flooringColor   String?  // "light_oak", "dark_walnut", "gray", "white", etc.
-  wallColor       String?  // "white", "beige", "gray", "blue", etc.
-  designStyle     String?  // "modern", "farmhouse", "luxury", "minimalist", "industrial"
-  customRequest   String?  // Free-text design request
-  
+  roomType      String? // "living_room", "kitchen", "bedroom", "bathroom", "basement"
+  flooringStyle String? // "tile", "vinyl", "hardwood", "laminate", "carpet"
+  flooringColor String? // "light_oak", "dark_walnut", "gray", "white", etc.
+  wallColor     String? // "white", "beige", "gray", "blue", etc.
+  designStyle   String? // "modern", "farmhouse", "luxury", "minimalist", "industrial"
+  customRequest String? // Free-text design request
+
   // AI details
-  aiModel         String?  // Which AI model was used
-  promptUsed      String?  // The actual prompt sent to AI
-  processingTime  Int?     // Time in milliseconds
-  
+  aiModel        String? // Which AI model was used
+  promptUsed     String? // The actual prompt sent to AI
+  processingTime Int? // Time in milliseconds
+
   // Metadata
-  wasSentToQuote  Boolean  @default(false) // If user sent these images to quote flow
-  quoteId         String?  // Reference to AIEstimate if created
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
+  wasSentToQuote Boolean @default(false) // If user sent these images to quote flow
+  quoteId        String? // Reference to AIEstimate if created
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([userId])
   @@index([createdAt])
   @@map("visualizer_generations")
@@ -1145,15 +1385,15 @@ model VisualizerGeneration {
 // Tracks all emails sent by the system
 model EmailEvent {
   id               String   @id @default(cuid())
-  type             String   // 'welcome' | 'new_job' | 'new_message' | 'lead_capture' | 'affiliate_lead'
-  to               String   // Recipient email
-  userId           String?  // Related user ID if applicable
-  relatedJobId     String?  // Related job ID if applicable
-  relatedMessageId String?  // Related message ID if applicable
-  status           String   // 'sent' | 'failed'
-  error            String?  // Error message if failed
+  type             String // 'welcome' | 'new_job' | 'new_message' | 'lead_capture' | 'affiliate_lead'
+  to               String // Recipient email
+  userId           String? // Related user ID if applicable
+  relatedJobId     String? // Related job ID if applicable
+  relatedMessageId String? // Related message ID if applicable
+  status           String // 'sent' | 'failed'
+  error            String? // Error message if failed
   createdAt        DateTime @default(now())
-  
+
   @@index([userId])
   @@index([type])
   @@index([createdAt])
@@ -1165,18 +1405,18 @@ model EmailEvent {
 // Visible only to: the rating contractor, other eligible contractors considering/
 // involved in a job with this homeowner, and admins.
 model HomeownerRating {
-  id           String   @id @default(cuid())
+  id String @id @default(cuid())
 
-  leadId       String
-  lead         Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   contractorId String
-  contractor   User     @relation("ContractorGivenHomeownerRatings", fields: [contractorId], references: [id], onDelete: Cascade)
+  contractor   User   @relation("ContractorGivenHomeownerRatings", fields: [contractorId], references: [id], onDelete: Cascade)
 
-  homeownerId  String
-  homeowner    User     @relation("HomeownerReceivedRatings", fields: [homeownerId], references: [id], onDelete: Cascade)
+  homeownerId String
+  homeowner   User   @relation("HomeownerReceivedRatings", fields: [homeownerId], references: [id], onDelete: Cascade)
 
-  overallRating Int     // Required, 1-5. Overall job/experience rating.
+  overallRating Int // Required, 1-5. Overall job/experience rating.
 
   // Optional structured category ratings (1-5) — professional, job-experience focused only
   communicationRating   Int?
@@ -1186,10 +1426,10 @@ model HomeownerRating {
   accessReadinessRating Int? // Site access / readiness
   professionalismRating Int?
 
-  privateNote  String?  @db.Text // Sanitized, length-limited. Visible only to eligible contractors/admin.
+  privateNote String? @db.Text // Sanitized, length-limited. Visible only to eligible contractors/admin.
 
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([leadId, contractorId]) // One rating per contractor per completed job
   @@index([homeownerId])
@@ -1199,14 +1439,14 @@ model HomeownerRating {
 
 // Stores affiliate lead submissions
 model AffiliateLead {
-  id          String   @id @default(cuid())
-  email       String   @unique
-  refCode     String?  // Affiliate referral code
-  landingUrl  String?  // Which landing page they came from
-  ip          String?  // IP address for spam prevention
-  userAgent   String?  // Browser user agent
-  createdAt   DateTime @default(now())
-  
+  id         String   @id @default(cuid())
+  email      String   @unique
+  refCode    String? // Affiliate referral code
+  landingUrl String? // Which landing page they came from
+  ip         String? // IP address for spam prevention
+  userAgent  String? // Browser user agent
+  createdAt  DateTime @default(now())
+
   @@index([email])
   @@index([refCode])
   @@index([createdAt])
@@ -1216,13 +1456,13 @@ model AffiliateLead {
 // Logs all Stripe webhook events for debugging
 model StripeWebhookLog {
   id        String   @id @default(cuid())
-  type      String   // Event type (checkout.session.completed, invoice.payment_succeeded, etc.)
+  type      String // Event type (checkout.session.completed, invoice.payment_succeeded, etc.)
   eventId   String   @unique // Stripe event ID for deduplication
-  data      String?  // JSON payload (optional, can be large)
+  data      String? // JSON payload (optional, can be large)
   processed Boolean  @default(false)
-  error     String?  // Error message if processing failed
+  error     String? // Error message if processing failed
   createdAt DateTime @default(now())
-  
+
   @@index([type])
   @@index([createdAt])
   @@index([processed])
@@ -1236,14 +1476,14 @@ model StripeWebhookLog {
 // Contractor referral tracking
 model ContractorReferral {
   id             String   @id @default(cuid())
-  referrerId     String   // Contractor who sent the invitation
-  referredEmail  String   // Email of invited contractor
-  referredUserId String?  // User ID once they sign up  
+  referrerId     String // Contractor who sent the invitation
+  referredEmail  String // Email of invited contractor
+  referredUserId String? // User ID once they sign up
   status         String   @default("pending") // 'pending' | 'signed_up' | 'active'
   rewardEarned   Int      @default(0) // Credits or currency earned
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
-  
+
   @@index([referrerId])
   @@index([referredEmail])
   @@index([status])
@@ -1253,14 +1493,14 @@ model ContractorReferral {
 // Homeowner referral tracking  
 model HomeownerReferral {
   id             String   @id @default(cuid())
-  referrerId     String   // Homeowner who shared the link
-  referredEmail  String?  // Email of invited friend (if captured)
-  referredUserId String?  // User ID once they sign up
+  referrerId     String // Homeowner who shared the link
+  referredEmail  String? // Email of invited friend (if captured)
+  referredUserId String? // User ID once they sign up
   status         String   @default("pending") // 'pending' | 'estimated' | 'posted_job'
   estimateCount  Int      @default(0) // Number of estimates generated
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
-  
+
   @@index([referrerId])
   @@index([status])
   @@map("homeowner_referrals")
@@ -1268,15 +1508,15 @@ model HomeownerReferral {
 
 // Activity feed events - expanded tracking
 model ActivityFeedEvent {
-  id          String   @id @default(cuid())
-  type        String   // 'quote_generated' | 'job_posted' | 'contractor_joined' | 'job_claimed' | 'job_completed' | 'review_submitted'
-  category    String?  // Renovation category
-  city        String   // Location
-  estimate    Int?     // Estimated cost
+  id             String   @id @default(cuid())
+  type           String // 'quote_generated' | 'job_posted' | 'contractor_joined' | 'job_claimed' | 'job_completed' | 'review_submitted'
+  category       String? // Renovation category
+  city           String // Location
+  estimate       Int? // Estimated cost
   contractorName String? // For contractor_joined events
-  rating      Int?     // For review_submitted events
-  createdAt   DateTime @default(now())
-  
+  rating         Int? // For review_submitted events
+  createdAt      DateTime @default(now())
+
   @@index([type])
   @@index([createdAt])
   @@map("activity_feed_events")

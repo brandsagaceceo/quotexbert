@@ -3,7 +3,18 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Briefcase, Camera, Images, Palette, Pause, Play, Sparkles, type LucideIcon } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Briefcase,
+  Camera,
+  Images,
+  Palette,
+  Pause,
+  Play,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
 import photoEstimate from "@/public/homepage/photo-estimate.webp";
 import contractorFlooring from "@/public/homepage/contractor-flooring.webp";
 import contractorTeam from "@/public/homepage/contractor-team.webp";
@@ -34,7 +45,8 @@ interface PhotoStyle extends CSSProperties {
 const journeys: Journey[] = [
   {
     title: "Take a Picture. Get an Instant Renovation Quote.",
-    description: "Explore an AI-assisted cost range before you hire. An estimate is not a binding contractor quote.",
+    description:
+      "Explore an AI-assisted cost range before you hire. An estimate is not a binding contractor quote.",
     label: "Start with your photos",
     action: "Get My Estimate",
     icon: Camera,
@@ -42,13 +54,15 @@ const journeys: Journey[] = [
     photo: photoEstimate,
     alt: "A woman taking smartphone photos inside a bright kitchen and living space.",
     photographer: "MART PRODUCTION",
-    source: "https://www.pexels.com/photo/woman-taking-photos-using-her-cellphone-7414962/",
+    source:
+      "https://www.pexels.com/photo/woman-taking-photos-using-her-cellphone-7414962/",
     mobilePosition: "52% 25%",
     desktopPosition: "50% 25%",
   },
   {
     title: "Post a Job From a Picture. Get Local Contractor Bids.",
-    description: "Share project photos and details. Local bids depend on your project area and contractor availability.",
+    description:
+      "Share project photos and details. Local bids depend on your project area and contractor availability.",
     label: "Review before posting",
     action: "Post a Job",
     icon: Images,
@@ -56,26 +70,30 @@ const journeys: Journey[] = [
     photo: contractorTeam,
     alt: "Two architects reviewing renovation plans inside a newly built home.",
     photographer: "Thirdman",
-    source: "https://www.pexels.com/photo/people-holding-a-piece-of-paper-while-standing-near-white-walls-8470045/",
+    source:
+      "https://www.pexels.com/photo/people-holding-a-piece-of-paper-while-standing-near-white-walls-8470045/",
     mobilePosition: "54% 30%",
     desktopPosition: "50% 35%",
   },
   {
     title: "Plan Your Renovation Smarter With QuoteXbert AI.",
-    description: "Open the planning assistant. Guided AI planning is a preview and may not be enabled yet.",
+    description:
+      "Open the planning assistant. Guided AI planning is a preview and may not be enabled yet.",
     label: "Planning preview",
     action: "Plan My Project",
     icon: Sparkles,
     photo: renovationPlanning,
     alt: "Two people comparing fabric and colour samples together at a design table.",
     photographer: "Thirdman",
-    source: "https://www.pexels.com/photo/women-looking-through-fabric-samples-8485587/",
+    source:
+      "https://www.pexels.com/photo/women-looking-through-fabric-samples-8485587/",
     mobilePosition: "60% 48%",
     desktopPosition: "50% 38%",
   },
   {
     title: "See Your Renovation Before You Start.",
-    description: "Explore the room-design preview. Sign-in, an enabled AI service and an available usage allowance are required.",
+    description:
+      "Explore the room-design preview. Sign-in, an enabled AI service and an available usage allowance are required.",
     label: "Visualization preview",
     action: "Try Photo Visualization",
     icon: Palette,
@@ -88,12 +106,13 @@ const journeys: Journey[] = [
     desktopPosition: "50% 45%",
   },
   {
-    title: "Get Inspired by Real Home Renovations.",
-    description: "Browse licensed stock-photo design examples, not customer projects. The social inspiration feed is coming soon.",
+    title: "Browse the Feed to Get Inspired.",
+    description:
+      "Explore approved homeowner projects, contractor work and renovation ideas from the QuoteXbert community.",
     label: "Example gallery",
-    action: "Explore Example Gallery",
+    action: "Browse the Feed",
     icon: Images,
-    href: "/visualizer-library",
+    href: "/feed",
     photo: finishedLivingRoom,
     alt: "A completed contemporary living room with a curved sofa, warm wood stairs and detailed lighting.",
     photographer: "Viaceslav Kat",
@@ -103,7 +122,8 @@ const journeys: Journey[] = [
   },
   {
     title: "Find Local Renovation Opportunities.",
-    description: "Browse renovation leads in your service area. Contractor account and sign-in are required.",
+    description:
+      "Browse renovation leads in your service area. Contractor account and sign-in are required.",
     label: "For contractors",
     action: "Browse Jobs",
     icon: Briefcase,
@@ -111,13 +131,18 @@ const journeys: Journey[] = [
     photo: contractorFlooring,
     alt: "A flooring installer fitting wood flooring inside a home.",
     photographer: "K",
-    source: "https://www.pexels.com/photo/crop-man-installing-laminate-flooring-4263067/",
+    source:
+      "https://www.pexels.com/photo/crop-man-installing-laminate-flooring-4263067/",
     mobilePosition: "78% 30%",
     desktopPosition: "50% 35%",
   },
 ];
 
-export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAssistant: () => void }) {
+export default function HomepageJourneyCarousel({
+  onOpenAssistant,
+}: {
+  onOpenAssistant: () => void;
+}) {
   const [active, setActive] = useState(0);
   const [target, setTarget] = useState(0);
   const [preparedPhotos, setPreparedPhotos] = useState<number[]>([0]);
@@ -135,7 +160,9 @@ export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAss
     setActive(target);
     // Warm only the next photograph, and keep the previous scene until its replacement is ready.
     const next = (target + 1) % journeys.length;
-    setPreparedPhotos(previous => previous.includes(next) ? previous : [...previous, next]);
+    setPreparedPhotos((previous) =>
+      previous.includes(next) ? previous : [...previous, next],
+    );
   }, [target, loadedPhotos]);
 
   useEffect(() => {
@@ -157,7 +184,10 @@ export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAss
 
   useEffect(() => {
     if (!rotating) return;
-    const timer = window.setInterval(() => setTarget(current => (current + 1) % journeys.length), 6000);
+    const timer = window.setInterval(
+      () => setTarget((current) => (current + 1) % journeys.length),
+      6000,
+    );
     return () => window.clearInterval(timer);
   }, [rotating]);
 
@@ -165,8 +195,10 @@ export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAss
     setPlaying(false);
     setTarget((index + journeys.length) % journeys.length);
   };
-  const actionClass = "inline-flex max-w-full items-center justify-center gap-3 rounded-full bg-white px-6 py-3.5 text-center text-sm font-bold text-[#800020] shadow-lg transition-colors hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
-  const controlClass = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/50 bg-black/40 text-white backdrop-blur-sm hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+  const actionClass =
+    "inline-flex max-w-full items-center justify-center gap-3 rounded-full bg-white px-6 py-3.5 text-center text-sm font-bold text-[#800020] shadow-lg transition-colors hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+  const controlClass =
+    "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/50 bg-black/40 text-white backdrop-blur-sm hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
   return (
     <section
@@ -180,32 +212,47 @@ export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAss
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocusCapture={() => setPlaying(false)}
-      onKeyDown={event => {
+      onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
-        const index = event.key === "ArrowRight" ? target + 1
-          : event.key === "ArrowLeft" ? target - 1
-          : event.key === "Home" ? 0
-          : event.key === "End" ? journeys.length - 1 : null;
+        const index =
+          event.key === "ArrowRight"
+            ? target + 1
+            : event.key === "ArrowLeft"
+              ? target - 1
+              : event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? journeys.length - 1
+                  : null;
         if (index === null) return;
         event.preventDefault();
         event.currentTarget.focus();
         showJourney(index);
       }}
-      onTouchStart={event => {
+      onTouchStart={(event) => {
         touchStart.current = null;
-        if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest("a,button"))) return;
+        if (
+          event.touches.length !== 1 ||
+          (event.target instanceof Element && event.target.closest("a,button"))
+        )
+          return;
         const point = event.touches[0];
         if (point) touchStart.current = { x: point.clientX, y: point.clientY };
         setPlaying(false);
       }}
-      onTouchCancel={() => { touchStart.current = null; }}
-      onTouchEnd={event => {
+      onTouchCancel={() => {
+        touchStart.current = null;
+      }}
+      onTouchEnd={(event) => {
         const start = touchStart.current;
         const point = event.changedTouches[0];
         touchStart.current = null;
         if (!start || !point) return;
         const distance = point.clientX - start.x;
-        if (Math.abs(distance) >= 60 && Math.abs(distance) > Math.abs(point.clientY - start.y) * 1.25) {
+        if (
+          Math.abs(distance) >= 60 &&
+          Math.abs(distance) > Math.abs(point.clientY - start.y) * 1.25
+        ) {
           showJourney(target + (distance < 0 ? 1 : -1));
         }
       }}
@@ -214,14 +261,28 @@ export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAss
         <button
           type="button"
           disabled={reducedMotion}
-          aria-label={reducedMotion ? "Automatic rotation disabled for reduced motion" : playing ? "Pause automatic rotation" : "Start automatic rotation"}
-          onClick={() => setPlaying(current => !current)}
+          aria-label={
+            reducedMotion
+              ? "Automatic rotation disabled for reduced motion"
+              : playing
+                ? "Pause automatic rotation"
+                : "Start automatic rotation"
+          }
+          onClick={() => setPlaying((current) => !current)}
           className={`${controlClass} disabled:opacity-60`}
         >
-          {playing && !reducedMotion ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+          {playing && !reducedMotion ? (
+            <Pause size={18} aria-hidden="true" />
+          ) : (
+            <Play size={18} aria-hidden="true" />
+          )}
         </button>
       </div>
-      <div className="grid" aria-live={rotating ? "off" : "polite"} aria-atomic="true">
+      <div
+        className="grid"
+        aria-live={rotating ? "off" : "polite"}
+        aria-atomic="true"
+      >
         {journeys.map((journey, index) => {
           const current = index === active;
           const Icon = journey.icon;
@@ -250,11 +311,29 @@ export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAss
                     placeholder="blur"
                     className="journey-photo-image"
                     onLoad={() => {
-                      setLoadedPhotos(previous => previous.includes(index) ? previous : [...previous, index]);
-                      setPreparedPhotos(previous => previous.includes(index) ? previous : [...previous, index]);
-                      setFailedPhotos(previous => previous.includes(index) ? previous.filter(failed => failed !== index) : previous);
+                      setLoadedPhotos((previous) =>
+                        previous.includes(index)
+                          ? previous
+                          : [...previous, index],
+                      );
+                      setPreparedPhotos((previous) =>
+                        previous.includes(index)
+                          ? previous
+                          : [...previous, index],
+                      );
+                      setFailedPhotos((previous) =>
+                        previous.includes(index)
+                          ? previous.filter((failed) => failed !== index)
+                          : previous,
+                      );
                     }}
-                    onError={() => setFailedPhotos(previous => previous.includes(index) ? previous : [...previous, index])}
+                    onError={() =>
+                      setFailedPhotos((previous) =>
+                        previous.includes(index)
+                          ? previous
+                          : [...previous, index],
+                      )
+                    }
                   />
                 )}
               </div>
@@ -276,12 +355,31 @@ export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAss
                 <h2 className="journey-heading">{journey.title}</h2>
                 <p className="journey-description">{journey.description}</p>
                 {journey.href ? (
-                  <Link href={journey.href} tabIndex={current ? 0 : -1} className={actionClass}>
-                    {journey.action}<ArrowRight size={18} className="shrink-0" aria-hidden="true" />
+                  <Link
+                    href={journey.href}
+                    tabIndex={current ? 0 : -1}
+                    className={actionClass}
+                  >
+                    {journey.action}
+                    <ArrowRight
+                      size={18}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
                   </Link>
                 ) : (
-                  <button type="button" onClick={onOpenAssistant} tabIndex={current ? 0 : -1} className={actionClass}>
-                    {journey.action}<ArrowRight size={18} className="shrink-0" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={onOpenAssistant}
+                    tabIndex={current ? 0 : -1}
+                    className={actionClass}
+                  >
+                    {journey.action}
+                    <ArrowRight
+                      size={18}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
                   </button>
                 )}
               </div>
@@ -290,20 +388,37 @@ export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAss
         })}
       </div>
       {failedPhotos.includes(target) ? (
-        <p role="alert" className="absolute inset-x-5 top-20 z-20 rounded-lg bg-[#260611] p-3 text-sm text-white">
-          This photograph could not load. Choose another slide or refresh to try again.
+        <p
+          role="alert"
+          className="absolute inset-x-5 top-20 z-20 rounded-lg bg-[#260611] p-3 text-sm text-white"
+        >
+          This photograph could not load. Choose another slide or refresh to try
+          again.
         </p>
       ) : target !== active ? (
-        <p role="status" className="absolute inset-x-5 top-20 z-20 text-center text-sm text-white">
+        <p
+          role="status"
+          className="absolute inset-x-5 top-20 z-20 text-center text-sm text-white"
+        >
           Loading photograph...
         </p>
       ) : null}
       <div className="journey-navigation absolute inset-x-0 bottom-5 z-20 flex items-center justify-between gap-3 px-5 lg:px-12">
         <div className="flex gap-2">
-          <button type="button" onClick={() => showJourney(target - 1)} aria-label="Previous journey" className={controlClass}>
+          <button
+            type="button"
+            onClick={() => showJourney(target - 1)}
+            aria-label="Previous journey"
+            className={controlClass}
+          >
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
-          <button type="button" onClick={() => showJourney(target + 1)} aria-label="Next journey" className={controlClass}>
+          <button
+            type="button"
+            onClick={() => showJourney(target + 1)}
+            aria-label="Next journey"
+            className={controlClass}
+          >
             <ArrowRight size={18} aria-hidden="true" />
           </button>
         </div>
@@ -317,7 +432,10 @@ export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAss
               aria-current={index === active ? "true" : undefined}
               className="flex h-11 w-6 items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
             >
-              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${index === active ? "bg-white" : "bg-white/40"}`} />
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${index === active ? "bg-white" : "bg-white/40"}`}
+              />
             </button>
           ))}
         </div>

@@ -82,6 +82,14 @@
     {
       "path": "/api/cron/seo-publishing",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/inspiration-daily",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/cron/inspiration-publishing",
+      "schedule": "*/15 * * * *"
     }
   ]
 }
