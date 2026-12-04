@@ -41,6 +41,7 @@ export default function SeoArticleReviewPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [dirty, setDirty] = useState(false);
 
   const refresh = useCallback(async () => {
     setError("");
@@ -63,6 +64,7 @@ export default function SeoArticleReviewPage() {
   }, [refresh]);
 
   function startEditing(article: SeoArticle) {
+    if (dirty && !window.confirm("Discard your unsaved edits?")) return;
     setSelectedId(article.id);
     setEdit({
       title: article.title,
@@ -73,6 +75,7 @@ export default function SeoArticleReviewPage() {
       tags: article.tags,
       affiliateProductIds: article.affiliateProductIds,
     });
+    setDirty(false);
     setMessage("");
   }
 
@@ -87,6 +90,7 @@ export default function SeoArticleReviewPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save article");
       await refresh();
+      setDirty(false);
       setMessage("Draft saved.");
     });
   }
@@ -95,6 +99,10 @@ export default function SeoArticleReviewPage() {
     id: string,
     action: "approve" | "reject" | "publish",
   ) {
+    if (dirty && selectedId === id) {
+      setError("Save your edits before approving, rejecting or publishing this article.");
+      return;
+    }
     const confirmation = {
       approve: "Approve this draft for human-reviewed publication?",
       reject: "Reject this draft? It will not be published.",
@@ -153,7 +161,7 @@ export default function SeoArticleReviewPage() {
               Back to Admin Dashboard
             </Link>
             <h1 className="mt-2 text-3xl font-bold text-slate-900">
-              SEO Article Review
+              Blog AI Studio
             </h1>
             <p className="mt-2 max-w-3xl text-slate-600">
               Generated articles remain private drafts. Approval does not
@@ -191,8 +199,8 @@ export default function SeoArticleReviewPage() {
               </p>
             ) : articles.length === 0 ? (
               <p className="rounded-lg bg-white p-5 text-slate-600">
-                No generated articles yet. The scheduled drafting workflow is
-                disabled unless `SEO_DRAFT_AUTOMATION_ENABLED=true`.
+                No generated articles yet. Scheduled drafting requires
+                approved automation settings and an AI usage budget.
               </p>
             ) : (
               articles.map((article) => (
@@ -285,7 +293,7 @@ export default function SeoArticleReviewPage() {
                 Select an article to review or edit.
               </p>
             ) : (
-              <div className="space-y-4">
+              <fieldset disabled={busy} className="space-y-4">
                 <h2 className="text-xl font-semibold text-slate-900">
                   Edit{" "}
                   {selectedArticle?.status === "published"
@@ -406,15 +414,17 @@ export default function SeoArticleReviewPage() {
                   </button>
                   <button
                     onClick={() => {
+                      if (dirty && !window.confirm("Discard your unsaved edits?")) return;
                       setSelectedId(null);
                       setEdit(null);
+                      setDirty(false);
                     }}
                     className="rounded border px-4 py-2"
                   >
                     Close
                   </button>
                 </div>
-              </div>
+              </fieldset>
             )}
           </section>
         </div>
@@ -427,6 +437,7 @@ export default function SeoArticleReviewPage() {
     value: EditableArticle[Key],
   ) {
     setEdit((current) => (current ? { ...current, [key]: value } : current));
+    setDirty(true);
   }
 }
 

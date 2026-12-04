@@ -43,8 +43,8 @@ export default function AdminDashboard() {
       color: "from-green-500 to-green-600"
     },
     {
-      title: "SEO Article Review",
-      description: "Review and publish approved SEO drafts",
+      title: "Blog AI Studio",
+      description: "Review, edit and publish approved blog drafts",
       href: "/admin/blog/seo",
       icon: Cog6ToothIcon,
       color: "from-orange-600 to-orange-600"

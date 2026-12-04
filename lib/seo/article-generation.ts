@@ -193,38 +193,6 @@ export function isSeoDraftAutomationEnabled() {
   return isAiFeatureEnabled("SEO_DRAFT_AUTOMATION_ENABLED");
 }
 
-export function isSeoAutoPublishEnabled() {
-  return process.env.SEO_AUTO_PUBLISH_ENABLED === "true";
-}
-
-export async function publishScheduledSeoArticles(now = new Date()) {
-  const scheduled = await prisma.seoArticle.findMany({
-    where: {
-      status: "approved",
-      approvedAt: { not: null },
-      scheduledFor: { lte: now },
-    },
-    orderBy: { scheduledFor: "asc" },
-    take: 3,
-    select: { id: true },
-  });
-
-  let publishedCount = 0;
-  for (const article of scheduled) {
-    const updated = await prisma.seoArticle.updateMany({
-      where: {
-        id: article.id,
-        status: "approved",
-        approvedAt: { not: null },
-        scheduledFor: { lte: now },
-      },
-      data: { status: "published", publishedAt: now },
-    });
-    publishedCount += updated.count;
-  }
-  return publishedCount;
-}
-
 export function getNextPublicationSlot(now = new Date()) {
   const next = new Date(now);
   next.setUTCHours(14, 0, 0, 0);

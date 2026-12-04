@@ -56,6 +56,12 @@ async function main() {
   assert.equal(disabled.status, 200);
   assert.equal(generationCount, 0);
 
+  process.env.SEO_AUTO_PUBLISH_ENABLED = "true";
+  process.env.VERCEL_ENV = "production";
+  assert.equal((await callCron("Bearer test-cron-secret")).status, 200);
+  assert.equal(generationCount, 0);
+  assert.equal(publicationCount, 0);
+
   process.env.SEO_DRAFT_AUTOMATION_ENABLED = "true";
   const enabled = await callCron("Bearer test-cron-secret");
   assert.equal(enabled.status, 200);
@@ -70,7 +76,8 @@ async function main() {
   process.env.VERCEL_ENV = "production";
   const production = await callCron("Bearer test-cron-secret");
   assert.equal(production.status, 200);
-  assert.equal(publicationCount, 1);
+  assert.equal(publicationCount, 0);
+  assert.equal((await production.json()).publishedCount, 0);
 
   delete process.env.CRON_SECRET;
   assert.equal((await callCron("Bearer test-cron-secret")).status, 503);
