@@ -185,6 +185,10 @@ The existing `/contractor/jobs` page reports service failures separately from em
 Focused validation: `.\node_modules\.bin\tsx.cmd --test scripts\contractor-job-board-loading.test.ts scripts\jobs-api-security.test.ts`.
 Real signed-in browsing and acceptance still require an authorized isolated account/database. This package changes no access rules, subscriptions, billing, API routes or models.
 
+### SEO article review
+
+The admin dashboard links to the existing `/admin/blog/seo` review queue. The older `/admin/blog` page contains sample data and is labelled accordingly. Draft generation, scheduling and publishing retain their existing settings; authenticated review still requires an authorized admin account.
+
 ## 🔧 Configuration
 
 ### Environment Variables

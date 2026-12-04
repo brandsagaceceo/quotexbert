@@ -143,6 +143,9 @@ export default function AdminBlogPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-orange-50 via-orange-100 to-red-50">
       <div className="max-w-7xl mx-auto px-4 py-16">
+        <div role="note" className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+          This legacy page shows sample posts and statistics, not real blog activity. Use Review SEO drafts to manage real articles.
+        </div>
         {/* Header */}
         <div className="flex justify-between items-center mb-12">
           <div>

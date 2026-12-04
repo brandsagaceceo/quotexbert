@@ -147,10 +147,10 @@ export default function SeoArticleReviewPage() {
         <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
           <div>
             <Link
-              href="/admin/blog"
+              href="/admin"
               className="text-sm text-rose-800 hover:underline"
             >
-              Back to Blog Management
+              Back to Admin Dashboard
             </Link>
             <h1 className="mt-2 text-3xl font-bold text-slate-900">
               SEO Article Review

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -16,24 +16,9 @@ import {
   Cog6ToothIcon
 } from "@heroicons/react/24/outline";
 
-interface DashboardStats {
-  totalLeads: number;
-  totalContractors: number;
-  totalUsers: number;
-  revenue: number;
-  recentActivity: Array<{
-    id: string;
-    type: string;
-    description: string;
-    timestamp: string;
-  }>;
-}
-
 export default function AdminDashboard() {
   const { authUser: user, authLoading } = useAuth();
   const router = useRouter();
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [loading, setLoading] = useState(true);
 
   // Guard: only admin emails may access this page
   useEffect(() => {
@@ -41,25 +26,6 @@ export default function AdminDashboard() {
       router.push('/');
     }
   }, [user, authLoading, router]);
-
-  useEffect(() => {
-    if (!user || !ADMIN_EMAILS.includes(user.email || '')) return;
-    // Load mock stats for the admin overview
-    setTimeout(() => {
-      setStats({
-        totalLeads: 156,
-        totalContractors: 89,
-        totalUsers: 245,
-        revenue: 12450,
-        recentActivity: [
-          { id: "1", type: "lead", description: "New kitchen renovation lead posted", timestamp: "2 hours ago" },
-          { id: "2", type: "contractor", description: "Contractor verified: ABC Plumbing", timestamp: "4 hours ago" },
-          { id: "3", type: "payment", description: "$45 payment processed", timestamp: "6 hours ago" },
-        ]
-      });
-      setLoading(false);
-    }, 1000);
-  }, []);
 
   const adminSections = [
     {
@@ -77,9 +43,9 @@ export default function AdminDashboard() {
       color: "from-green-500 to-green-600"
     },
     {
-      title: "Blog Management",
-      description: "Create and manage blog posts for SEO",
-      href: "/admin/blog",
+      title: "SEO Article Review",
+      description: "Review and publish approved SEO drafts",
+      href: "/admin/blog/seo",
       icon: Cog6ToothIcon,
       color: "from-orange-600 to-orange-600"
     },
@@ -106,12 +72,12 @@ export default function AdminDashboard() {
     }
   ];
 
-  if (loading) {
+  if (authLoading || !user || !ADMIN_EMAILS.includes(user.email || '')) {
     return (
       <LoadingState
         fullScreen
         title="Loading admin dashboard"
-        subtitle="Fetching platform metrics and recent activity"
+        subtitle="Checking your account"
       />
     );
   }
@@ -133,51 +99,6 @@ export default function AdminDashboard() {
             </div>
           )}
         </div>
-
-        {/* Stats Overview */}
-        {stats && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-            <div className="bg-gradient-to-br from-blue-50/80 to-blue-100/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-rose-700 text-sm font-medium">Total Leads</p>
-                  <p className="text-3xl font-bold text-rose-950">{stats.totalLeads}</p>
-                </div>
-                <BriefcaseIcon className="h-8 w-8 text-rose-700" />
-              </div>
-            </div>
-
-            <div className="bg-gradient-to-br from-green-50/80 to-green-100/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-green-600 text-sm font-medium">Contractors</p>
-                  <p className="text-3xl font-bold text-green-900">{stats.totalContractors}</p>
-                </div>
-                <UserGroupIcon className="h-8 w-8 text-green-600" />
-              </div>
-            </div>
-
-            <div className="bg-gradient-to-br from-rose-50/80 to-rose-100/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-rose-700 text-sm font-medium">Total Users</p>
-                  <p className="text-3xl font-bold text-rose-950">{stats.totalUsers}</p>
-                </div>
-                <UserGroupIcon className="h-8 w-8 text-rose-700" />
-              </div>
-            </div>
-
-            <div className="bg-gradient-to-br from-orange-50/80 to-orange-100/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-orange-600 text-sm font-medium">Revenue</p>
-                  <p className="text-3xl font-bold text-orange-900">${stats.revenue.toLocaleString()}</p>
-                </div>
-                <CurrencyDollarIcon className="h-8 w-8 text-orange-600" />
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Admin Sections Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
@@ -209,22 +130,6 @@ export default function AdminDashboard() {
           ))}
         </div>
 
-        {/* Recent Activity */}
-        {stats && (
-          <div className="bg-gradient-to-br from-slate-50/80 to-orange-50/80 backdrop-blur-sm rounded-xl p-6 shadow-lg">
-            <h3 className="text-2xl font-semibold text-slate-900 mb-6">Recent Activity</h3>
-            <div className="space-y-4">
-              {stats.recentActivity.map((activity) => (
-                <div key={activity.id} className="flex items-center justify-between py-3 border-b border-slate-200 last:border-b-0">
-                  <div>
-                    <p className="text-slate-900 font-medium">{activity.description}</p>
-                    <p className="text-slate-500 text-sm capitalize">{activity.type} • {activity.timestamp}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
