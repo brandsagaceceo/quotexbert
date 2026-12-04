@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import Image from "next/image";
 import { CloudArrowUpIcon, XMarkIcon, PhotoIcon, DevicePhoneMobileIcon, SparklesIcon, MicrophoneIcon } from "@heroicons/react/24/outline";
-import { IPhoneFrame } from "./IPhoneFrame";
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 
 interface EstimatorMainProps {
@@ -376,52 +375,26 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
   };
 
   return (
-    <IPhoneFrame>
-      <div className="px-3 md:px-6 pb-3">
+    <div className="rounded-2xl border border-rose-100 bg-white p-5 shadow-xl sm:p-7">
         {/* Header */}
-        <div className="text-center mb-3 pt-2">
-          <div className="inline-flex items-center gap-2 bg-[#800020] text-white px-3 py-1 rounded-full text-xs font-bold mb-1.5">
-            <SparklesIcon className="w-4 h-4" />
-            AI Instant Estimate — 100% Free
-          </div>
-          <h3 className="text-xl md:text-2xl font-black text-slate-900 mb-1">
-            Upload Photos → Get Instant AI Estimate
-          </h3>
-          <p className="text-xs md:text-sm text-slate-600">
-            Snap your project. Know the fair price in 30 seconds.
-          </p>
-          {/* Trust stat */}
-          <p className="mt-1.5 text-xs font-semibold text-slate-500">
-            🏠 Used by <span className="text-rose-600 font-bold">1,000+ homeowners</span> across Toronto &amp; GTA
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5 text-xs justify-center">
-            <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-semibold">✔ Instant price</span>
-            <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-semibold">✔ No signup</span>
-            <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-semibold">✔ 100% free</span>
-            <span className="bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-semibold">✔ No spam</span>
-          </div>
+        <div className="mb-4">
+          <h2 className="text-xl font-bold text-slate-900">Start your estimate</h2>
+          <p className="mt-1 text-sm text-slate-600">Add a photo or describe your project below.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-2.5 md:space-y-4">
           {/* Photo Upload Area - Big Drag & Drop */}
           <div>
-            <label className="block text-sm font-bold text-slate-900 mb-2 flex items-center gap-2">
-              <span className="bg-orange-600 text-white w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold">1</span>
-              Upload Project Photos
-            </label>
-            
             <div
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
               className={`
-                border-2 border-dashed rounded-2xl p-4 text-center cursor-pointer
+                border-2 border-dashed rounded-2xl p-4 text-center
                 transition-all duration-200 relative min-h-[148px] flex flex-col items-center justify-center
-                shadow-md
                 ${isDragging
-                  ? "border-orange-500 bg-orange-50 scale-[1.02] shadow-lg"
-                  : "border-orange-400 bg-gradient-to-br from-orange-50 to-amber-50 hover:border-orange-500 hover:shadow-lg ring-2 ring-orange-200"
+                  ? "border-[#800020] bg-rose-100"
+                  : "border-rose-300 bg-rose-50"
                 }
               `}
             >
@@ -429,15 +402,10 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
               <div className="w-12 h-12 rounded-2xl bg-[#800020] flex items-center justify-center mb-2 shadow-lg">
                 <CloudArrowUpIcon className="w-7 h-7 text-white" />
               </div>
-              <p className="text-base font-black text-slate-900 mb-0.5">
-                📷 Upload Your Photos Here
-              </p>
-              <p className="text-sm font-bold text-rose-600">
-                Tap here to browse · or drag &amp; drop
-              </p>
-              <p className="text-xs text-slate-500 mt-1.5 bg-white/70 px-3 py-1 rounded-full">
-                Photos = faster &amp; more accurate estimates
-              </p>
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-11 rounded-xl bg-[#800020] px-6 py-3 text-sm font-bold text-white hover:bg-[#600018] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">
+                Upload a Photo
+              </button>
+              <p className="mt-2 text-xs text-slate-600">Choose up to 3 photos or drag and drop them here.</p>
               
               <input
                 ref={fileInputRef}
@@ -473,11 +441,10 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
                         e.stopPropagation();
                         removePhoto(photo.id);
                       }}
-                      className="absolute -top-1.5 -right-1.5 bg-red-500 text-white rounded-full p-0.5 
-                               opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"
+                      className="absolute -top-2 -right-2 flex h-11 w-11 items-center justify-center rounded-full text-white"
                       aria-label="Remove photo"
                     >
-                      <XMarkIcon className="w-3 h-3" />
+                      <XMarkIcon className="h-6 w-6 rounded-full bg-red-600 p-1 shadow-lg" />
                     </button>
                   </div>
                 ))}
@@ -488,8 +455,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
           {/* Description - Compact for mobile */}
           <div>
             <label htmlFor="description" className="block text-xs md:text-sm font-bold text-slate-900 mb-1.5 md:mb-2 flex items-center gap-1.5">
-              <span className="bg-orange-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold">2</span>
-              Describe Your Project
+              Describe your project <span className="font-normal text-slate-500">(optional with a photo)</span>
             </label>
             <div className="relative">
               <textarea
@@ -524,7 +490,6 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
           {/* Project Type */}
           <div>
             <label htmlFor="projectType" className="block text-xs md:text-sm font-bold text-slate-900 mb-1.5 md:mb-2 flex items-center gap-1.5">
-              <span className="bg-orange-600 text-white w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold">3</span>
               Project Type <span className="text-red-500">*</span>
             </label>
             <select
@@ -609,7 +574,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
             ) : (
               <span className="flex items-center justify-center gap-2">
                 <SparklesIcon className="w-5 h-5" />
-                See My Detailed Estimate Now
+                Get My Estimate
               </span>
             )}
           </button>
@@ -617,14 +582,13 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
           {/* Enhanced Reassurance Microcopy */}
           <div className="text-center space-y-1">
             <p className="text-xs text-slate-600 font-medium">
-              ✓ No signup required • ✓ No credit card • ✓ No obligation
+              Sign in to generate your estimate. No credit card required.
             </p>
             <p className="text-xs text-slate-500">
               Contractors won't see your info until you choose to share it
             </p>
           </div>
         </form>
-      </div>
-    </IPhoneFrame>
+    </div>
   );
 }
