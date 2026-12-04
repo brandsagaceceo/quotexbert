@@ -147,6 +147,10 @@ quotexbert/
 The existing homepage and estimate landing page retain `/create-lead` as the
 sign-up/sign-in return destination. Browser storage failures are reported before
 navigation rather than claiming that an estimate was preserved.
+When an existing job draft and an estimate are both present, the draft is shown
+without deleting the estimate or uploading its photos into the wrong project.
+The homeowner can save or submit the draft, or explicitly clear it to load the
+waiting estimate.
 
 The existing `pending_save_estimate` cache is cleared only after the existing
 save API confirms a saved record. Failed requests, malformed responses and newer

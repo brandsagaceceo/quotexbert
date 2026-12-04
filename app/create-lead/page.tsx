@@ -2,7 +2,7 @@
 // Homeowner job posting form. Edit THIS file for job creation form changes.
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -33,7 +33,9 @@ export default function CreateLeadPage() {
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [hasLoadedSavedData, setHasLoadedSavedData] = useState(false);
+  const [hasPendingEstimate, setHasPendingEstimate] = useState(false);
+  const loadedSavedData = useRef(false);
+  const draftBlocksEstimate = useRef(false);
 
   // Function to determine category from description
   const detectCategoryFromDescription = (description: string): string => {
@@ -53,15 +55,21 @@ export default function CreateLeadPage() {
 
   // Load estimate data on component mount
   useEffect(() => {
+    if (loadedSavedData.current) return;
+    loadedSavedData.current = true;
     // First, try to restore any previously saved form data (from interrupted session)
     const savedFormData = localStorage.getItem('create_lead_draft');
     const savedPhotos = localStorage.getItem('create_lead_draft_photos');
+    const estimateData = localStorage.getItem('estimate_data');
+    const estimatePhotos = localStorage.getItem('estimate_photos');
+    const hasSavedDraft = Boolean(savedFormData || savedPhotos);
+    draftBlocksEstimate.current = hasSavedDraft;
+    setHasPendingEstimate(Boolean(hasSavedDraft && estimateData));
     
-    if (savedFormData && !hasLoadedSavedData) {
+    if (savedFormData) {
       try {
         const draft = JSON.parse(savedFormData);
         setFormData(draft);
-        setHasLoadedSavedData(true);
         
         // Show notification that data was restored
         setSuccessMessage("✓ Your previous form data has been restored!");
@@ -71,7 +79,7 @@ export default function CreateLeadPage() {
       }
     }
     
-    if (savedPhotos && !hasLoadedSavedData) {
+    if (savedPhotos) {
       try {
         const photoUrls = JSON.parse(savedPhotos);
         setPhotos(photoUrls);
@@ -79,16 +87,8 @@ export default function CreateLeadPage() {
         console.error('Error loading saved photos:', error);
       }
     }
-    if (savedFormData) {
-      localStorage.removeItem('estimate_data');
-      localStorage.removeItem('estimate_photos');
-    }
-    
     // Then check for estimate data from the AI estimator (only if no saved form data)
-    const estimateData = localStorage.getItem('estimate_data');
-    const estimatePhotos = localStorage.getItem('estimate_photos');
-    
-    if (estimateData && !savedFormData) {
+    if (estimateData && !hasSavedDraft) {
       try {
         const estimate = JSON.parse(estimateData);
         
@@ -116,10 +116,10 @@ export default function CreateLeadPage() {
         console.error('Error loading estimate data:', error);
       }
     }
-  }, [hasLoadedSavedData]);
+  }, []);
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || draftBlocksEstimate.current) return;
     const estimateData = localStorage.getItem('estimate_data');
     const estimatePhotos = localStorage.getItem('estimate_photos');
     if (!estimateData || !estimatePhotos) return;
@@ -370,9 +370,16 @@ export default function CreateLeadPage() {
   };
 
   const clearDraft = () => {
-    if (confirm("Are you sure you want to clear your saved form data and start fresh?")) {
+    const message = hasPendingEstimate
+      ? "Clear your saved draft and its photos to use the waiting estimate? This cannot be undone."
+      : "Are you sure you want to clear your saved form data and start fresh?";
+    if (confirm(message)) {
       localStorage.removeItem('create_lead_draft');
       localStorage.removeItem('create_lead_draft_photos');
+      if (hasPendingEstimate) {
+        window.location.reload();
+        return;
+      }
       setFormData({
         title: "",
         description: "",
@@ -512,8 +519,15 @@ export default function CreateLeadPage() {
             </div>
           </div>
           
+          {hasPendingEstimate && (
+            <div role="status" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Your saved draft is shown. An estimate and its photos remain in this browser.
+              Save or submit the draft, or use Clear &amp; Start Fresh to load the estimate.
+            </div>
+          )}
+
           {/* Auto-save indicator */}
-          {(formData.title || formData.description || photos.length > 0) && (
+          {(formData.title || formData.description || photos.length > 0 || hasPendingEstimate) && (
             <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>

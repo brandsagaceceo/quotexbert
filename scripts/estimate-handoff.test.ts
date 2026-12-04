@@ -226,6 +226,136 @@ async function main() {
   }
   storage.clear();
 
+  const createLeadSource = ts.createSourceFile(
+    "app/create-lead/page.tsx",
+    readFileSync(join("app", "create-lead", "page.tsx"), "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  const effects: ts.Expression[] = [];
+  let clearDraft: ts.Expression | undefined;
+  function findCreateLeadHandlers(node: ts.Node) {
+    if (
+      ts.isCallExpression(node) &&
+      node.expression.getText(createLeadSource) === "useEffect" &&
+      node.arguments[0]
+    ) {
+      effects.push(node.arguments[0]);
+    }
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(createLeadSource) === "clearDraft"
+    ) {
+      clearDraft = node.initializer;
+    }
+    ts.forEachChild(node, findCreateLeadHandlers);
+  }
+  findCreateLeadHandlers(createLeadSource);
+  assert.ok(effects[0] && effects[1] && clearDraft);
+  const compileHandler = (handler: ts.Expression, context: object) =>
+    runInNewContext(
+      ts.transpileModule(`(${handler.getText(createLeadSource)})`, {
+        compilerOptions: { target: ts.ScriptTarget.ES2020 },
+      }).outputText,
+      context,
+    ) as () => void;
+  const savedDraft = JSON.stringify({ title: "Existing draft" });
+  const savedPhotos = JSON.stringify(["private-draft-photo"]);
+  const waitingEstimate = JSON.stringify({
+    projectDescription: "New kitchen",
+    min: 100,
+    max: 200,
+  });
+  const waitingPhotos = JSON.stringify(["data:image/jpeg;base64,fixture"]);
+  let pending = false;
+  let restored: unknown;
+  let uploaded = 0;
+  let reloaded = 0;
+  let confirmed = false;
+  let uploadError = "";
+  const context = {
+    localStorage: storage,
+    loadedSavedData: { current: false },
+    draftBlocksEstimate: { current: false },
+    user: { id: "owner-1" },
+    setHasPendingEstimate: (value: boolean) => { pending = value; },
+    setFormData: (value: unknown) => { restored = value; },
+    setPhotos: () => {},
+    setSuccessMessage: () => {},
+    setError: (message: string) => { uploadError = message; },
+    detectCategoryFromDescription: () => "Renovation",
+    uploadBase64Photos: async () => { uploaded++; },
+    setTimeout: () => {},
+    confirm: () => confirmed,
+    window: { location: { reload: () => { reloaded++; } } },
+    get hasPendingEstimate() { return pending; },
+    console,
+  };
+  storage.setItem("create_lead_draft", savedDraft);
+  storage.setItem("create_lead_draft_photos", savedPhotos);
+  storage.setItem("estimate_data", waitingEstimate);
+  storage.setItem("estimate_photos", waitingPhotos);
+  const loadDraft = compileHandler(effects[0], context);
+  const uploadEstimatePhotos = compileHandler(effects[1], context);
+  loadDraft();
+  loadDraft();
+  uploadEstimatePhotos();
+  assert.equal(pending, true);
+  assert.equal(JSON.stringify(restored), savedDraft);
+  assert.equal(uploaded, 0, "waiting photos must not attach to an older draft");
+  assert.equal(storage.getItem("estimate_data"), waitingEstimate);
+  assert.equal(storage.getItem("estimate_photos"), waitingPhotos);
+
+  const clearExistingDraft = compileHandler(clearDraft, context);
+  clearExistingDraft();
+  assert.equal(storage.getItem("create_lead_draft"), savedDraft);
+  assert.equal(reloaded, 0);
+  confirmed = true;
+  clearExistingDraft();
+  assert.equal(storage.getItem("create_lead_draft"), null);
+  assert.equal(storage.getItem("create_lead_draft_photos"), null);
+  assert.equal(storage.getItem("estimate_data"), waitingEstimate);
+  assert.equal(storage.getItem("estimate_photos"), waitingPhotos);
+  assert.equal(reloaded, 1);
+
+  context.loadedSavedData.current = false;
+  loadDraft();
+  storage.setItem("create_lead_draft", JSON.stringify({ title: "New kitchen" }));
+  context.uploadBase64Photos = async () => {
+    throw new Error("Fixture photo upload failed");
+  };
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  try {
+    uploadEstimatePhotos();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  } finally {
+    console.error = originalConsoleError;
+  }
+  assert.match(uploadError, /retry/);
+  assert.equal(storage.getItem("estimate_data"), waitingEstimate);
+  assert.equal(storage.getItem("estimate_photos"), waitingPhotos);
+  context.uploadBase64Photos = async () => { uploaded++; };
+  uploadEstimatePhotos();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(uploaded, 1);
+  assert.equal(storage.getItem("estimate_data"), null);
+  assert.equal(storage.getItem("estimate_photos"), null);
+  storage.clear();
+
+  storage.setItem("create_lead_draft_photos", savedPhotos);
+  storage.setItem("estimate_data", waitingEstimate);
+  storage.setItem("estimate_photos", waitingPhotos);
+  context.loadedSavedData.current = false;
+  loadDraft();
+  uploadEstimatePhotos();
+  assert.equal(pending, true, "a photo-only draft must also block the import");
+  assert.equal(uploaded, 1);
+  assert.equal(storage.getItem("estimate_data"), waitingEstimate);
+  assert.equal(storage.getItem("estimate_photos"), waitingPhotos);
+  storage.clear();
+
   let owner: string | null = "owner-1";
   let legacyCreates = 0;
   let uniqueRace = false;
