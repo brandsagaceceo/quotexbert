@@ -16,6 +16,7 @@
     "verify": "npm run typecheck && npm run lint && npm run build",
     "test:subscription-access": "tsx scripts/subscription-category-access.test.ts",
     "test:contractor-tiers": "tsx scripts/test-contractor-tiers.ts",
+    "test:ai-hq-relay": "tsx scripts/ai-hq-relay-security.test.ts",
     "repair:subscription-categories": "tsx scripts/repair-stripe-category-entitlements.ts",
     "db:push": "prisma db push",
     "db:seed": "npx tsx prisma/seed.ts",

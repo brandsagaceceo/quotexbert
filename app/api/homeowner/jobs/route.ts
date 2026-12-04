@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { sendJobPostedEmail } from "@/lib/email";
 import { NotificationService } from "@/lib/notifications";
 import { resolveAuthUser } from "@/lib/server-auth";
+import {
+  createAiHqReviewConsentData,
+  getAiHqReviewRegion,
+  isAiHqReviewConsentEnabled,
+} from "@/lib/ai-hq-review-consent-data";
 
 export const dynamic = "force-dynamic";
 
@@ -109,13 +114,49 @@ export async function POST(request: NextRequest) {
       budget,
       category,
       city,
+      province,
       zipCode,
       maxContractors = 3,
+      aiHqReviewConsent,
     } = body;
 
     if (!title || !description || !category) {
       return NextResponse.json(
         { error: "Missing required fields" },
+        { status: 400 },
+      );
+    }
+    if (
+      aiHqReviewConsent !== undefined &&
+      typeof aiHqReviewConsent !== "boolean"
+    ) {
+      return NextResponse.json(
+        { error: "AI HQ review consent must be a boolean" },
+        { status: 400 },
+      );
+    }
+    if (
+      province !== undefined &&
+      province !== null &&
+      (typeof province !== "string" || province.length > 50)
+    ) {
+      return NextResponse.json(
+        { error: "Province must be a string of 50 characters or fewer" },
+        { status: 400 },
+      );
+    }
+    if (aiHqReviewConsent === true && !isAiHqReviewConsentEnabled()) {
+      return NextResponse.json(
+        { error: "AI HQ project review consent is not currently available" },
+        { status: 503 },
+      );
+    }
+    if (
+      aiHqReviewConsent === true &&
+      !getAiHqReviewRegion(city, province)
+    ) {
+      return NextResponse.json(
+        { error: "AI HQ review is currently available only for Durham Region and Greater Toronto Area projects" },
         { status: 400 },
       );
     }
@@ -127,10 +168,12 @@ export async function POST(request: NextRequest) {
         budget: budget ? budget.toString() : null,
         category,
         city: city || null,
+        province: province || null,
         zipCode: zipCode || null,
         status: "open",
         maxContractors,
         homeownerId: identity.user.dbUserId,
+        ...createAiHqReviewConsentData(aiHqReviewConsent === true),
       },
     });
 
