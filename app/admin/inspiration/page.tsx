@@ -66,7 +66,17 @@ interface ReviewQueue {
     scheduledFor: string | null;
     publishedAt: string | null;
     failureType: string | null;
-    product: { id: string; name: string } | null;
+    product: {
+      id: string;
+      name: string;
+      description: string;
+      destinationUrl: string;
+      trackingUrl: string;
+      relatedBlogSlug: string | null;
+      verificationStatus: string;
+      editorialStatus: string;
+      active: boolean;
+    } | null;
     article: { id: string; slug: string; title: string; status: string } | null;
     post: { id: string; slug: string; title: string; status: string } | null;
   }[];
@@ -189,6 +199,36 @@ export default function InspirationAdminPage() {
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to save curated post.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveBundle = async (
+    bundleId: string,
+    body: Record<string, unknown>,
+  ) => {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `/api/admin/inspiration/bundles/${encodeURIComponent(bundleId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || "Unable to save the bundle.");
+      setNotice(data.message || "Bundle saved.");
+      await loadQueue();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to save the bundle.",
       );
     } finally {
       setSaving(false);
@@ -588,7 +628,6 @@ export default function InspirationAdminPage() {
                       set("imageAlt", bundle.imageAlt || "");
                       set("relatedBlogSlug", bundle.relatedBlogSlug || "");
                       set("contentType", "featured_product");
-                      set("imageRightsSource", "ai_generated");
                     }}
                   >
                     <option value="">No AI bundle</option>
@@ -635,8 +674,12 @@ export default function InspirationAdminPage() {
                   <select
                     name="imageRightsSource"
                     required
+                    defaultValue=""
                     className={adminInput}
                   >
+                    <option value="" disabled>
+                      Select the rights source for the uploaded image
+                    </option>
                     <option value="owned">QuoteXbert-owned image</option>
                     <option value="licensed">Licensed image</option>
                     <option value="ai_generated">
@@ -679,6 +722,12 @@ export default function InspirationAdminPage() {
                     className={adminInput}
                   />
                 </AdminField>
+                <p className="text-xs leading-5 text-slate-600 sm:col-span-2">
+                  An AI image brief is not a finished image. Upload the actual
+                  original or rights-cleared image and choose its verified
+                  source above; do not use an Amazon product image as the
+                  inspiration cover.
+                </p>
                 <AdminField label="Attach approved products">
                   <select
                     name="productIds"
@@ -984,47 +1033,12 @@ export default function InspirationAdminPage() {
               </p>
               <div className="mt-4 space-y-2">
                 {queue.bundles.map((bundle) => (
-                  <div
+                  <BundleReviewCard
                     key={bundle.id}
-                    className="rounded-xl bg-[#fffafc] p-4 text-sm"
-                  >
-                    <p className="font-bold text-slate-900">
-                      {bundle.product?.name || "Product not selected"} ·{" "}
-                      {bundle.status}
-                    </p>
-                    <p className="mt-1 text-slate-600">
-                      {bundle.article?.title ||
-                        bundle.post?.title ||
-                        bundle.shareTitle ||
-                        bundle.caption ||
-                        "Bundle content pending"}
-                    </p>
-                    {bundle.articleUpdateDraft && (
-                      <details className="mt-3">
-                        <summary className="cursor-pointer font-semibold text-[#800020]">
-                          Review proposed guide update (not published)
-                        </summary>
-                        <div className="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-xs leading-5 text-slate-700">
-                          {bundle.articleUpdateDraft}
-                        </div>
-                      </details>
-                    )}
-                    {bundle.imagePrompt && (
-                      <p className="mt-2 text-xs text-slate-600">
-                        Image concept brief: {bundle.imagePrompt}
-                      </p>
-                    )}
-                    {bundle.relatedBlogSlug && (
-                      <p className="mt-1 text-xs text-slate-600">
-                        Related guide: /blog/{bundle.relatedBlogSlug}
-                      </p>
-                    )}
-                    {bundle.failureType && (
-                      <p className="mt-1 text-red-700">
-                        Issue: {bundle.failureType}
-                      </p>
-                    )}
-                  </div>
+                    bundle={bundle}
+                    saving={saving}
+                    onSave={(body) => void saveBundle(bundle.id, body)}
+                  />
                 ))}
                 {queue.bundles.length === 0 && (
                   <p className="text-sm text-slate-600">
@@ -1039,6 +1053,224 @@ export default function InspirationAdminPage() {
       </div>
     </main>
   );
+}
+
+function BundleReviewCard({
+  bundle,
+  saving,
+  onSave,
+}: {
+  bundle: ReviewQueue["bundles"][number];
+  saving: boolean;
+  onSave: (body: Record<string, unknown>) => void;
+}) {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const product = bundle.product
+      ? {
+          name: String(form.get("productName") || ""),
+          description: String(form.get("productDescription") || ""),
+          destinationUrl: String(form.get("destinationUrl") || ""),
+          trackingUrl: String(form.get("trackingUrl") || ""),
+        }
+      : undefined;
+    onSave({
+      caption: String(form.get("caption") || ""),
+      articleUpdateDraft: String(form.get("articleUpdateDraft") || ""),
+      imagePrompt: String(form.get("imagePrompt") || ""),
+      imageAlt: String(form.get("imageAlt") || ""),
+      shareTitle: String(form.get("shareTitle") || ""),
+      shareDescription: String(form.get("shareDescription") || ""),
+      scheduledFor: String(form.get("scheduledFor") || ""),
+      ...(product ? { product } : {}),
+    });
+  };
+
+  return (
+    <form
+      onSubmit={submit}
+      className="rounded-xl border border-rose-100 bg-[#fffafc] p-4 text-sm"
+    >
+      <p className="font-bold text-slate-900">
+        {bundle.product?.name || "Product not selected"} · {bundle.status}
+      </p>
+      {bundle.product && (
+        <>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-bold text-slate-600">
+              Product name
+              <input
+                name="productName"
+                required
+                maxLength={180}
+                defaultValue={bundle.product.name}
+                className={`${inputClass} mt-1`}
+              />
+            </label>
+            <label className="text-xs font-bold text-slate-600">
+              Product description
+              <textarea
+                name="productDescription"
+                required
+                minLength={30}
+                maxLength={3000}
+                rows={2}
+                defaultValue={bundle.product.description}
+                className={`${inputClass} mt-1`}
+              />
+            </label>
+            <label className="text-xs font-bold text-slate-600">
+              Amazon.ca destination
+              <input
+                name="destinationUrl"
+                type="url"
+                required
+                defaultValue={bundle.product.destinationUrl}
+                className={`${inputClass} mt-1`}
+              />
+            </label>
+            <label className="text-xs font-bold text-slate-600">
+              Associates tracking URL
+              <input
+                name="trackingUrl"
+                type="url"
+                required
+                defaultValue={bundle.product.trackingUrl}
+                className={`${inputClass} mt-1`}
+              />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-amber-900">
+            Current status: {bundle.product.editorialStatus}/
+            {bundle.product.verificationStatus}
+            {bundle.product.active ? " · active" : " · inactive"}. Any product
+            or destination edit makes it inactive until reverified and approved.
+          </p>
+        </>
+      )}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-bold text-slate-600">
+          Feed caption
+          <textarea
+            name="caption"
+            required
+            maxLength={1800}
+            rows={3}
+            defaultValue={bundle.caption || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Proposed guide update
+          <textarea
+            name="articleUpdateDraft"
+            maxLength={30000}
+            rows={6}
+            defaultValue={bundle.articleUpdateDraft || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Image concept brief (not an image)
+          <textarea
+            name="imagePrompt"
+            maxLength={3000}
+            rows={3}
+            defaultValue={bundle.imagePrompt || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Image description
+          <input
+            name="imageAlt"
+            maxLength={220}
+            defaultValue={bundle.imageAlt || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Social title
+          <input
+            name="shareTitle"
+            maxLength={120}
+            defaultValue={bundle.shareTitle || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Social description
+          <textarea
+            name="shareDescription"
+            maxLength={500}
+            rows={2}
+            defaultValue={bundle.shareDescription || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Preferred publication time (after approval)
+          <input
+            name="scheduledFor"
+            type="datetime-local"
+            defaultValue={toDateTimeLocal(bundle.scheduledFor)}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+        {bundle.relatedBlogSlug && (
+          <a
+            href={`/blog/${encodeURIComponent(bundle.relatedBlogSlug)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-bold text-[#800020] underline"
+          >
+            View linked guide
+          </a>
+        )}
+        {bundle.article?.id && (
+          <Link
+            href="/admin/blog/seo"
+            className="font-bold text-[#800020] underline"
+          >
+            Open Blog Studio
+          </Link>
+        )}
+        {!bundle.article && bundle.relatedBlogSlug && (
+          <span>
+            This guide is not a Blog Studio article; its update remains a
+            private editorial task in this bundle.
+          </span>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-slate-600">
+        A guide update is submitted as a pending Blog Studio proposal; it does
+        not change a published article until a separate editor approves it. The
+        image brief remains a task until an actual rights-cleared image is
+        uploaded in the curated feed draft form.
+      </p>
+      {bundle.failureType && (
+        <p className="mt-2 text-red-700">Issue: {bundle.failureType}</p>
+      )}
+      <button
+        type="submit"
+        disabled={saving || bundle.status !== "pending_review"}
+        className="mt-4 rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+      >
+        {saving ? "Saving…" : "Save editable bundle for approval"}
+      </button>
+    </form>
+  );
+}
+
+function toDateTimeLocal(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
 }
 
 function PostReviewCard({
@@ -1192,7 +1424,7 @@ function PostReviewCard({
                 <input
                   name={`schedule-${post.id}`}
                   type="datetime-local"
-                  defaultValue=""
+                  defaultValue={toDateTimeLocal(post.scheduledFor)}
                   className={`${adminInput} mt-1`}
                 />
               </label>

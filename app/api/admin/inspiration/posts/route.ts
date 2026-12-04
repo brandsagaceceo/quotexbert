@@ -45,6 +45,7 @@ export async function POST(request: NextRequest) {
             shareTitle: true,
             relatedBlogSlug: true,
             productId: true,
+            scheduledFor: true,
           },
         })
       : null;
@@ -204,6 +205,7 @@ export async function POST(request: NextRequest) {
           publicationPermissionAt: new Date(),
           status: "pending",
           relatedBlogSlug: relatedBlogSlug || null,
+          scheduledFor: bundle?.scheduledFor || null,
         },
         select: { id: true, slug: true, status: true },
       });

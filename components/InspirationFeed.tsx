@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bookmark, Heart, MessageCircle, Sparkles } from "lucide-react";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
+import { getInspirationPostImageHref } from "@/lib/inspiration/links";
 import InspirationShareButton from "@/components/InspirationShareButton";
 
 interface FeedPost {
@@ -295,9 +296,13 @@ export default function InspirationFeed({
           >
             <div className="grid md:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]">
               <Link
-                href={`/feed/${encodeURIComponent(post.slug)}`}
+                href={getInspirationPostImageHref(post)}
                 className="group relative block aspect-[4/5] overflow-hidden bg-[#260611] md:aspect-[4/5]"
-                aria-label={`Open ${post.title}`}
+                aria-label={
+                  post.contentType === "featured_product" && post.relatedBlogSlug
+                    ? `Read the guide for ${post.title}`
+                    : `Open ${post.title}`
+                }
               >
                 <Image
                   src={post.imageUrl}

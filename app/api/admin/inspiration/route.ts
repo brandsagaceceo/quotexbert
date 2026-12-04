@@ -109,7 +109,19 @@ export async function GET() {
             publishedAt: true,
             failureType: true,
             createdAt: true,
-            product: { select: { id: true, name: true } },
+            product: {
+              select: {
+                id: true,
+                name: true,
+                description: true,
+                destinationUrl: true,
+                trackingUrl: true,
+                relatedBlogSlug: true,
+                verificationStatus: true,
+                editorialStatus: true,
+                active: true,
+              },
+            },
             article: {
               select: { id: true, slug: true, title: true, status: true },
             },

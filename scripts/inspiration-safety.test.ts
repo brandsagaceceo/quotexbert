@@ -4,6 +4,7 @@ import {
   isApprovedAmazonCaUrl,
   isSafeInspirationText,
 } from "@/lib/inspiration/safety";
+import { getInspirationPostImageHref } from "@/lib/inspiration/links";
 
 const unsafeTextCases = [
   ["email address", "Write to renovator@example.ca for details.", "email"],
@@ -52,6 +53,25 @@ assert.equal(
 assert.equal(
   isApprovedAmazonCaUrl("https://user:pass@amazon.ca/dp/B012345678"),
   false,
+);
+
+assert.equal(
+  getInspirationPostImageHref({
+    contentType: "featured_product",
+    relatedBlogSlug: "rainfall-shower-guide",
+    slug: "bathroom-inspiration",
+  }),
+  "/blog/rainfall-shower-guide",
+  "featured-product images should open the associated blog",
+);
+assert.equal(
+  getInspirationPostImageHref({
+    contentType: "homeowner",
+    relatedBlogSlug: null,
+    slug: "bathroom-inspiration",
+  }),
+  "/feed/bathroom-inspiration",
+  "other inspiration images should open their feed detail page",
 );
 
 console.log("Inspiration safety checks passed.");
