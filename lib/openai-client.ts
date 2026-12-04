@@ -22,6 +22,15 @@ export function getOpenAIClient(): OpenAI | null {
   return client;
 }
 
+export function getSeoDraftingClient(): OpenAI | null {
+  const apiKey = process.env.SEO_DRAFT_OPENAI_API_KEY?.trim();
+  const sharedKey = process.env.OPENAI_API_KEY?.trim();
+  if (!apiKey || apiKey.toLowerCase().includes("demo") || apiKey === sharedKey) {
+    return null;
+  }
+  return new OpenAI({ apiKey, timeout: 60_000 });
+}
+
 export function isAiFeatureEnabled(name: "QUOTEXBERT_AI_ENABLED" | "SEO_DRAFT_AUTOMATION_ENABLED") {
   return process.env[name] === "true";
 }

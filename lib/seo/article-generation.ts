@@ -1,6 +1,6 @@
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
 import {
-  getOpenAIClient,
+  getSeoDraftingClient,
   isAiFeatureEnabled,
   OPENAI_MODELS,
 } from "@/lib/openai-client";
@@ -92,9 +92,9 @@ export async function generateNextSeoDraft() {
   }
 
   try {
-    const client = getOpenAIClient();
+    const client = getSeoDraftingClient();
     if (!client)
-      return recordFailure(reservation.id, slotKey, "OpenAIUnavailable");
+      return recordFailure(reservation.id, slotKey, "SeoDraftingKeyUnavailable");
     if (!(await reserveGlobalAiRequest("seo_drafting"))) {
       return recordFailure(reservation.id, slotKey, "GlobalAiUsageBudgetReached");
     }
@@ -190,7 +190,10 @@ export async function generateNextSeoDraft() {
 }
 
 export function isSeoDraftAutomationEnabled() {
-  return isAiFeatureEnabled("SEO_DRAFT_AUTOMATION_ENABLED");
+  return (
+    isAiFeatureEnabled("SEO_DRAFT_AUTOMATION_ENABLED") &&
+    process.env.SEO_DRAFT_BUDGET_APPROVED === "true"
+  );
 }
 
 export function getNextPublicationSlot(now = new Date()) {

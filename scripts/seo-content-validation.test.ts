@@ -8,6 +8,7 @@ import {
   isSeoDraftAutomationEnabled,
 } from "../lib/seo/article-generation";
 import { APPROVED_SEO_TOPICS } from "../lib/seo/topics";
+import { getSeoDraftingClient } from "../lib/openai-client";
 
 const topic = APPROVED_SEO_TOPICS[0];
 assert.ok(topic);
@@ -77,11 +78,30 @@ const mondayAfterSlot = getNextPublicationSlot(
 assert.equal(mondayAfterSlot.toISOString(), "2026-03-04T14:00:00.000Z");
 
 const originalFlag = process.env.SEO_DRAFT_AUTOMATION_ENABLED;
+const originalApproval = process.env.SEO_DRAFT_BUDGET_APPROVED;
+const originalSharedKey = process.env.OPENAI_API_KEY;
+const originalDraftKey = process.env.SEO_DRAFT_OPENAI_API_KEY;
 delete process.env.SEO_DRAFT_AUTOMATION_ENABLED;
+delete process.env.SEO_DRAFT_BUDGET_APPROVED;
+delete process.env.SEO_DRAFT_OPENAI_API_KEY;
+process.env.OPENAI_API_KEY = "test-shared-key";
 assert.equal(isSeoDraftAutomationEnabled(), false);
 process.env.SEO_DRAFT_AUTOMATION_ENABLED = "true";
+assert.equal(isSeoDraftAutomationEnabled(), false);
+process.env.SEO_DRAFT_BUDGET_APPROVED = "true";
 assert.equal(isSeoDraftAutomationEnabled(), true);
+assert.equal(getSeoDraftingClient(), null);
+process.env.SEO_DRAFT_OPENAI_API_KEY = "test-shared-key";
+assert.equal(getSeoDraftingClient(), null);
+process.env.SEO_DRAFT_OPENAI_API_KEY = "test-dedicated-key";
+assert.ok(getSeoDraftingClient());
 if (originalFlag === undefined) delete process.env.SEO_DRAFT_AUTOMATION_ENABLED;
 else process.env.SEO_DRAFT_AUTOMATION_ENABLED = originalFlag;
+if (originalApproval === undefined) delete process.env.SEO_DRAFT_BUDGET_APPROVED;
+else process.env.SEO_DRAFT_BUDGET_APPROVED = originalApproval;
+if (originalSharedKey === undefined) delete process.env.OPENAI_API_KEY;
+else process.env.OPENAI_API_KEY = originalSharedKey;
+if (originalDraftKey === undefined) delete process.env.SEO_DRAFT_OPENAI_API_KEY;
+else process.env.SEO_DRAFT_OPENAI_API_KEY = originalDraftKey;
 
 console.log("SEO content validation tests passed");
