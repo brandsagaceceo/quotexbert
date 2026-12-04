@@ -8,8 +8,6 @@ const reviewAssets = new Set([
   "local-bids-mobile.webp",
   "ai-planning.webp",
   "ai-planning-mobile.webp",
-  "visualize-phone.webp",
-  "visualize-phone-mobile.webp",
   "visualize-kitchen.webp",
   "visualize-kitchen-mobile.webp",
   "inspiration.webp",

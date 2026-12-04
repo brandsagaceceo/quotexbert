@@ -25,14 +25,40 @@ async function main() {
   );
 
   process.env.NEXT_PUBLIC_QX_BANNER_REVIEW = "1";
-  const image = await requestAsset("estimate.webp");
-  assert.equal(image.status, 200);
-  assert.equal(image.headers.get("content-type"), "image/webp");
+  const approvedAssets = [
+    "estimate.webp",
+    "estimate-mobile.webp",
+    "local-bids.webp",
+    "local-bids-mobile.webp",
+    "ai-planning.webp",
+    "ai-planning-mobile.webp",
+    "visualize-kitchen.webp",
+    "visualize-kitchen-mobile.webp",
+    "inspiration.webp",
+    "inspiration-mobile.webp",
+    "contractor.webp",
+    "contractor-mobile.webp",
+  ];
+  for (const asset of approvedAssets) {
+    const image = await requestAsset(asset);
+    assert.equal(image.status, 200, `${asset} is available for private review`);
+    assert.equal(image.headers.get("content-type"), "image/webp");
+    assert.equal(
+      image.headers.get("cache-control"),
+      "private, no-store, max-age=0",
+    );
+    assert.ok((await image.arrayBuffer()).byteLength > 0);
+  }
   assert.equal(
-    image.headers.get("cache-control"),
-    "private, no-store, max-age=0",
+    (await requestAsset("visualize-phone.webp")).status,
+    404,
+    "the rejected visualization phone image is not served",
   );
-  assert.ok((await image.arrayBuffer()).byteLength > 0);
+  assert.equal(
+    (await requestAsset("visualize-phone-mobile.webp")).status,
+    404,
+    "the rejected visualization phone mobile image is not served",
+  );
   assert.equal(
     (await requestAsset("../package.json")).status,
     404,
