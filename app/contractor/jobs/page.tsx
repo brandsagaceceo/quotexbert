@@ -31,9 +31,13 @@ function ContractorJobsContent() {
   const [jobs, setJobs] = useState<any[]>([]);
   const [filteredJobs, setFilteredJobs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const jobsRequestId = useRef(0);
   const [message, setMessage] = useState<string>('');
   const [expandedJob, setExpandedJob] = useState<string | null>(null);
   const [accepting, setAccepting] = useState<string | null>(null);
+  const [unlockingJob, setUnlockingJob] = useState<string | null>(null);
+  const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [acceptanceModal, setAcceptanceModal] = useState<{jobId: string; title: string} | null>(null);
   const [filters, setFilters] = useState<JobFilters>({});
@@ -68,6 +72,7 @@ function ContractorJobsContent() {
   useEffect(() => {
     fetchJobs();
     fetchSubscriptions();
+    fetchCreditBalance();
     fetchEmailNudge();
 
     // Mark onboarding checklist: contractor has viewed the jobs page
@@ -109,6 +114,65 @@ function ContractorJobsContent() {
       }
     } catch (error) {
       console.error("Error fetching subscriptions:", error);
+    }
+  };
+
+  const fetchCreditBalance = async () => {
+    try {
+      const response = await fetch("/api/contractor/credits", {
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        throw new Error(`Wallet request failed (HTTP ${response.status}).`);
+      }
+      const data = await response.json();
+      const wallet = data?.wallet;
+      if (
+        !wallet ||
+        typeof wallet.purchasedBalance !== "number" ||
+        typeof wallet.promotionalBalance !== "number"
+      ) {
+        throw new Error("The wallet returned an invalid balance.");
+      }
+      setCreditBalance(wallet.purchasedBalance + wallet.promotionalBalance);
+    } catch (error) {
+      console.error("Could not load lead-credit balance:", error);
+      setCreditBalance(null);
+    }
+  };
+
+  const unlockLead = async (job: any) => {
+    if (!user?.id || typeof job.creditCost !== "number") return;
+    setUnlockingJob(job.id);
+    try {
+      const response = await fetch("/api/contractor/credits/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leadId: job.id,
+          creditCost: job.creditCost,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Unable to unlock this lead.");
+      }
+      toast.success(
+        result.status === "included"
+          ? "This lead is included with your active trade subscription."
+          : result.alreadyUnlocked
+            ? "You already have access to this lead."
+            : `${result.creditsCharged} credits were used to unlock this lead.`,
+        { title: "Lead access updated", duration: 5000 },
+      );
+      await Promise.all([fetchJobs(), fetchCreditBalance()]);
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Unable to unlock this lead.",
+        { title: "Lead unlock failed", duration: 6000 },
+      );
+    } finally {
+      setUnlockingJob(null);
     }
   };
 
@@ -244,28 +308,46 @@ function ContractorJobsContent() {
   };
 
   const fetchJobs = async () => {
+    const requestId = ++jobsRequestId.current;
+    setLoading(true);
+    setLoadError(null);
+    setMessage('');
     try {
-      setLoading(true);
-      
       if (!user?.id) {
+        setJobs([]);
         setMessage("Please sign in to view jobs.");
-        setLoading(false);
         return;
       }
       
       const contractorId = user.id;
       const response = await fetch(`/api/jobs?contractorId=${contractorId}`);
-      
-      if (response.ok) {
-        const data = await response.json();
-        setJobs(data.jobs || data); // Handle both old and new response formats
-        setMessage(data.message || '');
+      if (!response.ok) {
+        throw new Error(`Unable to load jobs (HTTP ${response.status}). Please try again.`);
+      }
+
+      const data: unknown = await response.json();
+      if (requestId !== jobsRequestId.current) return;
+      if (Array.isArray(data)) {
+        setJobs(data);
+      } else if (data && typeof data === 'object' && 'jobs' in data && Array.isArray(data.jobs)) {
+        setJobs(data.jobs);
+        setMessage('message' in data && typeof data.message === 'string' ? data.message : '');
+      } else {
+        throw new Error("The job service returned an invalid response. Please try again.");
       }
     } catch (error) {
+      if (requestId !== jobsRequestId.current) return;
       console.error("Error fetching jobs:", error);
-      setMessage("Error loading jobs. Please try again.");
+      setJobs([]);
+      setLoadError(
+        error instanceof SyntaxError
+          ? "The job service returned an unreadable response. Please try again."
+          : error instanceof Error && error.message.trim()
+          ? error.message
+          : "Error loading jobs. Please try again."
+      );
     } finally {
-      setLoading(false);
+      if (requestId === jobsRequestId.current) setLoading(false);
     }
   };
 
@@ -744,7 +826,11 @@ function ContractorJobsContent() {
                   Clear Filters
                 </button>
                 <div className="text-sm text-gray-600 flex items-center sm:justify-end">
-                  {filteredJobs.length === jobs.length
+                  {loading
+                    ? 'Loading jobs...'
+                    : loadError
+                    ? 'Job count unavailable'
+                    : filteredJobs.length === jobs.length
                     ? `${filteredJobs.length} visible jobs`
                     : `Showing ${filteredJobs.length} of ${jobs.length} visible jobs`}
                 </div>
@@ -758,6 +844,17 @@ function ContractorJobsContent() {
             title="Loading available jobs"
             subtitle="Finding projects that match your categories"
           />
+        ) : loadError ? (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
+            <h3 className="text-xl font-semibold text-red-900 mb-2">Unable to load jobs</h3>
+            <p className="text-red-800 mb-4">{loadError}</p>
+            <button
+              onClick={fetchJobs}
+              className="bg-[#800020] hover:bg-[#600018] text-white px-6 py-3 rounded-lg font-semibold"
+            >
+              Try again
+            </button>
+          </div>
         ) : filteredJobs.length === 0 ? (
           <div className="text-center py-16 px-4">
             {jobs.length === 0 ? (
@@ -767,12 +864,12 @@ function ContractorJobsContent() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                   </svg>
                 </div>
-                <h3 className="text-xl font-semibold text-gray-800 mb-2">New jobs are coming in — check back soon</h3>
+                <h3 className="text-xl font-semibold text-gray-800 mb-2">No jobs are available right now</h3>
                 <p className="text-gray-500 text-sm max-w-xs mx-auto mb-5 leading-relaxed">
-                  Homeowner projects are posted daily. You&apos;ll be notified instantly when a matching job appears, or try expanding your subscribed categories to see more.
+                  There are no projects visible to your account right now. Check back later or review your subscribed categories.
                 </p>
                 <Link href="/contractor/subscriptions" className="inline-block bg-[#800020] text-white text-sm font-semibold px-6 py-2.5 rounded-lg shadow hover:shadow-md transition-all">
-                  Expand My Categories
+                  Review My Categories
                 </Link>
               </>
             ) : (
@@ -880,10 +977,43 @@ function ContractorJobsContent() {
                       {job.description?.substring(0, 150) || 'Subscribe to see the full project description and contact details.'}
                     </p>
                     <div className="absolute inset-0 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
-                      <Link href="/contractor/subscriptions"
-                        className="bg-[#800020] text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg hover:shadow-xl transition-all">
-                        Subscribe to {_displayCategory} to unlock
-                      </Link>
+                      {typeof job.creditCost === "number" ? (
+                        <div className="flex flex-col items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void unlockLead(job)}
+                            disabled={
+                              unlockingJob === job.id ||
+                              creditBalance === null ||
+                              creditBalance < job.creditCost
+                            }
+                            className="rounded-full bg-[#800020] px-4 py-2 text-xs font-bold text-white shadow-lg transition-all hover:bg-[#600018] disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {unlockingJob === job.id
+                              ? "Unlocking..."
+                              : `Unlock for ${job.creditCost} credits`}
+                          </button>
+                          <span className="rounded bg-white/90 px-2 py-0.5 text-xs text-gray-700">
+                            {creditBalance === null
+                              ? "Wallet balance unavailable"
+                              : creditBalance < job.creditCost
+                                ? `${creditBalance} credits available · need ${job.creditCost}`
+                                : `${creditBalance} credits available`}
+                          </span>
+                          {job.creditDiscountPercent > 0 && (
+                            <span className="text-[11px] font-medium text-emerald-800">
+                              Verified older lead · {job.creditDiscountPercent}% off
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <Link
+                          href="/contractor/subscriptions"
+                          className="rounded-full bg-[#800020] px-4 py-2 text-xs font-bold text-white shadow-lg transition-all hover:bg-[#600018]"
+                        >
+                          Subscribe to {_displayCategory} to unlock
+                        </Link>
+                      )}
                     </div>
                   </div>
                 )}
@@ -926,12 +1056,36 @@ function ContractorJobsContent() {
                         {expandedJob === job.id ? 'Hide Details' : 'View Job'}
                       </button>
                     ) : (
-                      <Link
-                        href="/contractor/subscriptions"
-                        className="bg-gray-100 hover:bg-gray-200 text-gray-800 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
-                      >
-                        Upgrade to Unlock
-                      </Link>
+                      typeof job.creditCost === "number" ? (
+                        <div className="flex flex-col items-start gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void unlockLead(job)}
+                            disabled={
+                              unlockingJob === job.id ||
+                              creditBalance === null ||
+                              creditBalance < job.creditCost
+                            }
+                            className="rounded-lg bg-[#800020] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#600018] disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {unlockingJob === job.id
+                              ? "Unlocking..."
+                              : `Unlock · ${job.creditCost} credits`}
+                          </button>
+                          {job.creditDiscountPercent > 0 && (
+                            <span className="text-xs font-medium text-emerald-800">
+                              Verified older lead · {job.creditDiscountPercent}% off
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <Link
+                          href="/contractor/subscriptions"
+                          className="rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-200"
+                        >
+                          Subscribe to Unlock
+                        </Link>
+                      )
                     )}
                     {['open', 'reviewing', 'claimed'].includes(job.status) && (() => {
                       // Access already computed per card above as _hasAccess
@@ -955,18 +1109,45 @@ function ContractorJobsContent() {
                         )
                       ) : (
                         <div className="flex flex-col items-end gap-1">
-                          <button 
-                            disabled
-                            className="bg-gray-400 text-white px-6 py-2 rounded-lg font-semibold opacity-50 cursor-not-allowed"
-                          >
-                            Subscription Required
-                          </button>
-                          <Link 
-                            href="/contractor/subscriptions"
-                            className="text-xs text-rose-600 hover:text-rose-800 underline"
-                          >
-                            Subscribe to {_displayCategory}
-                          </Link>
+                          {typeof job.creditCost === "number" ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void unlockLead(job)}
+                                disabled={
+                                  unlockingJob === job.id ||
+                                  creditBalance === null ||
+                                  creditBalance < job.creditCost
+                                }
+                                className="rounded-lg bg-gray-700 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {unlockingJob === job.id
+                                  ? "Unlocking..."
+                                  : `Unlock for ${job.creditCost} credits`}
+                              </button>
+                              {job.creditDiscountPercent > 0 && (
+                                <span className="text-xs font-medium text-emerald-800">
+                                  Verified older lead · {job.creditDiscountPercent}% off
+                                </span>
+                              )}
+                              {creditBalance !== null &&
+                                creditBalance < job.creditCost && (
+                                  <Link
+                                    href="/contractor/dashboard#lead-credit-wallet"
+                                    className="text-xs text-rose-600 underline"
+                                  >
+                                    View credit wallet
+                                  </Link>
+                                )}
+                            </>
+                          ) : (
+                            <Link
+                              href="/contractor/subscriptions"
+                              className="text-xs text-rose-600 hover:text-rose-800 underline"
+                            >
+                              Subscribe to {_displayCategory}
+                            </Link>
+                          )}
                         </div>
                       );
                     })()}

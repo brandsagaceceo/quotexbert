@@ -40,6 +40,13 @@ export default function AIAssistantPopup() {
   const [showHelperBubble, setShowHelperBubble] = useState(false);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
   const [guidedAiEnabled, setGuidedAiEnabled] = useState(false);
+  const [aiCreditInfo, setAiCreditInfo] = useState<{
+    enabled: boolean;
+    balance: number;
+    actionCost: number | null;
+  } | null>(null);
+  const [aiCreditInfoLoading, setAiCreditInfoLoading] = useState(false);
+  const [aiCreditInfoError, setAiCreditInfoError] = useState<string | null>(null);
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [photoUploadBusy, setPhotoUploadBusy] = useState(false);
   const [assistantPhotos, setAssistantPhotos] = useState<string[]>([]);
@@ -57,6 +64,68 @@ export default function AIAssistantPopup() {
       })
       .catch(() => setGuidedAiEnabled(false));
   }, []);
+
+  useEffect(() => {
+    if (!isSignedIn || authUser?.role !== 'contractor') {
+      setAiCreditInfo(null);
+      setAiCreditInfoError(null);
+      setAiCreditInfoLoading(false);
+      return;
+    }
+
+    let active = true;
+    setAiCreditInfoLoading(true);
+    setAiCreditInfoError(null);
+    fetch('/api/contractor/ai-credits/usage', { cache: 'no-store' })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.error || 'AI credit details could not be loaded.');
+        }
+        if (result.usage?.enabled !== true) {
+          if (active) {
+            setAiCreditInfo({ enabled: false, balance: 0, actionCost: null });
+          }
+          return null;
+        }
+        const walletResponse = await fetch('/api/contractor/ai-credits', {
+          cache: 'no-store',
+        });
+        const walletResult = await walletResponse.json();
+        if (!walletResponse.ok) {
+          throw new Error(
+            walletResult.error || 'AI credit balance could not be loaded.',
+          );
+        }
+        if (active) {
+          setAiCreditInfo({
+            enabled: true,
+            balance: Number(walletResult.wallet?.balance) || 0,
+            actionCost:
+              Number.isSafeInteger(walletResult.usage?.costs?.contractor_assistant)
+                ? walletResult.usage.costs.contractor_assistant
+                : null,
+          });
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setAiCreditInfo(null);
+          setAiCreditInfoError(
+            error instanceof Error
+              ? error.message
+              : 'AI credit details could not be loaded.',
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setAiCreditInfoLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [authUser?.id, authUser?.role, isSignedIn]);
 
   // Pages where the widget should be hidden (forms, messaging, dense UIs)
   const HIDE_ON_PATHS = ['/messages', '/chat', '/create-lead', '/create-project', '/sign-in', '/sign-up', '/second-opinion', '/landing/estimate', '/profile', '/contractor/subscriptions', '/contractor/jobs', '/ai-quote', '/ai-renovation-check', '/billing'];
@@ -147,7 +216,7 @@ export default function AIAssistantPopup() {
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry || window.innerWidth >= 768) return; // desktop: no-op
+        if (!entry || window.innerWidth >= 768 || isOpen) return; // keep explicitly opened conversations visible
         if (entry.isIntersecting) {
           setIsHidden(true);
           if (isOpen) setIsOpen(false);
@@ -282,9 +351,17 @@ export default function AIAssistantPopup() {
       window.location.href = href;
     } else if (href.startsWith('/#')) {
       setIsOpen(false);
+      if (pathname !== '/') {
+        router.push(href);
+        return;
+      }
       setTimeout(() => {
         const element = document.querySelector(href.substring(1));
-        element?.scrollIntoView({ behavior: 'smooth' });
+        if (element) {
+          element.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        } else {
+          router.push(href);
+        }
       }, 300);
     } else {
       router.push(href);
@@ -387,6 +464,57 @@ export default function AIAssistantPopup() {
   const handleSendMessage = async () => {
     const message = inputValue.trim();
     if ((!message && assistantPhotos.length === 0) || assistantBusy || photoUploadBusy) return;
+    if (
+      guidedAiEnabled &&
+      isSignedIn &&
+      userType === 'contractor' &&
+      (!aiCreditInfo || aiCreditInfoLoading || aiCreditInfoError)
+    ) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content:
+            aiCreditInfoError ||
+            'AI credit details are still loading. Please try again in a moment.',
+        },
+      ]);
+      return;
+    }
+    if (
+      guidedAiEnabled &&
+      isSignedIn &&
+      userType === 'contractor' &&
+      aiCreditInfo?.enabled &&
+      aiCreditInfo.actionCost === null
+    ) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content:
+            'The contractor assistant price is not configured, so paid requests are blocked. Please try again later.',
+        },
+      ]);
+      return;
+    }
+    if (
+      guidedAiEnabled &&
+      isSignedIn &&
+      userType === 'contractor' &&
+      aiCreditInfo?.enabled &&
+      aiCreditInfo.actionCost !== null &&
+      aiCreditInfo.balance < aiCreditInfo.actionCost
+    ) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          content: `This response costs ${aiCreditInfo.actionCost} AI credits, but your balance is ${aiCreditInfo.balance}. Add AI credits from your contractor dashboard before continuing.`,
+        },
+      ]);
+      return;
+    }
 
     const userMsg: Message = {
       role: 'user',
@@ -404,12 +532,27 @@ export default function AIAssistantPopup() {
           .map(({ role, content }) => ({ role, content }));
         const response = await fetch('/api/ai/assistant', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': crypto.randomUUID(),
+          },
           body: JSON.stringify({ messages: history, photos: assistantPhotos }),
         });
         const result = await response.json();
         if (!response.ok || typeof result.reply !== 'string') {
-          throw new Error('Assistant request failed');
+          throw new Error(
+            typeof result.error === 'string'
+              ? result.error
+              : 'Assistant request failed',
+          );
+        }
+        if (Number.isSafeInteger(result.aiCreditsBalance)) {
+          setAiCreditInfo((current) =>
+            current
+              ? { ...current, balance: result.aiCreditsBalance }
+              : current,
+          );
+          window.dispatchEvent(new Event('ai-credit-wallet-updated'));
         }
 
         const responseMessage: Message = {
@@ -428,10 +571,32 @@ export default function AIAssistantPopup() {
           setJobDraft({ ...result.jobDraft, photos: assistantPhotos });
         }
         return;
-      } catch {
+      } catch (error) {
+        window.dispatchEvent(new Event('ai-credit-wallet-updated'));
+        void fetch('/api/contractor/ai-credits', { cache: 'no-store' })
+          .then((response) => response.json())
+          .then((result) => {
+            if (Number.isSafeInteger(result.wallet?.balance)) {
+              setAiCreditInfo({
+                enabled: result.usage?.enabled === true,
+                balance: result.wallet.balance,
+                actionCost:
+                  Number.isSafeInteger(result.usage?.costs?.contractor_assistant)
+                    ? result.usage.costs.contractor_assistant
+                    : null,
+              });
+            }
+          })
+          .catch(() => undefined);
         setMessages((prev) => [
           ...prev,
-          { role: 'assistant', content: 'I could not reach the guided assistant just now. Your quick estimator and saved project tools are still available.' },
+          {
+            role: 'assistant',
+            content:
+              error instanceof Error
+                ? error.message
+                : 'I could not reach the guided assistant just now. Your quick estimator and saved project tools are still available.',
+          },
         ]);
         return;
       } finally {
@@ -696,6 +861,7 @@ export default function AIAssistantPopup() {
       {/* Floating Button - Hidden near bottom on mobile to avoid CTA overlaps */}
       {!isOpen && !mobileMenuOpen && (
         <button
+          id="quotexbert-ai-launcher"
           ref={buttonRef}
           onClick={() => {
             setIsOpen(true);
@@ -717,6 +883,8 @@ export default function AIAssistantPopup() {
       {/* Chat Window */}
       {isOpen && (
         <div
+          id="quotexbert-ai-panel"
+          tabIndex={-1}
           ref={chatWindowRef}
           className="fixed z-50 w-full max-w-sm sm:max-w-md md:max-w-lg lg:w-96 right-0 left-0 sm:left-auto sm:right-4 mx-auto sm:mx-0 bg-white rounded-2xl shadow-2xl border-2 border-rose-200 flex flex-col overflow-hidden"
           style={{
@@ -748,6 +916,12 @@ export default function AIAssistantPopup() {
               <X className="h-5 w-5" />
             </button>
           </div>
+
+          {!guidedAiEnabled && (
+            <p className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              Guided AI planning is not enabled. The site-help options remain available; they do not generate an AI plan.
+            </p>
+          )}
 
           {/* Messages */}
           <div className="flex-1 p-4 space-y-4 overflow-y-auto bg-gradient-to-b from-gray-50 to-white" style={{ minHeight: '120px', maxHeight: 'calc(80vh - 160px)' }}>
@@ -833,6 +1007,19 @@ export default function AIAssistantPopup() {
 
           {/* Input */}
           <div className="p-4 border-t-2 border-gray-100 bg-white">
+            {guidedAiEnabled && isSignedIn && userType === 'contractor' && (
+              <p className="mb-2 text-xs text-gray-600" role="status">
+                {aiCreditInfoLoading
+                  ? 'Loading AI credit cost…'
+                  : aiCreditInfoError
+                    ? aiCreditInfoError
+                    : aiCreditInfo?.enabled
+                      ? aiCreditInfo.actionCost !== null
+                        ? `This assistant response costs ${aiCreditInfo.actionCost} AI credits. Balance: ${aiCreditInfo.balance}.`
+                        : 'The contractor assistant price is not configured; paid requests are blocked.'
+                      : 'Contractor AI credit charging is currently disabled.'}
+              </p>
+            )}
             {guidedAiEnabled && isSignedIn && userType === 'homeowner' && (
               <div className="mb-2 flex items-center justify-between text-xs text-gray-600">
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 hover:bg-gray-50">
@@ -864,7 +1051,22 @@ export default function AIAssistantPopup() {
               <button
                 type="button"
                 onClick={() => void handleSendMessage()}
-                disabled={(!inputValue.trim() && assistantPhotos.length === 0) || assistantBusy || photoUploadBusy}
+                disabled={
+                  (!inputValue.trim() && assistantPhotos.length === 0) ||
+                  assistantBusy ||
+                  photoUploadBusy ||
+                  (guidedAiEnabled &&
+                    isSignedIn &&
+                    userType === 'contractor' &&
+                    (aiCreditInfoLoading ||
+                      Boolean(aiCreditInfoError) ||
+                      !aiCreditInfo ||
+                      (aiCreditInfo.enabled &&
+                        aiCreditInfo.actionCost === null) ||
+                      (aiCreditInfo.enabled &&
+                        aiCreditInfo.actionCost !== null &&
+                        aiCreditInfo.balance < aiCreditInfo.actionCost)))
+                }
                 className="bg-[#800020] hover:bg-[#600018] text-white p-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Send className="h-5 w-5" />

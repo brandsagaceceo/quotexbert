@@ -17,17 +17,61 @@ const baseLead = {
   province: null,
   zipCode: "L1C 2M2",
   status: "open",
-  homeowner: { name: "Private Homeowner" },
+  homeowner: { name: "Private Homeowner", email: "private@example.com" },
+  homeownerId: "homeowner-fixture",
+  userId: null,
+  contractorId: null,
+  acceptedById: null,
   photos: "[\"https://cdn.example.com/private-photo.jpg\"]",
   createdAt: new Date("2026-08-02T10:00:00.000Z"),
+  updatedAt: new Date("2026-08-02T10:00:00.000Z"),
   claimed: true,
   claimedBy: "contractor-secret-id",
-  claimedAt: "2026-08-02T12:00:00.000Z",
+  claimedAt: new Date("2026-08-02T12:00:00.000Z"),
+  published: true,
+  isSeeded: false,
+  isVerified: false,
+  verifiedAt: null,
+  verifiedById: null,
+  maxContractors: 3,
+  acceptedContractors: "[]",
+  viewCount: 0,
+  followUpSent: false,
+  viewedNoBidFollowUpSent: false,
+  completedAt: null,
+  contractorCompletedAt: null,
+  homeownerConfirmedAt: null,
+  quotes: [],
   _count: { applications: 2 },
 };
 
 function makeRequest(url: string) {
   return new NextRequest(url);
+}
+
+async function testVerifiedLockedLeadShowsExactCreditCostWithoutPrivateData() {
+  const previousCosts = process.env.LEAD_CREDIT_COSTS_JSON;
+  process.env.LEAD_CREDIT_COSTS_JSON = JSON.stringify({ Painting: 7 });
+  try {
+    const handler = createJobsGetHandler({
+      resolveAuthUserFn: async () => ({
+        user: { dbUserId: "db-contractor-1", clerkUserId: "user_c1", email: "c1@example.com", name: "C1" },
+      }),
+      findActorFn: async () => ({ id: "db-contractor-1", role: "contractor", isActive: true }),
+      getVisibleLeadsFn: async () => [{ ...baseLead, isVerified: true, hasAccess: false }],
+    });
+
+    const response = await handler(makeRequest("https://example.com/api/jobs"));
+    const payload = await json(response);
+    const job = payload.jobs[0];
+    assert.equal(job.creditCost, 7, "verified cross-trade leads use the configured exact cost");
+    assert.equal(job.homeowner, null);
+    assert.equal(job.photos, "[]");
+    assert.equal(job.zipCode, null);
+  } finally {
+    if (previousCosts === undefined) delete process.env.LEAD_CREDIT_COSTS_JSON;
+    else process.env.LEAD_CREDIT_COSTS_JSON = previousCosts;
+  }
 }
 
 async function json(response: Response) {
@@ -175,7 +219,7 @@ async function testAcceptClaimAuthorizationGuardStillPresent() {
   const acceptRoutePath = "app/api/jobs/[id]/accept/route.ts";
   const source = fs.readFileSync(acceptRoutePath, "utf8");
 
-  assert.match(source, /canAccessLead\(/, "accept route must keep canAccessLead authorization check");
+  assert.match(source, /canAccessLeadById\(/, "accept route must check subscription or a specific purchased unlock");
   assert.match(
     source,
     /active subscription for this category to accept jobs/,
@@ -188,6 +232,7 @@ async function run() {
   await testContractorIdQueryCannotImpersonate();
   await testAuthenticatedIdentityComesFromClerk();
   await testLockedPayloadStripsSensitiveFields();
+  await testVerifiedLockedLeadShowsExactCreditCostWithoutPrivateData();
   await testMatchingPaidContractorGetsFullDetails();
   await testWrongCategoryContractorRemainsLocked();
   await testUnauthorizedRoleGets403();

@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
+import { grantContractorRewardInTransaction } from "@/lib/contractor-rewards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export async function POST(
         title: true,
         status: true,
         contractorId: true,
+        acceptedById: true,
         homeownerId: true,
         isSeeded: true,
       },
@@ -84,6 +86,15 @@ export async function POST(
         await tx.contractorProfile.updateMany({
           where: { userId: lead.contractorId },
           data: { completedJobs: { increment: 1 } },
+        });
+      }
+      const contractorId = lead.acceptedById ?? lead.contractorId;
+      if (contractorId) {
+        await grantContractorRewardInTransaction(tx, {
+          contractorId,
+          type: "homeowner_confirmed_completion",
+          referenceId: lead.id,
+          now,
         });
       }
 
