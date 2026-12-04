@@ -1,0 +1,566 @@
+import { NextRequest, NextResponse } from "next/server";
+import { nanoid } from "nanoid";
+import { prisma } from "@/lib/prisma";
+import { resolveAuthUser } from "@/lib/server-auth";
+import {
+  INSPIRATION_CATEGORIES,
+  INSPIRATION_CONTENT_TYPES,
+} from "@/lib/inspiration/constants";
+import {
+  canWriteInspirationContent,
+  isInspirationFeedEnabled,
+} from "@/lib/inspiration/feature-flags";
+import {
+  uploadInspirationImage,
+  deleteInspirationImage,
+} from "@/lib/inspiration/media";
+import {
+  isApprovedAmazonCaUrl,
+  isSafeInspirationText,
+  normalizeInspirationSlug,
+} from "@/lib/inspiration/safety";
+
+const PAGE_SIZE = 12;
+const MAX_POSTS_PER_DAY = 3;
+const PUBLIC_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export async function GET(request: NextRequest) {
+  if (!isInspirationFeedEnabled()) {
+    return NextResponse.json(
+      { error: "The inspiration feed is not enabled yet." },
+      { status: 503 },
+    );
+  }
+
+  try {
+    const category = request.nextUrl.searchParams.get("category") || "all";
+    const cursor = request.nextUrl.searchParams.get("cursor");
+    const creatorId = request.nextUrl.searchParams.get("creator");
+    if (
+      category !== "all" &&
+      !INSPIRATION_CATEGORIES.some((item) => item.id === category)
+    ) {
+      return NextResponse.json(
+        { error: "Unknown feed category." },
+        { status: 400 },
+      );
+    }
+
+    const authResult = await resolveAuthUser();
+    const viewerId = "error" in authResult ? null : authResult.user.dbUserId;
+    const blocked = viewerId
+      ? await prisma.inspirationBlock.findMany({
+          where: { blockerId: viewerId },
+          select: { blockedId: true },
+        })
+      : [];
+    const blockedIds = blocked.map((item) => item.blockedId);
+    const where = {
+      status: "published",
+      publishedAt: { not: null },
+      ...(category === "all" ? {} : { category }),
+      ...(creatorId ? { authorId: creatorId } : {}),
+      ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}),
+    };
+    const posts = await prisma.inspirationPost.findMany({
+      where,
+      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: PAGE_SIZE + 1,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        caption: true,
+        category: true,
+        contentType: true,
+        imageAlt: true,
+        aiGenerated: true,
+        beforeAfter: true,
+        relatedBlogSlug: true,
+        publishedAt: true,
+        authorId: true,
+        author: {
+          select: {
+            id: true,
+            displayName: true,
+            role: true,
+            contractorProfile: {
+              select: {
+                companyName: true,
+                slug: true,
+                verified: true,
+                isActive: true,
+              },
+            },
+          },
+        },
+        products: {
+          where: {
+            product: {
+              active: true,
+              editorialStatus: "approved",
+              verificationStatus: "verified",
+            },
+          },
+          select: {
+            product: {
+              select: {
+                id: true,
+                name: true,
+                merchant: true,
+                category: true,
+                trackingUrl: true,
+                destinationUrl: true,
+                description: true,
+              },
+            },
+          },
+        },
+        _count: {
+          select: {
+            likes: true,
+            comments: { where: { status: "published" } },
+          },
+        },
+        ...(viewerId
+          ? {
+              likes: { where: { userId: viewerId }, select: { userId: true } },
+              saves: { where: { userId: viewerId }, select: { userId: true } },
+            }
+          : {}),
+      },
+    });
+
+    const hasMore = posts.length > PAGE_SIZE;
+    const items = posts.slice(0, PAGE_SIZE);
+    const creatorIds = [...new Set(items.map((item) => item.authorId))];
+    const followed =
+      viewerId && creatorIds.length
+        ? await prisma.inspirationFollow.findMany({
+            where: { followerId: viewerId, creatorId: { in: creatorIds } },
+            select: { creatorId: true },
+          })
+        : [];
+    const followedIds = new Set(followed.map((item) => item.creatorId));
+
+    return NextResponse.json({
+      posts: items.map((post) => {
+        const contractor =
+          post.author.role === "contractor" &&
+          post.author.contractorProfile?.isActive
+            ? post.author.contractorProfile
+            : null;
+        const userState = post as typeof post & {
+          likes?: { userId: string }[];
+          saves?: { userId: string }[];
+        };
+        return {
+          id: post.id,
+          slug: post.slug,
+          title: post.title,
+          caption: post.caption,
+          category: post.category,
+          contentType: post.contentType,
+          imageAlt: post.imageAlt,
+          imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image`,
+          aiGenerated: post.aiGenerated,
+          beforeAfter: post.beforeAfter,
+          relatedBlogSlug: post.relatedBlogSlug,
+          publishedAt: post.publishedAt,
+          creator: {
+            id: post.author.id,
+            name: safeCreatorName(
+              contractor?.companyName,
+              post.author.displayName,
+            ),
+            profileUrl: contractor?.slug
+              ? `/contractor/${encodeURIComponent(contractor.slug)}`
+              : `/feed/creators/${encodeURIComponent(post.author.id)}`,
+            verified: contractor?.verified ?? false,
+          },
+          products: post.products
+            .map(({ product }) => product)
+            .filter(
+              (product) =>
+                isApprovedAmazonCaUrl(product.trackingUrl) &&
+                isApprovedAmazonCaUrl(product.destinationUrl),
+            ),
+          likeCount: post._count.likes,
+          commentCount: post._count.comments,
+          liked: Boolean(userState.likes?.length),
+          saved: Boolean(userState.saves?.length),
+          followingCreator: followedIds.has(post.authorId),
+        };
+      }),
+      nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
+    });
+  } catch (error) {
+    console.error(
+      "[INSPIRATION_FEED] Failed to load posts",
+      safeErrorType(error),
+    );
+    if (isMissingInspirationSchema(error)) {
+      return NextResponse.json(
+        {
+          error:
+            "The inspiration feed database migration has not been applied.",
+        },
+        { status: 503 },
+      );
+    }
+    return NextResponse.json(
+      { error: "Unable to load the inspiration feed." },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const authResult = await resolveAuthUser();
+  if ("error" in authResult) {
+    return NextResponse.json(
+      { error: authResult.error },
+      { status: authResult.status },
+    );
+  }
+  if (!canWriteInspirationContent()) {
+    return NextResponse.json(
+      { error: "Inspiration posting is not enabled in this environment." },
+      { status: 403 },
+    );
+  }
+
+  let uploadedPath: string | null = null;
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: authResult.user.dbUserId },
+      select: {
+        id: true,
+        role: true,
+        isActive: true,
+        contractorProfile: { select: { id: true } },
+      },
+    });
+    if (
+      !user ||
+      !user.isActive ||
+      !["homeowner", "contractor"].includes(user.role || "")
+    ) {
+      return NextResponse.json(
+        { error: "An active homeowner or contractor account is required." },
+        { status: 403 },
+      );
+    }
+
+    const form = await request.formData();
+    const title = readText(form, "title", 120);
+    const caption = readText(form, "caption", 1800);
+    const category = readText(form, "category", 80);
+    const imageAlt = readText(form, "imageAlt", 220);
+    const contentType =
+      readText(form, "contentType", 40) ||
+      (user.role === "contractor" ? "contractor" : "homeowner");
+    const portfolioItemId = readText(form, "portfolioItemId", 80);
+    const file = form.get("file");
+    const ownershipConfirmed = form.get("ownershipConfirmed") === "true";
+    const publicationPermissionConfirmed =
+      form.get("publicationPermissionConfirmed") === "true";
+    const clientPermissionConfirmed =
+      form.get("clientPermissionConfirmed") === "true";
+    const beforeAfter =
+      form.get("beforeAfter") === "true" || contentType === "before_after";
+
+    if (
+      !title ||
+      !caption ||
+      !imageAlt ||
+      !category ||
+      !INSPIRATION_CATEGORIES.some((item) => item.id === category)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "A title, caption, image description and valid category are required.",
+        },
+        { status: 400 },
+      );
+    }
+    if (
+      !INSPIRATION_CONTENT_TYPES.includes(
+        contentType as (typeof INSPIRATION_CONTENT_TYPES)[number],
+      )
+    ) {
+      return NextResponse.json(
+        { error: "Unsupported post type." },
+        { status: 400 },
+      );
+    }
+    if (
+      !isSafeInspirationText(title) ||
+      !isSafeInspirationText(caption) ||
+      !isSafeInspirationText(imageAlt)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Descriptions cannot contain contact details, off-platform links, contact requests, or markup.",
+        },
+        { status: 400 },
+      );
+    }
+    if (!ownershipConfirmed || !publicationPermissionConfirmed) {
+      return NextResponse.json(
+        {
+          error:
+            "Confirm image ownership and permission for public QuoteXbert display.",
+        },
+        { status: 400 },
+      );
+    }
+    if (user.role === "contractor" && !clientPermissionConfirmed) {
+      return NextResponse.json(
+        {
+          error:
+            "Confirm the client authorized public use of the completed-project image.",
+        },
+        { status: 400 },
+      );
+    }
+    if (
+      user.role === "homeowner" &&
+      !["homeowner", "before_after", "tip"].includes(contentType)
+    ) {
+      return NextResponse.json(
+        { error: "Homeowner posts must be project or DIY inspiration." },
+        { status: 400 },
+      );
+    }
+    if (
+      user.role === "contractor" &&
+      !["contractor", "before_after", "tip"].includes(contentType)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Contractor posts must use approved portfolio content or completed-work photos.",
+        },
+        { status: 400 },
+      );
+    }
+    if (beforeAfter && contentType !== "before_after") {
+      return NextResponse.json(
+        {
+          error:
+            "Before-and-after posts must use the before-and-after content type.",
+        },
+        { status: 400 },
+      );
+    }
+
+    let portfolioImageUrl: string | null = null;
+    if (portfolioItemId) {
+      if (user.role !== "contractor" || !user.contractorProfile) {
+        return NextResponse.json(
+          {
+            error:
+              "Only the portfolio owner can reuse a contractor portfolio image.",
+          },
+          { status: 403 },
+        );
+      }
+      const item = await prisma.portfolioItem.findFirst({
+        where: {
+          id: portfolioItemId,
+          contractorId: user.contractorProfile.id,
+          isPublic: true,
+        },
+        select: { id: true, imageUrl: true, afterImages: true },
+      });
+      if (!item) {
+        return NextResponse.json(
+          {
+            error:
+              "The portfolio image is not public or is not owned by this contractor.",
+          },
+          { status: 404 },
+        );
+      }
+      portfolioImageUrl = item.imageUrl;
+      if (!portfolioImageUrl) {
+        const afterImages = parseStringArray(item.afterImages);
+        portfolioImageUrl = afterImages[0] || null;
+      }
+      if (
+        !portfolioImageUrl ||
+        !isAllowedPortfolioImageUrl(portfolioImageUrl)
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Choose an existing public portfolio image stored on QuoteXbert.",
+          },
+          { status: 400 },
+        );
+      }
+    } else {
+      if (!(file instanceof File) || !PUBLIC_IMAGE_TYPES.has(file.type)) {
+        return NextResponse.json(
+          { error: "Upload one JPEG, PNG or WebP inspiration image." },
+          { status: 400 },
+        );
+      }
+      uploadedPath = await uploadInspirationImage(
+        Buffer.from(await file.arrayBuffer()),
+        user.id,
+      );
+    }
+
+    const createdAt = new Date();
+    const slugBase =
+      normalizeInspirationSlug(title) || "renovation-inspiration";
+    const slug = `${slugBase}-${nanoid(8).toLowerCase()}`;
+    const post = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
+      const recentPosts = await tx.inspirationPost.count({
+        where: {
+          authorId: user.id,
+          createdAt: {
+            gte: new Date(createdAt.getTime() - 24 * 60 * 60 * 1000),
+          },
+        },
+      });
+      if (recentPosts >= MAX_POSTS_PER_DAY) {
+        throw new PostingLimitError();
+      }
+      return tx.inspirationPost.create({
+        data: {
+          slug,
+          authorId: user.id,
+          portfolioItemId: portfolioItemId || null,
+          title,
+          caption,
+          category,
+          contentType,
+          imagePath: uploadedPath,
+          imageUrl: portfolioImageUrl,
+          imageAlt,
+          imageRightsSource: portfolioItemId
+            ? "contractor_portfolio"
+            : "user_upload",
+          beforeAfter,
+          ownershipConfirmedAt: createdAt,
+          publicationPermissionAt: createdAt,
+          clientPermissionAt: user.role === "contractor" ? createdAt : null,
+          status: "pending",
+        },
+        select: { id: true, slug: true, status: true },
+      });
+    });
+
+    return NextResponse.json(
+      {
+        post,
+        message:
+          "Your post is in the privacy and content review queue. It will not be public until approved.",
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    if (uploadedPath) {
+      await deleteInspirationImage(uploadedPath).catch((cleanupError) => {
+        console.error(
+          "[INSPIRATION_POST] Upload cleanup failed",
+          safeErrorType(cleanupError),
+        );
+      });
+    }
+    if (error instanceof PostingLimitError) {
+      return NextResponse.json(
+        { error: "You can submit up to three posts per day." },
+        { status: 429 },
+      );
+    }
+    console.error(
+      "[INSPIRATION_POST] Failed to create post",
+      safeErrorType(error),
+    );
+    if (isMissingInspirationSchema(error)) {
+      return NextResponse.json(
+        {
+          error:
+            "The inspiration feed database migration has not been applied.",
+        },
+        { status: 503 },
+      );
+    }
+    return NextResponse.json(
+      { error: "Unable to submit the inspiration post." },
+      { status: 500 },
+    );
+  }
+}
+
+function readText(form: FormData, key: string, maxLength: number): string {
+  const value = form.get(key);
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+}
+
+function parseStringArray(value: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) &&
+      parsed.every((item) => typeof item === "string")
+      ? parsed
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function isAllowedPortfolioImageUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      url.hostname.endsWith(".public.blob.vercel-storage.com")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isMissingInspirationSchema(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error.code === "P2021" || error.code === "P2022"),
+  );
+}
+
+function safeErrorType(error: unknown): string {
+  return error instanceof Error &&
+    /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(error.name)
+    ? error.name
+    : "Error";
+}
+
+class PostingLimitError extends Error {}
+
+function safeCreatorName(
+  companyName: string | null | undefined,
+  displayName: string | null | undefined,
+): string {
+  const candidate = companyName || displayName || "";
+  return candidate.length <= 80 && isSafeInspirationText(candidate)
+    ? candidate.trim() || "QuoteXbert member"
+    : companyName
+      ? "Verified contractor"
+      : "QuoteXbert member";
+}

@@ -5,12 +5,13 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import Head from "next/head";
 import SeoArticleMarkdown from "@/components/blog/SeoArticleMarkdown";
-import { 
-  CalendarDaysIcon, 
-  ClockIcon, 
-  UserIcon, 
-  ShareIcon,
-  ArrowLeftIcon 
+import InspirationShareButton from "@/components/InspirationShareButton";
+import BlogProductRecommendations from "@/components/BlogProductRecommendations";
+import {
+  CalendarDaysIcon,
+  ClockIcon,
+  UserIcon,
+  ArrowLeftIcon,
 } from "@heroicons/react/24/outline";
 
 interface BlogPost {
@@ -44,12 +45,14 @@ export default function BlogPostPage() {
       .then(async (response) => {
         if (!response.ok) throw new Error("Published articles are unavailable");
         const data = await response.json();
-        if (!Array.isArray(data.articles)) throw new Error("Invalid published article response");
+        if (!Array.isArray(data.articles))
+          throw new Error("Invalid published article response");
         if (active) {
           setPublishedSeoPosts(
             data.articles.map((article: BlogPost) => ({
               ...article,
-              imageUrl: "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=500&fit=crop&q=80",
+              imageUrl:
+                "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=500&fit=crop&q=80",
               isSeoGenerated: true,
             })),
           );
@@ -69,7 +72,8 @@ export default function BlogPostPage() {
       id: "1",
       title: "Complete Guide to Basement Finishing in Toronto 2025",
       slug: "basement-finishing-toronto-guide-2025",
-      excerpt: "Transform your Toronto basement into a beautiful living space. Learn about permits, costs, design ideas, and finding the right GTA contractor for your project.",
+      excerpt:
+        "Transform your Toronto basement into a beautiful living space. Learn about permits, costs, design ideas, and finding the right GTA contractor for your project.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Toronto homeowners are increasingly looking to maximize their living space without the hassle and expense of moving. With real estate prices in the GTA continuing to climb, finishing your basement has become one of the smartest investments you can make. Whether you're looking to add a rental suite, create a home theater, or simply need more living space for your growing family, a finished basement can add significant value to your Toronto home.</p>
@@ -387,16 +391,25 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-22",
       readTime: 12,
       category: "Basement",
-      tags: ["toronto basement", "GTA renovation", "basement finishing", "toronto permits"],
-      imageUrl: "https://images.unsplash.com/photo-1581858726788-75bc0f6a952d?w=800&h=500&fit=crop",
+      tags: [
+        "toronto basement",
+        "GTA renovation",
+        "basement finishing",
+        "toronto permits",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1581858726788-75bc0f6a952d?w=800&h=500&fit=crop",
       seoTitle: "Basement Finishing Toronto 2025 | Complete GTA Guide & Costs",
-      seoDescription: "Expert guide to finishing your Toronto basement. Permits, costs, design ideas, and finding qualified GTA contractors for basement renovations."
+      seoDescription:
+        "Expert guide to finishing your Toronto basement. Permits, costs, design ideas, and finding qualified GTA contractors for basement renovations.",
     },
     {
       id: "2",
-      title: "10 Home Renovation Projects That Add the Most Value in Toronto 2025",
+      title:
+        "10 Home Renovation Projects That Add the Most Value in Toronto 2025",
       slug: "home-renovation-projects-add-value-toronto-2025",
-      excerpt: "Discover which home improvement projects offer the best ROI for Toronto homeowners.",
+      excerpt:
+        "Discover which home improvement projects offer the best ROI for Toronto homeowners.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>When it comes to home improvement in the Greater Toronto Area, not all projects are created equal. Some renovations can significantly boost your home's value in Toronto's competitive real estate market, while others might not provide the return on investment you're hoping for.</p>
@@ -463,16 +476,26 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-15",
       readTime: 8,
       category: "Home Value",
-      tags: ["toronto renovation", "GTA", "home value", "investment", "ontario"],
+      tags: [
+        "toronto renovation",
+        "GTA",
+        "home value",
+        "investment",
+        "ontario",
+      ],
       imageUrl: "/blog/toronto-home-renovation.jpg",
-      seoTitle: "Top 10 Home Renovations That Add Value in Toronto 2025 | QuotexBert",
-      seoDescription: "Maximize your Toronto home's value with these 10 proven renovation projects. Expert insights on ROI, costs, and finding GTA contractors."
+      seoTitle:
+        "Top 10 Home Renovations That Add Value in Toronto 2025 | QuotexBert",
+      seoDescription:
+        "Maximize your Toronto home's value with these 10 proven renovation projects. Expert insights on ROI, costs, and finding GTA contractors.",
     },
     {
       id: "2",
-      title: "How to Choose the Right Contractor in Toronto: Complete GTA Guide",
+      title:
+        "How to Choose the Right Contractor in Toronto: Complete GTA Guide",
       slug: "choose-contractor-toronto-gta-guide",
-      excerpt: "Finding a reliable contractor in the Greater Toronto Area can be challenging. Our comprehensive guide covers licensing, permits, and vetting Toronto-area contractors.",
+      excerpt:
+        "Finding a reliable contractor in the Greater Toronto Area can be challenging. Our comprehensive guide covers licensing, permits, and vetting Toronto-area contractors.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Choosing the right contractor in the Greater Toronto Area can make or break your home improvement project. A good GTA contractor will deliver quality work on time and within budget, while a poor choice can lead to delays, cost overruns, and subpar results in Toronto's competitive market.</p>
@@ -582,16 +605,24 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-10",
       readTime: 12,
       category: "Contractor Tips",
-      tags: ["toronto contractors", "GTA", "WSIB", "ontario licensing", "tarion"],
+      tags: [
+        "toronto contractors",
+        "GTA",
+        "WSIB",
+        "ontario licensing",
+        "tarion",
+      ],
       imageUrl: "/blog/toronto-contractors.jpg",
       seoTitle: "How to Choose Toronto Contractors 2025 | GTA Hiring Guide",
-      seoDescription: "Find reliable contractors in Toronto & GTA. Learn about Ontario licensing, WSIB, Tarion warranties, and avoiding contractor scams in the Toronto area."
+      seoDescription:
+        "Find reliable contractors in Toronto & GTA. Learn about Ontario licensing, WSIB, Tarion warranties, and avoiding contractor scams in the Toronto area.",
     },
     {
       id: "3",
       title: "Kitchen Renovation Costs in Toronto & GTA: 2025 Price Guide",
       slug: "toronto-kitchen-renovation-costs-2025",
-      excerpt: "Planning a kitchen reno in Toronto? Get accurate cost breakdowns for cabinets, countertops, appliances, and labor in the Greater Toronto Area.",
+      excerpt:
+        "Planning a kitchen reno in Toronto? Get accurate cost breakdowns for cabinets, countertops, appliances, and labor in the Greater Toronto Area.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>If you're a Toronto homeowner considering a kitchen renovation, you're probably wondering: "How much is this going to cost me?" The answer, like most things in the GTA, depends on several factors. But don't worry – we're breaking down everything you need to know about kitchen renovation costs in Toronto for 2025, so you can plan your budget with confidence.</p>
@@ -998,16 +1029,24 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-20",
       readTime: 10,
       category: "Kitchen",
-      tags: ["toronto kitchen", "renovation costs", "GTA pricing", "kitchen remodel"],
-      imageUrl: "https://images.unsplash.com/photo-1556911220-bff31c812dba?w=800&h=500&fit=crop&q=80",
+      tags: [
+        "toronto kitchen",
+        "renovation costs",
+        "GTA pricing",
+        "kitchen remodel",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1556911220-bff31c812dba?w=800&h=500&fit=crop&q=80",
       seoTitle: "Toronto Kitchen Renovation Costs 2025 | GTA Pricing Guide",
-      seoDescription: "Complete kitchen renovation cost guide for Toronto homeowners. GTA pricing, permit costs, and budgeting tips for your Toronto kitchen remodel."
+      seoDescription:
+        "Complete kitchen renovation cost guide for Toronto homeowners. GTA pricing, permit costs, and budgeting tips for your Toronto kitchen remodel.",
     },
     {
       id: "4",
       title: "How to Hire a Reliable Contractor in Toronto: 2025 Checklist",
       slug: "hire-reliable-contractor-toronto-checklist",
-      excerpt: "Avoid contractor scams in Toronto! Our comprehensive checklist covers licensing, insurance, WSIB, references, and red flags to watch for in the GTA.",
+      excerpt:
+        "Avoid contractor scams in Toronto! Our comprehensive checklist covers licensing, insurance, WSIB, references, and red flags to watch for in the GTA.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Hiring the wrong contractor can turn your dream renovation into a nightmare. In Toronto's booming construction market, horror stories abound: contractors who disappear mid-project, shoddy work that fails inspection, or worse – unlicensed workers who get injured on your property, leaving you liable. The good news? With the right due diligence, you can protect yourself and find a reliable professional who'll deliver quality work.</p>
@@ -1567,15 +1606,19 @@ export default function BlogPostPage() {
       readTime: 8,
       category: "Contractor Tips",
       tags: ["toronto contractors", "hiring guide", "contractor tips", "GTA"],
-      imageUrl: "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=500&fit=crop",
-      seoTitle: "How to Hire Contractors in Toronto 2025 | GTA Hiring Checklist",
-      seoDescription: "Find reliable contractors in Toronto with our expert checklist. Verify licensing, WSIB, insurance, and avoid common contractor scams in the GTA."
+      imageUrl:
+        "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=500&fit=crop",
+      seoTitle:
+        "How to Hire Contractors in Toronto 2025 | GTA Hiring Checklist",
+      seoDescription:
+        "Find reliable contractors in Toronto with our expert checklist. Verify licensing, WSIB, insurance, and avoid common contractor scams in the GTA.",
     },
     {
       id: "5",
       title: "Bathroom Remodeling Ideas for Small Toronto Condos",
       slug: "small-bathroom-ideas-toronto-condos",
-      excerpt: "Maximize your small Toronto condo bathroom with clever design ideas. Space-saving solutions, modern fixtures, and renovation tips for downtown living.",
+      excerpt:
+        "Maximize your small Toronto condo bathroom with clever design ideas. Space-saving solutions, modern fixtures, and renovation tips for downtown living.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Living in a Toronto condo means embracing urban life with all its perks – and its spatial limitations. If you're staring at a cramped 5x7 bathroom wondering how to make it functional AND beautiful, you're not alone. Most Toronto condos, especially those built before 2010, feature bathrooms that feel more like closets than spa retreats. But here's the good news: with smart design choices and clever solutions, even the smallest Toronto condo bathroom can become a stylish, functional space you'll actually enjoy using.</p>
@@ -2104,16 +2147,25 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-15",
       readTime: 7,
       category: "Bathroom",
-      tags: ["toronto condo", "small bathroom", "bathroom ideas", "downtown toronto"],
-      imageUrl: "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?w=800&h=500&fit=crop",
-      seoTitle: "Small Bathroom Ideas for Toronto Condos 2025 | Space-Saving Tips",
-      seoDescription: "Transform your small Toronto condo bathroom. Expert design ideas, space-saving fixtures, and renovation tips for downtown GTA condos."
+      tags: [
+        "toronto condo",
+        "small bathroom",
+        "bathroom ideas",
+        "downtown toronto",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?w=800&h=500&fit=crop",
+      seoTitle:
+        "Small Bathroom Ideas for Toronto Condos 2025 | Space-Saving Tips",
+      seoDescription:
+        "Transform your small Toronto condo bathroom. Expert design ideas, space-saving fixtures, and renovation tips for downtown GTA condos.",
     },
     {
       id: "6",
       title: "Toronto Roofing Guide: When to Repair vs Replace Your Roof",
       slug: "toronto-roofing-repair-vs-replace",
-      excerpt: "Toronto winters are tough on roofs. Learn when to repair vs replace, costs, materials best for Ontario climate, and finding qualified Toronto roofers.",
+      excerpt:
+        "Toronto winters are tough on roofs. Learn when to repair vs replace, costs, materials best for Ontario climate, and finding qualified Toronto roofers.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Your roof is your home's first line of defense against Toronto's harsh weather – from blazing summer sun to heavy winter snow, torrential spring rains to fall's freeze-thaw cycles. It's also one of the most expensive components to replace, with costs ranging from $8,000 to $25,000+ for a typical Toronto home. So when you notice a leak, missing shingles, or aging materials, the critical question becomes: repair or replace?</p>
@@ -2607,16 +2659,24 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-12",
       readTime: 9,
       category: "Roofing",
-      tags: ["toronto roofing", "roof replacement", "GTA roofers", "ontario winter"],
-      imageUrl: "https://images.unsplash.com/photo-1625428408967-ed4a21ef0d95?w=800&h=500&fit=crop&q=80",
+      tags: [
+        "toronto roofing",
+        "roof replacement",
+        "GTA roofers",
+        "ontario winter",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1625428408967-ed4a21ef0d95?w=800&h=500&fit=crop&q=80",
       seoTitle: "Toronto Roofing Guide 2025 | Repair vs Replace Your GTA Roof",
-      seoDescription: "Expert Toronto roofing advice. Learn when to repair vs replace, costs, winter damage prevention, and finding qualified Ontario roofers."
+      seoDescription:
+        "Expert Toronto roofing advice. Learn when to repair vs replace, costs, winter damage prevention, and finding qualified Ontario roofers.",
     },
     {
       id: "7",
       title: "Hardwood Flooring Installation in Toronto: Types, Costs & Care",
       slug: "hardwood-flooring-toronto-guide",
-      excerpt: "Choose the perfect hardwood flooring for your Toronto home. Compare engineered vs solid wood, costs, installation tips, and top GTA flooring contractors.",
+      excerpt:
+        "Choose the perfect hardwood flooring for your Toronto home. Compare engineered vs solid wood, costs, installation tips, and top GTA flooring contractors.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Few home improvements transform a space quite like hardwood flooring. In Toronto's competitive real estate market, quality hardwood floors can add $10,000-$30,000 to your home's value while providing decades of beauty and functionality. But with options ranging from solid hardwood to engineered wood, pre-finished to site-finished, and prices from $8 to $25+ per square foot installed, choosing the right flooring for your Toronto home requires careful consideration.</p>
@@ -3253,16 +3313,24 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-10",
       readTime: 8,
       category: "Flooring",
-      tags: ["toronto flooring", "hardwood floors", "GTA contractors", "flooring costs"],
-      imageUrl: "https://images.unsplash.com/photo-1600585152220-90363fe7e115?w=800&h=500&fit=crop",
+      tags: [
+        "toronto flooring",
+        "hardwood floors",
+        "GTA contractors",
+        "flooring costs",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1600585152220-90363fe7e115?w=800&h=500&fit=crop",
       seoTitle: "Hardwood Flooring Toronto 2025 | Installation Guide & Costs",
-      seoDescription: "Complete guide to hardwood flooring in Toronto. Types, costs, installation tips, and finding qualified GTA flooring contractors."
+      seoDescription:
+        "Complete guide to hardwood flooring in Toronto. Types, costs, installation tips, and finding qualified GTA flooring contractors.",
     },
     {
       id: "8",
       title: "Home Addition Permits in Toronto: Complete 2025 Guide",
       slug: "toronto-home-addition-permits-guide",
-      excerpt: "Navigate Toronto's permit process for home additions. Learn requirements, costs, timelines, and avoiding delays for your GTA renovation project.",
+      excerpt:
+        "Navigate Toronto's permit process for home additions. Learn requirements, costs, timelines, and avoiding delays for your GTA renovation project.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Planning a home addition in Toronto? Whether you're adding a second story, extending your kitchen, building a garage, or creating a basement apartment, navigating the City of Toronto's permit process is critical. Skipping permits or doing it wrong can result in stop-work orders, fines up to $50,000, difficulty selling your home, insurance denial, and even forced demolition of unpermitted work.</p>
@@ -3899,16 +3967,24 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-08",
       readTime: 9,
       category: "Permits & Regulations",
-      tags: ["toronto permits", "home additions", "building permits", "GTA regulations"],
-      imageUrl: "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&h=500&fit=crop",
+      tags: [
+        "toronto permits",
+        "home additions",
+        "building permits",
+        "GTA regulations",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&h=500&fit=crop",
       seoTitle: "Toronto Home Addition Permits 2025 | Complete Guide & Costs",
-      seoDescription: "Navigate Toronto building permits for home additions. Requirements, costs, timelines, Committee of Adjustment, and avoiding permit delays in the GTA."
+      seoDescription:
+        "Navigate Toronto building permits for home additions. Requirements, costs, timelines, Committee of Adjustment, and avoiding permit delays in the GTA.",
     },
     {
       id: "9",
       title: "Deck Building in Toronto: Design Ideas, Materials & Costs",
       slug: "toronto-deck-building-guide",
-      excerpt: "Build the perfect deck for Toronto's climate. Compare materials, design ideas, costs, permits, and finding qualified GTA deck builders.",
+      excerpt:
+        "Build the perfect deck for Toronto's climate. Compare materials, design ideas, costs, permits, and finding qualified GTA deck builders.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>A well-designed deck transforms your Toronto backyard into valuable living space. With property values in the GTA at premium levels and outdoor space limited, a quality deck adds $5,000-$25,000 to home value while providing years of enjoyment. But building a deck in Toronto's challenging climate—with temperature swings from -25°C to +35°C and dramatic humidity changes—requires careful material selection and proper construction.</p>
@@ -4563,16 +4639,24 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-07",
       readTime: 9,
       category: "Outdoor Projects",
-      tags: ["toronto decks", "deck building", "outdoor living", "GTA contractors"],
-      imageUrl: "https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?w=800&h=500&fit=crop",
+      tags: [
+        "toronto decks",
+        "deck building",
+        "outdoor living",
+        "GTA contractors",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?w=800&h=500&fit=crop",
       seoTitle: "Deck Building Toronto 2025 | Materials, Costs & Contractors",
-      seoDescription: "Complete guide to deck building in Toronto. Compare materials, design ideas, permit requirements, costs, and finding qualified GTA deck builders."
+      seoDescription:
+        "Complete guide to deck building in Toronto. Compare materials, design ideas, permit requirements, costs, and finding qualified GTA deck builders.",
     },
     {
       id: "11",
       title: "Painting Your Toronto Home: Interior & Exterior Cost Guide",
       slug: "toronto-painting-guide-interior-exterior",
-      excerpt: "Refresh your Toronto home with professional painting. Color trends, climate considerations, costs, and finding experienced GTA painters for 2025.",
+      excerpt:
+        "Refresh your Toronto home with professional painting. Color trends, climate considerations, costs, and finding experienced GTA painters for 2025.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Few home improvements deliver as dramatic a transformation for the investment as fresh paint. In Toronto's real estate market, professionally painted homes photograph better, show cleaner, and sell for $5,000-$15,000 more than comparable homes with tired paint. Interior painting costs $2-$6 per square foot while exterior painting runs $3-$8 per square foot in the GTA—making painting one of the most cost-effective ways to boost your home's value and curb appeal.</p>
@@ -5151,16 +5235,25 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-30",
       readTime: 9,
       category: "Painting",
-      tags: ["toronto painting", "interior paint", "exterior paint", "GTA painters", "paint costs"],
-      imageUrl: "https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=800&h=500&fit=crop",
+      tags: [
+        "toronto painting",
+        "interior paint",
+        "exterior paint",
+        "GTA painters",
+        "paint costs",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=800&h=500&fit=crop",
       seoTitle: "Toronto Home Painting Guide 2025 | Interior & Exterior Costs",
-      seoDescription: "Complete painting guide for Toronto homes. Color trends, climate considerations, costs, DIY vs professional, and finding qualified GTA painters."
+      seoDescription:
+        "Complete painting guide for Toronto homes. Color trends, climate considerations, costs, DIY vs professional, and finding qualified GTA painters.",
     },
     {
       id: "10",
       title: "Energy-Efficient Home Upgrades in Toronto: Save Money & Planet",
       slug: "toronto-energy-efficient-upgrades",
-      excerpt: "Reduce energy bills and carbon footprint with smart Toronto home upgrades. Rebates, costs, ROI, and best improvements for Ontario climate.",
+      excerpt:
+        "Reduce energy bills and carbon footprint with smart Toronto home upgrades. Rebates, costs, ROI, and best improvements for Ontario climate.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Toronto homeowners face some of Canada's highest energy costs—with natural gas heating bills averaging $1,200-$2,000 annually and electricity costs rising 3-5% yearly. But energy-efficient upgrades can slash these costs by 20-50% while increasing home value, improving comfort, and reducing your carbon footprint. With federal and provincial rebates covering up to $10,000 of upgrade costs in 2025, there's never been a better time to invest in energy efficiency.</p>
@@ -5763,16 +5856,26 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-28",
       readTime: 10,
       category: "Energy Efficiency",
-      tags: ["energy efficiency", "toronto rebates", "home insulation", "GTA contractors", "green homes"],
-      imageUrl: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&h=500&fit=crop",
-      seoTitle: "Toronto Energy Efficient Home Upgrades 2025 | Rebates & Savings",
-      seoDescription: "Complete guide to energy-efficient upgrades for Toronto homes. Rebates, costs, ROI, and best improvements for Ontario climate. Save up to $10,000 in rebates."
+      tags: [
+        "energy efficiency",
+        "toronto rebates",
+        "home insulation",
+        "GTA contractors",
+        "green homes",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&h=500&fit=crop",
+      seoTitle:
+        "Toronto Energy Efficient Home Upgrades 2025 | Rebates & Savings",
+      seoDescription:
+        "Complete guide to energy-efficient upgrades for Toronto homes. Rebates, costs, ROI, and best improvements for Ontario climate. Save up to $10,000 in rebates.",
     },
     {
       id: "12",
       title: "Waterproofing Your Toronto Basement: Prevention & Solutions",
       slug: "toronto-basement-waterproofing-guide",
-      excerpt: "Protect your Toronto home from water damage with effective basement waterproofing. Methods, costs, signs of problems, and qualified GTA contractors for 2025.",
+      excerpt:
+        "Protect your Toronto home from water damage with effective basement waterproofing. Methods, costs, signs of problems, and qualified GTA contractors for 2025.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Water damage is the #1 insurance claim in Toronto, with basement flooding affecting 1 in 5 GTA homes at some point. Between aging infrastructure, heavy rainstorms, spring snowmelt, and clay soil that doesn't drain well, Toronto basements face constant moisture threats. A single flood can cause $20,000-$50,000 in damage, not to mention health hazards from mold. But proper waterproofing—costing $3,000-$15,000—prevents these disasters while protecting your home's value and your family's health.</p>
@@ -6342,16 +6445,25 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-25",
       readTime: 10,
       category: "Basement",
-      tags: ["toronto waterproofing", "basement flooding", "water damage", "GTA contractors"],
-      imageUrl: "https://images.unsplash.com/photo-1607400201889-565b1ee75f8e?w=800&h=500&fit=crop",
-      seoTitle: "Toronto Basement Waterproofing 2025 | Complete Protection Guide",
-      seoDescription: "Protect your Toronto basement from flooding. Interior vs exterior waterproofing, costs, rebates, prevention tips, and finding qualified GTA contractors."
+      tags: [
+        "toronto waterproofing",
+        "basement flooding",
+        "water damage",
+        "GTA contractors",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1607400201889-565b1ee75f8e?w=800&h=500&fit=crop",
+      seoTitle:
+        "Toronto Basement Waterproofing 2025 | Complete Protection Guide",
+      seoDescription:
+        "Protect your Toronto basement from flooding. Interior vs exterior waterproofing, costs, rebates, prevention tips, and finding qualified GTA contractors.",
     },
     {
       id: "13",
       title: "Landscaping Ideas for Toronto Yards: Climate-Appropriate Plants",
       slug: "toronto-landscaping-ideas-climate-plants",
-      excerpt: "Create a stunning Toronto yard that thrives in Ontario's challenging climate with native plants, hardscaping ideas, and expert GTA landscapers.",
+      excerpt:
+        "Create a stunning Toronto yard that thrives in Ontario's challenging climate with native plants, hardscaping ideas, and expert GTA landscapers.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>In Toronto's competitive real estate market, quality landscaping adds $10,000-$40,000 to home value while transforming your outdoor space into a personal oasis. But Toronto's climate—with brutal winters reaching -25°C, humid summers hitting +35°C, clay soil, dramatic temperature swings, and 750-850mm of annual precipitation—demands smart plant selection and design. Cookie-cutter landscaping from warmer climates simply won't survive here. This guide ensures your investment thrives for decades, not just one season.</p>
@@ -6948,16 +7060,26 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-22",
       readTime: 9,
       category: "Landscaping",
-      tags: ["toronto landscaping", "ontario plants", "native gardens", "GTA contractors", "climate-appropriate"],
-      imageUrl: "https://images.unsplash.com/photo-1558904541-efa843a96f01?w=800&h=500&fit=crop",
-      seoTitle: "Toronto Landscaping Guide 2025 | Climate-Appropriate Plants & Design",
-      seoDescription: "Create beautiful Toronto landscaping that thrives. Native Ontario plants, hardscaping ideas, costs, water-wise tips, and finding qualified GTA landscapers."
+      tags: [
+        "toronto landscaping",
+        "ontario plants",
+        "native gardens",
+        "GTA contractors",
+        "climate-appropriate",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1558904541-efa843a96f01?w=800&h=500&fit=crop",
+      seoTitle:
+        "Toronto Landscaping Guide 2025 | Climate-Appropriate Plants & Design",
+      seoDescription:
+        "Create beautiful Toronto landscaping that thrives. Native Ontario plants, hardscaping ideas, costs, water-wise tips, and finding qualified GTA landscapers.",
     },
     {
       id: "14",
       title: "Window Replacement in Toronto: Types, Costs & Energy Savings",
       slug: "toronto-window-replacement-guide",
-      excerpt: "Replace your Toronto windows with energy-efficient options. Compare types, understand costs, maximize rebates, and find qualified GTA installers.",
+      excerpt:
+        "Replace your Toronto windows with energy-efficient options. Compare types, understand costs, maximize rebates, and find qualified GTA installers.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Your windows are responsible for 25-30% of your home's heating and cooling costs. In Toronto's extreme climate—where we endure -25°C winters and +35°C summers—old, inefficient windows are literally throwing money out the window. A typical Toronto home loses $300-$800 annually through drafty, single-pane windows. But with modern energy-efficient windows, you can cut heating/cooling costs by 15-25%, improve comfort dramatically, reduce outside noise, increase home value by $8,000-$20,000, and qualify for government rebates up to $5,000.</p>
@@ -7614,16 +7736,26 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-20",
       readTime: 10,
       category: "Windows",
-      tags: ["toronto windows", "energy efficiency", "window replacement", "rebates", "GTA contractors"],
-      imageUrl: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&h=500&fit=crop",
-      seoTitle: "Toronto Window Replacement Guide 2025 | Costs, Types & Rebates",
-      seoDescription: "Complete guide to replacing windows in Toronto. Energy Star options, costs, Canada Greener Homes rebates up to $5,000, and finding qualified GTA installers."
+      tags: [
+        "toronto windows",
+        "energy efficiency",
+        "window replacement",
+        "rebates",
+        "GTA contractors",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&h=500&fit=crop",
+      seoTitle:
+        "Toronto Window Replacement Guide 2025 | Costs, Types & Rebates",
+      seoDescription:
+        "Complete guide to replacing windows in Toronto. Energy Star options, costs, Canada Greener Homes rebates up to $5,000, and finding qualified GTA installers.",
     },
     {
       id: "15",
       title: "Home Insurance and Renovations in Toronto: What You Need to Know",
       slug: "toronto-home-insurance-renovations",
-      excerpt: "Protect your Toronto renovation investment with proper insurance. Learn what to disclose, coverage options, costs, and avoiding claim denials.",
+      excerpt:
+        "Protect your Toronto renovation investment with proper insurance. Learn what to disclose, coverage options, costs, and avoiding claim denials.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>You're investing $30,000-$150,000 in your Toronto home renovation. Your contractor has insurance and you've budgeted carefully. But have you considered how this major project affects YOUR home insurance? Many Toronto homeowners learn too late that undisclosed renovations can lead to denied claims, coverage gaps that leave you liable for contractor accidents ($100,000+ exposure), policy cancellations that make re-insuring difficult and expensive, and uncovered damage from renovation work ($20,000-$80,000 out-of-pocket). The good news: proper planning ensures your renovation is fully protected.</p>
@@ -8199,16 +8331,25 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-18",
       readTime: 9,
       category: "Insurance",
-      tags: ["home insurance", "renovation insurance", "toronto contractors", "WSIB", "liability"],
-      imageUrl: "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=800&h=500&fit=crop",
+      tags: [
+        "home insurance",
+        "renovation insurance",
+        "toronto contractors",
+        "WSIB",
+        "liability",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=800&h=500&fit=crop",
       seoTitle: "Toronto Home Insurance & Renovations 2025 | Protection Guide",
-      seoDescription: "Protect your Toronto renovation. What to disclose to insurers, required contractor insurance, coverage options, costs, and avoiding denied claims."
+      seoDescription:
+        "Protect your Toronto renovation. What to disclose to insurers, required contractor insurance, coverage options, costs, and avoiding denied claims.",
     },
     {
       id: "16",
       title: "Toronto Condo Renovation Rules & Restrictions 2025",
       slug: "toronto-condo-renovation-rules-2025",
-      excerpt: "Navigate Toronto condo renovation rules. Understand condo corporation bylaws, required approvals, permitted work hours, noise restrictions, and avoiding fines.",
+      excerpt:
+        "Navigate Toronto condo renovation rules. Understand condo corporation bylaws, required approvals, permitted work hours, noise restrictions, and avoiding fines.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Toronto's condo market is booming—with over 750,000 residents living in condominiums across the GTA, more people than ever are discovering the joys and challenges of condo ownership. Unlike detached homes where you control renovations, condo renovations require navigating a complex web of building rules, condo corporation bylaws, city regulations, and neighbor considerations. One wrong move—starting work without approval, renovating during restricted hours, or removing a load-bearing wall—can result in $500-$10,000 fines, forced removal of completed work, legal action from your condo corporation, and even difficulties selling your unit.</p>
@@ -8677,16 +8818,26 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-05",
       readTime: 12,
       category: "Regulations",
-      tags: ["condo renovation", "toronto bylaws", "condo corporation", "renovation approval", "GTA condos"],
-      imageUrl: "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&h=500&fit=crop",
-      seoTitle: "Toronto Condo Renovation Rules & Restrictions 2025 | Complete Guide",
-      seoDescription: "Navigate Toronto condo renovation bylaws. Approval process, work hours, permitted changes, contractor requirements, costs, and avoiding violations."
+      tags: [
+        "condo renovation",
+        "toronto bylaws",
+        "condo corporation",
+        "renovation approval",
+        "GTA condos",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?w=800&h=500&fit=crop",
+      seoTitle:
+        "Toronto Condo Renovation Rules & Restrictions 2025 | Complete Guide",
+      seoDescription:
+        "Navigate Toronto condo renovation bylaws. Approval process, work hours, permitted changes, contractor requirements, costs, and avoiding violations.",
     },
     {
       id: "17",
       title: "Smart Home Technology for Toronto Homes 2025",
       slug: "smart-home-technology-toronto-2025",
-      excerpt: "Upgrade your Toronto home with smart technology. Complete guide to smart thermostats, security systems, lighting, locks, and home automation for Ontario climate.",
+      excerpt:
+        "Upgrade your Toronto home with smart technology. Complete guide to smart thermostats, security systems, lighting, locks, and home automation for Ontario climate.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Toronto homes are getting smarter. From Alexa controlling your lights to smart thermostats optimizing your heating during Ontario's brutal winters, home automation technology has evolved from luxury to practical necessity. The average Toronto smart home saves $300-$800 annually on energy costs, adds $5,000-$15,000 to home resale value, provides enhanced security and peace of mind, offers unprecedented convenience and comfort, and is increasingly expected by buyers (especially millennials and Gen Z). In 2025, 68% of GTA homebuyers consider smart home features important when purchasing, and homes with smart technology sell 3-5 days faster than comparable non-smart homes.</p>
@@ -9236,16 +9387,25 @@ export default function BlogPostPage() {
       publishedAt: "2025-01-02",
       readTime: 14,
       category: "Technology",
-      tags: ["smart home", "home automation", "toronto technology", "energy savings", "security systems"],
-      imageUrl: "https://images.unsplash.com/photo-1558002038-1055907df827?w=800&h=500&fit=crop",
+      tags: [
+        "smart home",
+        "home automation",
+        "toronto technology",
+        "energy savings",
+        "security systems",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1558002038-1055907df827?w=800&h=500&fit=crop",
       seoTitle: "Smart Home Technology Toronto 2025 | Complete Setup Guide",
-      seoDescription: "Transform your Toronto home with smart technology. Thermostats, security, lighting, locks, automation systems, costs, installation, and ROI analysis."
+      seoDescription:
+        "Transform your Toronto home with smart technology. Thermostats, security, lighting, locks, automation systems, costs, installation, and ROI analysis.",
     },
     {
       id: "18",
       title: "Garage Conversion Ideas for Toronto Homes 2025",
       slug: "garage-conversion-toronto-ideas-2025",
-      excerpt: "Convert your Toronto garage into valuable living space. Rental suites, home offices, gyms, studios - permits, costs, design ideas, and finding contractors.",
+      excerpt:
+        "Convert your Toronto garage into valuable living space. Rental suites, home offices, gyms, studios - permits, costs, design ideas, and finding contractors.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Toronto garages are prime real estate going to waste. That 200-400 sq ft single-car garage or 400-600 sq ft double garage could be generating $1,500-$2,500/month rental income, serving as a profitable home office (+$15,000-$30,000 home value for remote workers), providing a private home gym ($50-$150/month gym membership savings), creating a teen suite or in-law apartment (aging parents, adult children), functioning as an art studio or workshop space, or adding 15-25% to your home's resale value. With Toronto's housing crisis driving demand for every square foot, garage conversions have become one of the smartest home improvement investments—IF done correctly with proper permits, insulation, and design.</p>
@@ -9797,16 +9957,26 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-28",
       readTime: 13,
       category: "Conversions",
-      tags: ["garage conversion", "rental suite", "toronto renovations", "home office", "ADU"],
-      imageUrl: "https://images.unsplash.com/photo-1484154218962-a197022b5858?w=800&h=500&fit=crop",
-      seoTitle: "Garage Conversion Toronto 2025 | Rental Suites, Offices & More",
-      seoDescription: "Convert your Toronto garage into valuable space. Rental suite income, home offices, gyms - permits, costs, design ideas, ROI, and finding contractors."
+      tags: [
+        "garage conversion",
+        "rental suite",
+        "toronto renovations",
+        "home office",
+        "ADU",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1484154218962-a197022b5858?w=800&h=500&fit=crop",
+      seoTitle:
+        "Garage Conversion Toronto 2025 | Rental Suites, Offices & More",
+      seoDescription:
+        "Convert your Toronto garage into valuable space. Rental suite income, home offices, gyms - permits, costs, design ideas, ROI, and finding contractors.",
     },
     {
       id: "19",
       title: "Accessible Home Renovations in Toronto 2025",
       slug: "accessible-home-renovations-toronto-2025",
-      excerpt: "Create accessible, age-in-place Toronto homes. Barrier-free design, modifications for mobility, costs, rebates, and finding specialized GTA contractors.",
+      excerpt:
+        "Create accessible, age-in-place Toronto homes. Barrier-free design, modifications for mobility, costs, rebates, and finding specialized GTA contractors.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Toronto's population is aging—by 2030, one in four GTA residents will be over 65. Whether planning for your own future mobility needs, accommodating aging parents, adapting your home after injury/illness, or increasing resale value in Toronto's competitive market, accessible home renovations are increasingly essential. Properly designed accessible homes allow residents to age in place safely (avoiding $3,000-$8,000 monthly nursing home costs), prevent falls and injuries (falls are #1 cause of senior hospitalization), maintain independence and dignity, accommodate wheelchairs/walkers/mobility aids, and add significant resale value ($15,000-$40,000 in Toronto market where accessibility features increasingly expected).</p>
@@ -10291,16 +10461,26 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-25",
       readTime: 11,
       category: "Accessibility",
-      tags: ["accessible home", "aging in place", "universal design", "toronto seniors", "CAPS certified"],
-      imageUrl: "https://images.unsplash.com/photo-1631889989019-07db4bdf08d8?w=800&h=500&fit=crop",
-      seoTitle: "Accessible Home Renovations Toronto 2025 | Aging in Place Guide",
-      seoDescription: "Create accessible Toronto homes for aging in place. Bathroom modifications, grab bars, ramps, costs, CMHC grants, and finding CAPS-certified contractors."
+      tags: [
+        "accessible home",
+        "aging in place",
+        "universal design",
+        "toronto seniors",
+        "CAPS certified",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1631889989019-07db4bdf08d8?w=800&h=500&fit=crop",
+      seoTitle:
+        "Accessible Home Renovations Toronto 2025 | Aging in Place Guide",
+      seoDescription:
+        "Create accessible Toronto homes for aging in place. Bathroom modifications, grab bars, ramps, costs, CMHC grants, and finding CAPS-certified contractors.",
     },
     {
       id: "20",
       title: "Foundation Repair in Toronto 2025",
       slug: "foundation-repair-toronto-2025",
-      excerpt: "Fix Toronto foundation problems before they worsen. Cracks, settlement, waterproofing, underpinning costs, and finding qualified GTA foundation specialists.",
+      excerpt:
+        "Fix Toronto foundation problems before they worsen. Cracks, settlement, waterproofing, underpinning costs, and finding qualified GTA foundation specialists.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Foundation problems are every Toronto homeowner's nightmare. That small crack you've been ignoring? It could signal issues costing $10,000-$80,000 if left untreated. Toronto's unique geology—heavy clay soil, freeze-thaw cycles, high water tables in many areas—creates perfect conditions for foundation problems. Signs you can't ignore include: cracks wider than 1/4" (especially horizontal or stair-step patterns), doors/windows sticking or won't close properly, sloping or sagging floors, separation between walls and ceiling/floor, water in basement during/after rain, and bowing or bulging foundation walls. The cost of ignoring foundation issues escalates dramatically—a $3,000 crack repair becomes $30,000 underpinning, minor water seepage becomes $50,000 mold remediation, and delayed action can render homes unsellable.</p>
@@ -10737,16 +10917,25 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-22",
       readTime: 12,
       category: "Structural",
-      tags: ["foundation repair", "toronto basement", "underpinning", "structural engineer", "GTA foundation"],
-      imageUrl: "https://images.unsplash.com/photo-1581858726788-75bc0f6a952d?w=800&h=500&fit=crop",
+      tags: [
+        "foundation repair",
+        "toronto basement",
+        "underpinning",
+        "structural engineer",
+        "GTA foundation",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1581858726788-75bc0f6a952d?w=800&h=500&fit=crop",
       seoTitle: "Foundation Repair Toronto 2025 | Costs, Methods & Contractors",
-      seoDescription: "Fix Toronto foundation problems. Crack repair, underpinning, waterproofing, realistic costs, finding qualified specialists, and preventing foundation failure."
+      seoDescription:
+        "Fix Toronto foundation problems. Crack repair, underpinning, waterproofing, realistic costs, finding qualified specialists, and preventing foundation failure.",
     },
     {
       id: "21",
       title: "Outdoor Kitchen Design for Toronto Backyards 2025",
       slug: "outdoor-kitchen-design-toronto-2025",
-      excerpt: "Create the ultimate Toronto outdoor kitchen. Layouts, weather-resistant materials, appliances, costs, permits, and finding skilled GTA contractors.",
+      excerpt:
+        "Create the ultimate Toronto outdoor kitchen. Layouts, weather-resistant materials, appliances, costs, permits, and finding skilled GTA contractors.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Outdoor kitchens have exploded in popularity across Toronto—and for good reason. They transform backyards into entertainment hubs, extend living space during our precious warm months (May-October), increase property value ($15,000-$40,000 added to GTA homes), and create the ultimate hosting experience. But Toronto's climate presents unique challenges: freezing winters (-20°C is common), spring rain and humidity, temperature swings (30°C summer days to 10°C nights), and 6-month winter storage requirements. Your outdoor kitchen must be designed for Toronto's reality—not California's eternal sunshine.</p>
@@ -11321,16 +11510,26 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-18",
       readTime: 14,
       category: "Outdoor Living",
-      tags: ["outdoor kitchen", "toronto backyard", "BBQ island", "summer entertaining", "GTA landscaping"],
-      imageUrl: "https://images.unsplash.com/photo-1464195643332-1f236b1c2255?w=800&h=500&fit=crop",
-      seoTitle: "Outdoor Kitchen Design Toronto 2025 | Costs, Layouts & Contractors",
-      seoDescription: "Create Toronto outdoor kitchens built for climate. Layouts, weather-resistant materials, appliances, costs, permits, winterization, and finding specialists."
+      tags: [
+        "outdoor kitchen",
+        "toronto backyard",
+        "BBQ island",
+        "summer entertaining",
+        "GTA landscaping",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1464195643332-1f236b1c2255?w=800&h=500&fit=crop",
+      seoTitle:
+        "Outdoor Kitchen Design Toronto 2025 | Costs, Layouts & Contractors",
+      seoDescription:
+        "Create Toronto outdoor kitchens built for climate. Layouts, weather-resistant materials, appliances, costs, permits, winterization, and finding specialists.",
     },
     {
       id: "22",
       title: "Fire Safety Upgrades for Toronto Homes 2025",
       slug: "fire-safety-upgrades-toronto-2025",
-      excerpt: "Protect your Toronto home with modern fire safety upgrades. Code requirements, smoke/CO detectors, sprinklers, escape planning, costs, and contractors.",
+      excerpt:
+        "Protect your Toronto home with modern fire safety upgrades. Code requirements, smoke/CO detectors, sprinklers, escape planning, costs, and contractors.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>House fires remain one of the most devastating disasters Toronto homeowners can face—and they happen more often than you think. Toronto Fire Services responds to 8,000+ fire calls annually, with residential fires causing $200+ million in property damage yearly. Your risk? One house fire occurs every 65 seconds across Canada, and you have just 2-3 minutes to escape once fire starts. Many Toronto homes—especially those built before 1990—lack modern fire safety features that can save lives and prevent catastrophic damage. Key fire safety gaps include: no interconnected smoke alarms (some rooms unprotected), outdated or missing carbon monoxide detectors, lack of residential sprinklers, insufficient escape routes, and non-compliant electrical systems (aging wiring major fire cause).</p>
@@ -11770,16 +11969,26 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-15",
       readTime: 13,
       category: "Safety",
-      tags: ["fire safety", "toronto home", "smoke alarms", "fire sprinklers", "electrical safety"],
-      imageUrl: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=800&h=500&fit=crop",
-      seoTitle: "Fire Safety Upgrades Toronto 2025 | Alarms, Sprinklers & Prevention",
-      seoDescription: "Protect Toronto homes with fire safety upgrades. Smoke/CO detectors, sprinklers, electrical safety, code requirements, costs, and finding contractors."
+      tags: [
+        "fire safety",
+        "toronto home",
+        "smoke alarms",
+        "fire sprinklers",
+        "electrical safety",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?w=800&h=500&fit=crop",
+      seoTitle:
+        "Fire Safety Upgrades Toronto 2025 | Alarms, Sprinklers & Prevention",
+      seoDescription:
+        "Protect Toronto homes with fire safety upgrades. Smoke/CO detectors, sprinklers, electrical safety, code requirements, costs, and finding contractors.",
     },
     {
       id: "23",
       title: "Toronto Home Office Renovation 2025",
       slug: "toronto-home-office-renovation-2025",
-      excerpt: "Design productive Toronto home offices. Ergonomics, soundproofing, lighting, technology, costs, permits, and finding qualified GTA contractors.",
+      excerpt:
+        "Design productive Toronto home offices. Ergonomics, soundproofing, lighting, technology, costs, permits, and finding qualified GTA contractors.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>The Toronto work-from-home revolution isn't temporary—it's permanent. 40% of GTA workers now hybrid/remote (up from 7% pre-pandemic), and that number continues growing. Your makeshift pandemic workspace—laptop at kitchen table, Zoom calls from bedroom—was never meant to be permanent. A properly designed home office boosts productivity (25-35% improvement studies show), protects physical health (prevents back pain, eye strain, repetitive stress injuries), maintains work-life boundaries (dedicated space = mental separation), increases home value ($8,000-$20,000 added to Toronto homes), and makes remote work sustainable long-term. Poor home office setups cause: chronic back/neck pain, eye strain and headaches, poor posture leading to long-term health issues, difficulty concentrating (noise, distractions), and reduced productivity.</p>
@@ -12283,16 +12492,25 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-12",
       readTime: 15,
       category: "Interior Renovations",
-      tags: ["home office", "toronto WFH", "ergonomics", "soundproofing", "remote work"],
-      imageUrl: "https://images.unsplash.com/photo-1598300042247-d088f8ab3a91?w=800&h=500&fit=crop",
+      tags: [
+        "home office",
+        "toronto WFH",
+        "ergonomics",
+        "soundproofing",
+        "remote work",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1598300042247-d088f8ab3a91?w=800&h=500&fit=crop",
       seoTitle: "Toronto Home Office Renovation 2025 | WFH Workspace Design",
-      seoDescription: "Design productive Toronto home offices. Ergonomics, soundproofing, lighting, costs, tax deductions, and finding contractors. Perfect remote workspace."
+      seoDescription:
+        "Design productive Toronto home offices. Ergonomics, soundproofing, lighting, costs, tax deductions, and finding contractors. Perfect remote workspace.",
     },
     {
       id: "24",
       title: "Pool Installation in Toronto 2025",
       slug: "pool-installation-toronto-2025",
-      excerpt: "Install pools in Toronto's climate. Types, permits, costs, climate considerations, maintenance, safety, and finding qualified GTA pool contractors.",
+      excerpt:
+        "Install pools in Toronto's climate. Types, permits, costs, climate considerations, maintenance, safety, and finding qualified GTA pool contractors.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Swimming pools in Toronto? Absolutely! Despite our 5-6 month swim season (May-October), Toronto has thousands of residential pools—and for good reason. Pools provide summer recreation for families (keeping kids active and entertained), increase property value ($20,000-$60,000 added to GTA homes), create backyard resort experience, offer exercise and relaxation opportunities, and make your home the neighborhood gathering spot. But Toronto's climate presents unique challenges: short swim season (maximizing those precious warm months), freezing winters (proper winterization critical), spring/fall temperature swings, high water table in some areas (affects inground installation), and strict permitting requirements (City of Toronto regulations).</p>
@@ -12829,16 +13047,25 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-08",
       readTime: 14,
       category: "Outdoor Living",
-      tags: ["pool installation", "toronto pools", "inground pool", "pool permits", "GTA contractors"],
-      imageUrl: "https://images.unsplash.com/photo-1576610616656-d3aa5d1f4534?w=800&h=500&fit=crop",
+      tags: [
+        "pool installation",
+        "toronto pools",
+        "inground pool",
+        "pool permits",
+        "GTA contractors",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1576610616656-d3aa5d1f4534?w=800&h=500&fit=crop",
       seoTitle: "Pool Installation Toronto 2025 | Costs, Permits & Contractors",
-      seoDescription: "Install pools in Toronto. Types, permits, climate considerations, heating, winterization, maintenance costs, safety, and finding qualified contractors."
+      seoDescription:
+        "Install pools in Toronto. Types, permits, climate considerations, heating, winterization, maintenance costs, safety, and finding qualified contractors.",
     },
     {
       id: "25",
       title: "Historic Home Renovation in Toronto 2025",
       slug: "historic-home-renovation-toronto-2025",
-      excerpt: "Renovate Toronto heritage homes. Preservation guidelines, heritage permits, modern updates, costs, specialized contractors, and protecting property value.",
+      excerpt:
+        "Renovate Toronto heritage homes. Preservation guidelines, heritage permits, modern updates, costs, specialized contractors, and protecting property value.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Toronto's historic homes—Victorian mansions, Edwardian semi-detached, Georgian row houses, Art Deco apartments—represent irreplaceable architectural heritage and coveted real estate. Neighborhoods like Cabbagetown, Annex, Rosedale, and Kensington Market showcase century-old craftsmanship: ornate trim work, stained glass windows, original hardwood floors, decorative plaster, and solid brick construction. But owning a historic Toronto home presents unique challenges: aging systems (knob-and-tube wiring, cast iron plumbing, inefficient heating), heritage designation restrictions (strict renovation rules), modern living incompatibility (small kitchens, few bathrooms, no AC), energy inefficiency (single-pane windows, no insulation), and costly specialized repairs (period-appropriate materials, heritage contractors).</p>
@@ -13263,17 +13490,26 @@ export default function BlogPostPage() {
       publishedAt: "2024-12-05",
       readTime: 16,
       category: "Heritage & Historic",
-      tags: ["heritage home", "toronto historic", "victorian renovation", "heritage permit", "period restoration"],
-      imageUrl: "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?w=800&h=500&fit=crop",
+      tags: [
+        "heritage home",
+        "toronto historic",
+        "victorian renovation",
+        "heritage permit",
+        "period restoration",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?w=800&h=500&fit=crop",
       seoTitle: "Historic Home Renovation Toronto 2025 | Heritage House Guide",
-      seoDescription: "Renovate Toronto heritage homes. Preservation guidelines, heritage permits, modern updates, period materials, costs, and specialized contractors."
+      seoDescription:
+        "Renovate Toronto heritage homes. Preservation guidelines, heritage permits, modern updates, period materials, costs, and specialized contractors.",
     },
     // ── Durham Region & Clarington blog posts ──
     {
       id: "31",
       title: "How Much Do Renovations Cost in Durham Region?",
       slug: "how-much-do-renovations-cost-in-durham-region",
-      excerpt: "Durham Region homeowners often pay 12–20% less than Toronto for the same renovation work. Get a breakdown of kitchen, bathroom, basement, and exterior costs across Oshawa, Whitby, Ajax, Pickering, and Clarington.",
+      excerpt:
+        "Durham Region homeowners often pay 12–20% less than Toronto for the same renovation work. Get a breakdown of kitchen, bathroom, basement, and exterior costs across Oshawa, Whitby, Ajax, Pickering, and Clarington.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>One of the biggest advantages of owning a home in Durham Region is that renovation costs are consistently lower than in Toronto proper. Whether you live in Oshawa, Whitby, Ajax, Pickering, or Clarington, you can typically expect to pay <strong>12–20% less</strong> than downtown Toronto rates for comparable renovation work.</p>
@@ -13299,16 +13535,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-10",
       readTime: 9,
       category: "Durham Region",
-      tags: ["durham region renovation", "oshawa renovation costs", "whitby contractor", "clarington reno"],
-      imageUrl: "https://images.unsplash.com/photo-1556911220-bff31c812dba?w=800&h=500&fit=crop&q=80",
-      seoTitle: "Durham Region Renovation Costs 2026 | Oshawa, Whitby, Ajax, Pickering Pricing",
-      seoDescription: "How much do renovations cost in Durham Region? Compare kitchen, bathroom, and basement pricing across Oshawa, Whitby, Ajax, Pickering, and Clarington vs Toronto."
+      tags: [
+        "durham region renovation",
+        "oshawa renovation costs",
+        "whitby contractor",
+        "clarington reno",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1556911220-bff31c812dba?w=800&h=500&fit=crop&q=80",
+      seoTitle:
+        "Durham Region Renovation Costs 2026 | Oshawa, Whitby, Ajax, Pickering Pricing",
+      seoDescription:
+        "How much do renovations cost in Durham Region? Compare kitchen, bathroom, and basement pricing across Oshawa, Whitby, Ajax, Pickering, and Clarington vs Toronto.",
     },
     {
       id: "32",
       title: "Best Way to Find Contractors in Clarington",
       slug: "best-way-to-find-contractors-in-clarington",
-      excerpt: "Finding a qualified contractor in Clarington — covering Bowmanville, Newcastle, Courtice, and surrounding areas — requires a different approach than Toronto.",
+      excerpt:
+        "Finding a qualified contractor in Clarington — covering Bowmanville, Newcastle, Courtice, and surrounding areas — requires a different approach than Toronto.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Clarington is a growing municipality in eastern Durham Region. It encompasses Bowmanville, Newcastle, Courtice, Orono, and a number of smaller communities. While the renovation market here is more affordable than Toronto, finding a reliable contractor still takes effort.</p>
@@ -13335,16 +13580,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-08",
       readTime: 7,
       category: "Durham Region",
-      tags: ["clarington contractors", "bowmanville renovation", "newcastle contractor", "courtice"],
-      imageUrl: "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=500&fit=crop",
-      seoTitle: "Find Contractors in Clarington 2026 | Bowmanville, Newcastle & Courtice",
-      seoDescription: "How to find and hire reliable renovation contractors in Clarington, Bowmanville, Newcastle, and Courtice. Tips for vetting local Durham Region pros."
+      tags: [
+        "clarington contractors",
+        "bowmanville renovation",
+        "newcastle contractor",
+        "courtice",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=500&fit=crop",
+      seoTitle:
+        "Find Contractors in Clarington 2026 | Bowmanville, Newcastle & Courtice",
+      seoDescription:
+        "How to find and hire reliable renovation contractors in Clarington, Bowmanville, Newcastle, and Courtice. Tips for vetting local Durham Region pros.",
     },
     {
       id: "33",
       title: "How QuoteXbert Helps Durham Homeowners Compare Renovation Quotes",
       slug: "how-quotexbert-helps-durham-homeowners-compare-renovation-quotes",
-      excerpt: "Durham Region homeowners are increasingly using AI tools to get a baseline price before calling contractors. Here's how QuoteXbert works for Oshawa, Whitby, Ajax, Pickering, and Clarington renovations.",
+      excerpt:
+        "Durham Region homeowners are increasingly using AI tools to get a baseline price before calling contractors. Here's how QuoteXbert works for Oshawa, Whitby, Ajax, Pickering, and Clarington renovations.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>For years, Durham Region homeowners faced the same problem: they had no reliable way to know if a contractor quote was fair. Without a benchmark, it was easy to overpay — or accidentally hire the lowest bidder who cut corners.</p>
@@ -13366,16 +13620,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-06",
       readTime: 6,
       category: "Durham Region",
-      tags: ["durham homeowner", "oshawa renovation", "ajax renovation quotes", "quotexbert durham"],
-      imageUrl: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=800&h=500&fit=crop&q=80",
-      seoTitle: "QuoteXbert for Durham Homeowners | Compare Renovation Quotes in Oshawa & Ajax",
-      seoDescription: "How QuoteXbert helps Durham Region homeowners compare renovation quotes. Instant AI pricing for Oshawa, Whitby, Ajax, Pickering, and Clarington."
+      tags: [
+        "durham homeowner",
+        "oshawa renovation",
+        "ajax renovation quotes",
+        "quotexbert durham",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=800&h=500&fit=crop&q=80",
+      seoTitle:
+        "QuoteXbert for Durham Homeowners | Compare Renovation Quotes in Oshawa & Ajax",
+      seoDescription:
+        "How QuoteXbert helps Durham Region homeowners compare renovation quotes. Instant AI pricing for Oshawa, Whitby, Ajax, Pickering, and Clarington.",
     },
     {
       id: "34",
       title: "Contractor Lead Generation in Durham Region",
       slug: "contractor-lead-generation-in-durham-region",
-      excerpt: "Durham Region contractors compete in a growing but underserved market. Learn how to generate consistent renovation leads across Oshawa, Whitby, Ajax, Pickering, and Clarington.",
+      excerpt:
+        "Durham Region contractors compete in a growing but underserved market. Learn how to generate consistent renovation leads across Oshawa, Whitby, Ajax, Pickering, and Clarington.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Durham Region's renovation market is growing fast. Population growth in Oshawa, Whitby, Ajax, and Clarington is driving new homeownership — and new renovation demand. But many Durham contractors still rely almost entirely on word-of-mouth.</p>
@@ -13398,16 +13661,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-04",
       readTime: 8,
       category: "Durham Region",
-      tags: ["durham contractor leads", "oshawa contractor", "whitby renovation leads", "contractor marketing"],
-      imageUrl: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&h=500&fit=crop&q=80",
-      seoTitle: "Contractor Lead Generation in Durham Region 2026 | Oshawa, Whitby & Ajax",
-      seoDescription: "How Durham Region contractors can generate more renovation leads across Oshawa, Whitby, Ajax, Pickering, and Clarington. Proven local strategies."
+      tags: [
+        "durham contractor leads",
+        "oshawa contractor",
+        "whitby renovation leads",
+        "contractor marketing",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&h=500&fit=crop&q=80",
+      seoTitle:
+        "Contractor Lead Generation in Durham Region 2026 | Oshawa, Whitby & Ajax",
+      seoDescription:
+        "How Durham Region contractors can generate more renovation leads across Oshawa, Whitby, Ajax, Pickering, and Clarington. Proven local strategies.",
     },
     {
       id: "35",
       title: "How Oshawa Contractors Can Get More Renovation Leads",
       slug: "how-oshawa-contractors-can-get-more-renovation-leads",
-      excerpt: "Oshawa's renovation market is growing fast. Contractors who set up digital profiles, respond quickly to leads, and price competitively are winning more jobs.",
+      excerpt:
+        "Oshawa's renovation market is growing fast. Contractors who set up digital profiles, respond quickly to leads, and price competitively are winning more jobs.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Oshawa is Durham Region's largest city with a population of over 170,000 and a growing stock of 1980s–2000s homes due for renovation. For contractors based in or near Oshawa, there has never been a better time to be active in the market.</p>
@@ -13430,16 +13702,24 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-02",
       readTime: 7,
       category: "Durham Region",
-      tags: ["oshawa contractor", "oshawa renovation leads", "durham contractor growth"],
-      imageUrl: "https://images.unsplash.com/photo-1581094271901-8022df4466f9?w=800&h=500&fit=crop&q=80",
-      seoTitle: "Get More Renovation Leads in Oshawa 2026 | Durham Region Contractor Guide",
-      seoDescription: "Oshawa contractors: how to get more renovation leads in Durham Region. Digital profiles, fast response, and competitive pricing strategies."
+      tags: [
+        "oshawa contractor",
+        "oshawa renovation leads",
+        "durham contractor growth",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1581094271901-8022df4466f9?w=800&h=500&fit=crop&q=80",
+      seoTitle:
+        "Get More Renovation Leads in Oshawa 2026 | Durham Region Contractor Guide",
+      seoDescription:
+        "Oshawa contractors: how to get more renovation leads in Durham Region. Digital profiles, fast response, and competitive pricing strategies.",
     },
     {
       id: "36",
       title: "Renovation Pricing Guide for Bowmanville and Newcastle",
       slug: "renovation-pricing-guide-bowmanville-and-newcastle",
-      excerpt: "Bowmanville and Newcastle homeowners often have more renovation budget than they think — local contractor rates are 18–20% below Toronto.",
+      excerpt:
+        "Bowmanville and Newcastle homeowners often have more renovation budget than they think — local contractor rates are 18–20% below Toronto.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Bowmanville and Newcastle are the two largest communities in Clarington, located in eastern Durham Region. If you own a home here, you have a significant financial advantage: renovation contractor rates in Clarington are among the lowest in the greater GTA corridor — typically <strong>18–20% below Toronto rates</strong>.</p>
@@ -13465,16 +13745,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-02-28",
       readTime: 8,
       category: "Durham Region",
-      tags: ["bowmanville renovation costs", "newcastle contractor", "clarington pricing", "durham region reno"],
-      imageUrl: "https://images.unsplash.com/photo-1581858726788-75bc0f6a952d?w=800&h=500&fit=crop",
-      seoTitle: "Renovation Costs in Bowmanville & Newcastle 2026 | Clarington Pricing Guide",
-      seoDescription: "What does a renovation cost in Bowmanville or Newcastle? Kitchen, bathroom, and basement pricing for Clarington homeowners in 2026."
+      tags: [
+        "bowmanville renovation costs",
+        "newcastle contractor",
+        "clarington pricing",
+        "durham region reno",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1581858726788-75bc0f6a952d?w=800&h=500&fit=crop",
+      seoTitle:
+        "Renovation Costs in Bowmanville & Newcastle 2026 | Clarington Pricing Guide",
+      seoDescription:
+        "What does a renovation cost in Bowmanville or Newcastle? Kitchen, bathroom, and basement pricing for Clarington homeowners in 2026.",
     },
     {
       id: "37",
       title: "QuoteXbert vs Traditional Contractor Lead Sites in the GTA",
       slug: "quotexbert-vs-traditional-contractor-lead-sites-gta",
-      excerpt: "HomeStars, Houzz, and Kijiji have dominated contractor marketing for years. Here's why GTA and Durham Region contractors are switching to AI-first lead platforms.",
+      excerpt:
+        "HomeStars, Houzz, and Kijiji have dominated contractor marketing for years. Here's why GTA and Durham Region contractors are switching to AI-first lead platforms.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>For contractors across Toronto, Durham Region, and the GTA, lead generation has historically meant HomeStars, Houzz, or Kijiji. These platforms have served the market for years — but they come with real limitations that are pushing contractors to look for better alternatives.</p>
@@ -13501,16 +13790,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-02-26",
       readTime: 9,
       category: "Contractor Tips",
-      tags: ["contractor lead sites gta", "homestars alternative", "quotexbert vs", "durham contractor"],
-      imageUrl: "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&h=500&fit=crop&q=80",
-      seoTitle: "QuoteXbert vs Traditional Lead Sites | Best Contractor Platform in the GTA",
-      seoDescription: "Compare QuoteXbert vs HomeStars, Houzz, and other GTA contractor lead sites. Why Durham Region and Toronto contractors prefer AI-first lead generation."
+      tags: [
+        "contractor lead sites gta",
+        "homestars alternative",
+        "quotexbert vs",
+        "durham contractor",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&h=500&fit=crop&q=80",
+      seoTitle:
+        "QuoteXbert vs Traditional Lead Sites | Best Contractor Platform in the GTA",
+      seoDescription:
+        "Compare QuoteXbert vs HomeStars, Houzz, and other GTA contractor lead sites. Why Durham Region and Toronto contractors prefer AI-first lead generation.",
     },
     {
       id: "38",
       title: "Why Durham Contractors Should Use QuoteXbert for Local Leads",
       slug: "why-durham-contractors-should-use-quotexbert-for-local-leads",
-      excerpt: "Durham Region's renovation market is growing but still underleveraged digitally. Contractors in Oshawa, Whitby, Ajax, Pickering, Clarington, and surrounding areas who list on QuoteXbert get pre-qualified leads directly from local homeowners.",
+      excerpt:
+        "Durham Region's renovation market is growing but still underleveraged digitally. Contractors in Oshawa, Whitby, Ajax, Pickering, Clarington, and surrounding areas who list on QuoteXbert get pre-qualified leads directly from local homeowners.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>If you're a contractor working in Durham Region — whether you're based in Oshawa, Whitby, Ajax, Pickering, or anywhere in Clarington — you're operating in one of the fastest-growing renovation markets in Ontario.</p>
@@ -13539,16 +13837,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-02-24",
       readTime: 7,
       category: "Durham Region",
-      tags: ["durham contractor leads", "quotexbert contractor", "oshawa whitby ajax pickering leads"],
-      imageUrl: "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&h=500&fit=crop",
-      seoTitle: "Why Durham Region Contractors Use QuoteXbert | Local Renovation Leads",
-      seoDescription: "Durham Region contractors: why QuoteXbert delivers better local leads than traditional platforms. Serving Oshawa, Whitby, Ajax, Pickering & Clarington."
+      tags: [
+        "durham contractor leads",
+        "quotexbert contractor",
+        "oshawa whitby ajax pickering leads",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=800&h=500&fit=crop",
+      seoTitle:
+        "Why Durham Region Contractors Use QuoteXbert | Local Renovation Leads",
+      seoDescription:
+        "Durham Region contractors: why QuoteXbert delivers better local leads than traditional platforms. Serving Oshawa, Whitby, Ajax, Pickering & Clarington.",
     },
     {
       id: "101",
-      title: "Why QuoteXbert is Different: How We're Revolutionizing Home Renovations in Toronto",
+      title:
+        "Why QuoteXbert is Different: How We're Revolutionizing Home Renovations in Toronto",
       slug: "why-quotexbert-different-toronto-renovation-platform",
-      excerpt: "Discover how QuoteXbert uses AI technology and verified contractors to eliminate the guesswork from Toronto home renovations.",
+      excerpt:
+        "Discover how QuoteXbert uses AI technology and verified contractors to eliminate the guesswork from Toronto home renovations.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Getting a renovation quote in Toronto has traditionally meant weeks of phone calls, no-show contractors, and wildly different prices with no way to know who's fair. QuoteXbert was built to fix that.</p>
@@ -13588,16 +13895,26 @@ export default function BlogPostPage() {
       publishedAt: "2026-02-25",
       readTime: 8,
       category: "Contractor Tips",
-      tags: ["quotexbert platform", "ai estimates", "toronto contractors", "verified contractors"],
-      imageUrl: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=800&h=500&fit=crop&q=80",
-      seoTitle: "Why QuoteXbert is Different | AI-Powered Toronto Renovation Platform",
-      seoDescription: "See how QuoteXbert revolutionizes Toronto renovations with AI estimates, verified contractors, transparent pricing, and instant matching in the GTA."
+      tags: [
+        "quotexbert platform",
+        "ai estimates",
+        "toronto contractors",
+        "verified contractors",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=800&h=500&fit=crop&q=80",
+      seoTitle:
+        "Why QuoteXbert is Different | AI-Powered Toronto Renovation Platform",
+      seoDescription:
+        "See how QuoteXbert revolutionizes Toronto renovations with AI estimates, verified contractors, transparent pricing, and instant matching in the GTA.",
     },
     {
       id: "102",
-      title: "The Future of Home Renovations: AI Estimates vs Traditional Quotes in 2026",
+      title:
+        "The Future of Home Renovations: AI Estimates vs Traditional Quotes in 2026",
       slug: "ai-estimates-vs-traditional-quotes-2026",
-      excerpt: "How AI-powered estimate technology is transforming the Toronto renovation industry. Compare instant AI calculations with traditional contractor quotes.",
+      excerpt:
+        "How AI-powered estimate technology is transforming the Toronto renovation industry. Compare instant AI calculations with traditional contractor quotes.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>The renovation industry in Toronto has been slow to change. For decades, getting a quote meant calling three contractors, waiting a week for each to show up, and ending up with three wildly different numbers and no idea which was fair. AI is changing that.</p>
@@ -13643,16 +13960,26 @@ export default function BlogPostPage() {
       publishedAt: "2026-02-24",
       readTime: 11,
       category: "Energy",
-      tags: ["ai technology", "renovation estimates", "toronto tech", "instant quotes"],
-      imageUrl: "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&h=500&fit=crop&q=80",
-      seoTitle: "AI Renovation Estimates 2026 | How Technology is Changing Toronto Home Improvement",
-      seoDescription: "Explore how AI-powered estimates revolutionize Toronto renovations. Instant accuracy, transparent pricing, and smarter contractor matching in the GTA."
+      tags: [
+        "ai technology",
+        "renovation estimates",
+        "toronto tech",
+        "instant quotes",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&h=500&fit=crop&q=80",
+      seoTitle:
+        "AI Renovation Estimates 2026 | How Technology is Changing Toronto Home Improvement",
+      seoDescription:
+        "Explore how AI-powered estimates revolutionize Toronto renovations. Instant accuracy, transparent pricing, and smarter contractor matching in the GTA.",
     },
     {
       id: "103",
-      title: "Toronto Contractor Verification: How QuoteXbert Screens Every Professional",
+      title:
+        "Toronto Contractor Verification: How QuoteXbert Screens Every Professional",
       slug: "toronto-contractor-verification-quotexbert-process",
-      excerpt: "Learn about our rigorous contractor verification process including WSIB, insurance, licensing, and ongoing quality monitoring for GTA professionals.",
+      excerpt:
+        "Learn about our rigorous contractor verification process including WSIB, insurance, licensing, and ongoing quality monitoring for GTA professionals.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Not every platform verifies contractors. Many simply let anyone sign up and start collecting leads. QuoteXbert takes a different approach — every contractor on our platform has passed a multi-step verification process before their first lead.</p>
@@ -13689,16 +14016,26 @@ export default function BlogPostPage() {
       publishedAt: "2026-02-22",
       readTime: 9,
       category: "Contractor Tips",
-      tags: ["contractor verification", "safety", "wsib", "toronto contractors"],
-      imageUrl: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&h=500&fit=crop&q=80",
-      seoTitle: "Toronto Contractor Verification 2026 | QuoteXbert Safety Standards",
-      seoDescription: "How QuoteXbert verifies every Toronto contractor. WSIB, insurance, licensing, background checks, and quality monitoring for GTA professionals."
+      tags: [
+        "contractor verification",
+        "safety",
+        "wsib",
+        "toronto contractors",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&h=500&fit=crop&q=80",
+      seoTitle:
+        "Toronto Contractor Verification 2026 | QuoteXbert Safety Standards",
+      seoDescription:
+        "How QuoteXbert verifies every Toronto contractor. WSIB, insurance, licensing, background checks, and quality monitoring for GTA professionals.",
     },
     {
       id: "104",
-      title: "Hidden Costs in Toronto Renovations: What Contractors Won't Tell You",
+      title:
+        "Hidden Costs in Toronto Renovations: What Contractors Won't Tell You",
       slug: "hidden-costs-toronto-renovations-2026",
-      excerpt: "Avoid budget blowouts! Uncover the hidden costs of Toronto renovations including permits, inspections, asbestos testing, and disposal fees.",
+      excerpt:
+        "Avoid budget blowouts! Uncover the hidden costs of Toronto renovations including permits, inspections, asbestos testing, and disposal fees.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>You got a quote for $45,000. The final bill was $67,000. Sound familiar? Toronto homeowners consistently report renovation costs coming in 25–40% over initial quotes. Most of the time, it's not contractor dishonesty — it's the hidden costs that nobody mentions upfront.</p>
@@ -13733,16 +14070,24 @@ export default function BlogPostPage() {
       publishedAt: "2026-02-21",
       readTime: 14,
       category: "Contractor Tips",
-      tags: ["renovation costs", "hidden fees", "toronto permits", "budget planning"],
-      imageUrl: "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&h=500&fit=crop&q=80",
+      tags: [
+        "renovation costs",
+        "hidden fees",
+        "toronto permits",
+        "budget planning",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=800&h=500&fit=crop&q=80",
       seoTitle: "Hidden Renovation Costs Toronto 2026 | Complete Budget Guide",
-      seoDescription: "Discover hidden costs in Toronto renovations. Permits, inspections, structural surprises, and fees contractors miss in GTA quotes."
+      seoDescription:
+        "Discover hidden costs in Toronto renovations. Permits, inspections, structural surprises, and fees contractors miss in GTA quotes.",
     },
     {
       id: "105",
       title: "Toronto HVAC Systems: Choosing the Right Heating & Cooling",
       slug: "toronto-hvac-heating-cooling-guide",
-      excerpt: "Stay comfortable year-round in Toronto. Compare HVAC systems for Ontario's climate, costs, energy efficiency, and top GTA HVAC contractors.",
+      excerpt:
+        "Stay comfortable year-round in Toronto. Compare HVAC systems for Ontario's climate, costs, energy efficiency, and top GTA HVAC contractors.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Toronto's climate is brutal on HVAC systems — summers regularly hit 35°C and winters drop to -20°C. Choosing the right heating and cooling system for a GTA home is one of the most important renovation decisions you'll make.</p>
@@ -13789,16 +14134,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-01-28",
       readTime: 10,
       category: "HVAC",
-      tags: ["toronto hvac", "heating cooling", "GTA contractors", "energy efficiency"],
-      imageUrl: "https://images.unsplash.com/photo-1581094271901-8022df4466f9?w=800&h=500&fit=crop&q=80",
-      seoTitle: "Toronto HVAC Guide 2026 | Heating & Cooling Systems for Ontario",
-      seoDescription: "Choose the right HVAC system for your Toronto home. Compare options, costs, energy efficiency, and find qualified GTA HVAC contractors."
+      tags: [
+        "toronto hvac",
+        "heating cooling",
+        "GTA contractors",
+        "energy efficiency",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1581094271901-8022df4466f9?w=800&h=500&fit=crop&q=80",
+      seoTitle:
+        "Toronto HVAC Guide 2026 | Heating & Cooling Systems for Ontario",
+      seoDescription:
+        "Choose the right HVAC system for your Toronto home. Compare options, costs, energy efficiency, and find qualified GTA HVAC contractors.",
     },
     {
       id: "106",
       title: "How Much Does a Bathroom Renovation Cost in Durham Region?",
       slug: "bathroom-renovation-cost-durham-region",
-      excerpt: "Bathroom renovation costs in Durham Region are typically 15–20% below Toronto. This complete guide breaks down costs by city with real 2026 pricing data.",
+      excerpt:
+        "Bathroom renovation costs in Durham Region are typically 15–20% below Toronto. This complete guide breaks down costs by city with real 2026 pricing data.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Durham Region homeowners consistently pay less for bathroom renovations than their Toronto counterparts — typically 15–20% less. But "Durham Region" covers a wide area from Oshawa to Clarington, and prices vary by city, contractor availability, and project scope.</p>
@@ -13851,16 +14205,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-15",
       readTime: 9,
       category: "Durham Region",
-      tags: ["bathroom renovation cost durham", "oshawa bathroom renovation", "whitby bathroom", "ajax bathroom"],
-      imageUrl: "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?w=800&h=500&fit=crop",
-      seoTitle: "Bathroom Renovation Cost Durham Region 2026 | Oshawa, Whitby, Ajax Pricing",
-      seoDescription: "How much does a bathroom renovation cost in Durham Region? Complete 2026 cost guide for Oshawa, Whitby, Ajax, Pickering, and Bowmanville bathrooms."
+      tags: [
+        "bathroom renovation cost durham",
+        "oshawa bathroom renovation",
+        "whitby bathroom",
+        "ajax bathroom",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?w=800&h=500&fit=crop",
+      seoTitle:
+        "Bathroom Renovation Cost Durham Region 2026 | Oshawa, Whitby, Ajax Pricing",
+      seoDescription:
+        "How much does a bathroom renovation cost in Durham Region? Complete 2026 cost guide for Oshawa, Whitby, Ajax, Pickering, and Bowmanville bathrooms.",
     },
     {
       id: "107",
       title: "Should You Finish Your Basement in Durham Region?",
       slug: "should-you-finish-your-basement",
-      excerpt: "For most Durham Region homeowners, finishing the basement is one of the highest-ROI investments you can make. But there are situations where you should wait.",
+      excerpt:
+        "For most Durham Region homeowners, finishing the basement is one of the highest-ROI investments you can make. But there are situations where you should wait.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Durham Region homeowners face a different set of calculations than Toronto when it comes to basement finishing. Land and housing costs are lower, rental markets are tighter, and the ROI math looks different. Here's an honest breakdown.</p>
@@ -13897,16 +14260,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-12",
       readTime: 8,
       category: "Basement",
-      tags: ["basement finishing durham region", "oshawa basement", "basement rental suite durham", "should I finish basement"],
-      imageUrl: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&h=500&fit=crop",
-      seoTitle: "Should You Finish Your Basement? Durham Region Guide | QuoteXbert",
-      seoDescription: "Is finishing your basement worth it in Durham Region? ROI analysis, cost guide, and tips for Oshawa, Whitby, Ajax, Pickering & Clarington homeowners."
+      tags: [
+        "basement finishing durham region",
+        "oshawa basement",
+        "basement rental suite durham",
+        "should I finish basement",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&h=500&fit=crop",
+      seoTitle:
+        "Should You Finish Your Basement? Durham Region Guide | QuoteXbert",
+      seoDescription:
+        "Is finishing your basement worth it in Durham Region? ROI analysis, cost guide, and tips for Oshawa, Whitby, Ajax, Pickering & Clarington homeowners.",
     },
     {
       id: "108",
       title: "How AI Helps Homeowners Avoid Expensive Renovation Quotes",
       slug: "how-ai-helps-homeowners-avoid-expensive-quotes",
-      excerpt: "Without a benchmark, Durham Region homeowners can easily overpay by 15–35% on renovations. AI-powered estimation changes that.",
+      excerpt:
+        "Without a benchmark, Durham Region homeowners can easily overpay by 15–35% on renovations. AI-powered estimation changes that.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>The single biggest problem in the renovation industry isn't dishonest contractors — it's information asymmetry. Contractors know what projects cost. Homeowners don't. AI is beginning to close that gap.</p>
@@ -13937,16 +14309,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-10",
       readTime: 7,
       category: "Contractor Tips",
-      tags: ["ai renovation estimate", "avoid overpricing", "durham region homeowner", "contractor quotes"],
-      imageUrl: "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&h=500&fit=crop",
-      seoTitle: "How AI Helps Homeowners Avoid Expensive Renovation Quotes | QuoteXbert",
-      seoDescription: "How AI renovation estimates protect Durham Region homeowners from overpaying. Real examples from Oshawa, Whitby, Ajax, and Pickering."
+      tags: [
+        "ai renovation estimate",
+        "avoid overpricing",
+        "durham region homeowner",
+        "contractor quotes",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=800&h=500&fit=crop",
+      seoTitle:
+        "How AI Helps Homeowners Avoid Expensive Renovation Quotes | QuoteXbert",
+      seoDescription:
+        "How AI renovation estimates protect Durham Region homeowners from overpaying. Real examples from Oshawa, Whitby, Ajax, and Pickering.",
     },
     {
       id: "109",
       title: "Renovation Permits in Durham Region: What You Need to Know",
       slug: "renovation-permits-durham-region",
-      excerpt: "Skipping permits on a renovation in Durham Region can cost you far more down the road. This guide covers when you need permits and how to get them.",
+      excerpt:
+        "Skipping permits on a renovation in Durham Region can cost you far more down the road. This guide covers when you need permits and how to get them.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Every municipality in Durham Region — Oshawa, Whitby, Ajax, Pickering, Clarington, Scugog, Brock, and Uxbridge — has its own building department, but they all follow the Ontario Building Code. Here's what Durham Region homeowners need to know about renovation permits.</p>
@@ -14002,16 +14383,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-08",
       readTime: 8,
       category: "Permits",
-      tags: ["durham region permits", "oshawa permit", "whitby building permit", "clarington permit"],
-      imageUrl: "https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=800&h=500&fit=crop",
-      seoTitle: "Renovation Permits in Durham Region | Oshawa, Whitby, Ajax, Pickering Guide",
-      seoDescription: "When do you need a renovation permit in Durham Region? Complete guide for Oshawa, Whitby, Ajax, Pickering, and Clarington homeowners."
+      tags: [
+        "durham region permits",
+        "oshawa permit",
+        "whitby building permit",
+        "clarington permit",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=800&h=500&fit=crop",
+      seoTitle:
+        "Renovation Permits in Durham Region | Oshawa, Whitby, Ajax, Pickering Guide",
+      seoDescription:
+        "When do you need a renovation permit in Durham Region? Complete guide for Oshawa, Whitby, Ajax, Pickering, and Clarington homeowners.",
     },
     {
       id: "110",
       title: "Hiring Contractors in Durham Region: A Practical Guide",
       slug: "hiring-contractors-durham-region",
-      excerpt: "Finding a reliable, fairly-priced contractor in Durham Region takes the right process. This step-by-step guide covers sourcing, verifying, comparing, and hiring.",
+      excerpt:
+        "Finding a reliable, fairly-priced contractor in Durham Region takes the right process. This step-by-step guide covers sourcing, verifying, comparing, and hiring.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>Durham Region has a strong local contractor market — but it also has its share of unlicensed operators, word-of-mouth dependency, and pricing inconsistency. This guide gives you a repeatable process for finding and hiring reliable renovation contractors in Oshawa, Whitby, Ajax, Pickering, and Clarington.</p>
@@ -14067,16 +14457,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-05",
       readTime: 9,
       category: "Durham Region",
-      tags: ["hiring contractors durham region", "find contractor oshawa", "whitby contractor tips", "durham renovation"],
-      imageUrl: "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=500&fit=crop",
-      seoTitle: "Hiring Contractors in Durham Region 2026 | Oshawa, Whitby, Ajax Guide",
-      seoDescription: "How to find and hire reliable renovation contractors in Durham Region. Step-by-step guide for Oshawa, Whitby, Ajax, Pickering & Clarington homeowners."
+      tags: [
+        "hiring contractors durham region",
+        "find contractor oshawa",
+        "whitby contractor tips",
+        "durham renovation",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=500&fit=crop",
+      seoTitle:
+        "Hiring Contractors in Durham Region 2026 | Oshawa, Whitby, Ajax Guide",
+      seoDescription:
+        "How to find and hire reliable renovation contractors in Durham Region. Step-by-step guide for Oshawa, Whitby, Ajax, Pickering & Clarington homeowners.",
     },
     {
       id: "111",
       title: "Home Renovation Checklist for Ontario Homeowners",
       slug: "home-renovation-checklist-ontario",
-      excerpt: "Planning a renovation in Ontario? This complete checklist walks you through every stage — from first ideas through permits, hiring, construction, and final walkthrough.",
+      excerpt:
+        "Planning a renovation in Ontario? This complete checklist walks you through every stage — from first ideas through permits, hiring, construction, and final walkthrough.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>A renovation without a plan is a renovation that goes over budget. This checklist covers every stage of the Ontario renovation process — from initial scoping through final sign-off. Use it as a working document throughout your project.</p>
@@ -14139,16 +14538,25 @@ export default function BlogPostPage() {
       publishedAt: "2026-03-02",
       readTime: 10,
       category: "Contractor Tips",
-      tags: ["renovation checklist ontario", "home renovation planning", "durham region renovation", "ontario homeowner"],
-      imageUrl: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&h=500&fit=crop",
-      seoTitle: "Home Renovation Checklist Ontario 2026 | Complete Planning Guide",
-      seoDescription: "Complete home renovation checklist for Ontario homeowners. Covers permits, contractor hiring, contracts, construction phases, and final walkthrough."
+      tags: [
+        "renovation checklist ontario",
+        "home renovation planning",
+        "durham region renovation",
+        "ontario homeowner",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&h=500&fit=crop",
+      seoTitle:
+        "Home Renovation Checklist Ontario 2026 | Complete Planning Guide",
+      seoDescription:
+        "Complete home renovation checklist for Ontario homeowners. Covers permits, contractor hiring, contracts, construction phases, and final walkthrough.",
     },
     {
       id: "112",
       title: "Kitchen vs Bathroom Renovation ROI in Ontario",
       slug: "kitchen-vs-bathroom-roi-ontario",
-      excerpt: "Should you renovate your kitchen or bathroom? This data-driven guide compares ROI for both in Durham Region and Ontario, with specific pricing and market analysis.",
+      excerpt:
+        "Should you renovate your kitchen or bathroom? This data-driven guide compares ROI for both in Durham Region and Ontario, with specific pricing and market analysis.",
       content: `
         <div class="prose prose-lg max-w-none">
           <p>The two most common renovation questions in Ontario are "How much will this cost?" and "Which renovation gives the best return?" When comparing kitchen vs bathroom renovations, the answer depends on your home, your market, and your goals.</p>
@@ -14209,22 +14617,32 @@ export default function BlogPostPage() {
       publishedAt: "2026-02-28",
       readTime: 8,
       category: "Kitchen",
-      tags: ["kitchen vs bathroom roi", "renovation roi ontario", "durham region home value", "best renovation investment"],
-      imageUrl: "https://images.unsplash.com/photo-1556911220-bff31c812dba?w=800&h=500&fit=crop",
-      seoTitle: "Kitchen vs Bathroom Renovation ROI Ontario 2026 | Which Has Better Returns?",
-      seoDescription: "Kitchen vs bathroom renovation: which gives better ROI in Ontario and Durham Region? Data-driven comparison with real local pricing."
-    }
+      tags: [
+        "kitchen vs bathroom roi",
+        "renovation roi ontario",
+        "durham region home value",
+        "best renovation investment",
+      ],
+      imageUrl:
+        "https://images.unsplash.com/photo-1556911220-bff31c812dba?w=800&h=500&fit=crop",
+      seoTitle:
+        "Kitchen vs Bathroom Renovation ROI Ontario 2026 | Which Has Better Returns?",
+      seoDescription:
+        "Kitchen vs bathroom renovation: which gives better ROI in Ontario and Durham Region? Data-driven comparison with real local pricing.",
+    },
   ];
 
   useEffect(() => {
     const slug = params.slug as string;
     setLoading(true);
-    const foundPost = blogPosts.find(p => p.slug === slug);
+    const foundPost = blogPosts.find((p) => p.slug === slug);
 
     if (foundPost) {
       setPost(foundPost);
       const related = [...blogPosts, ...publishedSeoPosts]
-        .filter(p => p.category === foundPost.category && p.id !== foundPost.id)
+        .filter(
+          (p) => p.category === foundPost.category && p.id !== foundPost.id,
+        )
         .slice(0, 2);
       setRelatedPosts(related);
       setLoading(false);
@@ -14236,7 +14654,11 @@ export default function BlogPostPage() {
       setPost(publishedPost);
       setRelatedPosts(
         [...blogPosts, ...publishedSeoPosts]
-          .filter((item) => item.category === publishedPost.category && item.id !== publishedPost.id)
+          .filter(
+            (item) =>
+              item.category === publishedPost.category &&
+              item.id !== publishedPost.id,
+          )
           .slice(0, 2),
       );
       setLoading(false);
@@ -14244,7 +14666,9 @@ export default function BlogPostPage() {
     }
 
     let active = true;
-    fetch(`/api/blog/seo-articles/${encodeURIComponent(slug)}`, { cache: "no-store" })
+    fetch(`/api/blog/seo-articles/${encodeURIComponent(slug)}`, {
+      cache: "no-store",
+    })
       .then(async (response) => {
         if (!response.ok) return null;
         const data = await response.json();
@@ -14255,7 +14679,8 @@ export default function BlogPostPage() {
         if (article) {
           const generatedPost = {
             ...article,
-            imageUrl: "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=500&fit=crop&q=80",
+            imageUrl:
+              "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=500&fit=crop&q=80",
             isSeoGenerated: true,
           };
           setPost(generatedPost);
@@ -14277,25 +14702,11 @@ export default function BlogPostPage() {
   }, [params.slug, publishedSeoPosts]);
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
+    return new Date(dateString).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
     });
-  };
-
-  const sharePost = () => {
-    if (navigator.share && post) {
-      navigator.share({
-        title: post.title,
-        text: post.excerpt,
-        url: window.location.href,
-      });
-    } else if (post) {
-      // Fallback: copy to clipboard
-      navigator.clipboard.writeText(window.location.href);
-      alert('Link copied to clipboard!');
-    }
   };
 
   if (loading) {
@@ -14315,9 +14726,13 @@ export default function BlogPostPage() {
       <div className="min-h-screen bg-gray-50">
         <div className="max-w-4xl mx-auto px-4 py-16">
           <div className="text-center py-20">
-            <h1 className="text-3xl font-bold text-slate-900 mb-4">Post Not Found</h1>
-            <p className="text-slate-600 mb-8">The blog post you're looking for doesn't exist.</p>
-            <Link 
+            <h1 className="text-3xl font-bold text-slate-900 mb-4">
+              Post Not Found
+            </h1>
+            <p className="text-slate-600 mb-8">
+              The blog post you're looking for doesn't exist.
+            </p>
+            <Link
               href="/blog"
               className="inline-flex items-center bg-[#800020] text-white px-6 py-3 rounded-lg font-medium hover:bg-[#600018] transition-colors"
             >
@@ -14334,45 +14749,74 @@ export default function BlogPostPage() {
     <>
       <Head>
         <title>{post.seoTitle || post.title}</title>
-        <meta name="description" content={post.seoDescription || post.excerpt} />
-        <meta name="keywords" content={post.tags.join(', ')} />
+        <meta
+          name="description"
+          content={post.seoDescription || post.excerpt}
+        />
+        <meta name="keywords" content={post.tags.join(", ")} />
+        <link
+          rel="canonical"
+          href={
+            post.canonicalUrl ||
+            `${process.env.NEXT_PUBLIC_URL || "https://www.quotexbert.com"}/blog/${post.slug}`
+          }
+        />
         <meta property="og:title" content={post.title} />
         <meta property="og:description" content={post.excerpt} />
         <meta property="og:type" content="article" />
+        <meta
+          property="og:url"
+          content={
+            post.canonicalUrl ||
+            `${process.env.NEXT_PUBLIC_URL || "https://www.quotexbert.com"}/blog/${post.slug}`
+          }
+        />
+        <meta
+          property="og:image"
+          content={`${process.env.NEXT_PUBLIC_URL || "https://www.quotexbert.com"}/og-image.svg`}
+        />
         <meta property="article:author" content={post.author} />
         <meta property="article:published_time" content={post.publishedAt} />
         <meta property="article:section" content={post.category} />
-        {post.tags.map(tag => (
+        {post.tags.map((tag) => (
           <meta key={tag} property="article:tag" content={tag} />
         ))}
         <meta name="twitter:card" content="summary_large_image" />
-        <script 
+        <meta name="twitter:title" content={post.title} />
+        <meta name="twitter:description" content={post.excerpt} />
+        <meta
+          name="twitter:image"
+          content={`${process.env.NEXT_PUBLIC_URL || "https://www.quotexbert.com"}/og-image.svg`}
+        />
+        <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "BlogPosting",
-              "headline": post.title,
-              "description": post.excerpt,
-              "author": {
+              headline: post.title,
+              description: post.excerpt,
+              author: {
                 "@type": "Person",
-                "name": post.author
+                name: post.author,
               },
-              "datePublished": post.publishedAt,
-              "dateModified": post.publishedAt,
-              "publisher": {
+              datePublished: post.publishedAt,
+              dateModified: post.publishedAt,
+              publisher: {
                 "@type": "Organization",
-                "name": "QuoteXbert",
-                "logo": {
+                name: "QuoteXbert",
+                logo: {
                   "@type": "ImageObject",
-                  "url": "/logo.svg"
-                }
+                  url: "/logo.svg",
+                },
               },
-              "mainEntityOfPage": {
+              mainEntityOfPage: {
                 "@type": "WebPage",
-                "@id": post.canonicalUrl || `https://www.quotexbert.com/blog/${post.slug}`
-              }
-            }).replace(/</g, "\\u003c")
+                "@id":
+                  post.canonicalUrl ||
+                  `https://www.quotexbert.com/blog/${post.slug}`,
+              },
+            }).replace(/</g, "\\u003c"),
           }}
         />
       </Head>
@@ -14380,7 +14824,7 @@ export default function BlogPostPage() {
       <div className="min-h-screen bg-gray-50">
         <div className="max-w-4xl mx-auto px-4 py-16">
           {/* Back to Blog */}
-          <Link 
+          <Link
             href="/blog"
             className="inline-flex items-center text-orange-600 hover:text-orange-700 mb-8 font-medium"
           >
@@ -14393,11 +14837,15 @@ export default function BlogPostPage() {
             {/* Hero Image */}
             <div className="h-64 bg-gradient-to-br from-orange-200 to-red-200 relative overflow-hidden">
               <img
-                src={post.imageUrl || "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200&h=500&fit=crop"}
+                src={
+                  post.imageUrl ||
+                  "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200&h=500&fit=crop"
+                }
                 alt={post.title}
                 className="w-full h-full object-cover"
                 onError={(e) => {
-                  e.currentTarget.src = "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200&h=500&fit=crop";
+                  e.currentTarget.src =
+                    "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200&h=500&fit=crop";
                 }}
               />
               <div className="absolute inset-0 bg-black/20"></div>
@@ -14414,7 +14862,7 @@ export default function BlogPostPage() {
                 <h1 className="text-3xl md:text-4xl font-bold text-slate-900 mb-6">
                   {post.title}
                 </h1>
-                
+
                 <div className="flex flex-wrap items-center justify-between gap-4 text-slate-600">
                   <div className="flex items-center space-x-6">
                     <div className="flex items-center">
@@ -14430,14 +14878,16 @@ export default function BlogPostPage() {
                       {post.readTime} min read
                     </div>
                   </div>
-                  
-                  <button
-                    onClick={sharePost}
-                    className="flex items-center text-orange-600 hover:text-orange-700 font-medium"
-                  >
-                    <ShareIcon className="h-5 w-5 mr-2" />
-                    Share
-                  </button>
+
+                  <InspirationShareButton
+                    title={post.title}
+                    description={post.excerpt}
+                    imageUrl="/og-image.svg"
+                    shareUrl={
+                      post.canonicalUrl ||
+                      `/blog/${encodeURIComponent(post.slug)}`
+                    }
+                  />
                 </div>
               </header>
 
@@ -14450,28 +14900,33 @@ export default function BlogPostPage() {
                 )}
               </div>
 
+              <BlogProductRecommendations slug={post.slug} />
+
               {/* Author Note / Human Guidance */}
               <div className="mt-10 p-5 bg-rose-50 border border-rose-200 rounded-lg">
                 <p className="text-sm text-slate-800 font-semibold mb-1">
                   A quick note from our Toronto team
                 </p>
                 <p className="text-sm text-slate-700 mb-2">
-                  Every project and street in the GTA is slightly different. Use this article as
-                  a practical starting point, then speak with at least two licensed local contractors
-                  before locking in a budget or timeline.
+                  Every project and street in the GTA is slightly different. Use
+                  this article as a practical starting point, then speak with at
+                  least two licensed local contractors before locking in a
+                  budget or timeline.
                 </p>
                 <p className="text-xs text-slate-500">
-                  We update these guides regularly based on real projects posted through QuoteXbert
-                  in Toronto, Durham, Peel, and York Region.
+                  We update these guides regularly based on real projects posted
+                  through QuoteXbert in Toronto, Durham, Peel, and York Region.
                 </p>
               </div>
 
               {/* Tags */}
               <div className="mt-12 pt-8 border-t border-slate-200">
-                <h3 className="text-lg font-semibold text-slate-900 mb-4">Tags</h3>
+                <h3 className="text-lg font-semibold text-slate-900 mb-4">
+                  Tags
+                </h3>
                 <div className="flex flex-wrap gap-2">
-                  {post.tags.map(tag => (
-                    <span 
+                  {post.tags.map((tag) => (
+                    <span
                       key={tag}
                       className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm font-medium"
                     >
@@ -14483,14 +14938,27 @@ export default function BlogPostPage() {
             </div>
           </article>
 
+          <div className="mt-6 flex justify-end">
+            <InspirationShareButton
+              title={post.title}
+              description={post.excerpt}
+              imageUrl="/og-image.svg"
+              shareUrl={
+                post.canonicalUrl || `/blog/${encodeURIComponent(post.slug)}`
+              }
+            />
+          </div>
+
           {/* Related Posts */}
           {relatedPosts.length > 0 && (
             <div className="mt-16">
-              <h2 className="text-2xl font-bold text-slate-900 mb-8">Related Posts</h2>
+              <h2 className="text-2xl font-bold text-slate-900 mb-8">
+                Related Posts
+              </h2>
               <div className="grid md:grid-cols-2 gap-6">
-                {relatedPosts.map(relatedPost => (
-                  <Link 
-                    key={relatedPost.id} 
+                {relatedPosts.map((relatedPost) => (
+                  <Link
+                    key={relatedPost.id}
                     href={`/blog/${relatedPost.slug}`}
                     className="group block"
                   >
@@ -14519,7 +14987,7 @@ export default function BlogPostPage() {
             <p className="text-slate-600 mb-6">
               Get instant estimates from verified contractors in your area
             </p>
-            <Link 
+            <Link
               href="/"
               className="inline-block bg-[#800020] hover:bg-[#600018] text-white px-8 py-4 rounded-lg font-semibold transition-all transform hover:scale-105"
             >

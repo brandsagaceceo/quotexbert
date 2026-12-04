@@ -1,0 +1,91 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+interface Product {
+  id: string;
+  name: string;
+  merchant: string;
+  category: string;
+  description: string;
+  trackingUrl: string;
+}
+
+interface RecommendationResponse {
+  products: Product[];
+  feedPost: { slug: string; title: string } | null;
+  disclosure: string;
+}
+
+export default function BlogProductRecommendations({ slug }: { slug: string }) {
+  const [data, setData] = useState<RecommendationResponse | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/blog/${encodeURIComponent(slug)}/products`)
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const result = (await response.json()) as RecommendationResponse;
+        if (active) setData(result);
+        return result;
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  if (!data || (!data.products.length && !data.feedPost)) return null;
+  return (
+    <aside
+      className="mt-10 rounded-2xl border border-rose-100 bg-[#fff8fb] p-5 sm:p-6"
+      aria-label="Related renovation inspiration and products"
+    >
+      {data.feedPost && (
+        <Link
+          href={`/feed/${encodeURIComponent(data.feedPost.slug)}`}
+          className="mb-5 inline-flex font-bold text-[#800020] hover:underline"
+        >
+          ← See related inspiration: {data.feedPost.title}
+        </Link>
+      )}
+      {data.products.length > 0 && (
+        <>
+          <h2 className="text-xl font-black text-[#260611]">
+            Related products and materials
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            These approved recommendations may help you compare options. Check
+            current product details and suitability before buying.
+          </p>
+          <div className="mt-4 grid gap-3">
+            {data.products.map((product) => (
+              <div
+                key={product.id}
+                className="rounded-xl border border-rose-100 bg-white p-4"
+              >
+                <h3 className="font-bold text-slate-900">{product.name}</h3>
+                <p className="mt-1 text-xs font-semibold text-[#800020]">
+                  {product.category} · {product.merchant}
+                </p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  {product.description}
+                </p>
+                <a
+                  href={product.trackingUrl}
+                  target="_blank"
+                  rel="sponsored nofollow noopener noreferrer"
+                  className="mt-3 inline-flex rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white hover:bg-[#6d001b]"
+                >
+                  Shop on Amazon.ca
+                </a>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-slate-500">{data.disclosure}</p>
+        </>
+      )}
+    </aside>
+  );
+}
