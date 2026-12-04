@@ -9,6 +9,11 @@ import { auth, clerkClient } from "@clerk/nextjs/server";
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 import { postalCodeToCity } from "@/lib/postal-to-city";
 import { privatePhotosBelongTo } from "@/lib/private-photo-records";
+import {
+  createAiHqReviewConsentData,
+  getAiHqReviewRegion,
+  isAiHqReviewConsentEnabled,
+} from "@/lib/ai-hq-review-consent-data";
 
 const leadSchema = z.object({
   city: z
@@ -44,6 +49,7 @@ const leadSchema = z.object({
     .max(3000, "Description must be 3000 characters or less"),
   budget: z.string().optional(), // Optional budget from form
   photos: z.array(z.string()).optional().default([]), // Array of photo URLs
+  aiHqReviewConsent: z.boolean().default(false),
   website: z.string().optional(), // Honeypot field
 });
 
@@ -112,6 +118,7 @@ export async function submitLead(formData: FormData) {
       description: formData.get("description") as string,
       budget: (formData.get("budget") as string) || undefined,
       photos: formData.get("photos") ? JSON.parse(formData.get("photos") as string) : [],
+      aiHqReviewConsent: formData.get("aiHqReviewConsent") === "true",
       website: (formData.get("website") as string) || undefined, // Honeypot
       affiliateCode: (formData.get("affiliateCode") as string) || undefined, // Affiliate tracking
     };
@@ -172,6 +179,25 @@ export async function submitLead(formData: FormData) {
     }
 
     const data = validation.data;
+    if (data.aiHqReviewConsent && !isAiHqReviewConsentEnabled()) {
+      return {
+        success: false,
+        error: "AI HQ project review consent is not currently available.",
+        code: "AI_HQ_REVIEW_DISABLED",
+        requestId,
+      };
+    }
+    if (
+      data.aiHqReviewConsent &&
+      !getAiHqReviewRegion(data.city, data.province)
+    ) {
+      return {
+        success: false,
+        error: "AI HQ review is currently available only for Durham Region and Greater Toronto Area projects.",
+        code: "AI_HQ_REVIEW_AREA_UNAVAILABLE",
+        requestId,
+      };
+    }
 
     // Generate estimate
     const estimate = generateEstimate(
@@ -385,6 +411,7 @@ export async function submitLead(formData: FormData) {
           homeownerId: user.id,
           status: "open",
           published: true,
+          ...createAiHqReviewConsentData(data.aiHqReviewConsent),
         },
       });
       

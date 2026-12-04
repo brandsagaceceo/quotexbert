@@ -11,7 +11,7 @@ export default function PrivacyPolicyPage() {
     <div className="min-h-screen bg-gradient-to-br from-orange-50 to-red-50 py-12 px-4">
       <div className="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl p-8 md:p-12">
         <h1 className="text-4xl font-bold text-gray-900 mb-2">Privacy Policy</h1>
-        <p className="text-gray-600 mb-8">Last Updated: November 5, 2025</p>
+        <p className="text-gray-600 mb-8">Last Updated: December 4, 2026</p>
 
         <div className="prose prose-lg max-w-none">
           <section className="mb-8">
@@ -67,11 +67,19 @@ export default function PrivacyPolicyPage() {
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
               <li><strong>Between Users:</strong> Project details shared with contractors who claim your leads</li>
               <li><strong>Service Providers:</strong> Clerk (authentication), Stripe (payments), OpenAI (AI estimates), Vercel (hosting)</li>
+              <li><strong>Optional AI HQ review:</strong> Only when you select the separate, unchecked-by-default consent on the homeowner project form, we transfer the project title, description, category, broad service region (Durham Region or Greater Toronto Area), submission time, and consent record to QuoteXbert&apos;s locally operated AI HQ for internal AI-assisted review. We do not transfer your exact city/address, account contact details, postal code, or project photos through this integration. This does not authorize contact, contractor sharing, or publication.</li>
               <li><strong>Legal Requirements:</strong> When required by law or to protect rights and safety</li>
               <li><strong>Business Transfers:</strong> In connection with a merger, sale, or acquisition</li>
             </ul>
             <p className="text-gray-700">
               <strong>We never sell your personal information to third parties.</strong>
+            </p>
+            <p className="text-gray-700 mt-4">
+              AI HQ review is optional. We do not send account names, email addresses, phone numbers, postal
+              codes, exact city/address, or project photos through this integration. The local review copy is
+              used only for the stated internal review purpose; contact and publication permissions remain
+              separate. The retention period for this local review copy must be disclosed before the optional
+              feature is enabled.
             </p>
           </section>
 

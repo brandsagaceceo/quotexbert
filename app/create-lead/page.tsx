@@ -28,6 +28,7 @@ export default function CreateLeadPage() {
   const [photos, setPhotos] = useState<string[]>([]);
   const [approvePhotosForPublication, setApprovePhotosForPublication] =
     useState(false);
+  const [aiHqReviewConsent, setAiHqReviewConsent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
@@ -248,6 +249,10 @@ export default function CreateLeadPage() {
         "approvePhotosForPublication",
         approvePhotosForPublication ? "true" : "false",
       );
+      submitFormData.append(
+        "aiHqReviewConsent",
+        aiHqReviewConsent ? "true" : "false",
+      );
       // Pass the user ID to ensure server action has it
       submitFormData.append("userId", user.id);
       
@@ -286,6 +291,7 @@ export default function CreateLeadPage() {
         });
         setPhotos([]);
         setApprovePhotosForPublication(false);
+        setAiHqReviewConsent(false);
         
         // Clear saved draft from localStorage
         localStorage.removeItem('create_lead_draft');
@@ -799,6 +805,34 @@ export default function CreateLeadPage() {
                 </label>
               )}
             </div>
+
+            {process.env.NEXT_PUBLIC_AI_HQ_REVIEW_CONSENT_ENABLED === "true" && (
+              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <label className="flex items-start gap-2 text-sm text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={aiHqReviewConsent}
+                    onChange={(event) =>
+                      setAiHqReviewConsent(event.target.checked)
+                    }
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <strong>Optional: share this project with QuoteXbert AI HQ for internal review.</strong>{" "}
+                    If selected, the project title, description, category, broad service region (Durham Region
+                    or Greater Toronto Area), and submission time will be sent to QuoteXbert&apos;s local AI HQ
+                    for AI-assisted project review. Account contact details, exact city/address, postal code,
+                    and photos are not sent. This does not authorize contact, contractor sharing, or publication.
+                    You can post your job without selecting this option.
+                    {" "}
+                    <Link href="/privacy" className="text-rose-700 underline">
+                      Read the Privacy Policy
+                    </Link>
+                    .
+                  </span>
+                </label>
+              </div>
+            )}
 
             {/* Success Message */}
             {successMessage && (

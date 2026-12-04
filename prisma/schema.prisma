@@ -200,12 +200,27 @@ model Lead {
   
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
-  
+
+  aiHqSubmissionId          String?   @unique
+  aiHqReviewConsentScope    String?
+  aiHqReviewConsentVersion  String?
+  aiHqReviewConsentAt       DateTime?
+  aiHqDeliveredAt           DateTime?
+
   @@index([category])
   @@index([zipCode])
   @@index([status])
   @@index([published])
+  @@index([aiHqReviewConsentAt, aiHqDeliveredAt])
   @@map("leads")
+}
+
+model AiHqRelayNonce {
+  nonce     String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
 }
 
 model JobApplication {
