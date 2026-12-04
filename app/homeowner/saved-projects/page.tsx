@@ -30,7 +30,7 @@ interface SavedProject {
 }
 
 export default function SavedProjectsPage() {
-  const { authUser: user, isSignedIn } = useAuth();
+  const { authUser: user, isSignedIn, authLoading } = useAuth();
   const router = useRouter();
   const [projects, setProjects] = useState<SavedProject[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +40,7 @@ export default function SavedProjectsPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (authLoading) return;
     if (!isSignedIn) {
       router.push("/sign-in");
       return;
@@ -50,7 +51,7 @@ export default function SavedProjectsPage() {
     }
     if (user) fetchProjects();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, isSignedIn]);
+  }, [user, isSignedIn, authLoading]);
 
   const fetchProjects = async () => {
     setLoading(true);
