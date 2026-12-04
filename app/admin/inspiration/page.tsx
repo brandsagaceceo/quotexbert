@@ -1196,6 +1196,12 @@ function PostReviewCard({
                   className={`${adminInput} mt-1`}
                 />
               </label>
+              <p className="text-xs text-slate-500">
+                Scheduled posts are checked once daily at 23:00 UTC on the
+                current Vercel Hobby plan. They may publish up to 59 minutes
+                after that run starts; posts scheduled later wait until the next
+                daily run.
+              </p>
               <button
                 type="button"
                 disabled={saving}

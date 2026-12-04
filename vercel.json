@@ -89,7 +89,7 @@
     },
     {
       "path": "/api/cron/inspiration-publishing",
-      "schedule": "*/15 * * * *"
+      "schedule": "0 23 * * *"
     }
   ]
 }
