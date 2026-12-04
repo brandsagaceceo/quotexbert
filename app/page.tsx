@@ -2,17 +2,17 @@
 // Homepage with AI estimator (EstimatorMain). Edit THIS file for homepage changes.
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import HomepageJourneyCarousel from "@/components/HomepageJourneyCarousel";
 import { EstimatorMain } from "@/components/EstimatorMain";
-import { EstimateResults } from "@/components/EstimateResults";
+import { EstimateResults, type EstimateResultData } from "@/components/EstimateResults";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { LocalBusinessSchema } from "@/components/LocalBusinessSchema";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { trackEstimateComplete, trackCTAClick } from "@/components/GoogleAnalytics";
 import { trackSignUpModalShown, trackCreateAccountClicked } from "@/lib/tracking";
 import { useToast } from "@/components/ToastProvider";
-import { queueEstimateForSignIn, resumePendingEstimate } from "@/lib/estimate-handoff";
+import { queueEstimateForSignIn, resumePendingEstimate, uploadEstimatePhotos } from "@/lib/estimate-handoff";
 
 export default function Home() {
   const [estimateResult, setEstimateResult] = useState<any>(null);
@@ -20,7 +20,8 @@ export default function Home() {
   const [hasUsedFree, setHasUsedFree] = useState(false);
   const [showSignUpGate, setShowSignUpGate] = useState(false);
   const [savingEstimate, setSavingEstimate] = useState(false);
-  const [savedEstimate, setSavedEstimate] = useState<{ result: unknown; id: string } | null>(null);
+  const [savedEstimate, setSavedEstimate] = useState<{ result: unknown; id: string; homeownerId: string; photos: string[] } | null>(null);
+  const estimateSave = useRef<{ result: unknown; homeownerId: string; id: string; photos: string[] } | null>(null);
   const { authUser: user, isSignedIn } = useAuth();
   const toast = useToast();
 
@@ -93,10 +94,11 @@ export default function Home() {
         projectDescription: estimateResult.summary,
         min: estimateResult.totals?.total_low || 0,
         max: estimateResult.totals?.total_high || 0,
-        handoffPhotos: estimatePhotos,
+        handoffPhotos: savedEstimate && savedEstimate.result === estimateResult && savedEstimate.homeownerId === user?.id
+          ? savedEstimate.photos : estimatePhotos,
         scope: estimateResult.scope || [],
         lineItems: estimateResult.line_items || [],
-        aiEstimateId: savedEstimate && savedEstimate.result === estimateResult ? savedEstimate.id : undefined,
+        aiEstimateId: savedEstimate && savedEstimate.result === estimateResult && savedEstimate.homeownerId === user?.id ? savedEstimate.id : undefined,
       };
       try {
         if (localStorage.getItem('estimate_data') &&
@@ -133,6 +135,15 @@ export default function Home() {
     hasVoice: false,
     imageCount: 0,
     images: [],
+    items: estimateResult?.line_items?.map((item: EstimateResultData["line_items"][number]) => ({
+      category: "Renovation",
+      description: item.name,
+      minCost: item.material_cost + item.labor_cost,
+      maxCost: item.material_cost + item.labor_cost,
+      quantity: item.qty,
+      unit: item.unit,
+      notes: item.notes ?? null,
+    })),
   });
 
   const handleSaveEstimate = async () => {
@@ -145,7 +156,7 @@ export default function Home() {
       // Preserve the estimate so it isn't lost — attach it automatically once
       // the homeowner finishes signing in/up (see the effect above).
       try {
-        queueEstimateForSignIn(buildSaveEstimatePayload());
+        queueEstimateForSignIn({ ...buildSaveEstimatePayload(), handoffPhotos: estimatePhotos });
       } catch {
         toast.error('Your browser could not preserve this estimate. Keep this page open and allow browser storage before signing in.');
         return;
@@ -157,21 +168,29 @@ export default function Home() {
 
     setSavingEstimate(true);
     try {
+      if (!user?.id) throw new Error("Your account is still loading. Please try again.");
+      if (!estimateSave.current || estimateSave.current.result !== estimateResult || estimateSave.current.homeownerId !== user.id) {
+        estimateSave.current = { result: estimateResult, homeownerId: user.id, id: crypto.randomUUID(), photos: [...estimatePhotos] };
+      }
+      const pending = estimateSave.current;
+      const photos = await uploadEstimatePhotos(pending.photos, (index, url) => {
+        pending.photos[index] = url;
+      });
       const response = await fetch('/api/ai-estimates/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...buildSaveEstimatePayload(), homeownerId: user?.id }),
+        body: JSON.stringify({ ...buildSaveEstimatePayload(), homeownerId: user.id, clientRequestId: pending.id, images: photos, imageCount: photos.length }),
       });
       const data = await response.json();
       if (response.ok && data.success && typeof data.estimate?.id === 'string' && data.estimate.id) {
-        setSavedEstimate({ result: estimateResult, id: data.estimate.id });
+        setSavedEstimate({ result: estimateResult, id: data.estimate.id, homeownerId: user.id, photos });
         toast.success('Estimate saved! Find it anytime in Profile > AI Estimates.');
         trackCTAClick('estimate_results', 'Save Estimate');
       } else {
         toast.error(data.error || 'Failed to save your estimate. Please try again.');
       }
-    } catch {
-      toast.error('Failed to save your estimate. Please check your connection and try again.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to save your estimate. Please check your connection and try again.');
     } finally {
       setSavingEstimate(false);
     }

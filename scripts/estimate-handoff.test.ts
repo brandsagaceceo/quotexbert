@@ -7,7 +7,9 @@ import ts from "typescript";
 import {
   queueEstimateForSignIn,
   resumePendingEstimate,
+  uploadEstimatePhotos as uploadPhotos,
 } from "../lib/estimate-handoff";
+import { privatePhotoPath } from "../lib/private-photo-path";
 
 class MemoryStorage implements Storage {
   private values = new Map<string, string>();
@@ -143,6 +145,43 @@ async function main() {
   storage.failWrites = false;
   storage.clear();
 
+  const photo = "data:image/jpeg;base64,YQ==";
+  const privatePhoto = "/api/private-photo?pathname=homeowner-photos%2Fowner-1%2Ffixture.jpg";
+  queueEstimateForSignIn({ ...payload, handoffPhotos: [photo] });
+  let photoUploads = 0;
+  let savedPhotoRequest: Record<string, unknown> | undefined;
+  globalThis.fetch = async (input, init) => {
+    if (input === photo) return new Response(new Blob(["a"], { type: "image/jpeg" }));
+    if (input === "/api/upload") {
+      photoUploads++;
+      return reply({ files: [privatePhoto] });
+    }
+    savedPhotoRequest = JSON.parse(String(init?.body));
+    return reply({ success: false, error: "Fixture save failed" }, 503);
+  };
+  await assert.rejects(resumePendingEstimate("owner-1"), /Fixture save failed/);
+  assert.deepEqual(JSON.parse(storage.getItem(key) || "{}").handoffPhotos, [privatePhoto]);
+  assert.deepEqual(savedPhotoRequest?.images, [privatePhoto]);
+  assert.equal(savedPhotoRequest?.imageCount, 1);
+  assert.equal("handoffPhotos" in (savedPhotoRequest || {}), false);
+  globalThis.fetch = async (_input, init) => {
+    assert.deepEqual(JSON.parse(String(init?.body)).images, [privatePhoto]);
+    return reply({ success: true, estimate: { id: "saved" } });
+  };
+  assert.equal(await resumePendingEstimate("owner-1"), true);
+  assert.equal(photoUploads, 1, "retry reuses the already uploaded private photo");
+  assert.equal(storage.getItem(key), null);
+
+  queueEstimateForSignIn({ ...payload, handoffPhotos: [photo] });
+  globalThis.fetch = async (input) =>
+    input === photo
+      ? new Response(new Blob(["a"], { type: "image/jpeg" }))
+      : reply({ error: "Fixture private upload failed" }, 503);
+  const pendingPhoto = storage.getItem(key);
+  await assert.rejects(resumePendingEstimate("owner-1"), /Fixture private upload failed/);
+  assert.equal(storage.getItem(key), pendingPhoto, "failed photo uploads preserve the queued estimate");
+  storage.clear();
+
   for (const [filename, name] of [
     [join("app", "page.tsx"), "handleGetContractorBids"],
     [join("app", "landing", "estimate", "page.tsx"), "handleGetBids"],
@@ -183,6 +222,7 @@ async function main() {
         },
         savedEstimate: null,
         estimatePhotos: [],
+        user: { id: "owner-1" },
         isSignedIn: signedIn,
         localStorage: storage,
         window: { location },
@@ -235,9 +275,17 @@ async function main() {
     ts.ScriptKind.TSX,
   );
   let bidsHandler: ts.Expression | undefined;
+  let saveEstimateHandler: ts.Expression | undefined;
+  let buildPayload: ts.Expression | undefined;
   function findBidsHandler(node: ts.Node) {
     if (ts.isVariableDeclaration(node) && node.name.getText(homepageSource) === "handleGetContractorBids") {
       bidsHandler = node.initializer;
+    }
+    if (ts.isVariableDeclaration(node) && node.name.getText(homepageSource) === "handleSaveEstimate") {
+      saveEstimateHandler = node.initializer;
+    }
+    if (ts.isVariableDeclaration(node) && node.name.getText(homepageSource) === "buildSaveEstimatePayload") {
+      buildPayload = node.initializer;
     }
     ts.forEachChild(node, findBidsHandler);
   }
@@ -248,21 +296,24 @@ async function main() {
     compilerOptions: { target: ts.ScriptTarget.ES2020 },
   }).outputText;
   for (const [saved, expected] of [
-    [{ result: estimateResult, id: "saved-estimate-id" }, "saved-estimate-id"],
-    [{ result: {}, id: "older-estimate-id" }, undefined],
+    [{ result: estimateResult, id: "saved-estimate-id", homeownerId: "owner-1", photos: [privatePhoto] }, "saved-estimate-id"],
+    [{ result: {}, id: "older-estimate-id", homeownerId: "owner-1", photos: [] }, undefined],
+    [{ result: estimateResult, id: "other-owner-id", homeownerId: "owner-2", photos: [privatePhoto] }, undefined],
   ] as const) {
     const handler = runInNewContext(bidsCode, {
-      estimateResult, savedEstimate: saved, estimatePhotos: [], isSignedIn: true, localStorage: storage,
+      estimateResult, savedEstimate: saved, estimatePhotos: [], user: { id: "owner-1" }, isSignedIn: true, localStorage: storage,
       window: { location: { href: "" } }, toast: { error: () => {} },
       confirm: () => true, trackCTAClick: () => {}, trackCreateAccountClicked: () => {},
     }) as () => void;
     handler();
-    assert.equal(JSON.parse(storage.getItem("estimate_data") || "{}").aiEstimateId, expected);
+    const handoff = JSON.parse(storage.getItem("estimate_data") || "{}");
+    assert.equal(handoff.aiEstimateId, expected);
+    assert.deepEqual(handoff.handoffPhotos, expected ? [privatePhoto] : []);
   }
   const previousWaitingEstimate = storage.getItem("estimate_data");
   const cancelledLocation = { href: "initial" };
   const cancelledHandler = runInNewContext(bidsCode, {
-    estimateResult, savedEstimate: null, estimatePhotos: [], isSignedIn: true, localStorage: storage,
+    estimateResult, savedEstimate: null, estimatePhotos: [], user: { id: "owner-1" }, isSignedIn: true, localStorage: storage,
     window: { location: cancelledLocation }, toast: { error: () => {} }, confirm: () => false,
     trackCTAClick: () => {}, trackCreateAccountClicked: () => {},
   }) as () => void;
@@ -270,6 +321,56 @@ async function main() {
   assert.equal(storage.getItem("estimate_data"), previousWaitingEstimate);
   assert.equal(cancelledLocation.href, "initial");
   storage.clear();
+
+  assert.ok(buildPayload);
+  const buildSavePayload = runInNewContext(
+    ts.transpileModule(`(${buildPayload.getText(homepageSource)})`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2020 },
+    }).outputText,
+    {
+      estimateResult: {
+        ...estimateResult,
+        line_items: [{ name: "Install cabinets", qty: 2, unit: "units", material_cost: 100, labor_cost: 75 }],
+      },
+    },
+  ) as () => { items: unknown };
+  assert.deepEqual(JSON.parse(JSON.stringify(buildSavePayload().items)), [{
+    category: "Renovation", description: "Install cabinets",
+    minCost: 175, maxCost: 175, quantity: 2, unit: "units", notes: null,
+  }]);
+
+  assert.ok(saveEstimateHandler);
+  const saveCode = ts.transpileModule(`(${saveEstimateHandler.getText(homepageSource)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const sent: Record<string, unknown>[] = [];
+  let uploadCount = 0;
+  let saved: { id: string; photos: string[] } | undefined;
+  globalThis.fetch = async (input, init) => {
+    if (input === photo) return new Response(new Blob(["a"], { type: "image/jpeg" }));
+    if (input === "/api/upload") {
+      uploadCount++;
+      return reply({ files: [privatePhoto] });
+    }
+    sent.push(JSON.parse(String(init?.body)));
+    return sent.length === 1
+      ? reply({ success: false, error: "Fixture save failed" }, 503)
+      : reply({ success: true, estimate: { id: sent[0]?.clientRequestId } });
+  };
+  const saveHandler = runInNewContext(saveCode, {
+    estimateResult, estimatePhotos: [photo], isSignedIn: true, user: { id: "owner-1" },
+    estimateSave: { current: null }, crypto, uploadEstimatePhotos: uploadPhotos,
+    buildSaveEstimatePayload: () => payload, fetch: globalThis.fetch,
+    setSavingEstimate: () => {}, setSavedEstimate: (value: typeof saved) => { saved = value; },
+    toast: { error: () => {}, success: () => {} }, trackCTAClick: () => {},
+  }) as () => Promise<void>;
+  await saveHandler();
+  await saveHandler();
+  assert.equal(uploadCount, 1, "signed-in retries reuse the private photo");
+  assert.equal(sent[0]?.clientRequestId, sent[1]?.clientRequestId);
+  assert.deepEqual(sent[1]?.images, [privatePhoto]);
+  assert.equal(sent[1]?.imageCount, 1);
+  assert.deepEqual(saved?.photos, [privatePhoto]);
 
   const createLeadSource = ts.createSourceFile(
     "app/create-lead/page.tsx",
@@ -281,6 +382,7 @@ async function main() {
   const effects: ts.Expression[] = [];
   let clearDraft: ts.Expression | undefined;
   let saveProject: ts.Expression | undefined;
+  let photoUploadHandler: ts.Expression | undefined;
   function findCreateLeadHandlers(node: ts.Node) {
     if (
       ts.isCallExpression(node) &&
@@ -295,13 +397,23 @@ async function main() {
     ) {
       clearDraft = node.initializer;
     }
+    if (ts.isVariableDeclaration(node) && node.name.getText(createLeadSource) === "uploadBase64Photos") {
+      photoUploadHandler = node.initializer;
+    }
     if (ts.isVariableDeclaration(node) && node.name.getText(createLeadSource) === "handleSaveToProfile") {
       saveProject = node.initializer;
     }
     ts.forEachChild(node, findCreateLeadHandlers);
   }
   findCreateLeadHandlers(createLeadSource);
-  assert.ok(effects[0] && effects[1] && clearDraft && saveProject);
+  assert.ok(effects[0] && effects[1] && clearDraft && saveProject && photoUploadHandler);
+  const reusePhoto = runInNewContext(
+    ts.transpileModule(`(${photoUploadHandler.getText(createLeadSource)})`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2020 },
+    }).outputText,
+    { user: { id: "owner-1" }, privatePhotoPath, fetch: () => { throw new Error("Unexpected upload"); } },
+  ) as (photos: string[]) => Promise<string[]>;
+  assert.deepEqual(Array.from(await reusePhoto([privatePhoto])), [privatePhoto]);
   const compileHandler = (handler: ts.Expression, context: object) =>
     runInNewContext(
       ts.transpileModule(`(${handler.getText(createLeadSource)})`, {
@@ -477,6 +589,8 @@ async function main() {
     min: 100,
     max: 200,
     aiEstimateId: "saved-estimate-id",
+    scope: ["Replace cabinets"],
+    lineItems: [{ description: "Cabinet installation" }],
   }));
   compileHandler(effects[0], linkContext)();
   assert.equal(prefilled.aiEstimateId, "saved-estimate-id");
@@ -495,6 +609,10 @@ async function main() {
   await projectHandler();
   assert.equal(projectBody?.aiEstimateId, "saved-estimate-id");
   assert.deepEqual(projectBody?.photos, ["private-photo"]);
+  assert.deepEqual(projectBody?.estimateSummary, {
+    scope: ["Replace cabinets"],
+    lineItems: [{ description: "Cabinet installation" }],
+  });
   let blockedMessage = "";
   let blockedRequest = false;
   const blockedSave = compileHandler(saveProject, {

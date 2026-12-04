@@ -35,7 +35,7 @@ interface Timeline {
   duration_days_high: number;
 }
 
-interface EstimateResultData {
+export interface EstimateResultData {
   summary: string;
   scope: string[];
   assumptions: string[];

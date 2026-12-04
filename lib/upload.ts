@@ -1,9 +1,16 @@
 import { del, get, put } from "@vercel/blob";
 import { getVercelOidcTokenSync } from "@vercel/oidc";
 import { nanoid } from "nanoid";
+import { isPrivatePhotoPathname, privatePhotoUrl } from "@/lib/private-photo-path";
+
+export {
+  isPrivatePhotoOwnedBy,
+  isPrivatePhotoPathname,
+  privatePhotoPath,
+  privatePhotoUrl,
+} from "@/lib/private-photo-path";
 
 const PRIVATE_PHOTO_ROOT = "homeowner-photos";
-const PRIVATE_PHOTO_ROUTE = "/api/private-photo";
 
 export function getPrivateBlobCredentials(): {
   storeId: string;
@@ -28,48 +35,6 @@ export function getPrivateBlobCredentials(): {
     throw new Error("PRIVATE_IMAGE_STORAGE_NOT_CONFIGURED");
   }
   return { storeId: storeId.trim(), oidcToken };
-}
-
-export function isPrivatePhotoPathname(pathname: string): boolean {
-  const parts = pathname.split("/");
-  return (
-    parts.length === 3 &&
-    parts[0] === PRIVATE_PHOTO_ROOT &&
-    /^[A-Za-z0-9_-]+$/.test(parts[1] || "") &&
-    /^[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)$/.test(parts[2] || "")
-  );
-}
-
-export function privatePhotoUrl(pathname: string): string {
-  if (!isPrivatePhotoPathname(pathname)) {
-    throw new Error("INVALID_PRIVATE_PHOTO_PATH");
-  }
-  return `${PRIVATE_PHOTO_ROUTE}?pathname=${encodeURIComponent(pathname)}`;
-}
-
-export function privatePhotoPath(photoUrl: string): string | null {
-  try {
-    const url = new URL(photoUrl, "https://local.invalid");
-    if (
-      url.origin !== "https://local.invalid" ||
-      url.pathname !== PRIVATE_PHOTO_ROUTE
-    ) {
-      return null;
-    }
-
-    const pathname = url.searchParams.get("pathname");
-    return pathname && isPrivatePhotoPathname(pathname) ? pathname : null;
-  } catch {
-    return null;
-  }
-}
-
-export function isPrivatePhotoOwnedBy(
-  photoUrl: string,
-  userId: string,
-): boolean {
-  const pathname = privatePhotoPath(photoUrl);
-  return Boolean(pathname?.startsWith(`${PRIVATE_PHOTO_ROOT}/${userId}/`));
 }
 
 export async function uploadPrivateImage(

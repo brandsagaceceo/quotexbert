@@ -12,11 +12,25 @@ import { SIMPLE_CATEGORIES } from "@/lib/categories";
 import { Sparkles, CheckCircle, AlertCircle, Users } from "lucide-react";
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 import { HOMEOWNER_TRUST_SIGNAL } from "@/lib/founding-contractor-config";
+import { privatePhotoPath } from "@/lib/private-photo-path";
+
+type ProjectFormData = {
+  title: string;
+  description: string;
+  category: string;
+  budget: string;
+  city: string;
+  province: string;
+  zipCode: string;
+  aiEstimateId: string;
+  estimateHandoffId: string;
+  estimateSummary?: { scope: unknown[]; lineItems: unknown[] } | null;
+};
 
 export default function CreateLeadPage() {
   const { authUser: user } = useAuth();
   const router = useRouter();
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<ProjectFormData>({
     title: "",
     description: "",
     category: "",
@@ -68,7 +82,7 @@ export default function CreateLeadPage() {
     let estimatePhotos = localStorage.getItem('estimate_photos');
     const hasSavedDraft = Boolean(savedFormData || savedPhotos);
     let draftHandoffId: unknown;
-    let estimate: { projectDescription?: string; min?: number; max?: number; aiEstimateId?: string; handoffId?: string; handoffPhotos?: unknown } | null = null;
+    let estimate: { projectDescription?: string; min?: number; max?: number; aiEstimateId?: string; handoffId?: string; handoffPhotos?: unknown; scope?: unknown; lineItems?: unknown } | null = null;
     if (estimateData) {
       try {
         estimate = JSON.parse(estimateData);
@@ -82,6 +96,10 @@ export default function CreateLeadPage() {
             throw new Error('Invalid saved estimate photos');
           }
           estimatePhotos = JSON.stringify(estimate.handoffPhotos);
+        }
+        if ((estimate.scope !== undefined && !Array.isArray(estimate.scope)) ||
+            (estimate.lineItems !== undefined && !Array.isArray(estimate.lineItems))) {
+          throw new Error('Invalid saved estimate scope');
         }
       } catch (error) {
         estimate = null;
@@ -142,7 +160,10 @@ export default function CreateLeadPage() {
               ? `$${estimate.min.toLocaleString()} - $${estimate.max.toLocaleString()}`
               : "",
             aiEstimateId: typeof estimate.aiEstimateId === "string" ? estimate.aiEstimateId : "",
-            estimateHandoffId: estimate.handoffId || ""
+            estimateHandoffId: estimate.handoffId || "",
+            estimateSummary: estimate.scope !== undefined || estimate.lineItems !== undefined
+              ? { scope: Array.isArray(estimate.scope) ? estimate.scope : [], lineItems: Array.isArray(estimate.lineItems) ? estimate.lineItems : [] }
+              : null,
           }));
         }
         
@@ -230,6 +251,7 @@ export default function CreateLeadPage() {
     if (!user?.id) throw new Error('Authentication required to upload estimate photos');
 
     const uploadedUrls = await Promise.all(base64Photos.map(async (base64, index) => {
+      if (privatePhotoPath(base64)) return base64;
       const response = await fetch(base64);
       const blob = await response.blob();
       const file = new File([blob], `estimate-photo-${index + 1}.jpg`, {
@@ -509,6 +531,7 @@ export default function CreateLeadPage() {
           budget: formData.budget || null,
           photos,
           aiEstimateId: formData.aiEstimateId || null,
+          estimateSummary: formData.estimateSummary || null,
         }),
       });
 
