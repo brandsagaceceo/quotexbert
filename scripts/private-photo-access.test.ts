@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  getPrivateBlobStoreId,
+  getPrivateBlobCredentials,
   isPrivatePhotoOwnedBy,
   privatePhotoPath,
   privatePhotoUrl,
@@ -69,24 +69,56 @@ function verifyPrivateBlobOidcStoreSelection() {
   const originalEnvironment = new Map(
     keys.map((key) => [key, process.env[key]]),
   );
+  const contextKey = Symbol.for("@vercel/request-context");
+  const originalContext = Reflect.get(globalThis, contextKey);
+  const hadContext = Reflect.has(globalThis, contextKey);
 
   try {
     process.env.VERCEL_OIDC_TOKEN = "test-oidc-token";
     process.env.VERCEL_ENV = "production";
     process.env.BLOB_STORE_ID = "store_production_private";
     process.env.PRIVATE_BLOB_STORE_ID = "store_preview_private";
-    assert.equal(getPrivateBlobStoreId(), "store_production_private");
+    assert.deepEqual(getPrivateBlobCredentials(), {
+      storeId: "store_production_private",
+      oidcToken: "test-oidc-token",
+    });
 
     process.env.VERCEL_ENV = "preview";
-    assert.equal(getPrivateBlobStoreId(), "store_preview_private");
+    assert.equal(getPrivateBlobCredentials().storeId, "store_preview_private");
 
     delete process.env.VERCEL_OIDC_TOKEN;
     process.env.BLOB_READ_WRITE_TOKEN = "test-public-token";
+    Reflect.set(globalThis, contextKey, {
+      get: () => ({ headers: { "x-vercel-oidc-token": "request-context-token" } }),
+    });
+    process.env.VERCEL_ENV = "production";
+    assert.deepEqual(getPrivateBlobCredentials(), {
+      storeId: "store_production_private",
+      oidcToken: "request-context-token",
+    });
+    process.env.VERCEL_ENV = "preview";
+    assert.deepEqual(getPrivateBlobCredentials(), {
+      storeId: "store_preview_private",
+      oidcToken: "request-context-token",
+    });
+
+    Reflect.deleteProperty(globalThis, contextKey);
     assert.throws(
-      () => getPrivateBlobStoreId(),
+      () => getPrivateBlobCredentials(),
+      /PRIVATE_IMAGE_STORAGE_NOT_CONFIGURED/,
+    );
+    process.env.VERCEL_OIDC_TOKEN = "test-oidc-token";
+    delete process.env.PRIVATE_BLOB_STORE_ID;
+    assert.throws(
+      () => getPrivateBlobCredentials(),
       /PRIVATE_IMAGE_STORAGE_NOT_CONFIGURED/,
     );
   } finally {
+    if (hadContext) {
+      Reflect.set(globalThis, contextKey, originalContext);
+    } else {
+      Reflect.deleteProperty(globalThis, contextKey);
+    }
     for (const [key, value] of originalEnvironment) {
       if (value === undefined) {
         delete process.env[key];
@@ -100,6 +132,7 @@ function verifyPrivateBlobOidcStoreSelection() {
 async function verifyMissingPrivateCredentialsFailClosed() {
   const keys = [
     "VERCEL_OIDC_TOKEN",
+    "VERCEL_ENV",
     "BLOB_STORE_ID",
     "PRIVATE_BLOB_STORE_ID",
     "BLOB_READ_WRITE_TOKEN",
@@ -110,6 +143,8 @@ async function verifyMissingPrivateCredentialsFailClosed() {
 
   try {
     for (const key of keys) delete process.env[key];
+    process.env.VERCEL_ENV = "production";
+    process.env.BLOB_STORE_ID = "store_production_private";
     process.env.BLOB_READ_WRITE_TOKEN = "test-public-token";
     await assert.rejects(
       uploadPrivateImage(Buffer.from("photo"), "user_123", "image/jpeg"),

@@ -1,20 +1,33 @@
 import { del, get, put } from "@vercel/blob";
+import { getVercelOidcTokenSync } from "@vercel/oidc";
 import { nanoid } from "nanoid";
 
 const PRIVATE_PHOTO_ROOT = "homeowner-photos";
 const PRIVATE_PHOTO_ROUTE = "/api/private-photo";
 
-export function getPrivateBlobStoreId(): string {
+export function getPrivateBlobCredentials(): {
+  storeId: string;
+  oidcToken: string;
+} {
   const storeId =
     process.env.VERCEL_ENV === "production"
       ? process.env.BLOB_STORE_ID
       : process.env.PRIVATE_BLOB_STORE_ID;
 
-  if (!process.env.VERCEL_OIDC_TOKEN?.trim() || !storeId?.trim()) {
+  if (!storeId?.trim()) {
     throw new Error("PRIVATE_IMAGE_STORAGE_NOT_CONFIGURED");
   }
 
-  return storeId.trim();
+  let oidcToken: string;
+  try {
+    oidcToken = getVercelOidcTokenSync().trim();
+  } catch (error) {
+    throw new Error("PRIVATE_IMAGE_STORAGE_NOT_CONFIGURED", { cause: error });
+  }
+  if (!oidcToken) {
+    throw new Error("PRIVATE_IMAGE_STORAGE_NOT_CONFIGURED");
+  }
+  return { storeId: storeId.trim(), oidcToken };
 }
 
 export function isPrivatePhotoPathname(pathname: string): boolean {
@@ -80,7 +93,7 @@ export async function uploadPrivateImage(
     file,
     {
       access: "private",
-      storeId: getPrivateBlobStoreId(),
+      ...getPrivateBlobCredentials(),
       contentType,
       cacheControlMaxAge: 60,
     },
@@ -95,7 +108,7 @@ export async function getPrivateImage(pathname: string) {
   }
   return get(pathname, {
     access: "private",
-    storeId: getPrivateBlobStoreId(),
+    ...getPrivateBlobCredentials(),
     useCache: false,
   });
 }
@@ -105,7 +118,7 @@ export async function deletePrivateImage(pathname: string): Promise<void> {
     throw new Error("INVALID_PRIVATE_PHOTO_PATH");
   }
   await del(pathname, {
-    storeId: getPrivateBlobStoreId(),
+    ...getPrivateBlobCredentials(),
   });
 }
 
