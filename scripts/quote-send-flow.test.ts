@@ -113,4 +113,21 @@ assert.doesNotMatch(
   "the contractor page must not hide a server's useful send error",
 );
 
+// ── 8. Homeowners can message the contractor from a received quote ─────────
+const homeownerQuotesPage = fs.readFileSync(
+  "app/homeowner/quotes/page.tsx",
+  "utf8",
+);
+const messagesPage = fs.readFileSync("app/messages/page.tsx", "utf8");
+assert.match(
+  homeownerQuotesPage,
+  /href=\{`\/messages\?conversationId=\$\{encodeURIComponent\(\s*quote\.conversation\.id,?\s*\)\}`\}/,
+  "each homeowner quote must link directly to its contractor-specific conversation",
+);
+assert.match(
+  messagesPage,
+  /const conversationId = searchParams\.get\('conversationId'\)/,
+  "the messages page must resolve the quote conversation deep link",
+);
+
 console.log("quote-send-flow tests passed");

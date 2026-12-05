@@ -178,9 +178,12 @@ export default function HomeownerQuotesPage() {
 
         {quotes.length === 0 ? (
           <div className="bg-white rounded-lg shadow p-8 text-center">
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">No quotes yet</h2>
+            <h2 className="text-xl font-semibold text-gray-900 mb-2">
+              No quotes yet
+            </h2>
             <p className="text-gray-600 mb-4">
-              Quotes will appear here when contractors send you estimates for your projects.
+              Quotes will appear here when contractors send you estimates for
+              your projects.
             </p>
             <Link
               href="/create-lead"
@@ -192,7 +195,10 @@ export default function HomeownerQuotesPage() {
         ) : (
           <div className="grid gap-6">
             {quotes.map((quote) => (
-              <div key={quote.id} className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+              <div
+                key={quote.id}
+                className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden"
+              >
                 <div className="p-6">
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex-1">
@@ -200,10 +206,13 @@ export default function HomeownerQuotesPage() {
                         {quote.title}
                       </h3>
                       <p className="text-gray-600 mb-2">
-                        For: <span className="font-medium">{quote.job.title}</span>
+                        For:{" "}
+                        <span className="font-medium">{quote.job.title}</span>
                       </p>
                       <p className="text-sm text-gray-500">
-                        From: {quote.contractor.contractorProfile?.companyName || quote.contractor.name} 
+                        From:{" "}
+                        {quote.contractor.contractorProfile?.companyName ||
+                          quote.contractor.name}
                         ({quote.contractor.contractorProfile?.city})
                       </p>
                     </div>
@@ -219,47 +228,77 @@ export default function HomeownerQuotesPage() {
 
                   <div className="border-t border-gray-200 pt-4">
                     <p className="text-gray-700 mb-4">{quote.description}</p>
-                    
+
                     <div className="grid md:grid-cols-2 gap-4 mb-4">
                       <div>
-                        <span className="text-sm font-medium text-gray-500">Labor Cost:</span>
-                        <span className="ml-2 text-gray-900">${quote.laborCost.toLocaleString()}</span>
+                        <span className="text-sm font-medium text-gray-500">
+                          Labor Cost:
+                        </span>
+                        <span className="ml-2 text-gray-900">
+                          ${quote.laborCost.toLocaleString()}
+                        </span>
                       </div>
                       <div>
-                        <span className="text-sm font-medium text-gray-500">Materials:</span>
-                        <span className="ml-2 text-gray-900">${quote.materialCost.toLocaleString()}</span>
+                        <span className="text-sm font-medium text-gray-500">
+                          Materials:
+                        </span>
+                        <span className="ml-2 text-gray-900">
+                          ${quote.materialCost.toLocaleString()}
+                        </span>
                       </div>
                       <div>
-                        <span className="text-sm font-medium text-gray-500">Sent:</span>
-                        <span className="ml-2 text-gray-900">{formatDate(quote.sentAt)}</span>
+                        <span className="text-sm font-medium text-gray-500">
+                          Sent:
+                        </span>
+                        <span className="ml-2 text-gray-900">
+                          {formatDate(quote.sentAt)}
+                        </span>
                       </div>
                       {quote.expiresAt && (
                         <div>
-                          <span className="text-sm font-medium text-gray-500">Expires:</span>
-                          <span className="ml-2 text-gray-900">{formatDate(quote.expiresAt)}</span>
+                          <span className="text-sm font-medium text-gray-500">
+                            Expires:
+                          </span>
+                          <span className="ml-2 text-gray-900">
+                            {formatDate(quote.expiresAt)}
+                          </span>
                         </div>
                       )}
                     </div>
 
-                    <div className="flex justify-between items-center">
-                      <button
-                        onClick={() => setSelectedQuote(quote)}
-                        className="text-rose-700 hover:text-rose-900 font-medium"
-                      >
-                        View Details
-                      </button>
-                      
-                      {quote.status === 'sent' && (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-4">
+                        <button
+                          onClick={() => setSelectedQuote(quote)}
+                          className="text-rose-700 hover:text-rose-900 font-medium"
+                        >
+                          View Details
+                        </button>
+                        <Link
+                          href={`/messages?conversationId=${encodeURIComponent(
+                            quote.conversation.id,
+                          )}`}
+                          className="text-rose-700 hover:text-rose-900 font-medium"
+                        >
+                          Message contractor
+                        </Link>
+                      </div>
+
+                      {quote.status === "sent" && (
                         <div className="space-x-3">
                           <button
-                            onClick={() => handleQuoteAction(quote.id, 'reject')}
+                            onClick={() =>
+                              handleQuoteAction(quote.id, "reject")
+                            }
                             disabled={processing}
                             className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50"
                           >
                             Reject
                           </button>
                           <button
-                            onClick={() => handleQuoteAction(quote.id, 'accept')}
+                            onClick={() =>
+                              handleQuoteAction(quote.id, "accept")
+                            }
                             disabled={processing}
                             className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50"
                           >
@@ -281,161 +320,259 @@ export default function HomeownerQuotesPage() {
             <div className="min-h-full flex items-center justify-center p-4 py-8">
               <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
                 <div className="p-6 border-b border-gray-200">
-                <div className="flex justify-between items-start">
-                  <h2 className="text-2xl font-bold text-gray-900">
-                    Quote Details
-                  </h2>
-                  <button
-                    onClick={() => setSelectedQuote(null)}
-                    className="text-gray-400 hover:text-gray-600"
-                  >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
+                  <div className="flex justify-between items-start">
+                    <h2 className="text-2xl font-bold text-gray-900">
+                      Quote Details
+                    </h2>
+                    <button
+                      onClick={() => setSelectedQuote(null)}
+                      className="text-gray-400 hover:text-gray-600"
+                    >
+                      <svg
+                        className="w-6 h-6"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M6 18L18 6M6 6l12 12"
+                        />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <div className="p-6">
-                <div className="grid md:grid-cols-2 gap-6 mb-6">
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-3">Project Information</h3>
-                    <div className="space-y-2">
-                      <div>
-                        <span className="font-medium text-gray-700">Project:</span>
-                        <span className="ml-2">{selectedQuote.job.title}</span>
+                <div className="p-6">
+                  <div className="grid md:grid-cols-2 gap-6 mb-6">
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                        Project Information
+                      </h3>
+                      <div className="space-y-2">
+                        <div>
+                          <span className="font-medium text-gray-700">
+                            Project:
+                          </span>
+                          <span className="ml-2">
+                            {selectedQuote.job.title}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-700">
+                            Category:
+                          </span>
+                          <span className="ml-2 capitalize">
+                            {selectedQuote.job.category}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-700">
+                            Your Budget:
+                          </span>
+                          <span className="ml-2">
+                            {formatBudgetDisplay(selectedQuote.job.budget)}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-700">
+                            Location:
+                          </span>
+                          <span className="ml-2">
+                            {selectedQuote.job.zipCode}
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        <span className="font-medium text-gray-700">Category:</span>
-                        <span className="ml-2 capitalize">{selectedQuote.job.category}</span>
-                      </div>
-                      <div>
-                        <span className="font-medium text-gray-700">Your Budget:</span>
-                        <span className="ml-2">{formatBudgetDisplay(selectedQuote.job.budget)}</span>
-                      </div>
-                      <div>
-                        <span className="font-medium text-gray-700">Location:</span>
-                        <span className="ml-2">{selectedQuote.job.zipCode}</span>
+                    </div>
+
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                        Contractor Information
+                      </h3>
+                      <div className="space-y-2">
+                        <div>
+                          <span className="font-medium text-gray-700">
+                            Company:
+                          </span>
+                          <span className="ml-2">
+                            {selectedQuote.contractor.contractorProfile
+                              ?.companyName || "N/A"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-700">
+                            Specialization:
+                          </span>
+                          <span className="ml-2 capitalize">
+                            {selectedQuote.contractor.contractorProfile
+                              ?.trade || "General"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-700">
+                            Location:
+                          </span>
+                          <span className="ml-2">
+                            {selectedQuote.contractor.contractorProfile?.city ||
+                              "N/A"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-700">
+                            Contact:
+                          </span>
+                          <span className="ml-2">
+                            {selectedQuote.contractor.email}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-3">Contractor Information</h3>
-                    <div className="space-y-2">
-                      <div>
-                        <span className="font-medium text-gray-700">Company:</span>
-                        <span className="ml-2">{selectedQuote.contractor.contractorProfile?.companyName || 'N/A'}</span>
-                      </div>
-                      <div>
-                        <span className="font-medium text-gray-700">Specialization:</span>
-                        <span className="ml-2 capitalize">{selectedQuote.contractor.contractorProfile?.trade || 'General'}</span>
-                      </div>
-                      <div>
-                        <span className="font-medium text-gray-700">Location:</span>
-                        <span className="ml-2">{selectedQuote.contractor.contractorProfile?.city || 'N/A'}</span>
-                      </div>
-                      <div>
-                        <span className="font-medium text-gray-700">Contact:</span>
-                        <span className="ml-2">{selectedQuote.contractor.email}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mb-6">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-3">Quote Details</h3>
-                  <div className="bg-gray-50 rounded-lg p-4 mb-4">
-                    <h4 className="font-medium text-gray-900 mb-2">{selectedQuote.title}</h4>
-                    <p className="text-gray-700 mb-3">{selectedQuote.description}</p>
-                    
-                    <div className="border-t border-gray-200 pt-3">
-                      <h5 className="font-medium text-gray-900 mb-2">Scope of Work</h5>
-                      <p className="text-gray-700 whitespace-pre-line">{selectedQuote.scope}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {selectedQuote.items.length > 0 && (
                   <div className="mb-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-3">Cost Breakdown</h3>
-                    <div className="overflow-x-auto">
-                      <table className="min-w-full table-auto">
-                        <thead>
-                          <tr className="border-b border-gray-200">
-                            <th className="text-left py-2 font-medium text-gray-900">Item</th>
-                            <th className="text-left py-2 font-medium text-gray-900">Category</th>
-                            <th className="text-center py-2 font-medium text-gray-900">Qty</th>
-                            <th className="text-right py-2 font-medium text-gray-900">Unit Price</th>
-                            <th className="text-right py-2 font-medium text-gray-900">Total</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {selectedQuote.items.map((item) => (
-                            <tr key={item.id} className="border-b border-gray-100">
-                              <td className="py-2 pr-4">
-                                <div>
-                                  <div className="font-medium text-gray-900">{item.description}</div>
-                                  {item.notes && (
-                                    <div className="text-sm text-gray-500">{item.notes}</div>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="py-2 pr-4 capitalize text-gray-700">{item.category}</td>
-                              <td className="py-2 pr-4 text-center text-gray-700">{item.quantity}</td>
-                              <td className="py-2 pr-4 text-right text-gray-700">${item.unitPrice.toLocaleString()}</td>
-                              <td className="py-2 text-right font-medium text-gray-900">${item.totalPrice.toLocaleString()}</td>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                      Quote Details
+                    </h3>
+                    <div className="bg-gray-50 rounded-lg p-4 mb-4">
+                      <h4 className="font-medium text-gray-900 mb-2">
+                        {selectedQuote.title}
+                      </h4>
+                      <p className="text-gray-700 mb-3">
+                        {selectedQuote.description}
+                      </p>
+
+                      <div className="border-t border-gray-200 pt-3">
+                        <h5 className="font-medium text-gray-900 mb-2">
+                          Scope of Work
+                        </h5>
+                        <p className="text-gray-700 whitespace-pre-line">
+                          {selectedQuote.scope}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {selectedQuote.items.length > 0 && (
+                    <div className="mb-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                        Cost Breakdown
+                      </h3>
+                      <div className="overflow-x-auto">
+                        <table className="min-w-full table-auto">
+                          <thead>
+                            <tr className="border-b border-gray-200">
+                              <th className="text-left py-2 font-medium text-gray-900">
+                                Item
+                              </th>
+                              <th className="text-left py-2 font-medium text-gray-900">
+                                Category
+                              </th>
+                              <th className="text-center py-2 font-medium text-gray-900">
+                                Qty
+                              </th>
+                              <th className="text-right py-2 font-medium text-gray-900">
+                                Unit Price
+                              </th>
+                              <th className="text-right py-2 font-medium text-gray-900">
+                                Total
+                              </th>
                             </tr>
-                          ))}
-                        </tbody>
-                        <tfoot>
-                          <tr className="border-t-2 border-gray-300">
-                            <td colSpan={4} className="py-2 pr-4 text-right font-semibold text-gray-900">
-                              Total Cost:
-                            </td>
-                            <td className="py-2 text-right text-xl font-bold text-gray-900">
-                              ${selectedQuote.totalCost.toLocaleString()}
-                            </td>
-                          </tr>
-                        </tfoot>
-                      </table>
-                    </div>
-                  </div>
-                )}
-
-                {selectedQuote.aiAnalysis && (
-                  <div className="mb-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-3">AI Analysis</h3>
-                    <div className="bg-rose-50 rounded-lg p-4">
-                      <p className="text-gray-700 whitespace-pre-line">{selectedQuote.aiAnalysis}</p>
-                      <div className="mt-2 text-sm text-gray-600">
-                        Confidence Score: {Math.round(selectedQuote.confidenceScore * 100)}%
+                          </thead>
+                          <tbody>
+                            {selectedQuote.items.map((item) => (
+                              <tr
+                                key={item.id}
+                                className="border-b border-gray-100"
+                              >
+                                <td className="py-2 pr-4">
+                                  <div>
+                                    <div className="font-medium text-gray-900">
+                                      {item.description}
+                                    </div>
+                                    {item.notes && (
+                                      <div className="text-sm text-gray-500">
+                                        {item.notes}
+                                      </div>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-2 pr-4 capitalize text-gray-700">
+                                  {item.category}
+                                </td>
+                                <td className="py-2 pr-4 text-center text-gray-700">
+                                  {item.quantity}
+                                </td>
+                                <td className="py-2 pr-4 text-right text-gray-700">
+                                  ${item.unitPrice.toLocaleString()}
+                                </td>
+                                <td className="py-2 text-right font-medium text-gray-900">
+                                  ${item.totalPrice.toLocaleString()}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                          <tfoot>
+                            <tr className="border-t-2 border-gray-300">
+                              <td
+                                colSpan={4}
+                                className="py-2 pr-4 text-right font-semibold text-gray-900"
+                              >
+                                Total Cost:
+                              </td>
+                              <td className="py-2 text-right text-xl font-bold text-gray-900">
+                                ${selectedQuote.totalCost.toLocaleString()}
+                              </td>
+                            </tr>
+                          </tfoot>
+                        </table>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {selectedQuote.status === 'sent' && (
-                  <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
-                    <button
-                      onClick={() => handleQuoteAction(selectedQuote.id, 'reject')}
-                      disabled={processing}
-                      className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50"
-                    >
-                      {processing ? 'Processing...' : 'Reject Quote'}
-                    </button>
-                    <button
-                      onClick={() => handleQuoteAction(selectedQuote.id, 'accept')}
-                      disabled={processing}
-                      className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50"
-                    >
-                      {processing ? 'Processing...' : 'Accept Quote'}
-                    </button>
-                  </div>
-                )}
+                  {selectedQuote.aiAnalysis && (
+                    <div className="mb-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                        AI Analysis
+                      </h3>
+                      <div className="bg-rose-50 rounded-lg p-4">
+                        <p className="text-gray-700 whitespace-pre-line">
+                          {selectedQuote.aiAnalysis}
+                        </p>
+                        <div className="mt-2 text-sm text-gray-600">
+                          Confidence Score:{" "}
+                          {Math.round(selectedQuote.confidenceScore * 100)}%
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedQuote.status === "sent" && (
+                    <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                      <button
+                        onClick={() =>
+                          handleQuoteAction(selectedQuote.id, "reject")
+                        }
+                        disabled={processing}
+                        className="bg-red-600 text-white px-6 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50"
+                      >
+                        {processing ? "Processing..." : "Reject Quote"}
+                      </button>
+                      <button
+                        onClick={() =>
+                          handleQuoteAction(selectedQuote.id, "accept")
+                        }
+                        disabled={processing}
+                        className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                      >
+                        {processing ? "Processing..." : "Accept Quote"}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
           </div>
         )}
       </div>
