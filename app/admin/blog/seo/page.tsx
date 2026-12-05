@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { APPROVED_AFFILIATE_PRODUCTS } from "@/lib/seo/affiliate-products";
+import SeoArticleMarkdown from "@/components/blog/SeoArticleMarkdown";
 
 interface SeoArticle {
   id: string;
@@ -386,6 +387,47 @@ export default function SeoArticleReviewPage() {
                     className="mt-1 w-full rounded border p-2 font-mono text-sm"
                   />
                 </label>
+                <details className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                  <summary className="cursor-pointer font-medium text-slate-900">
+                    Preview unpublished article
+                  </summary>
+                  <article className="mt-4 rounded-lg bg-white p-5">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Private preview · not published
+                    </p>
+                    <h3 className="mt-3 text-2xl font-bold text-slate-900">
+                      {edit.title || "Untitled article"}
+                    </h3>
+                    <p className="mt-2 text-slate-600">
+                      {edit.excerpt || "Add an excerpt to preview the article."}
+                    </p>
+                    <dl className="mt-4 grid gap-2 rounded-md bg-slate-50 p-3 text-sm sm:grid-cols-2">
+                      <div>
+                        <dt className="font-semibold text-slate-700">
+                          SEO title
+                        </dt>
+                        <dd className="break-words text-slate-600">
+                          {edit.seoTitle || "Not set"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="font-semibold text-slate-700">
+                          Meta description
+                        </dt>
+                        <dd className="break-words text-slate-600">
+                          {edit.seoDescription || "Not set"}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="prose prose-lg mt-5 max-w-none prose-headings:text-slate-900 prose-p:text-slate-700 prose-a:text-orange-700 prose-strong:text-slate-900">
+                      {edit.content ? (
+                        <SeoArticleMarkdown content={edit.content} />
+                      ) : (
+                        <p>Add article content to preview it.</p>
+                      )}
+                    </div>
+                  </article>
+                </details>
                 <label className="block text-sm font-medium text-slate-700">
                   SEO title
                   <input
