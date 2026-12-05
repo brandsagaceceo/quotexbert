@@ -466,6 +466,23 @@ async function main() {
     /homeownerId:\s*\{\s*in:\s*identity\.homeownerIds\s*\}/,
   );
   assert.match(estimatePublishRoute, /leadId:\s*null/);
+  assert.match(
+    estimatePublishRoute,
+    /approvePhotosForPublication\s*!==\s*true/,
+    "submitted estimate photos require explicit publication approval",
+  );
+  assert.match(
+    estimatePublishRoute,
+    /images:\s*JSON\.stringify\(finalPhotos\)[\s\S]*imageCount:\s*finalPhotos\.length/,
+    "the original estimate retains the private photos selected for its job",
+  );
+  assert.match(
+    estimatePublishRoute,
+    /savedProject\.updateMany\([\s\S]*aiEstimateId:\s*id[\s\S]*homeownerId:\s*\{\s*in:\s*identity\.homeownerIds\s*\}[\s\S]*postedAsLeadId:\s*null/,
+    "a saved project linked to the estimate is claimed by the same homeowner",
+  );
+  assert.match(estimatePublishRoute, /jobDetails\?\.title/);
+  assert.match(estimatePublishRoute, /jobDetails\?\.description/);
   assert.match(publishRoute, /alreadyPublished:\s*true/);
   assert.match(boardRoute, /savedProject,\s*message:/);
   assert.ok(

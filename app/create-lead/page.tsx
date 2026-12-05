@@ -340,7 +340,58 @@ export default function CreateLeadPage() {
       // Pass the user ID to ensure server action has it
       submitFormData.append("userId", user.id);
       
-      const result = await submitLead(submitFormData);
+      let result: {
+        success: boolean;
+        error?: string;
+        code?: string;
+        leadId?: string;
+        fieldErrors?: Record<string, string>;
+        requestId?: string;
+      };
+      if (formData.aiEstimateId) {
+        const response = await fetch(
+          `/api/ai-estimates/${encodeURIComponent(formData.aiEstimateId)}/post`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              photos,
+              approvePhotosForPublication,
+              jobDetails: {
+                title: formData.title,
+                description: formData.description,
+                category: formData.category,
+                city: formData.city,
+                province: formData.province,
+                zipCode: normalizedZipCode,
+                budget: formData.budget,
+              },
+            }),
+          },
+        );
+        const responseData: unknown = await response.json();
+        const payload =
+          responseData && typeof responseData === "object" && !Array.isArray(responseData)
+            ? responseData as Record<string, unknown>
+            : {};
+        const leadId =
+          payload.lead && typeof payload.lead === "object" &&
+          "id" in payload.lead && typeof payload.lead.id === "string"
+            ? payload.lead.id
+            : null;
+        result = {
+          success: response.ok && payload.success === true,
+          ...(typeof payload.error === "string"
+            ? { error: payload.error }
+            : !response.ok
+              ? { error: "Failed to create lead. Please try again." }
+              : {}),
+          ...(response.status === 401 ? { code: "SESSION_EXPIRED" } : {}),
+          ...(leadId ? { leadId } : {}),
+        };
+      } else {
+        result = await submitLead(submitFormData);
+      }
 
       if (result.success) {
         setSuccessMessage("Your project has been posted successfully! Redirecting...");

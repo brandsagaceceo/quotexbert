@@ -383,6 +383,7 @@ async function main() {
   let clearDraft: ts.Expression | undefined;
   let saveProject: ts.Expression | undefined;
   let photoUploadHandler: ts.Expression | undefined;
+  let submitLeadHandler: ts.Expression | undefined;
   function findCreateLeadHandlers(node: ts.Node) {
     if (
       ts.isCallExpression(node) &&
@@ -403,10 +404,16 @@ async function main() {
     if (ts.isVariableDeclaration(node) && node.name.getText(createLeadSource) === "handleSaveToProfile") {
       saveProject = node.initializer;
     }
+    if (ts.isVariableDeclaration(node) && node.name.getText(createLeadSource) === "handleSubmit") {
+      submitLeadHandler = node.initializer;
+    }
     ts.forEachChild(node, findCreateLeadHandlers);
   }
   findCreateLeadHandlers(createLeadSource);
-  assert.ok(effects[0] && effects[1] && clearDraft && saveProject && photoUploadHandler);
+  assert.ok(
+    effects[0] && effects[1] && clearDraft && saveProject &&
+      photoUploadHandler && submitLeadHandler,
+  );
   const reusePhoto = runInNewContext(
     ts.transpileModule(`(${photoUploadHandler.getText(createLeadSource)})`, {
       compilerOptions: { target: ts.ScriptTarget.ES2020 },
@@ -421,6 +428,62 @@ async function main() {
       }).outputText,
       context,
     ) as () => void;
+  let estimatePostUrl = "";
+  let estimatePostBody: Record<string, unknown> | undefined;
+  const submitSavedEstimate = runInNewContext(
+    ts.transpileModule(`(${submitLeadHandler.getText(createLeadSource)})`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2020 },
+    }).outputText,
+    {
+      user: { id: "owner-1" },
+      estimatePhotosPending: false,
+      formData: {
+        title: "Kitchen renovation",
+        description: "Replace cabinets and counters",
+        category: "Renovation",
+        city: "Toronto",
+        province: "ON",
+        zipCode: "M5H 2N2",
+        budget: "$10,000 - $20,000",
+        aiEstimateId: "saved-estimate-id",
+      },
+      photos: [privatePhoto],
+      approvePhotosForPublication: true,
+      setError: () => {},
+      setFieldErrors: () => {},
+      setSuccessMessage: () => {},
+      setIsSubmitting: () => {},
+      fetch: async (url: string, init: RequestInit) => {
+        estimatePostUrl = url;
+        estimatePostBody = JSON.parse(String(init.body));
+        return reply({ success: false, error: "Fixture conflict" }, 409);
+      },
+      FormData,
+      CANADIAN_POSTAL_CODE_REGEX: /^[A-Z]\d[A-Z] \d[A-Z]\d$/,
+      process: { env: { NODE_ENV: "test" } },
+      console,
+      window: {},
+    },
+  ) as (event: { preventDefault: () => void }) => Promise<void>;
+  await submitSavedEstimate({ preventDefault: () => {} });
+  assert.equal(
+    estimatePostUrl,
+    "/api/ai-estimates/saved-estimate-id/post",
+    "saved AI estimates use the existing transactional posting route",
+  );
+  assert.deepEqual(estimatePostBody, {
+    photos: [privatePhoto],
+    approvePhotosForPublication: true,
+    jobDetails: {
+      title: "Kitchen renovation",
+      description: "Replace cabinets and counters",
+      category: "Renovation",
+      city: "Toronto",
+      province: "ON",
+      zipCode: "M5H 2N2",
+      budget: "$10,000 - $20,000",
+    },
+  });
   const savedDraft = JSON.stringify({ title: "Existing draft" });
   const savedPhotos = JSON.stringify(["private-draft-photo"]);
   const waitingEstimate = JSON.stringify({
