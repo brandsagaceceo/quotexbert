@@ -307,6 +307,7 @@ export default function InspirationFeed({
                 <Image
                   src={post.imageUrl}
                   alt={post.imageAlt}
+                  unoptimized
                   fill
                   sizes="(max-width: 768px) 100vw, 58vw"
                   loading="lazy"

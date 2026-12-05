@@ -53,16 +53,18 @@ export async function GET(request: NextRequest) {
     const viewerId = "error" in authResult ? null : authResult.user.dbUserId;
     const blocked = viewerId
       ? await prisma.inspirationBlock.findMany({
-          where: { blockerId: viewerId },
-          select: { blockedId: true },
+          where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
+          select: { blockerId: true, blockedId: true },
         })
       : [];
-    const blockedIds = blocked.map((item) => item.blockedId);
+    const blockedIds = blocked.map((item) =>
+      item.blockerId === viewerId ? item.blockedId : item.blockerId,
+    );
     const where = {
       status: "published",
       publishedAt: { not: null },
       ...(category === "all" ? {} : { category }),
-      ...(creatorId ? { authorId: creatorId } : {}),
+      ...(creatorId ? { AND: [{ authorId: creatorId }] } : {}),
       ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}),
     };
     const posts = await prisma.inspirationPost.findMany({
@@ -332,7 +334,7 @@ export async function POST(request: NextRequest) {
     }
     if (
       user.role === "homeowner" &&
-      !["homeowner", "before_after", "tip"].includes(contentType)
+      !["homeowner", "diy", "before_after", "tip"].includes(contentType)
     ) {
       return NextResponse.json(
         { error: "Homeowner posts must be project or DIY inspiration." },

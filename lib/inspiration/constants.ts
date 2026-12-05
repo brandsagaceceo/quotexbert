@@ -18,6 +18,7 @@ export type InspirationCategory = (typeof INSPIRATION_CATEGORIES)[number]["id"];
 
 export const INSPIRATION_CONTENT_TYPES = [
   "homeowner",
+  "diy",
   "contractor",
   "before_after",
   "ai_concept",

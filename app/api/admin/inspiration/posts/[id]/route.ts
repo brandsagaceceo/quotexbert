@@ -4,16 +4,10 @@ import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
 import { isSafeInspirationText } from "@/lib/inspiration/safety";
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
+import { INSPIRATION_CONTENT_TYPES } from "@/lib/inspiration/constants";
 
 export const dynamic = "force-dynamic";
-const CONTENT_TYPES = new Set([
-  "homeowner",
-  "contractor",
-  "before_after",
-  "ai_concept",
-  "tip",
-  "featured_product",
-]);
+const CONTENT_TYPES: ReadonlySet<string> = new Set(INSPIRATION_CONTENT_TYPES);
 
 export async function PATCH(
   request: NextRequest,

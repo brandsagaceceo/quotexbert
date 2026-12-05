@@ -25,10 +25,33 @@ export async function GET(
         status: "published",
         publishedAt: { not: null },
       },
-      select: { id: true },
+      select: { id: true, authorId: true },
     });
     if (!post)
       return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    const { userId: clerkUserId } = await auth();
+    const viewer = clerkUserId
+      ? await prisma.user.findFirst({
+          where: { OR: [{ id: clerkUserId }, { clerkUserId }] },
+          select: { id: true },
+        })
+      : null;
+    const blockedIds = viewer
+      ? await prisma.inspirationBlock.findMany({
+          where: { OR: [{ blockerId: viewer.id }, { blockedId: viewer.id }] },
+          select: { blockerId: true, blockedId: true },
+        })
+      : [];
+    if (
+      blockedIds.some(
+        (block) =>
+          (block.blockerId === viewer?.id &&
+            block.blockedId === post.authorId) ||
+          (block.blockedId === viewer?.id && block.blockerId === post.authorId),
+      )
+    ) {
+      return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    }
     const comments = await prisma.inspirationComment.findMany({
       where: { postId: post.id, status: "published" },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -50,19 +73,6 @@ export async function GET(
         },
       },
     });
-    const { userId: clerkUserId } = await auth();
-    const viewer = clerkUserId
-      ? await prisma.user.findFirst({
-          where: { OR: [{ id: clerkUserId }, { clerkUserId }] },
-          select: { id: true },
-        })
-      : null;
-    const blockedIds = viewer
-      ? await prisma.inspirationBlock.findMany({
-          where: { OR: [{ blockerId: viewer.id }, { blockedId: viewer.id }] },
-          select: { blockerId: true, blockedId: true },
-        })
-      : [];
     const hiddenUserIds = new Set(
       blockedIds.map((block) =>
         block.blockerId === viewer?.id ? block.blockedId : block.blockerId,

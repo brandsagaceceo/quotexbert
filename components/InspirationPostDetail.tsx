@@ -183,6 +183,7 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
           <Image
             src={post.imageUrl}
             alt={post.imageAlt}
+            unoptimized
             fill
             priority
             sizes="(max-width: 768px) 100vw, 58vw"

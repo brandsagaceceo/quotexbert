@@ -88,8 +88,7 @@ export async function GET(
         "Content-Type": "image/webp",
         "Content-Length": String(image.byteLength),
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control":
-          "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {
