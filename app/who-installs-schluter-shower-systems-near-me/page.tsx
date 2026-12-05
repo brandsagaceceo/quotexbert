@@ -211,7 +211,7 @@ export default function SchluterInstallerGuide() {
             <div className="flex flex-wrap gap-4 pt-4">
               <Link
                 href="/create-lead"
-                className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] hover:shadow-2xl transition-all text-lg"
+                className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] hover:shadow-2xl transition-all text-lg"
               >
                 🛠️ Find a Certified Schluter Installer <ArrowRight className="w-5 h-5" />
               </Link>
@@ -375,7 +375,7 @@ export default function SchluterInstallerGuide() {
 
           <div className="bg-white rounded-xl p-8 border border-slate-200 shadow-sm space-y-6">
             <h3 className="text-2xl font-black text-slate-900 flex items-center gap-2">
-              <Wrench className="w-6 h-6 text-[#800020]" />
+              <Wrench className="w-6 h-6 text-brand" />
               How to Interview a Local Ontarian Contractor
             </h3>
             <p className="text-slate-600 text-sm">
@@ -385,17 +385,17 @@ export default function SchluterInstallerGuide() {
             <div className="space-y-4 text-sm">
               <div className="p-4 bg-slate-50 rounded-lg">
                 <p className="font-bold text-slate-900 mb-1">Q1: &quot;What thin-set mortar will you be using to set tiles over the KERDI waterproofing membrane?&quot;</p>
-                <p className="text-slate-600"><strong className="text-[#800020]">Correct Answer:</strong> Unmodified thin-set (meeting ANSI A118.1), or specialized Schluter ALL-SET or FAST-SET. If they insist on standard modified thin-set over Kerdi, they are not aware of curing mechanics and may cause structural failure.</p>
+                <p className="text-slate-600"><strong className="text-brand">Correct Answer:</strong> Unmodified thin-set (meeting ANSI A118.1), or specialized Schluter ALL-SET or FAST-SET. If they insist on standard modified thin-set over Kerdi, they are not aware of curing mechanics and may cause structural failure.</p>
               </div>
 
               <div className="p-4 bg-slate-50 rounded-lg">
                 <p className="font-bold text-slate-900 mb-1">Q2: &quot;Do you perform a 24-hour flood test before starting tile setting?&quot;</p>
-                <p className="text-slate-600"><strong className="text-[#800020]">Correct Answer:</strong> Yes, absolutely. It is a fundamental procedure to verify seams before tiling. Any installer claiming &apos;Schluter is waterproof, we don&apos;t flood test&apos; is taking shortcuts that violate TTMAC rules.</p>
+                <p className="text-slate-600"><strong className="text-brand">Correct Answer:</strong> Yes, absolutely. It is a fundamental procedure to verify seams before tiling. Any installer claiming &apos;Schluter is waterproof, we don&apos;t flood test&apos; is taking shortcuts that violate TTMAC rules.</p>
               </div>
 
               <div className="p-4 bg-slate-50 rounded-lg">
                 <p className="font-bold text-slate-900 mb-1">Q3: &quot;Do you have the 10-Year Schluter System warranty sheet?&quot;</p>
-                <p className="text-slate-600"><strong className="text-[#800020]">Correct Answer:</strong> Yes, professional installers who have been trained in Mississauga workshop hubs can provide standard Schluter system warranty packages to homeowners, specifying component integration.</p>
+                <p className="text-slate-600"><strong className="text-brand">Correct Answer:</strong> Yes, professional installers who have been trained in Mississauga workshop hubs can provide standard Schluter system warranty packages to homeowners, specifying component integration.</p>
               </div>
             </div>
           </div>
@@ -406,7 +406,7 @@ export default function SchluterInstallerGuide() {
       <section className="py-16 bg-white">
         <div className="max-w-3xl mx-auto px-4">
           <h2 className="text-3xl font-black text-slate-900 mb-8 text-center flex items-center justify-center gap-3">
-            <HelpCircle className="w-8 h-8 text-[#800020]" /> Schluter Shower System FAQ
+            <HelpCircle className="w-8 h-8 text-brand" /> Schluter Shower System FAQ
           </h2>
           <div className="space-y-6">
             {faqs.map((faq, idx) => (
@@ -446,7 +446,7 @@ export default function SchluterInstallerGuide() {
       </section>
 
       {/* Final Action Hero */}
-      <section className="py-20 bg-gradient-to-br from-[#800020] to-[#5c0015] text-white text-center relative overflow-hidden">
+      <section className="py-20 bg-gradient-to-br from-brand to-[#5c0015] text-white text-center relative overflow-hidden">
         <div className="absolute inset-0 bg-[#000]/10" />
         <div className="max-w-3xl mx-auto px-4 relative z-10 space-y-6">
           <h2 className="text-3xl md:text-5xl font-black">Hire a Trained Schluter Installer Today</h2>
@@ -456,7 +456,7 @@ export default function SchluterInstallerGuide() {
           <div className="pt-4">
             <Link
               href="/create-lead"
-              className="bg-white hover:bg-rose-50 text-[#800020] font-black text-lg px-8 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all inline-block"
+              className="bg-white hover:bg-rose-50 text-brand font-black text-lg px-8 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all inline-block"
             >
               Get Free Instant Estimate &rarr;
             </Link>

@@ -54,7 +54,7 @@ export default function TorontoKitchenRenovationPage() {
             </p>
 
             {/* CTA Block */}
-            <div className="bg-gradient-to-r from-orange-600 to-amber-600 rounded-2xl p-8 text-white mb-8 shadow-2xl">
+            <div className="bg-gradient-to-r from-brand-dark to-brand rounded-2xl p-8 text-white mb-8 shadow-2xl">
               <h2 className="text-3xl font-bold mb-4">Get Your Free Kitchen Renovation Estimate</h2>
               <p className="text-lg mb-6 opacity-95">
                 Upload a photo of your current kitchen or describe your vision. Get an instant quote based on Toronto market rates.
@@ -232,42 +232,42 @@ export default function TorontoKitchenRenovationPage() {
               
               <ul className="space-y-4 text-slate-700">
                 <li className="flex items-start gap-4">
-                  <span className="bg-orange-600 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">1-2</span>
+                  <span className="bg-brand text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">1-2</span>
                   <div>
                     <strong className="text-slate-900">Planning & Design (1-2 weeks)</strong>
                     <p className="text-sm">Meetings with designer/contractor, material selection, permit applications</p>
                   </div>
                 </li>
                 <li className="flex items-start gap-4">
-                  <span className="bg-orange-600 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">1-2</span>
+                  <span className="bg-brand text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">1-2</span>
                   <div>
                     <strong className="text-slate-900">Permits & Approvals (1-2 weeks)</strong>
                     <p className="text-sm">City of Toronto building permit processing</p>
                   </div>
                 </li>
                 <li className="flex items-start gap-4">
-                  <span className="bg-orange-600 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">2-3</span>
+                  <span className="bg-brand text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">2-3</span>
                   <div>
                     <strong className="text-slate-900">Demo & Prep (2-3 days)</strong>
                     <p className="text-sm">Removing old kitchen, inspecting framing & structure</p>
                   </div>
                 </li>
                 <li className="flex items-start gap-4">
-                  <span className="bg-orange-600 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">1-2</span>
+                  <span className="bg-brand text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">1-2</span>
                   <div>
                     <strong className="text-slate-900">Rough Work (1-2 weeks)</strong>
                     <p className="text-sm">Plumbing, electrical, gas lines updated if needed</p>
                   </div>
                 </li>
                 <li className="flex items-start gap-4">
-                  <span className="bg-orange-600 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">2-3</span>
+                  <span className="bg-brand text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">2-3</span>
                   <div>
                     <strong className="text-slate-900">Cabinet & Finish Work (2-3 weeks)</strong>
                     <p className="text-sm">Cabinets installed, countertops, backsplash, flooring</p>
                   </div>
                 </li>
                 <li className="flex items-start gap-4">
-                  <span className="bg-orange-600 text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">3-5</span>
+                  <span className="bg-brand text-white rounded-full w-12 h-12 flex items-center justify-center font-bold flex-shrink-0">3-5</span>
                   <div>
                     <strong className="text-slate-900">Appliance Install & Finishing (3-5 days)</strong>
                     <p className="text-sm">Appliances installed, final trim work, inspection</p>
@@ -303,7 +303,7 @@ export default function TorontoKitchenRenovationPage() {
             </section>
 
             {/* Final CTA */}
-            <section className="bg-gradient-to-r from-orange-600 to-amber-600 rounded-2xl p-8 text-white text-center shadow-2xl">
+            <section className="bg-gradient-to-r from-brand-dark to-brand rounded-2xl p-8 text-white text-center shadow-2xl">
               <h2 className="text-3xl font-bold mb-4">Get Your Toronto Kitchen Renovation Quote Today</h2>
               <p className="text-lg mb-6 opacity-95">
                 Know what your kitchen renovation will cost before talking to contractors. Get an instant AI estimate based on real Toronto market data.

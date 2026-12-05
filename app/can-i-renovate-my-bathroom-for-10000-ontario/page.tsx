@@ -312,7 +312,7 @@ export default function BathroomRenovation10kPage() {
           <div className="flex flex-wrap gap-4">
             <Link
               href="/create-lead"
-              className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg"
+              className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg"
             >
               <Calculator className="w-5 h-5" /> Get My Free AI Estimate <ArrowRight className="w-5 h-5" />
             </Link>
@@ -403,7 +403,7 @@ export default function BathroomRenovation10kPage() {
                     <td className="p-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <div className="w-16 h-2 bg-slate-200 rounded-full overflow-hidden">
-                          <div className="h-2 bg-[#800020] rounded-full" style={{ width: `${row.percent}%` }} />
+                          <div className="h-2 bg-brand rounded-full" style={{ width: `${row.percent}%` }} />
                         </div>
                         <span className="text-sm text-slate-600 font-medium w-8 text-right">{row.percent}%</span>
                       </div>
@@ -452,7 +452,7 @@ export default function BathroomRenovation10kPage() {
           <div className="space-y-4">
             {stretchTips.map((tip, i) => (
               <div key={i} className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm flex gap-4">
-                <div className="w-10 h-10 rounded-full bg-[#800020] text-white font-black flex items-center justify-center flex-shrink-0 text-lg">
+                <div className="w-10 h-10 rounded-full bg-brand text-white font-black flex items-center justify-center flex-shrink-0 text-lg">
                   {i + 1}
                 </div>
                 <div>
@@ -469,7 +469,7 @@ export default function BathroomRenovation10kPage() {
       </section>
 
       {/* AI Estimate CTA */}
-      <section className="py-16 bg-[#800020] text-white">
+      <section className="py-16 bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <Lightbulb className="w-12 h-12 text-amber-400 mx-auto mb-4" />
           <h2 className="text-3xl font-black mb-4">Get Your Free AI Estimate Before Calling Contractors</h2>
@@ -478,7 +478,7 @@ export default function BathroomRenovation10kPage() {
           </p>
           <Link
             href="/create-lead"
-            className="inline-flex items-center gap-2 bg-white text-[#800020] font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg"
+            className="inline-flex items-center gap-2 bg-white text-brand font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg"
           >
             Get My Free Bathroom Estimate <ArrowRight className="w-5 h-5" />
           </Link>
@@ -505,19 +505,19 @@ export default function BathroomRenovation10kPage() {
         <div className="max-w-5xl mx-auto px-4">
           <h2 className="text-2xl font-black text-slate-900 mb-8">Related Guides</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Link href="/bathroom-renovation-financing-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
-              <DollarSign className="w-8 h-8 text-[#800020] mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Bathroom Renovation Financing Ontario</h3>
+            <Link href="/bathroom-renovation-financing-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
+              <DollarSign className="w-8 h-8 text-brand mb-3" />
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Bathroom Renovation Financing Ontario</h3>
               <p className="text-sm text-slate-500">HELOC, loans, and payment plans for Ontario homeowners</p>
             </Link>
-            <Link href="/bathroom-renovation-permits-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/bathroom-renovation-permits-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <AlertTriangle className="w-8 h-8 text-amber-500 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Do I Need a Permit for My Bathroom Renovation?</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Do I Need a Permit for My Bathroom Renovation?</h3>
               <p className="text-sm text-slate-500">Ontario permit rules by project type and municipality</p>
             </Link>
-            <Link href="/bathroom-renovation-calculator" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/bathroom-renovation-calculator" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <Calculator className="w-8 h-8 text-blue-600 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Free Bathroom Renovation Calculator</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Free Bathroom Renovation Calculator</h3>
               <p className="text-sm text-slate-500">Instant estimate by bathroom type, city, and finish level</p>
             </Link>
           </div>

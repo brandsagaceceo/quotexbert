@@ -14,6 +14,7 @@ import "../styles/mobile.css";
 import ReferralTracker from "@/components/ReferralTracker";
 
 export const dynamic = 'force-dynamic';
+const BRAND_ASSET_VERSION = "qx-brand-1";
 
 // Lazy load development and optional components
 const DevStatus = dynamicImport(() => import("./_components/DevStatus"), { ssr: false });
@@ -88,7 +89,7 @@ export const metadata: Metadata = {
     siteName: "QuoteXbert",
     images: [
       {
-        url: "/og-image.svg",
+        url: `/og-image.png?v=${BRAND_ASSET_VERSION}`,
         width: 1200,
         height: 630,
         alt: "QuoteXbert - Instant Home Renovation Estimates in Toronto & GTA"
@@ -99,22 +100,23 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "QuoteXbert - AI Renovation Estimates for Toronto, Durham Region & the GTA",
     description: "Get AI renovation estimates for Toronto, Durham Region, Clarington & the GTA. Connect with verified local contractors. Upload photos, receive accurate quotes in minutes.",
-    images: ["/twitter-image.svg"],
+    images: [`/twitter-image.png?v=${BRAND_ASSET_VERSION}`],
     creator: "@quotexbert",
   },
   icons: {
     icon: [
-      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
-      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-      { url: "/favicon-192x192.png", sizes: "192x192", type: "image/png" },
-      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: `/favicon.ico?v=${BRAND_ASSET_VERSION}`, sizes: "any", type: "image/x-icon" },
+      { url: `/favicon-32x32.png?v=${BRAND_ASSET_VERSION}`, sizes: "32x32", type: "image/png" },
+      { url: `/favicon-16x16.png?v=${BRAND_ASSET_VERSION}`, sizes: "16x16", type: "image/png" },
+      { url: `/favicon-192x192.png?v=${BRAND_ASSET_VERSION}`, sizes: "192x192", type: "image/png" },
+      { url: `/favicon.svg?v=${BRAND_ASSET_VERSION}`, type: "image/svg+xml" },
     ],
     apple: [
-      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      { url: `/apple-touch-icon.png?v=${BRAND_ASSET_VERSION}`, sizes: "180x180", type: "image/png" },
     ],
-    shortcut: ["/favicon-32x32.png"],
+    shortcut: [`/favicon.ico?v=${BRAND_ASSET_VERSION}`],
   },
-  manifest: "/manifest.json",
+  manifest: `/manifest.json?v=${BRAND_ASSET_VERSION}`,
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
@@ -236,7 +238,7 @@ export default function RootLayout({
                   "url": "https://www.quotexbert.com",
                   "logo": {
                     "@type": "ImageObject",
-                    "url": "https://www.quotexbert.com/icon.svg"
+                    "url": "https://www.quotexbert.com/icon.svg?v=qx-brand-1"
                   }
                 },
                 {

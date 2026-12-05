@@ -246,7 +246,7 @@ export default function SavedProjectsPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#800020]"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand"></div>
       </div>
     );
   }
@@ -262,7 +262,7 @@ export default function SavedProjectsPage() {
           </div>
           <Link
             href="/create-lead"
-            className="inline-flex items-center gap-2 bg-[#800020] text-white px-4 py-2 rounded-lg font-semibold text-sm hover:bg-[#600018] transition-colors"
+            className="inline-flex items-center gap-2 bg-brand text-white px-4 py-2 rounded-lg font-semibold text-sm hover:bg-brand-dark transition-colors"
           >
             <Plus className="w-4 h-4" />
             New Project
@@ -289,7 +289,7 @@ export default function SavedProjectsPage() {
             <p className="text-gray-500 text-sm mb-6">Save your project idea privately, then post it to the job board when you&apos;re ready.</p>
             <Link
               href="/create-lead"
-              className="inline-flex items-center gap-2 bg-[#800020] text-white px-6 py-3 rounded-xl font-semibold hover:bg-[#600018] transition-colors"
+              className="inline-flex items-center gap-2 bg-brand text-white px-6 py-3 rounded-xl font-semibold hover:bg-brand-dark transition-colors"
             >
               <Plus className="w-4 h-4" />
               Create Your First Project
@@ -324,7 +324,7 @@ export default function SavedProjectsPage() {
                     {project.postedAsLead && (
                       <Link
                         href={`/homeowner/jobs/${project.postedAsLead.id}`}
-                        className="inline-flex items-center gap-1 mt-2 text-xs text-[#800020] font-medium hover:underline"
+                        className="inline-flex items-center gap-1 mt-2 text-xs text-brand font-medium hover:underline"
                       >
                         <ExternalLink className="w-3 h-3" />
                         View live listing
@@ -338,7 +338,7 @@ export default function SavedProjectsPage() {
                       <button
                         onClick={() => handlePublish(project)}
                         disabled={publishing === project.id || deleting === project.id || editing !== null}
-                        className="inline-flex items-center gap-1.5 bg-[#800020] text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-[#600018] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-1.5 bg-brand text-white text-xs font-semibold px-3 py-2 rounded-lg hover:bg-brand-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {publishing === project.id ? (
                           <>
@@ -413,7 +413,7 @@ export default function SavedProjectsPage() {
                       </label>
                     </div>
                     <div className="flex gap-2">
-                      <button type="submit" disabled={savingEdit} className="rounded bg-[#800020] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                      <button type="submit" disabled={savingEdit} className="rounded bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
                         {savingEdit ? "Saving..." : "Save Changes"}
                       </button>
                       <button type="button" disabled={savingEdit} onClick={() => setEditing(null)} className="rounded bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 disabled:opacity-50">

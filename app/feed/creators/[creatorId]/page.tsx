@@ -34,7 +34,7 @@ export default function CreatorInspirationPage({ params }: CreatorPageProps) {
   return (
     <main className="min-h-screen bg-[#fffafc] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto mb-7 max-w-6xl">
-        <p className="text-sm font-black uppercase tracking-[0.18em] text-[#800020]">
+        <p className="text-sm font-black uppercase tracking-[0.18em] text-brand">
           Community creator
         </p>
         <h1 className="mt-2 text-3xl font-black text-[#260611]">

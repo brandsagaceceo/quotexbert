@@ -240,7 +240,7 @@ export default function InspirationFeed({
       {message && (
         <p
           role="status"
-          className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-[#800020]"
+          className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-brand"
         >
           {message}
         </p>
@@ -254,7 +254,7 @@ export default function InspirationFeed({
           <button
             type="button"
             onClick={() => void load(undefined, true)}
-            className="mt-3 rounded-full bg-[#800020] px-5 py-2 text-sm font-bold text-white"
+            className="mt-3 rounded-full bg-brand px-5 py-2 text-sm font-bold text-white"
           >
             Try again
           </button>
@@ -268,7 +268,7 @@ export default function InspirationFeed({
       {!loading && !error && posts.length === 0 && (
         <div className="rounded-3xl border border-rose-100 bg-white px-6 py-14 text-center shadow-sm">
           <Sparkles
-            className="mx-auto mb-4 text-[#800020]"
+            className="mx-auto mb-4 text-brand"
             size={32}
             aria-hidden="true"
           />
@@ -281,7 +281,7 @@ export default function InspirationFeed({
           </p>
           <Link
             href="/feed/submit"
-            className="mt-5 inline-flex rounded-full bg-[#800020] px-5 py-3 font-bold text-white hover:bg-[#6d001b]"
+            className="mt-5 inline-flex rounded-full bg-brand px-5 py-3 font-bold text-white hover:bg-brand-dark"
           >
             Share a project
           </Link>
@@ -325,12 +325,12 @@ export default function InspirationFeed({
                 <div className="mb-5 flex items-center justify-between gap-3">
                   <Link
                     href={post.creator.profileUrl}
-                    className="min-w-0 truncate font-bold text-slate-900 hover:text-[#800020]"
+                    className="min-w-0 truncate font-bold text-slate-900 hover:text-brand"
                   >
                     {post.creator.name}
                     {post.creator.verified ? (
                       <span
-                        className="ml-1 text-[#800020]"
+                        className="ml-1 text-brand"
                         aria-label="Verified contractor"
                       >
                         ✓
@@ -341,14 +341,14 @@ export default function InspirationFeed({
                     <button
                       type="button"
                       onClick={() => void report(post)}
-                      className="rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-[#800020]"
+                      className="rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-brand"
                     >
                       Report
                     </button>
                     <button
                       type="button"
                       onClick={() => void blockCreator(post)}
-                      className="rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-[#800020]"
+                      className="rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-brand"
                     >
                       Block
                     </button>
@@ -357,7 +357,7 @@ export default function InspirationFeed({
                 <h2 className="text-2xl font-black leading-tight text-[#260611] sm:text-3xl">
                   <Link
                     href={`/feed/${encodeURIComponent(post.slug)}`}
-                    className="hover:text-[#800020]"
+                    className="hover:text-brand"
                   >
                     {post.title}
                   </Link>
@@ -368,7 +368,7 @@ export default function InspirationFeed({
 
                 {post.products.length > 0 && (
                   <div className="mt-5 rounded-2xl bg-[#fff8fb] p-4">
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#800020]">
+                    <p className="text-xs font-bold uppercase tracking-wide text-brand">
                       Featured product
                     </p>
                     <p className="mt-1 font-bold text-slate-900">
@@ -384,7 +384,7 @@ export default function InspirationFeed({
                       href={post.products[0]?.trackingUrl}
                       target="_blank"
                       rel="sponsored nofollow noopener noreferrer"
-                      className="mt-3 inline-flex rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white hover:bg-[#6d001b]"
+                      className="mt-3 inline-flex rounded-full bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-dark"
                     >
                       Shop on Amazon.ca
                     </a>
@@ -397,7 +397,7 @@ export default function InspirationFeed({
                       type="button"
                       onClick={() => void action(post, "like", !post.liked)}
                       aria-pressed={post.liked}
-                      className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold ${post.liked ? "bg-rose-50 text-[#800020]" : "text-slate-600 hover:bg-rose-50"}`}
+                      className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold ${post.liked ? "bg-rose-50 text-brand" : "text-slate-600 hover:bg-rose-50"}`}
                     >
                       <Heart
                         size={18}
@@ -417,7 +417,7 @@ export default function InspirationFeed({
                       type="button"
                       onClick={() => void action(post, "save", !post.saved)}
                       aria-pressed={post.saved}
-                      className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold ${post.saved ? "bg-rose-50 text-[#800020]" : "text-slate-600 hover:bg-rose-50"}`}
+                      className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold ${post.saved ? "bg-rose-50 text-brand" : "text-slate-600 hover:bg-rose-50"}`}
                     >
                       <Bookmark
                         size={18}
@@ -446,26 +446,26 @@ export default function InspirationFeed({
                     {post.relatedBlogSlug && (
                       <Link
                         href={`/blog/${encodeURIComponent(post.relatedBlogSlug)}`}
-                        className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-[#800020] hover:bg-rose-50"
+                        className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
                       >
                         Read the guide
                       </Link>
                     )}
                     <Link
                       href="/"
-                      className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-[#800020] hover:bg-rose-50"
+                      className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
                     >
                       Get an estimate
                     </Link>
                     <Link
                       href="/visualizer"
-                      className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-[#800020] hover:bg-rose-50"
+                      className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
                     >
                       Try this style
                     </Link>
                     <Link
                       href="/create-lead"
-                      className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-[#800020] hover:bg-rose-50"
+                      className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
                     >
                       Post a project
                     </Link>
@@ -482,7 +482,7 @@ export default function InspirationFeed({
             type="button"
             disabled={loadingMore}
             onClick={() => cursor && void load(cursor)}
-            className="rounded-full bg-[#800020] px-6 py-3 font-bold text-white disabled:opacity-60"
+            className="rounded-full bg-brand px-6 py-3 font-bold text-white disabled:opacity-60"
           >
             {loadingMore ? "Loading…" : "Load more inspiration"}
           </button>
@@ -506,7 +506,7 @@ function CategoryButton({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`min-h-10 rounded-full px-4 text-sm font-semibold transition-colors ${active ? "bg-[#800020] text-white" : "border border-rose-100 bg-white text-slate-700 hover:bg-rose-50 hover:text-[#800020]"}`}
+      className={`min-h-10 rounded-full px-4 text-sm font-semibold transition-colors ${active ? "bg-brand text-white" : "border border-rose-100 bg-white text-slate-700 hover:bg-rose-50 hover:text-brand"}`}
     >
       {children}
     </button>

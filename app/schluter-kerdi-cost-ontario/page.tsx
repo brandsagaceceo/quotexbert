@@ -239,7 +239,7 @@ export default function SchluterKerdiCostPage() {
             Exact material prices for KERDI, KERDI-BOARD, and DITRA-HEAT in Ontario. Full system installation costs, labor rates, and an honest comparison to traditional waterproofing methods.
           </p>
           <div className="flex flex-wrap gap-4">
-            <Link href="/create-lead" className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
+            <Link href="/create-lead" className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
               <DollarSign className="w-5 h-5" /> Get My Free Bathroom Estimate <ArrowRight className="w-5 h-5" />
             </Link>
             <Link href="/who-installs-schluter-shower-systems-near-me" className="inline-flex items-center gap-2 bg-slate-800 text-white font-semibold px-6 py-4 rounded-xl border border-slate-700 hover:bg-slate-700 transition-all">
@@ -261,7 +261,7 @@ export default function SchluterKerdiCostPage() {
                   <span className="font-bold text-slate-900">{item.product}</span>
                   <div className="flex gap-3 items-center">
                     <span className="text-xs text-slate-500">{item.sku}</span>
-                    <span className="text-lg font-black text-[#800020]">{item.supplyPrice}</span>
+                    <span className="text-lg font-black text-brand">{item.supplyPrice}</span>
                   </div>
                 </div>
                 <div className="px-6 py-4 flex flex-wrap gap-4 text-sm text-slate-600">
@@ -289,7 +289,7 @@ export default function SchluterKerdiCostPage() {
                     <p className="text-sm text-slate-500 mt-0.5">{s.desc}</p>
                   </div>
                   <div className="text-right">
-                    <div className="text-2xl font-black text-[#800020]">{s.total}</div>
+                    <div className="text-2xl font-black text-brand">{s.total}</div>
                     <div className="text-xs text-slate-400">Total installed</div>
                   </div>
                 </div>
@@ -351,14 +351,14 @@ export default function SchluterKerdiCostPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-16 bg-[#800020] text-white">
+      <section className="py-16 bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <Thermometer className="w-12 h-12 text-amber-400 mx-auto mb-4" />
           <h2 className="text-3xl font-black mb-4">Get a Quote from a Schluter-Trained Contractor</h2>
           <p className="text-lg text-rose-100 mb-8">
             QuoteXbert connects Ontario homeowners with bathroom contractors experienced in Schluter system installation. Describe your project and get matched instantly.
           </p>
-          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-[#800020] font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
+          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-brand font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
             Find a Schluter-Trained Contractor <ArrowRight className="w-5 h-5" />
           </Link>
         </div>
@@ -384,19 +384,19 @@ export default function SchluterKerdiCostPage() {
         <div className="max-w-5xl mx-auto px-4">
           <h2 className="text-2xl font-black text-slate-900 mb-8">Complete Schluter Guide Series</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Link href="/who-installs-schluter-shower-systems-near-me" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
-              <Wrench className="w-8 h-8 text-[#800020] mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Who Installs Schluter Near Me?</h3>
+            <Link href="/who-installs-schluter-shower-systems-near-me" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
+              <Wrench className="w-8 h-8 text-brand mb-3" />
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Who Installs Schluter Near Me?</h3>
               <p className="text-sm text-slate-500">Find certified Schluter installers in Ontario</p>
             </Link>
-            <Link href="/can-i-renovate-my-bathroom-for-10000-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/can-i-renovate-my-bathroom-for-10000-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <Layers className="w-8 h-8 text-amber-500 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">$10,000 Bathroom Budget Guide</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">$10,000 Bathroom Budget Guide</h3>
               <p className="text-sm text-slate-500">Does Schluter fit in a $10k bathroom budget?</p>
             </Link>
-            <Link href="/bathroom-renovation-calculator" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/bathroom-renovation-calculator" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <Shield className="w-8 h-8 text-blue-600 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Bathroom Renovation Calculator</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Bathroom Renovation Calculator</h3>
               <p className="text-sm text-slate-500">Instant AI estimate for your Ontario bathroom</p>
             </Link>
           </div>

@@ -48,7 +48,7 @@ export default function BlogProductRecommendations({ slug }: { slug: string }) {
       {data.feedPost && (
         <Link
           href={`/feed/${encodeURIComponent(data.feedPost.slug)}`}
-          className="mb-5 inline-flex font-bold text-[#800020] hover:underline"
+          className="mb-5 inline-flex font-bold text-brand hover:underline"
         >
           ← See related inspiration: {data.feedPost.title}
         </Link>
@@ -69,7 +69,7 @@ export default function BlogProductRecommendations({ slug }: { slug: string }) {
                 className="rounded-xl border border-rose-100 bg-white p-4"
               >
                 <h3 className="font-bold text-slate-900">{product.name}</h3>
-                <p className="mt-1 text-xs font-semibold text-[#800020]">
+                <p className="mt-1 text-xs font-semibold text-brand">
                   {product.category} · {product.merchant}
                 </p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
@@ -79,7 +79,7 @@ export default function BlogProductRecommendations({ slug }: { slug: string }) {
                   href={product.trackingUrl}
                   target="_blank"
                   rel="sponsored nofollow noopener noreferrer"
-                  className="mt-3 inline-flex rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white hover:bg-[#6d001b]"
+                  className="mt-3 inline-flex rounded-full bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-dark"
                 >
                   Shop on Amazon.ca
                 </a>

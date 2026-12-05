@@ -105,7 +105,7 @@ const faqs = [
 
 export default function AIRenovationEstimatesDurhamPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
+    <main className="min-h-screen bg-neutral-50">
       <section className="relative py-20 overflow-hidden">
         <div className="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.5))] -z-10" />
         <div className="max-w-6xl mx-auto px-4">
@@ -123,7 +123,7 @@ export default function AIRenovationEstimatesDurhamPage() {
               <span className="font-semibold text-gray-900">AI Estimates Calibrated to Durham Region</span>
             </div>
             <h1 className="text-5xl md:text-6xl font-black leading-tight">
-              <span className="text-[#800020]">
+              <span className="text-brand">
                 AI Renovation Estimates<br />for Durham Region
               </span>
             </h1>
@@ -141,7 +141,7 @@ export default function AIRenovationEstimatesDurhamPage() {
             </div>
 
             <div className="pt-4">
-              <Link href="/create-lead" className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-5 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-xl">
+              <Link href="/create-lead" className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-5 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-xl">
                 📸 Get My Free Durham Region Estimate
                 <ArrowRight className="w-6 h-6" />
               </Link>
@@ -160,7 +160,7 @@ export default function AIRenovationEstimatesDurhamPage() {
           <div className="overflow-x-auto">
             <table className="w-full bg-white border border-gray-200 rounded-xl overflow-hidden">
               <thead>
-                <tr className="bg-rose-600 text-white">
+                <tr className="bg-brand text-white">
                   <th className="text-left px-4 py-3 font-bold">Durham City</th>
                   <th className="text-center px-4 py-3 font-bold">vs Toronto</th>
                   <th className="text-center px-4 py-3 font-bold">$35K Kitchen Cost</th>
@@ -172,7 +172,7 @@ export default function AIRenovationEstimatesDurhamPage() {
                   <tr key={row.city} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
                     <td className="px-4 py-3 font-medium text-gray-900">{row.city}</td>
                     <td className="px-4 py-3 text-center text-green-700 font-bold">{row.multiplier}</td>
-                    <td className="px-4 py-3 text-center font-black text-rose-700">{row.kitchenExample}</td>
+                    <td className="px-4 py-3 text-center font-black text-brand">{row.kitchenExample}</td>
                     <td className="px-4 py-3 text-gray-500 text-sm hidden md:table-cell">{row.note}</td>
                   </tr>
                 ))}
@@ -190,7 +190,7 @@ export default function AIRenovationEstimatesDurhamPage() {
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {howItWorksSteps.map((step) => (
               <div key={step.step} className="bg-white rounded-xl p-6 border border-gray-200 shadow-sm">
-                <div className="w-10 h-10 bg-rose-600 text-white font-black text-lg rounded-full flex items-center justify-center mb-4">
+                <div className="w-10 h-10 bg-brand text-white font-black text-lg rounded-full flex items-center justify-center mb-4">
                   {step.step}
                 </div>
                 <h3 className="font-bold text-gray-900 mb-2">{step.title}</h3>
@@ -272,7 +272,7 @@ export default function AIRenovationEstimatesDurhamPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-16 bg-[#800020] text-white">
+      <section className="py-16 bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <h2 className="text-3xl font-black mb-4">Get Your Free Durham Region AI Estimate</h2>
           <p className="text-rose-100 text-lg mb-8">City-calibrated. Instant. Free. No contractor calls needed until you know what&apos;s fair.</p>

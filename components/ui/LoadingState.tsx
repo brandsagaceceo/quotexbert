@@ -24,7 +24,7 @@ export default function LoadingState({
         <div className="bg-white border border-gray-200 rounded-2xl shadow-sm p-6 sm:p-7">
           <div className="relative mx-auto mb-5 h-14 w-14">
             <div className="absolute inset-0 rounded-full border-4 border-gray-200" />
-            <div className="absolute inset-0 rounded-full border-4 border-[#800020] border-t-transparent animate-spin" />
+            <div className="absolute inset-0 rounded-full border-4 border-brand border-t-transparent animate-spin" />
           </div>
 
           <div className="text-center mb-5">

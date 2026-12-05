@@ -47,7 +47,7 @@ export function ServiceAreaCities() {
               className={`
                 px-5 py-2.5 rounded-full font-semibold text-sm transition-all
                 ${city.highlight
-                  ? "bg-[#800020] text-white shadow-md hover:shadow-lg hover:scale-105"
+                  ? "bg-brand text-white shadow-md hover:shadow-lg hover:scale-105"
                   : "bg-slate-100 text-slate-700 hover:bg-slate-200 hover:scale-105"
                 }
                 cursor-default

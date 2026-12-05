@@ -345,7 +345,7 @@ export default function BathroomFinancingPage() {
             HELOC, renovation loans, credit union options, and contractor payment plans — compared honestly with 2026 rates. Know your cheapest option before you call a contractor.
           </p>
           <div className="flex flex-wrap gap-4">
-            <Link href="/create-lead" className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
+            <Link href="/create-lead" className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
               <DollarSign className="w-5 h-5" /> Get My Free AI Estimate <ArrowRight className="w-5 h-5" />
             </Link>
             <Link href="/bathroom-renovation-calculator" className="inline-flex items-center gap-2 bg-slate-800 text-white font-semibold px-6 py-4 rounded-xl border border-slate-700 hover:bg-slate-700 transition-all">
@@ -448,14 +448,14 @@ export default function BathroomFinancingPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-16 bg-[#800020] text-white">
+      <section className="py-16 bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <TrendingUp className="w-12 h-12 text-amber-400 mx-auto mb-4" />
           <h2 className="text-3xl font-black mb-4">Know Your Budget Before You Borrow</h2>
           <p className="text-lg text-rose-100 mb-8 leading-relaxed">
             Get a free AI estimate of your bathroom renovation before applying for financing. Know what your project should cost — then borrow only that amount, with 15% contingency.
           </p>
-          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-[#800020] font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
+          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-brand font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
             Get My Free Bathroom Estimate <ArrowRight className="w-5 h-5" />
           </Link>
         </div>
@@ -481,19 +481,19 @@ export default function BathroomFinancingPage() {
         <div className="max-w-5xl mx-auto px-4">
           <h2 className="text-2xl font-black text-slate-900 mb-8">Related Guides</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Link href="/can-i-renovate-my-bathroom-for-10000-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
-              <DollarSign className="w-8 h-8 text-[#800020] mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Can I Renovate for $10,000?</h3>
+            <Link href="/can-i-renovate-my-bathroom-for-10000-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
+              <DollarSign className="w-8 h-8 text-brand mb-3" />
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Can I Renovate for $10,000?</h3>
               <p className="text-sm text-slate-500">What fits in a $10k bathroom budget in Ontario</p>
             </Link>
-            <Link href="/bathroom-renovation-permits-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/bathroom-renovation-permits-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <Home className="w-8 h-8 text-amber-500 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Bathroom Renovation Permits Ontario</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Bathroom Renovation Permits Ontario</h3>
               <p className="text-sm text-slate-500">When you need a permit and when you don&apos;t</p>
             </Link>
-            <Link href="/bathroom-renovation-calculator" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/bathroom-renovation-calculator" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <CreditCard className="w-8 h-8 text-blue-600 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Bathroom Renovation Calculator</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Bathroom Renovation Calculator</h3>
               <p className="text-sm text-slate-500">Free instant estimate — know what to borrow</p>
             </Link>
           </div>

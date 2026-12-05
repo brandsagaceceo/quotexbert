@@ -86,7 +86,7 @@ export default function InsightsPage() {
             <p className="text-red-600 mb-4">Error loading analytics: {error}</p>
             <button 
               onClick={fetchAnalytics}
-              className="bg-rose-700 hover:bg-rose-700 text-white px-4 py-2 rounded"
+              className="bg-brand hover:bg-brand-dark text-white px-4 py-2 rounded"
             >
               Retry
             </button>

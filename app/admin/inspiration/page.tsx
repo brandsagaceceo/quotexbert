@@ -91,7 +91,7 @@ interface ReviewQueue {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#800020]";
+  "w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand";
 
 export default function InspirationAdminPage() {
   const [queue, setQueue] = useState<ReviewQueue | null>(null);
@@ -407,7 +407,7 @@ export default function InspirationAdminPage() {
       <div className="mx-auto max-w-7xl">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm font-black uppercase tracking-[0.18em] text-[#800020]">
+            <p className="text-sm font-black uppercase tracking-[0.18em] text-brand">
               QuoteXbert Blog Studio
             </p>
             <h1 className="mt-2 text-3xl font-black text-[#260611] sm:text-4xl">
@@ -422,13 +422,13 @@ export default function InspirationAdminPage() {
           <div className="flex flex-wrap gap-2">
             <Link
               href="/admin/blog/seo"
-              className="rounded-full border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-[#800020] hover:bg-rose-50"
+              className="rounded-full border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-brand hover:bg-rose-50"
             >
               Open SEO Blog Studio
             </Link>
             <Link
               href="/feed"
-              className="rounded-full bg-[#800020] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#6d001b]"
+              className="rounded-full bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark"
             >
               View public feed
             </Link>
@@ -479,7 +479,7 @@ export default function InspirationAdminPage() {
                   <p className="text-xs font-semibold text-slate-500">
                     {label}
                   </p>
-                  <p className="mt-1 text-2xl font-black text-[#800020]">
+                  <p className="mt-1 text-2xl font-black text-brand">
                     {count}
                   </p>
                 </div>
@@ -584,7 +584,7 @@ export default function InspirationAdminPage() {
                 </div>
                 <button
                   disabled={saving}
-                  className="rounded-full bg-[#800020] px-5 py-3 text-sm font-bold text-white disabled:opacity-60 sm:col-span-2 sm:justify-self-start"
+                  className="rounded-full bg-brand px-5 py-3 text-sm font-bold text-white disabled:opacity-60 sm:col-span-2 sm:justify-self-start"
                 >
                   {saving ? "Saving…" : "Save inactive candidate"}
                 </button>
@@ -750,7 +750,7 @@ export default function InspirationAdminPage() {
                 </AdminField>
                 <button
                   disabled={saving}
-                  className="rounded-full bg-[#800020] px-5 py-3 text-sm font-bold text-white disabled:opacity-60 sm:col-span-2 sm:justify-self-start"
+                  className="rounded-full bg-brand px-5 py-3 text-sm font-bold text-white disabled:opacity-60 sm:col-span-2 sm:justify-self-start"
                 >
                   {saving ? "Saving…" : "Save draft for review"}
                 </button>
@@ -857,7 +857,7 @@ export default function InspirationAdminPage() {
                           href={product.destinationUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[#800020] underline"
+                          className="text-brand underline"
                         >
                           verify Amazon.ca product
                         </a>{" "}
@@ -866,7 +866,7 @@ export default function InspirationAdminPage() {
                           href={product.trackingUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[#800020] underline"
+                          className="text-brand underline"
                         >
                           verify exact tagged URL
                         </a>
@@ -892,7 +892,7 @@ export default function InspirationAdminPage() {
                                   },
                                 }))
                               }
-                              className="mt-1 accent-[#800020]"
+                              className="mt-1 accent-brand"
                             />
                             {field === "destinationVerified"
                               ? "Amazon.ca product identity/destination verified"
@@ -906,14 +906,14 @@ export default function InspirationAdminPage() {
                         <button
                           disabled={saving}
                           onClick={() => void productAction(product, "approve")}
-                          className="rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+                          className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
                         >
                           Approve product
                         </button>
                         <button
                           disabled={saving}
                           onClick={() => void productAction(product, "reject")}
-                          className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-[#800020] disabled:opacity-60"
+                          className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-brand disabled:opacity-60"
                         >
                           Reject
                         </button>
@@ -942,7 +942,7 @@ export default function InspirationAdminPage() {
                         onClick={() =>
                           void productAction(product, "deactivate")
                         }
-                        className="rounded-full border border-rose-200 px-3 py-1.5 font-semibold text-[#800020]"
+                        className="rounded-full border border-rose-200 px-3 py-1.5 font-semibold text-brand"
                       >
                         Deactivate
                       </button>
@@ -959,7 +959,7 @@ export default function InspirationAdminPage() {
                 {queue.reports.map((report) => (
                   <div key={report.id} className="rounded-xl bg-[#fffafc] p-4">
                     <Link
-                      className="font-bold text-[#800020] hover:underline"
+                      className="font-bold text-brand hover:underline"
                       href={`/feed/${encodeURIComponent(report.post.slug)}`}
                     >
                       {report.post.title}
@@ -972,14 +972,14 @@ export default function InspirationAdminPage() {
                       <button
                         disabled={saving}
                         onClick={() => void reportAction(report.id, "resolve")}
-                        className="rounded-full bg-[#800020] px-4 py-2 text-xs font-bold text-white"
+                        className="rounded-full bg-brand px-4 py-2 text-xs font-bold text-white"
                       >
                         Resolve
                       </button>
                       <button
                         disabled={saving}
                         onClick={() => void reportAction(report.id, "dismiss")}
-                        className="rounded-full border border-rose-200 px-4 py-2 text-xs font-bold text-[#800020]"
+                        className="rounded-full border border-rose-200 px-4 py-2 text-xs font-bold text-brand"
                       >
                         Dismiss
                       </button>
@@ -1011,7 +1011,7 @@ export default function InspirationAdminPage() {
                           comment.status === "hidden" ? "restore" : "hide",
                         )
                       }
-                      className="mt-2 rounded-full border border-rose-200 px-3 py-1.5 text-xs font-bold text-[#800020]"
+                      className="mt-2 rounded-full border border-rose-200 px-3 py-1.5 text-xs font-bold text-brand"
                     >
                       {comment.status === "hidden"
                         ? "Restore comment"
@@ -1225,7 +1225,7 @@ function BundleReviewCard({
             href={`/blog/${encodeURIComponent(bundle.relatedBlogSlug)}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-bold text-[#800020] underline"
+            className="font-bold text-brand underline"
           >
             View linked guide
           </a>
@@ -1233,7 +1233,7 @@ function BundleReviewCard({
         {bundle.article?.id && (
           <Link
             href="/admin/blog/seo"
-            className="font-bold text-[#800020] underline"
+            className="font-bold text-brand underline"
           >
             Open Blog Studio
           </Link>
@@ -1257,7 +1257,7 @@ function BundleReviewCard({
       <button
         type="submit"
         disabled={saving || bundle.status !== "pending_review"}
-        className="mt-4 rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+        className="mt-4 rounded-full bg-brand px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
       >
         {saving ? "Saving…" : "Save editable bundle for approval"}
       </button>
@@ -1298,7 +1298,7 @@ function PostReviewCard({
         />
       </div>
       <div className="min-w-0">
-        <p className="text-xs font-bold uppercase tracking-wide text-[#800020]">
+        <p className="text-xs font-bold uppercase tracking-wide text-brand">
           {post.status} · {post.creatorName} · {post.imageRightsSource}
         </p>
         <label className="mt-3 block text-xs font-bold text-slate-600">
@@ -1376,7 +1376,7 @@ function PostReviewCard({
                     defaultChecked={post.products.some(
                       (item) => item.productId === product.id,
                     )}
-                    className="mt-1 accent-[#800020]"
+                    className="mt-1 accent-brand"
                   />
                   {product.name}
                 </label>
@@ -1403,7 +1403,7 @@ function PostReviewCard({
                   onChange={(event) =>
                     setChecks({ ...checks, [field]: event.target.checked })
                   }
-                  className="mt-0.5 accent-[#800020]"
+                  className="mt-0.5 accent-brand"
                 />
                 {field === "contactDetailsReviewed"
                   ? "No visible phone, email or contact solicitations"
@@ -1438,7 +1438,7 @@ function PostReviewCard({
                 type="button"
                 disabled={saving}
                 onClick={() => onAction("approve")}
-                className="rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+                className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
               >
                 Approve / schedule
               </button>
@@ -1446,7 +1446,7 @@ function PostReviewCard({
                 type="button"
                 disabled={saving}
                 onClick={() => onAction("reject")}
-                className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-[#800020] disabled:opacity-60"
+                className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-brand disabled:opacity-60"
               >
                 Reject
               </button>
@@ -1457,7 +1457,7 @@ function PostReviewCard({
               type="button"
               disabled={saving}
               onClick={() => onAction("hide")}
-              className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-[#800020]"
+              className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-brand"
             >
               {post.status === "scheduled"
                 ? "Cancel scheduled post"
@@ -1469,7 +1469,7 @@ function PostReviewCard({
               type="button"
               disabled={saving}
               onClick={() => onAction("restore")}
-              className="rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white"
+              className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-white"
             >
               Restore after review
             </button>
@@ -1505,4 +1505,4 @@ function emptyPostChecks() {
 }
 
 const adminInput =
-  "w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-[#800020]";
+  "w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-brand";

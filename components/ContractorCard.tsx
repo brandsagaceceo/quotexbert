@@ -200,7 +200,7 @@ export function ContractorListItem({
             href={`/contractors/profile/${contractor.userId}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="bg-rose-700 hover:bg-rose-800 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors text-center"
+            className="bg-brand hover:bg-brand-dark text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors text-center"
             onClick={(e) => e.stopPropagation()}
           >
             View Profile

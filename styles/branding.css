@@ -49,7 +49,7 @@
 }
 
 .qx-logo-link:focus-visible {
-  outline: 3px solid #800020;
+  outline: 3px solid var(--brand);
   outline-offset: 5px;
 }
 

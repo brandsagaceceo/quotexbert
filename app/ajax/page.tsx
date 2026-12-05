@@ -67,7 +67,7 @@ const faqs = [
 
 export default function AjaxPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
+    <main className="min-h-screen bg-neutral-50">
       <section className="relative py-20 overflow-hidden">
         <div className="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.5))] -z-10" />
         <div className="max-w-6xl mx-auto px-4">
@@ -86,7 +86,7 @@ export default function AjaxPage() {
             </div>
 
             <h1 className="text-5xl md:text-7xl font-black leading-tight">
-              <span className="text-[#800020]">
+              <span className="text-brand">
                 Instant Renovation<br />Estimates in Ajax
               </span>
             </h1>
@@ -115,7 +115,7 @@ export default function AjaxPage() {
             <div className="pt-4">
               <Link
                 href="/create-lead"
-                className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-lg"
+                className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-lg"
               >
                 📸 Get My Free Ajax Estimate
                 <ArrowRight className="w-5 h-5" />
@@ -180,7 +180,7 @@ export default function AjaxPage() {
               </div>
             ))}
           </div>
-          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-base">
+          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-base">
             Get a Free Estimate for Your Ajax Project →
           </Link>
         </div>

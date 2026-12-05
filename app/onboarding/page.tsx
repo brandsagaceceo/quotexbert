@@ -125,7 +125,7 @@ export default function OnboardingPage() {
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#800020] mx-auto mb-4"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand mx-auto mb-4"></div>
           <p className="text-gray-600">Loading...</p>
         </div>
       </div>
@@ -152,8 +152,8 @@ export default function OnboardingPage() {
               key={role.id}
               className={`p-8 rounded-xl border-2 cursor-pointer transition-all ${
                 selectedRole === role.id
-                  ? "border-[#800020] bg-[#800020]/5"
-                  : "border-neutral-200 hover:border-[#800020]/50"
+                  ? "border-brand bg-brand/5"
+                  : "border-neutral-200 hover:border-brand/50"
               }`}
               onClick={() => setSelectedRole(role.id)}
             >
@@ -170,7 +170,7 @@ export default function OnboardingPage() {
                     handleRoleSelection(role.id);
                   }}
                   disabled={isLoading}
-                  className="w-full bg-[#800020] text-white px-6 py-3 rounded-lg font-medium hover:bg-[#600018] transition-colors disabled:opacity-50"
+                  className="w-full bg-brand text-white px-6 py-3 rounded-lg font-medium hover:bg-brand-dark transition-colors disabled:opacity-50"
                 >
                   {isLoading ? "Setting up..." : `Continue as ${role.title}`}
                 </button>

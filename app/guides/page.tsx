@@ -286,7 +286,7 @@ export default function GuidesPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-16 bg-[#800020] text-white">
+      <section className="py-16 bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <h2 className="text-3xl font-black mb-4">Ready to Start Your Renovation?</h2>
           <p className="text-rose-100 text-lg mb-8">Get a free AI estimate calibrated to your Ontario city. Know the fair price before talking to any contractor.</p>
@@ -294,7 +294,7 @@ export default function GuidesPage() {
             <Link href="/create-lead" className="bg-white text-rose-600 font-bold px-8 py-4 rounded-2xl hover:bg-rose-50 transition-colors">
               Get My Free AI Estimate →
             </Link>
-            <Link href="/for-contractors" className="border border-white text-white font-semibold px-8 py-4 rounded-2xl hover:bg-rose-700 transition-colors">
+            <Link href="/for-contractors" className="border border-white text-white font-semibold px-8 py-4 rounded-2xl hover:bg-brand/20 transition-colors">
               I&apos;m a Contractor
             </Link>
           </div>

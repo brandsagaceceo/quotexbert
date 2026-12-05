@@ -21,7 +21,7 @@ function HeroSection({
   intro: string;
 }) {
   return (
-    <section className="bg-gradient-to-br from-slate-900 via-slate-800 to-[#600018] text-white py-16 px-4">
+    <section className="bg-gradient-to-br from-slate-900 via-slate-800 to-brand-dark text-white py-16 px-4">
       <div className="max-w-5xl mx-auto">
         <nav aria-label="Breadcrumb" className="text-slate-400 text-xs mb-4">
           <ol className="flex items-center gap-2 flex-wrap">
@@ -52,7 +52,7 @@ function HeroSection({
         <div className="flex flex-col sm:flex-row gap-3">
           <Link
             href="/sign-up?role=contractor"
-            className="inline-flex items-center justify-center gap-2 bg-[#800020] hover:bg-[#600018] text-white font-bold px-8 py-4 rounded-xl transition-all shadow-lg text-base"
+            className="inline-flex items-center justify-center gap-2 bg-brand hover:bg-brand-dark text-white font-bold px-8 py-4 rounded-xl transition-all shadow-lg text-base"
           >
             Review Plans and Join →
           </Link>
@@ -82,7 +82,7 @@ function CTABox({ label = "Review Plans and Join" }: { label?: string }) {
       <div className="flex flex-col sm:flex-row gap-3 justify-center">
         <Link
           href="/sign-up?role=contractor"
-          className="inline-flex items-center justify-center gap-2 bg-[#800020] hover:bg-[#a0002a] text-white font-black px-8 py-4 rounded-xl transition-all shadow-lg"
+          className="inline-flex items-center justify-center gap-2 bg-brand hover:bg-brand-light text-white font-black px-8 py-4 rounded-xl transition-all shadow-lg"
         >
           {label}
         </Link>
@@ -406,7 +406,7 @@ export function CityTradePageTemplate({ combo, cityData, tradeData }: CityTradeP
       <SpotsBanner />
 
       {/* Breadcrumb + hero */}
-      <section className="bg-gradient-to-br from-slate-900 via-slate-800 to-[#600018] text-white py-16 px-4">
+      <section className="bg-gradient-to-br from-slate-900 via-slate-800 to-brand-dark text-white py-16 px-4">
         <div className="max-w-5xl mx-auto">
           <nav aria-label="Breadcrumb" className="text-slate-400 text-xs mb-4">
             <ol className="flex items-center gap-2 flex-wrap">
@@ -427,7 +427,7 @@ export function CityTradePageTemplate({ combo, cityData, tradeData }: CityTradeP
           <div className="flex flex-col sm:flex-row gap-3">
             <Link
               href="/sign-up?role=contractor"
-              className="inline-flex items-center justify-center gap-2 bg-[#800020] hover:bg-[#600018] text-white font-bold px-8 py-4 rounded-xl transition-all shadow-lg"
+              className="inline-flex items-center justify-center gap-2 bg-brand hover:bg-brand-dark text-white font-bold px-8 py-4 rounded-xl transition-all shadow-lg"
             >
               Review Plans and Join →
             </Link>

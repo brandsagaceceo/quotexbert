@@ -172,7 +172,7 @@ export default function ContractorGrowthGuidePage() {
               A practical workflow from deciding what work fits your business to finding opportunities, quoting clearly, communicating well, earning reviews, and measuring what produces profitable projects.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Link href="/how-to-get-contractor-leads" className="inline-flex items-center gap-2 bg-rose-700 hover:bg-rose-800 px-6 py-3 rounded-lg font-bold">
+              <Link href="/how-to-get-contractor-leads" className="inline-flex items-center gap-2 bg-brand hover:bg-brand-dark px-6 py-3 rounded-lg font-bold">
                 Explore Lead Sources <ArrowRight className="w-4 h-4" />
               </Link>
               <Link href="/contractors/join" className="inline-flex items-center gap-2 border border-white/30 hover:bg-white/10 px-6 py-3 rounded-lg font-bold">

@@ -325,7 +325,7 @@ export default function PhotoUploadFixed({
                 openFileSelector();
               }}
               disabled={disabled}
-              className="flex items-center gap-2 px-4 py-2 bg-[#800020] text-white rounded-lg font-medium hover:bg-[#600018] transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-4 py-2 bg-brand text-white rounded-lg font-medium hover:bg-brand-dark transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Upload className="w-4 h-4" />
               Choose Files

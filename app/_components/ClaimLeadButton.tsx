@@ -60,7 +60,7 @@ export default function ClaimLeadButton({
           ${
             disabled
               ? "bg-neutral-300 text-neutral-500 cursor-not-allowed"
-              : "bg-[#800020] text-white hover:bg-[#600018] active:bg-[#400010]"
+              : "bg-brand text-white hover:bg-brand-dark active:bg-[#400010]"
           }
           ${isLoading ? "opacity-75 cursor-wait" : ""}
           ${className}

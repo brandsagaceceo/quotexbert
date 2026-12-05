@@ -593,11 +593,11 @@ export default function CreateLeadPage() {
         {/* Header */}
         <div className="mb-6 sm:mb-8">
           <div className="flex items-center gap-3 mb-4">
-            <div className="bg-[#800020] p-3 rounded-xl shadow-lg">
+            <div className="bg-brand p-3 rounded-xl shadow-lg">
               <Sparkles className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-3xl sm:text-4xl font-bold text-[#800020]">
+              <h1 className="text-3xl sm:text-4xl font-bold text-brand">
                 Post Your Project
               </h1>
               <p className="text-sm sm:text-base text-rose-800 font-medium mt-1">
@@ -979,11 +979,11 @@ export default function CreateLeadPage() {
                 type="button"
                 onClick={handleSaveToProfile}
                 disabled={isSaving || isSubmitting || successMessage !== ""}
-                className="flex-1 bg-white text-[#800020] border-2 border-[#800020] py-3 sm:py-4 px-6 rounded-xl font-bold hover:bg-rose-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="flex-1 bg-white text-brand border-2 border-brand py-3 sm:py-4 px-6 rounded-xl font-bold hover:bg-rose-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {isSaving ? (
                   <>
-                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-[#800020]"></div>
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-brand"></div>
                     <span>Saving...</span>
                   </>
                 ) : (
@@ -995,7 +995,7 @@ export default function CreateLeadPage() {
               <button
                 type="submit"
                 disabled={isSubmitting || isSaving || successMessage !== ""}
-                className="flex-1 bg-[#800020] text-white py-3 sm:py-4 px-6 rounded-xl font-bold shadow-lg hover:shadow-xl hover:bg-[#600018] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="flex-1 bg-brand text-white py-3 sm:py-4 px-6 rounded-xl font-bold shadow-lg hover:shadow-xl hover:bg-brand-dark transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {isSubmitting ? (
                   <>

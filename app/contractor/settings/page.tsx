@@ -135,7 +135,7 @@ export default function ContractorSettingsPage() {
           <p className="text-gray-600 mt-2 mb-6">Please sign in to manage your settings.</p>
           <Link
             href="/sign-in"
-            className="inline-block bg-[#800020] text-white px-5 py-2.5 rounded-xl font-semibold"
+            className="inline-block bg-brand text-white px-5 py-2.5 rounded-xl font-semibold"
           >
             Sign In
           </Link>
@@ -336,7 +336,7 @@ function ToggleRow({
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
-          checked ? "bg-rose-600" : "bg-gray-200"
+          checked ? "bg-brand" : "bg-gray-200"
         }`}
       >
         <span

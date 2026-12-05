@@ -39,7 +39,7 @@ export default function ContractorLeadsBlock({
 
   return (
     <section
-      className="bg-gradient-to-br from-slate-900 via-[#400010] to-[#600018] rounded-2xl p-6 md:p-8 text-white"
+      className="bg-gradient-to-br from-slate-900 via-[#400010] to-brand-dark rounded-2xl p-6 md:p-8 text-white"
       aria-label={`Contractor opportunities in ${cityName}`}
     >
       <div className="flex items-start gap-4 mb-4">
@@ -86,7 +86,7 @@ export default function ContractorLeadsBlock({
       <div className="flex flex-col sm:flex-row gap-3">
         <Link
           href="/sign-up?role=contractor"
-          className="inline-flex items-center justify-center gap-2 bg-white text-[#800020] font-black text-sm px-6 py-3 rounded-xl hover:bg-yellow-50 active:scale-[0.98] transition-all shadow-lg"
+          className="inline-flex items-center justify-center gap-2 bg-white text-brand font-black text-sm px-6 py-3 rounded-xl hover:bg-yellow-50 active:scale-[0.98] transition-all shadow-lg"
         >
           View Contractor Plans →
         </Link>

@@ -15,7 +15,7 @@ export default function BathroomRenovationCostPage() {
   return (
     <div className="min-h-screen bg-white">
       {/* Header */}
-      <header className="bg-[#800020] text-white py-16">
+      <header className="bg-brand text-white py-16">
         <div className="max-w-4xl mx-auto px-4">
           <Link href="/" className="inline-block mb-6 text-sm hover:underline opacity-90">
             ← Back to QuoteXbert
@@ -41,17 +41,17 @@ export default function BathroomRenovationCostPage() {
             <div className="grid md:grid-cols-3 gap-6">
               <div className="bg-white rounded-xl p-6 shadow-md">
                 <p className="text-sm font-semibold text-slate-600 mb-2">Basic Refresh</p>
-                <p className="text-3xl font-black text-[#800020]">$5,000 - $10,000</p>
+                <p className="text-3xl font-black text-brand">$5,000 - $10,000</p>
                 <p className="text-xs text-slate-500 mt-2">Paint, modern fixtures, minor updates, stock vanities, vinyl/laminate flooring.</p>
               </div>
-              <div className="bg-white rounded-xl p-6 shadow-md border-2 border-[#800020]">
+              <div className="bg-white rounded-xl p-6 shadow-md border-2 border-brand">
                 <p className="text-sm font-semibold text-slate-600 mb-2">Mid-Range Remodel</p>
-                <p className="text-3xl font-black text-[#800020]">$15,000 - $25,000</p>
+                <p className="text-3xl font-black text-brand">$15,000 - $25,000</p>
                 <p className="text-xs text-slate-500 mt-2">New porcelain tile, quartz countertop vanity, upgraded tub/shower and plumbing fixtures.</p>
               </div>
               <div className="bg-white rounded-xl p-6 shadow-md">
                 <p className="text-sm font-semibold text-slate-600 mb-2">High-End Ensuite</p>
-                <p className="text-3xl font-black text-[#800020]">$30,000 - $50,000+</p>
+                <p className="text-3xl font-black text-brand">$30,000 - $50,000+</p>
                 <p className="text-xs text-slate-500 mt-2">Custom layouts, heated floors, frameless glass rain showers, premium materials, high-end design.</p>
               </div>
             </div>
@@ -68,7 +68,7 @@ export default function BathroomRenovationCostPage() {
           </div>
           <div className="bg-white rounded-xl border-2 border-slate-200 overflow-hidden">
             <table className="w-full">
-              <thead className="bg-[#800020] text-white">
+              <thead className="bg-brand text-white">
                 <tr>
                   <th className="text-left p-4 font-bold">Region/City</th>
                   <th className="text-center p-4 font-bold">Average Mid-Range Cost</th>
@@ -291,7 +291,7 @@ export default function BathroomRenovationCostPage() {
                 answer: "Most bathroom renovations require 2 to 4 weeks. Cosmetic updates can take as little as 5–7 days, whereas full gut remodels, layout changes, custom frameless glass showers, and heated flooring projects require the full 4 weeks of coordination across carpenters, tilers, plumbers, and electricians.",
               },
             ].map((faq, index) => (
-              <div key={index} className="bg-slate-50 border-l-4 border-[#800020] p-6 rounded-r-xl">
+              <div key={index} className="bg-slate-50 border-l-4 border-brand p-6 rounded-r-xl">
                 <h3 className="font-bold text-slate-900 text-lg mb-2">💡 {faq.question}</h3>
                 <p className="text-sm text-slate-700 leading-relaxed">{faq.answer}</p>
               </div>
@@ -300,7 +300,7 @@ export default function BathroomRenovationCostPage() {
         </section>
 
         {/* CTA to Estimate Tool */}
-        <section className="bg-[#800020] rounded-2xl p-10 text-white text-center shadow-2xl">
+        <section className="bg-brand rounded-2xl p-10 text-white text-center shadow-2xl">
           <Sparkles className="w-16 h-16 mx-auto mb-4" />
           <h2 className="text-3xl md:text-4xl font-black mb-4">
             Get Your Bathroom Renovation Estimate
@@ -326,9 +326,9 @@ export default function BathroomRenovationCostPage() {
           <div className="grid md:grid-cols-2 gap-6 mb-6">
             <Link
               href="/toronto"
-              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-[#800020] hover:shadow-md transition group"
+              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-brand hover:shadow-md transition group"
             >
-              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-[#800020] transition">
+              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-brand transition">
                 🏠 Toronto Hub →
               </h4>
               <p className="text-sm text-slate-600">
@@ -338,9 +338,9 @@ export default function BathroomRenovationCostPage() {
             
             <Link
               href="/renovation-calculator"
-              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-[#800020] hover:shadow-md transition group"
+              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-brand hover:shadow-md transition group"
             >
-              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-[#800020] transition">
+              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-brand transition">
                 🧮 Renovation Calculator →
               </h4>
               <p className="text-sm text-slate-600">
@@ -351,9 +351,9 @@ export default function BathroomRenovationCostPage() {
           <div className="grid md:grid-cols-2 gap-6">
             <Link
               href="/bathroom-renovation-permits-ontario"
-              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-[#800020] hover:shadow-md transition group"
+              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-brand hover:shadow-md transition group"
             >
-              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-[#800020] transition">
+              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-brand transition">
                 📋 Ontario Bathroom Permits Guide →
               </h4>
               <p className="text-sm text-slate-600">
@@ -363,9 +363,9 @@ export default function BathroomRenovationCostPage() {
 
             <Link
               href="/bathroom-renovation-financing-ontario"
-              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-[#800020] hover:shadow-md transition group"
+              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-brand hover:shadow-md transition group"
             >
-              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-[#800020] transition">
+              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-brand transition">
                 💰 Bathroom Renovation Financing & Grants →
               </h4>
               <p className="text-sm text-slate-600">
@@ -375,9 +375,9 @@ export default function BathroomRenovationCostPage() {
 
             <Link
               href="/can-i-renovate-my-bathroom-for-10000-ontario"
-              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-[#800020] hover:shadow-md transition group"
+              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-brand hover:shadow-md transition group"
             >
-              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-[#800020] transition">
+              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-brand transition">
                 📉 Renovating Under $10,000 in Ontario →
               </h4>
               <p className="text-sm text-slate-600">
@@ -387,9 +387,9 @@ export default function BathroomRenovationCostPage() {
 
             <Link
               href="/blog/bathroom-renovation-cost-durham-region"
-              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-[#800020] hover:shadow-md transition group"
+              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-brand hover:shadow-md transition group"
             >
-              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-[#800020] transition">
+              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-brand transition">
                 🚗 Durham Region Bathroom Costs →
               </h4>
               <p className="text-sm text-slate-600">
@@ -399,9 +399,9 @@ export default function BathroomRenovationCostPage() {
 
             <Link
               href="/who-installs-schluter-shower-systems-near-me"
-              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-[#800020] hover:shadow-md transition group"
+              className="bg-white rounded-xl p-6 border border-slate-200 hover:border-brand hover:shadow-md transition group"
             >
-              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-[#800020] transition">
+              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-brand transition">
                 💦 Schluter Waterproofing Shower Costs →
               </h4>
               <p className="text-sm text-slate-600">
@@ -417,9 +417,9 @@ export default function BathroomRenovationCostPage() {
           <div className="grid md:grid-cols-2 gap-6">
             <Link
               href="/renovation-cost/toronto/kitchen"
-              className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-6 border-2 border-slate-200 hover:border-[#800020] transition group"
+              className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-6 border-2 border-slate-200 hover:border-brand transition group"
             >
-              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-[#800020] transition">
+              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-brand transition">
                 Kitchen Renovation Cost →
               </h4>
               <p className="text-sm text-slate-600">
@@ -428,9 +428,9 @@ export default function BathroomRenovationCostPage() {
             </Link>
             <Link
               href="/renovation-cost/toronto/basement"
-              className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-6 border-2 border-slate-200 hover:border-[#800020] transition group"
+              className="bg-gradient-to-br from-slate-50 to-slate-100 rounded-xl p-6 border-2 border-slate-200 hover:border-brand transition group"
             >
-              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-[#800020] transition">
+              <h4 className="font-bold text-slate-900 text-lg mb-2 group-hover:text-brand transition">
                 Basement Renovation Cost →
               </h4>
               <p className="text-sm text-slate-600">
@@ -445,7 +445,7 @@ export default function BathroomRenovationCostPage() {
       <footer className="bg-slate-900 text-white py-8 mt-20">
         <div className="max-w-4xl mx-auto px-4 text-center">
           <Link href="/" className="inline-block mb-4">
-            <span className="text-2xl font-black text-[#800020]">
+            <span className="text-2xl font-black text-brand">
               QuoteXbert
             </span>
           </Link>

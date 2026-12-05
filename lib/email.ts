@@ -18,7 +18,7 @@ const CONTRACTOR_ONBOARDING_REMINDER_CAMPAIGN = 'contractor_onboarding_offer_rem
 export const CONTRACTOR_ACCOUNT_WELCOME_PHASE1_VARIANT = 'contractor-account-welcome-phase1-2026';
 export const CONTRACTOR_ACCOUNT_WELCOME_SUBJECT = 'Welcome to QuoteXbert — your contractor account is ready';
 export const CONTRACTOR_ACCOUNT_WELCOME_PREHEADER = 'Complete your profile and start browsing local homeowner projects.';
-const LOGO_URL = `${BASE_URL}/logo.svg`;
+const LOGO_URL = `${BASE_URL}/branding/quotexbert-lockup.png?v=qx-brand-1`;
 
 // Domains that Resend rejects as undeliverable (seed/test/placeholder accounts).
 // Including one of these in a batch send makes Resend reject the ENTIRE batch with
@@ -326,7 +326,7 @@ export function buildEmail(
         <table role="presentation" cellpadding="0" cellspacing="0"><tr>
           <td style="vertical-align:middle;padding-right:12px;">
             <div style="background:#F9FAFB;border:1px solid #edf0f3;border-radius:10px;padding:8px 10px;display:inline-block;line-height:0;">
-              <img src="${LOGO_URL}" width="34" height="40" alt="QuoteXbert" style="display:block;border:0;outline:none;text-decoration:none;">
+              <img src="${LOGO_URL}" width="190" height="40" alt="QuoteXbert" style="display:block;border:0;outline:none;text-decoration:none;">
             </div>
           </td>
           <td style="vertical-align:middle;">

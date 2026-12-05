@@ -23,7 +23,7 @@ export default function SubscriptionCancelPage() {
         <div className="space-y-3">
           <Link
             href="/contractor/subscriptions"
-            className="block w-full bg-[#800020] hover:bg-[#600018] text-white font-medium py-2 px-4 rounded-md transition-colors"
+            className="block w-full bg-brand hover:bg-brand-dark text-white font-medium py-2 px-4 rounded-md transition-colors"
           >
             Back to Subscriptions
           </Link>

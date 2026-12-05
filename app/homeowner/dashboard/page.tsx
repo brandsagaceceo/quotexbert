@@ -169,7 +169,7 @@ export default function HomeownerDashboard() {
         {/* First-time onboarding banner */}
         {statsError && <p role="alert" className="mb-4 text-sm text-red-700">{statsError}</p>}
         {statsLoaded && !statsError && stats.postedJobs === 0 && (
-          <div className="mb-6 bg-[#800020] rounded-xl p-4 sm:p-5 text-white shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="mb-6 bg-brand rounded-xl p-4 sm:p-5 text-white shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-xl">🏠</span>
@@ -181,7 +181,7 @@ export default function HomeownerDashboard() {
             </div>
             <Link
               href="/"
-              className="flex-shrink-0 bg-white hover:bg-gray-50 text-[#800020] font-bold px-5 py-2.5 rounded-xl text-sm transition-colors shadow-sm hover:shadow whitespace-nowrap"
+              className="flex-shrink-0 bg-white hover:bg-gray-50 text-brand font-bold px-5 py-2.5 rounded-xl text-sm transition-colors shadow-sm hover:shadow whitespace-nowrap"
             >
               Get AI Estimate →
             </Link>
@@ -235,7 +235,7 @@ export default function HomeownerDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Link
               href="/"
-              className="flex items-center gap-3 p-3.5 bg-gradient-to-r from-rose-600 to-orange-600 text-white rounded-lg hover:shadow-md transition-all duration-200"
+              className="flex items-center gap-3 p-3.5 bg-gradient-to-r from-brand-dark to-brand text-white rounded-lg hover:shadow-md transition-all duration-200"
             >
               <FileText className="w-6 h-6" />
               <div>
@@ -246,7 +246,7 @@ export default function HomeownerDashboard() {
 
             <Link
               href="/create-lead"
-              className="flex items-center gap-3 p-3.5 bg-[#800020] text-white rounded-lg hover:bg-[#600018] transition-colors"
+              className="flex items-center gap-3 p-3.5 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors"
             >
               <Briefcase className="w-6 h-6" />
               <div>

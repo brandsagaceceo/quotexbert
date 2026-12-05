@@ -25,7 +25,7 @@ export default function FoundingContractorBanner() {
       className="
         fixed bottom-4 left-1/2 -translate-x-1/2 z-[9998]
         w-[calc(100%-2rem)] max-w-2xl
-        bg-gradient-to-r from-[#800020] to-[#600018]
+        bg-gradient-to-r from-brand to-brand-dark
         rounded-xl shadow-xl border border-white/20
         px-4 py-3
         animate-slide-up
@@ -61,7 +61,7 @@ export default function FoundingContractorBanner() {
           href={ctaHref}
           className="
             flex-shrink-0
-            bg-white text-[#800020] font-black text-sm
+            bg-white text-brand font-black text-sm
             px-4 py-2.5 rounded-lg
             hover:bg-yellow-50 active:scale-95
             transition-all shadow-lg

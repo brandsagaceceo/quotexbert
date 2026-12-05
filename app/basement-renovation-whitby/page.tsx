@@ -78,7 +78,7 @@ const faqs = [
 
 export default function BasementRenovationWhitbyPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
+    <main className="min-h-screen bg-neutral-50">
       <section className="relative py-20 overflow-hidden">
         <div className="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.5))] -z-10" />
         <div className="max-w-6xl mx-auto px-4">
@@ -94,7 +94,7 @@ export default function BasementRenovationWhitbyPage() {
 
           <div className="text-center space-y-6">
             <h1 className="text-5xl md:text-6xl font-black leading-tight">
-              <span className="text-[#800020]">
+              <span className="text-brand">
                 Basement Renovation<br />in Whitby, Ontario
               </span>
             </h1>
@@ -109,7 +109,7 @@ export default function BasementRenovationWhitbyPage() {
               <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow"><Clock className="w-4 h-4 text-blue-500" /><span>&lt;3 min Estimates</span></div>
             </div>
             <div className="pt-4">
-              <Link href="/create-lead" className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-lg">
+              <Link href="/create-lead" className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-lg">
                 📸 Get My Free Whitby Basement Estimate <ArrowRight className="w-5 h-5" />
               </Link>
               <p className="text-sm text-gray-500 mt-3">Free · No commitment · Takes 2 minutes</p>
@@ -162,7 +162,7 @@ export default function BasementRenovationWhitbyPage() {
         </div>
       </section>
 
-      <section className="py-16 bg-[#800020] text-white">
+      <section className="py-16 bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <h2 className="text-3xl font-black mb-4">Start Your Whitby Basement Renovation</h2>
           <p className="text-rose-100 text-lg mb-8">Free AI estimate. Verified Whitby basement contractors. No commitment required.</p>

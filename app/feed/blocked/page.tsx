@@ -65,7 +65,7 @@ export default function BlockedCreatorsPage() {
       <main className="min-h-screen bg-[#fffafc] p-8 text-center">
         <p>Please sign in to manage blocked creators.</p>
         <Link
-          className="mt-4 inline-block text-[#800020] underline"
+          className="mt-4 inline-block text-brand underline"
           href="/sign-in?redirect_url=%2Ffeed%2Fblocked"
         >
           Sign in
@@ -77,7 +77,7 @@ export default function BlockedCreatorsPage() {
       <div className="mx-auto max-w-2xl rounded-3xl border border-rose-100 bg-white p-6 shadow-sm sm:p-8">
         <Link
           href="/feed"
-          className="text-sm font-bold text-[#800020] hover:underline"
+          className="text-sm font-bold text-brand hover:underline"
         >
           ← Back to feed
         </Link>
@@ -102,7 +102,7 @@ export default function BlockedCreatorsPage() {
               <button
                 type="button"
                 onClick={() => void unblock(block.creatorId)}
-                className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-[#800020] hover:bg-rose-50"
+                className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
               >
                 Unblock
               </button>

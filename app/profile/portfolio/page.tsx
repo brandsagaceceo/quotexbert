@@ -223,7 +223,7 @@ export default function PortfolioManagementPage() {
             </h1>
             <button
               onClick={() => setShowForm(!showForm)}
-              className="bg-rose-700 hover:bg-rose-800 text-white px-6 py-2 rounded-lg font-medium transition-colors"
+              className="bg-brand hover:bg-brand-dark text-white px-6 py-2 rounded-lg font-medium transition-colors"
             >
               {showForm ? "Cancel" : "Add New Item"}
             </button>
@@ -293,7 +293,7 @@ export default function PortfolioManagementPage() {
                     accept="image/*"
                     onChange={handleFileChange}
                     required
-                    className="w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-slate-900 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-rose-600 file:text-white hover:file:bg-rose-700"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-4 py-3 text-slate-900 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-brand file:text-white hover:file:bg-brand-dark"
                   />
                   <p className="text-sm text-slate-500 mt-1">
                     Max file size: 5MB. Supported formats: JPG, PNG, WebP
@@ -304,7 +304,7 @@ export default function PortfolioManagementPage() {
                   <button
                     type="submit"
                     disabled={uploading}
-                    className="bg-rose-700 hover:bg-rose-800 disabled:bg-blue-800 text-white px-8 py-3 rounded-lg font-medium transition-colors"
+                    className="bg-brand hover:bg-brand-dark disabled:bg-blue-800 text-white px-8 py-3 rounded-lg font-medium transition-colors"
                   >
                     {uploading ? "Uploading..." : "Add to Portfolio"}
                   </button>
@@ -348,7 +348,7 @@ export default function PortfolioManagementPage() {
               </p>
               <button
                 onClick={() => setShowForm(true)}
-                className="bg-rose-700 hover:bg-rose-800 text-white px-6 py-2 rounded-lg font-medium transition-colors"
+                className="bg-brand hover:bg-brand-dark text-white px-6 py-2 rounded-lg font-medium transition-colors"
               >
                 Add Your First Item
               </button>

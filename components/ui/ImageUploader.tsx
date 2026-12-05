@@ -123,7 +123,7 @@ export function ImageUploader({ onImagesSelected, maxImages = 5, className = "" 
       buttonContainer.className = 'flex space-x-3 justify-center';
       
       const captureBtn = document.createElement('button');
-      captureBtn.className = 'bg-orange-600 text-white px-4 py-2 rounded-lg hover:bg-orange-700';
+      captureBtn.className = 'bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-dark';
       captureBtn.textContent = 'Capture';
       
       const cancelBtn = document.createElement('button');

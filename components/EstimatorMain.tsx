@@ -385,16 +385,16 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
                 border-2 border-dashed rounded-2xl p-4 text-center
                 transition-all duration-200 relative min-h-[148px] flex flex-col items-center justify-center
                 ${isDragging
-                  ? "border-[#800020] bg-rose-100"
+                  ? "border-brand bg-rose-100"
                   : "border-rose-300 bg-rose-50"
                 }
               `}
             >
               {/* Camera icon with background */}
-              <div className="w-12 h-12 rounded-2xl bg-[#800020] flex items-center justify-center mb-2 shadow-lg">
+              <div className="w-12 h-12 rounded-2xl bg-brand flex items-center justify-center mb-2 shadow-lg">
                 <CloudArrowUpIcon className="w-7 h-7 text-white" />
               </div>
-              <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-11 rounded-xl bg-[#800020] px-6 py-3 text-sm font-bold text-white hover:bg-[#600018] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">
+              <button type="button" onClick={() => fileInputRef.current?.click()} className="min-h-11 rounded-xl bg-brand px-6 py-3 text-sm font-bold text-white hover:bg-brand-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                 Upload a Photo
               </button>
               <p className="mt-2 text-xs text-slate-600">Choose up to 3 photos or drag and drop them here.</p>
@@ -416,7 +416,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
                 {photos.map(photo => (
                   <div key={photo.id} className="relative group">
                     {photo.isExample && (
-                      <div className="absolute top-0 left-0 bg-rose-700 text-white text-[9px] font-bold px-1 py-0.5 rounded-br z-10">
+                      <div className="absolute top-0 left-0 bg-brand text-white text-[9px] font-bold px-1 py-0.5 rounded-br z-10">
                         Example
                       </div>
                     )}
@@ -530,7 +530,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
                     : '/';
                   router.push(`/sign-in?redirect_url=${encodeURIComponent(redirectPath)}`);
                 }}
-                className="w-full bg-[#800020] hover:bg-[#600018] text-white font-bold py-2.5 px-4 rounded-lg text-sm
+                className="w-full bg-brand hover:bg-brand-dark text-white font-bold py-2.5 px-4 rounded-lg text-sm
                          transition-all shadow-md"
               >
                 Sign In / Create Free Account
@@ -549,7 +549,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-[#800020] hover:bg-[#600018] text-white font-bold py-3 md:py-4 px-4 md:px-6 rounded-lg md:rounded-xl text-sm md:text-base
+            className="w-full bg-brand hover:bg-brand-dark text-white font-bold py-3 md:py-4 px-4 md:px-6 rounded-lg md:rounded-xl text-sm md:text-base
                      transition-all transform hover:scale-[1.02] disabled:opacity-50 
                      disabled:cursor-not-allowed disabled:transform-none shadow-lg md:shadow-xl
                      focus:outline-none focus:ring-4 focus:ring-orange-300"

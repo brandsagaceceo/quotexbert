@@ -85,7 +85,7 @@ const faqs = [
 
 export default function DurhamRegionRenovationEstimatesPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
+    <main className="min-h-screen bg-neutral-50">
       {/* Hero */}
       <section className="relative py-20 overflow-hidden">
         <div className="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.5))] -z-10" />
@@ -105,7 +105,7 @@ export default function DurhamRegionRenovationEstimatesPage() {
             </div>
 
             <h1 className="text-5xl md:text-7xl font-black leading-tight">
-              <span className="text-[#800020]">
+              <span className="text-brand">
                 Durham Region<br />Renovation Estimates
               </span>
             </h1>
@@ -134,7 +134,7 @@ export default function DurhamRegionRenovationEstimatesPage() {
             <div className="pt-4">
               <Link
                 href="/create-lead"
-                className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-5 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-xl"
+                className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-5 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-xl"
               >
                 📸 Get My Free AI Estimate
                 <ArrowRight className="w-6 h-6" />
@@ -261,7 +261,7 @@ export default function DurhamRegionRenovationEstimatesPage() {
           <div className="text-center">
             <Link
               href="/create-lead"
-              className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-base"
+              className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-base"
             >
               Get My Free Durham Renovation Estimate →
             </Link>

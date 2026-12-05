@@ -34,7 +34,7 @@ const popularProjects = [
 
 export default function TorontoPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
+    <main className="min-h-screen bg-neutral-50">
       {/* Hero Section */}
       <section className="relative py-20 overflow-hidden">
         <div className="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.5))] -z-10"></div>
@@ -56,7 +56,7 @@ export default function TorontoPage() {
 
             {/* Main Heading */}
             <h1 className="text-5xl md:text-7xl font-black leading-tight">
-              <span className="text-[#800020]">
+              <span className="text-brand">
                 Home Renovations in Toronto
               </span>
             </h1>
@@ -86,7 +86,7 @@ export default function TorontoPage() {
             <div className="pt-6">
               <Link
                 href="/create-lead"
-                className="inline-block bg-[#800020] hover:bg-[#600018] text-white font-bold py-5 px-10 rounded-xl transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105 text-lg"
+                className="inline-block bg-brand hover:bg-brand-dark text-white font-bold py-5 px-10 rounded-xl transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-105 text-lg"
               >
                 📸 Upload Photos → Get Instant Estimate
               </Link>
@@ -219,7 +219,7 @@ export default function TorontoPage() {
       </section>
 
       {/* Final CTA */}
-      <section className="py-20 bg-[#800020]">
+      <section className="py-20 bg-brand">
         <div className="max-w-4xl mx-auto px-4 text-center text-white">
           <h2 className="text-4xl md:text-5xl font-bold mb-6">
             Ready to Start Your Toronto Renovation?

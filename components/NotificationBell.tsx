@@ -372,7 +372,7 @@ export default function NotificationBell() {
         }}
         aria-label={isOpen ? "Close notifications" : "Open notifications"}
         aria-expanded={isOpen}
-        className="relative p-2.5 text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-[#800020]"
+        className="relative p-2.5 text-gray-700 hover:text-brand hover:bg-rose-50 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-brand"
       >
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
@@ -384,7 +384,7 @@ export default function NotificationBell() {
         </svg>
 
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-[#800020] text-white text-xs rounded-full min-w-[20px] h-5 flex items-center justify-center font-bold px-1.5 shadow-md">
+          <span className="absolute -top-1 -right-1 bg-brand text-white text-xs rounded-full min-w-[20px] h-5 flex items-center justify-center font-bold px-1.5 shadow-md">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
@@ -401,7 +401,7 @@ export default function NotificationBell() {
               {unreadCount > 0 && (
                 <button
                   onClick={markAllAsRead}
-                  className="text-sm text-[#800020] hover:text-[#6d001b] font-semibold hover:bg-white px-3 py-1 rounded-lg transition-colors"
+                  className="text-sm text-brand hover:text-brand-dark font-semibold hover:bg-white px-3 py-1 rounded-lg transition-colors"
                 >
                   Mark all read
                 </button>
@@ -428,7 +428,7 @@ export default function NotificationBell() {
                 onClick={() => setActiveFilter(filter.key)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                   activeFilter === filter.key
-                    ? "bg-[#800020] text-white shadow-md"
+                    ? "bg-brand text-white shadow-md"
                     : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                 }`}
               >
@@ -451,7 +451,7 @@ export default function NotificationBell() {
                 ) : (
                   <>
                     <p className="font-medium text-gray-700">No {activeFilter} notifications</p>
-                    <button onClick={() => setActiveFilter('all')} className="text-xs text-[#800020] hover:underline mt-2 font-medium">View all</button>
+                    <button onClick={() => setActiveFilter('all')} className="text-xs text-brand hover:underline mt-2 font-medium">View all</button>
                   </>
                 )}
               </div>
@@ -508,7 +508,7 @@ export default function NotificationBell() {
                   setIsOpen(false);
                   window.location.href = "/notifications";
                 }}
-                className="w-full text-center text-sm text-[#800020] hover:text-white hover:bg-[#800020] font-bold py-2 rounded-lg transition-colors"
+                className="w-full text-center text-sm text-brand hover:text-white hover:bg-brand font-bold py-2 rounded-lg transition-colors"
               >
                 View all notifications →
               </button>

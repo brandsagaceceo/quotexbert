@@ -11,6 +11,8 @@ the current state after later changes.
   `https://www.quotexbert.com`; the authoritative Production branch is `live`.
   Work in the existing `C:\Users\quote\QuoteXbert-ai-qa` checkout. Do not
   create a new worktree or replace completed features with duplicate systems.
+- Preserve `C:\Users\quote\QuoteXbert` and its 45 untracked recovery entries;
+  do not generate assets, run cleanup, or perform release work in that checkout.
 - Use one coding session, sequential focused tests, no parallel builds or
   persistent development server. Preserve the existing QX icon and wordmark,
   maroon design, homepage carousel, navigation, Stripe subscriptions, private
@@ -22,6 +24,30 @@ the current state after later changes.
   data, or connection strings. The proposed USD $10 monthly Blog allowance is
   not authorization to spend.
 
+## Approved cross-platform brand source of truth
+
+- `components/Logo.tsx` is the authoritative web logo component. The approved
+  master artwork is `public/branding/quotexbert-qx-icon.png` and
+  `public/branding/quotexbert-wordmark.png`; the `*-display.webp` derivatives
+  are used by the responsive web logo.
+- `scripts/generate-favicons.mjs` derives the ICO, web/PWA icons, email lockup,
+  Open Graph/Twitter cards, Android launcher/splash assets, and iOS app/splash
+  assets from those approved masters. Regenerate them with
+  `node scripts/generate-favicons.mjs`; do not hand-edit generated files or
+  replace the artwork.
+- `app/favicon.ico`, the public favicon/icon aliases, `public/manifest.json`,
+  social metadata in `app/layout.tsx`, and the email/browser-notification image
+  URLs use the QX artwork. Versioned URLs use `qx-brand-1` to avoid stale
+  browser and social-preview caches.
+- `app/globals.css` defines the brand tokens: `--brand: #800020`,
+  `--brand-dark: #600018`, and `--brand-light: #a0002a`. Tailwind theme colors
+  and generated native color resources reference these values. Keep semantic
+  error, warning, success, and chart colors distinct from brand colors.
+- Robot artwork may remain as a character or illustration, but must not be
+  reintroduced as the QuoteXbert company logo.
+- The final Production commit for the cross-platform branding update will be
+  recorded here after its deployment is verified.
+
 ## Homepage, carousel and logo source of truth
 
 - `app/page.tsx` is the single authoritative homepage. It renders the existing
@@ -30,7 +56,8 @@ the current state after later changes.
 - `components/Logo.tsx` is the authoritative logo component. It uses the
   approved `public/branding/quotexbert-qx-icon-display.webp` and
   `public/branding/quotexbert-wordmark-display.webp` assets, with responsive
-  sizing and optical alignment in `styles/branding.css`.
+  sizing and optical alignment in `styles/branding.css`. Its masters and
+  generated favicon/native derivatives are documented above.
 - The existing carousel, transitions, mobile photo positions, and public
   credited images remain authoritative. Image provenance is recorded in
   `public/homepage/photography-credits.json`.

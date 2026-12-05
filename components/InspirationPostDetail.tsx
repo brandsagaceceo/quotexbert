@@ -168,7 +168,7 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
         </p>
         <Link
           href="/feed"
-          className="mt-4 inline-flex rounded-full bg-[#800020] px-5 py-2.5 font-bold text-white"
+          className="mt-4 inline-flex rounded-full bg-brand px-5 py-2.5 font-bold text-white"
         >
           Back to inspiration
         </Link>
@@ -199,12 +199,12 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
         <div className="flex min-w-0 flex-col p-5 sm:p-8">
           <Link
             href={post.creator.profileUrl}
-            className="mb-4 w-fit font-bold text-slate-900 hover:text-[#800020]"
+            className="mb-4 w-fit font-bold text-slate-900 hover:text-brand"
           >
             {post.creator.name}
             {post.creator.verified ? (
               <span
-                className="ml-1 text-[#800020]"
+                className="ml-1 text-brand"
                 aria-label="Verified contractor"
               >
                 ✓
@@ -229,7 +229,7 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
               key={product.id}
               className="mt-6 rounded-2xl border border-rose-100 bg-[#fff8fb] p-4"
             >
-              <p className="text-xs font-bold uppercase tracking-wide text-[#800020]">
+              <p className="text-xs font-bold uppercase tracking-wide text-brand">
                 Featured product
               </p>
               <h2 className="mt-1 text-lg font-bold text-slate-900">
@@ -245,7 +245,7 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
                 href={product.trackingUrl}
                 target="_blank"
                 rel="sponsored nofollow noopener noreferrer"
-                className="mt-3 inline-flex rounded-full bg-[#800020] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#6d001b]"
+                className="mt-3 inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-dark"
               >
                 Shop on Amazon.ca
               </a>
@@ -257,7 +257,7 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
               type="button"
               onClick={() => void sendAction("like", !post.liked)}
               aria-pressed={post.liked}
-              className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold ${post.liked ? "bg-rose-50 text-[#800020]" : "text-slate-600 hover:bg-rose-50"}`}
+              className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold ${post.liked ? "bg-rose-50 text-brand" : "text-slate-600 hover:bg-rose-50"}`}
             >
               <Heart
                 size={18}
@@ -305,32 +305,32 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
             {post.relatedBlogSlug && (
               <Link
                 href={`/blog/${encodeURIComponent(post.relatedBlogSlug)}`}
-                className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-[#800020] hover:bg-rose-50"
+                className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
               >
                 Read the full guide
               </Link>
             )}
             <Link
               href="/"
-              className="rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white hover:bg-[#6d001b]"
+              className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-dark"
             >
               Get an estimate
             </Link>
             <Link
               href="/visualizer"
-              className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-[#800020] hover:bg-rose-50"
+              className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
             >
               See this style
             </Link>
             <Link
               href="/create-lead"
-              className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-[#800020] hover:bg-rose-50"
+              className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
             >
               Post a project
             </Link>
             <Link
               href="/contractor/jobs"
-              className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-[#800020] hover:bg-rose-50"
+              className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
             >
               Find contractor bids
             </Link>
@@ -348,20 +348,20 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
                 onChange={(event) => setComment(event.target.value)}
                 maxLength={1000}
                 placeholder="Share a helpful idea (no contact details or links)"
-                className="min-h-11 min-w-0 flex-1 rounded-xl border border-rose-100 px-4 text-sm outline-none focus:border-[#800020]"
+                className="min-h-11 min-w-0 flex-1 rounded-xl border border-rose-100 px-4 text-sm outline-none focus:border-brand"
               />
               <button
                 type="submit"
                 disabled={submitting || !comment.trim()}
                 aria-label="Post comment"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#800020] px-4 text-sm font-bold text-white disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-50"
               >
                 <Send size={16} aria-hidden="true" />
                 Post
               </button>
             </form>
             {message && (
-              <p role="status" className="mt-2 text-sm text-[#800020]">
+              <p role="status" className="mt-2 text-sm text-brand">
                 {message}
               </p>
             )}

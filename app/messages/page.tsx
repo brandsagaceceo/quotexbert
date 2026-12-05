@@ -79,7 +79,7 @@ function ConvAvatar({ user }: { user: UserInThread | null | undefined }) {
     return <img src={photo} alt={name} className="avatar-img w-11 h-11 rounded-full object-cover flex-shrink-0 shadow-sm" />;
   }
   return (
-    <div className="w-11 h-11 rounded-full bg-[#800020] flex items-center justify-center flex-shrink-0 shadow-sm">
+    <div className="w-11 h-11 rounded-full bg-brand flex items-center justify-center flex-shrink-0 shadow-sm">
       <span className="text-sm font-bold text-white">{name.charAt(0).toUpperCase()}</span>
     </div>
   );
@@ -721,7 +721,7 @@ export default function MessagesPage() {
                         <>
                           <p className="font-semibold text-slate-800">No conversations yet</p>
                           <p className="text-sm mt-1 text-slate-400 leading-snug">Post a job to connect with<br/>verified local contractors</p>
-                          <Link href="/create-lead" className="mt-4 inline-block px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white text-sm font-semibold rounded-lg transition-colors shadow-sm">
+                          <Link href="/create-lead" className="mt-4 inline-block px-4 py-2 bg-brand hover:bg-brand-dark text-white text-sm font-semibold rounded-lg transition-colors shadow-sm">
                             Post a Job
                           </Link>
                         </>
@@ -729,7 +729,7 @@ export default function MessagesPage() {
                         <>
                           <p className="font-semibold text-slate-800">No conversations yet</p>
                           <p className="text-sm mt-1 text-slate-400 leading-snug">Accept a job lead to start<br/>messaging homeowners</p>
-                          <Link href="/contractor/jobs" className="mt-4 inline-block px-4 py-2 bg-rose-700 hover:bg-rose-800 text-white text-sm font-semibold rounded-lg transition-colors shadow-sm">
+                          <Link href="/contractor/jobs" className="mt-4 inline-block px-4 py-2 bg-brand hover:bg-brand-dark text-white text-sm font-semibold rounded-lg transition-colors shadow-sm">
                             Browse Jobs
                           </Link>
                         </>
@@ -858,7 +858,7 @@ export default function MessagesPage() {
                     <button
                       onClick={handleGenerateQuote}
                       disabled={bridgeLoading || showQuoteBuilder}
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-[#800020] hover:bg-[#600018] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition-all shadow-sm"
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-brand-dark disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition-all shadow-sm"
                     >
                       {bridgeLoading ? (
                         <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -908,7 +908,7 @@ export default function MessagesPage() {
                       <div className="flex items-center gap-3 px-3 py-2.5">
                         {/* Icon pill */}
                         <div className={`flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center shadow-sm ${
-                          isNewForHomeowner ? 'bg-[#800020]' : 'bg-[#800020]'
+                          isNewForHomeowner ? 'bg-brand' : 'bg-brand'
                         }`}>
                           <DocumentTextIcon className="w-5 h-5 text-white" />
                         </div>
@@ -1050,7 +1050,7 @@ export default function MessagesPage() {
                         <p className="text-slate-500 max-w-xs mx-auto leading-relaxed text-sm">
                           Describe your project and get quotes from verified contractors in your area.
                         </p>
-                        <Link href="/create-lead" className="mt-5 inline-block px-5 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-semibold rounded-lg text-sm transition-colors shadow-sm">
+                        <Link href="/create-lead" className="mt-5 inline-block px-5 py-2.5 bg-brand hover:bg-brand-dark text-white font-semibold rounded-lg text-sm transition-colors shadow-sm">
                           Post Your First Job
                         </Link>
                       </>
@@ -1060,7 +1060,7 @@ export default function MessagesPage() {
                         <p className="text-slate-500 max-w-xs mx-auto leading-relaxed text-sm">
                           Accept a lead to open a conversation with the homeowner.
                         </p>
-                        <Link href="/contractor/jobs" className="mt-5 inline-block px-5 py-2.5 bg-rose-700 hover:bg-rose-800 text-white font-semibold rounded-lg text-sm transition-colors shadow-sm">
+                        <Link href="/contractor/jobs" className="mt-5 inline-block px-5 py-2.5 bg-brand hover:bg-brand-dark text-white font-semibold rounded-lg text-sm transition-colors shadow-sm">
                           Browse Available Jobs
                         </Link>
                       </>

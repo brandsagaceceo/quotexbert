@@ -147,7 +147,7 @@ export default function HomeownerQuotesPage() {
         <div className="text-center">
           <h2 className="text-xl font-semibold text-gray-900 mb-2">Access Denied</h2>
           <p className="text-gray-600 mb-4">This page is only accessible to homeowners.</p>
-          <Link href="/sign-in" className="bg-rose-700 text-white px-4 py-2 rounded-lg hover:bg-rose-800">
+          <Link href="/sign-in" className="bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-dark">
             Sign In
           </Link>
         </div>
@@ -184,7 +184,7 @@ export default function HomeownerQuotesPage() {
             </p>
             <Link
               href="/create-lead"
-              className="bg-rose-700 text-white px-6 py-2 rounded-lg hover:bg-rose-800 transition-colors"
+              className="bg-brand text-white px-6 py-2 rounded-lg hover:bg-brand-dark transition-colors"
             >
               Post a Project
             </Link>

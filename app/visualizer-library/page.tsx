@@ -142,7 +142,7 @@ export default function VisualizerLibrary() {
       <div className="container mx-auto px-4">
         {/* Header */}
         <div className="text-center mb-12">
-          <h1 className="text-5xl font-bold text-[#800020] mb-4">
+          <h1 className="text-5xl font-bold text-brand mb-4">
             Renovation Inspiration Gallery
           </h1>
           <p className="text-xl text-slate-600 max-w-3xl mx-auto">
@@ -162,7 +162,7 @@ export default function VisualizerLibrary() {
               onClick={() => setSelectedCategory(category)}
               className={`px-6 py-2 rounded-full font-semibold transition-all ${
                 selectedCategory === category
-                  ? 'bg-[#800020] text-white shadow-lg'
+                  ? 'bg-brand text-white shadow-lg'
                   : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
               }`}
             >
@@ -188,10 +188,10 @@ export default function VisualizerLibrary() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                 <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <ZoomIn className="w-4 h-4 text-[#800020]" />
+                  <ZoomIn className="w-4 h-4 text-brand" />
                   <span className="text-sm font-semibold text-slate-900">View Details</span>
                 </div>
-                <div className="absolute top-3 left-3 bg-[#800020] text-white px-3 py-1 rounded-full text-xs font-bold">
+                <div className="absolute top-3 left-3 bg-brand text-white px-3 py-1 rounded-full text-xs font-bold">
                   {example.category}
                 </div>
               </div>
@@ -291,7 +291,7 @@ export default function VisualizerLibrary() {
                 
                 <a
                   href="/visualizer"
-                  className="flex-1 max-w-md bg-[#800020] text-white font-bold py-3 px-6 rounded-xl hover:shadow-lg transition-all text-center"
+                  className="flex-1 max-w-md bg-brand text-white font-bold py-3 px-6 rounded-xl hover:shadow-lg transition-all text-center"
                 >
                   Try AI Visualizer
                 </a>

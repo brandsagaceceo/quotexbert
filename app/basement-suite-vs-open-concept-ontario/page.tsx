@@ -191,7 +191,7 @@ export default function BasementSuiteVsOpenConceptPage() {
             Honest 2026 ROI comparison for Ontario homeowners. We look at cost difference, rental income, resale value, and who should choose each — so you can decide with real numbers.
           </p>
           <div className="flex flex-wrap gap-4">
-            <Link href="/create-lead" className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
+            <Link href="/create-lead" className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
               <DollarSign className="w-5 h-5" /> Get My Free Basement Estimate <ArrowRight className="w-5 h-5" />
             </Link>
           </div>
@@ -326,12 +326,12 @@ export default function BasementSuiteVsOpenConceptPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-16 bg-[#800020] text-white">
+      <section className="py-16 bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <TrendingUp className="w-12 h-12 text-amber-400 mx-auto mb-4" />
           <h2 className="text-3xl font-black mb-4">Not Sure Which Is Right for Your Home?</h2>
           <p className="text-lg text-rose-100 mb-8">Get a free AI estimate for both options — QuoteXbert will give you market-calibrated pricing for your city and basement size, so you can make a data-driven decision.</p>
-          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-[#800020] font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
+          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-brand font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
             Compare Both Options with AI <ArrowRight className="w-5 h-5" />
           </Link>
         </div>
@@ -357,19 +357,19 @@ export default function BasementSuiteVsOpenConceptPage() {
         <div className="max-w-5xl mx-auto px-4">
           <h2 className="text-2xl font-black text-slate-900 mb-8">Complete Basement Renovation Series</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Link href="/how-much-does-it-cost-to-finish-a-basement-in-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
-              <DollarSign className="w-8 h-8 text-[#800020] mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Basement Finishing Costs Ontario</h3>
+            <Link href="/how-much-does-it-cost-to-finish-a-basement-in-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
+              <DollarSign className="w-8 h-8 text-brand mb-3" />
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Basement Finishing Costs Ontario</h3>
               <p className="text-sm text-slate-500">Full per-square-foot pricing by city and scope</p>
             </Link>
-            <Link href="/do-i-need-permits-to-finish-my-basement-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/do-i-need-permits-to-finish-my-basement-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <Home className="w-8 h-8 text-amber-500 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Basement Permits in Ontario</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Basement Permits in Ontario</h3>
               <p className="text-sm text-slate-500">What permits you need — by project type</p>
             </Link>
-            <Link href="/basement-renovation-calculator" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/basement-renovation-calculator" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <Users className="w-8 h-8 text-blue-600 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Free Basement Calculator</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Free Basement Calculator</h3>
               <p className="text-sm text-slate-500">Instant AI estimate for your basement project</p>
             </Link>
           </div>

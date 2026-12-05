@@ -767,7 +767,7 @@ export default function ForContractorsPage() {
       </section>
 
       {/* Final CTA */}
-      <section className="py-20 bg-[#800020] text-white">
+      <section className="py-20 bg-brand text-white">
         <div className="max-w-4xl mx-auto px-4 text-center">
           <h2 className="text-4xl md:text-5xl font-black mb-6">
             Ready to Grow Your Business?
@@ -787,7 +787,7 @@ export default function ForContractorsPage() {
             </Link>
             <Link
               href="/about"
-              className="inline-flex items-center justify-center gap-2 bg-rose-700/50 border-2 border-white/30 text-white font-semibold px-8 py-4 rounded-xl hover:bg-rose-700 transition-colors"
+              className="inline-flex items-center justify-center gap-2 bg-brand/50 border-2 border-white/30 text-white font-semibold px-8 py-4 rounded-xl hover:bg-brand transition-colors"
             >
               Learn More
             </Link>

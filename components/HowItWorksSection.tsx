@@ -14,7 +14,7 @@ export function HowItWorksSection() {
         <ol className="mt-8 grid gap-6 sm:grid-cols-3">
           {steps.map((step, index) => (
             <li key={step.title} className="text-center">
-              <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#800020] font-bold text-white">{index + 1}</span>
+              <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-brand font-bold text-white">{index + 1}</span>
               <h3 className="mt-3 font-bold text-slate-900">{step.title}</h3>
               <p className="mt-1 text-sm leading-relaxed text-slate-600">{step.description}</p>
             </li>

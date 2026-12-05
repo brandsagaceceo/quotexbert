@@ -394,7 +394,7 @@ export default function ProjectDetailPage() {
                 {project.status !== "posted" && project.status !== "completed" && (
                   <button
                     onClick={handlePostToBoard}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#800020] text-white rounded-lg hover:bg-[#600018] transition-all font-semibold shadow-md hover:shadow-lg"
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-brand text-white rounded-lg hover:bg-brand-dark transition-all font-semibold shadow-md hover:shadow-lg"
                   >
                     <Upload className="w-5 h-5" />
                     Post to Job Board

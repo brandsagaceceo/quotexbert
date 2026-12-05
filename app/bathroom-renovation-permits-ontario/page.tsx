@@ -286,7 +286,7 @@ export default function BathroomPermitsPage() {
             The definitive Ontario guide — exactly which bathroom renovation tasks require a permit, which don&apos;t, permit costs by city, and what happens if you skip one you needed.
           </p>
           <div className="flex flex-wrap gap-4">
-            <Link href="/create-lead" className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
+            <Link href="/create-lead" className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
               Find a Licensed Bathroom Contractor <ArrowRight className="w-5 h-5" />
             </Link>
           </div>
@@ -355,7 +355,7 @@ export default function BathroomPermitsPage() {
                     <td className="p-4 text-right">{m.cost}</td>
                     <td className="p-4 text-right">{m.processing}</td>
                     <td className="p-4 text-right">
-                      <span className="text-[#800020] text-xs">{m.contact}</span>
+                      <span className="text-brand text-xs">{m.contact}</span>
                     </td>
                   </tr>
                 ))}
@@ -386,14 +386,14 @@ export default function BathroomPermitsPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-16 bg-[#800020] text-white">
+      <section className="py-16 bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <Shield className="w-12 h-12 text-amber-400 mx-auto mb-4" />
           <h2 className="text-3xl font-black mb-4">Work With Contractors Who Know the Rules</h2>
           <p className="text-lg text-rose-100 mb-8">
             QuoteXbert connects Ontario homeowners with licensed, insured contractors who pull the required permits as part of their work — protecting your investment and your insurance.
           </p>
-          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-[#800020] font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
+          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-brand font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
             Find a Licensed Bathroom Contractor <ArrowRight className="w-5 h-5" />
           </Link>
         </div>
@@ -419,19 +419,19 @@ export default function BathroomPermitsPage() {
         <div className="max-w-5xl mx-auto px-4">
           <h2 className="text-2xl font-black text-slate-900 mb-8">Related Guides</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Link href="/renovation-permit-guide-durham-region" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/renovation-permit-guide-durham-region" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <Layers className="w-8 h-8 text-amber-500 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Durham Region Permit Guide</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Durham Region Permit Guide</h3>
               <p className="text-sm text-slate-500">All Durham municipalities, permit contacts, and processing times</p>
             </Link>
-            <Link href="/can-i-renovate-my-bathroom-for-10000-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
-              <Wrench className="w-8 h-8 text-[#800020] mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Can I Renovate for $10,000?</h3>
+            <Link href="/can-i-renovate-my-bathroom-for-10000-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
+              <Wrench className="w-8 h-8 text-brand mb-3" />
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Can I Renovate for $10,000?</h3>
               <p className="text-sm text-slate-500">Budget reality check for Ontario bathroom renovations</p>
             </Link>
-            <Link href="/bathroom-renovation-financing-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/bathroom-renovation-financing-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <Shield className="w-8 h-8 text-blue-600 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Bathroom Renovation Financing</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Bathroom Renovation Financing</h3>
               <p className="text-sm text-slate-500">HELOC, loans, and payment plan comparison</p>
             </Link>
           </div>

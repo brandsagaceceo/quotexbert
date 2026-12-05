@@ -103,7 +103,7 @@ export default function ContractorLeadGenerationCanadaPage() {
           <div className="flex flex-col sm:flex-row gap-3">
             <Link
               href="/sign-up?role=contractor"
-              className="inline-flex items-center justify-center gap-2 bg-[#800020] hover:bg-[#a0002a] text-white font-black px-8 py-4 rounded-xl transition-all shadow-lg"
+              className="inline-flex items-center justify-center gap-2 bg-brand hover:bg-brand-light text-white font-black px-8 py-4 rounded-xl transition-all shadow-lg"
             >
               Join QuoteXbert — From $49/Month
             </Link>

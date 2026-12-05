@@ -180,7 +180,7 @@ export default function NotificationPreferencesPage() {
             <button
               onClick={() => testEmailNotification('welcome')}
               disabled={isLoading}
-              className="bg-rose-700 text-white px-4 py-2 rounded-lg hover:bg-rose-800 disabled:opacity-50 text-sm font-medium"
+              className="bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-dark disabled:opacity-50 text-sm font-medium"
             >
               {isLoading ? 'Sending...' : 'Send Test Email'}
             </button>
@@ -231,7 +231,7 @@ export default function NotificationPreferencesPage() {
                     onClick={() => updatePreference('welcomeEmails', !preferences.welcomeEmails)}
                     disabled={saveStatus === 'saving'}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                      preferences.welcomeEmails ? 'bg-rose-700' : 'bg-gray-200'
+                      preferences.welcomeEmails ? 'bg-brand' : 'bg-gray-200'
                     }`}
                   >
                     <span
@@ -251,7 +251,7 @@ export default function NotificationPreferencesPage() {
                     onClick={() => updatePreference('paymentNotifications', !preferences.paymentNotifications)}
                     disabled={saveStatus === 'saving'}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                      preferences.paymentNotifications ? 'bg-rose-700' : 'bg-gray-200'
+                      preferences.paymentNotifications ? 'bg-brand' : 'bg-gray-200'
                     }`}
                   >
                     <span
@@ -282,7 +282,7 @@ export default function NotificationPreferencesPage() {
                     onClick={() => updatePreference('jobNotifications', !preferences.jobNotifications)}
                     disabled={saveStatus === 'saving'}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                      preferences.jobNotifications ? 'bg-rose-700' : 'bg-gray-200'
+                      preferences.jobNotifications ? 'bg-brand' : 'bg-gray-200'
                     }`}
                   >
                     <span
@@ -302,7 +302,7 @@ export default function NotificationPreferencesPage() {
                     onClick={() => updatePreference('messageNotifications', !preferences.messageNotifications)}
                     disabled={saveStatus === 'saving'}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                      preferences.messageNotifications ? 'bg-rose-700' : 'bg-gray-200'
+                      preferences.messageNotifications ? 'bg-brand' : 'bg-gray-200'
                     }`}
                   >
                     <span
@@ -322,7 +322,7 @@ export default function NotificationPreferencesPage() {
                     onClick={() => updatePreference('reviewReminders', !preferences.reviewReminders)}
                     disabled={saveStatus === 'saving'}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                      preferences.reviewReminders ? 'bg-rose-700' : 'bg-gray-200'
+                      preferences.reviewReminders ? 'bg-brand' : 'bg-gray-200'
                     }`}
                   >
                     <span
@@ -353,7 +353,7 @@ export default function NotificationPreferencesPage() {
                     onClick={() => updatePreference('marketingEmails', !preferences.marketingEmails)}
                     disabled={saveStatus === 'saving'}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                      preferences.marketingEmails ? 'bg-rose-700' : 'bg-gray-200'
+                      preferences.marketingEmails ? 'bg-brand' : 'bg-gray-200'
                     }`}
                   >
                     <span
@@ -373,7 +373,7 @@ export default function NotificationPreferencesPage() {
                     onClick={() => updatePreference('subscriptionReminders', !preferences.subscriptionReminders)}
                     disabled={saveStatus === 'saving'}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
-                      preferences.subscriptionReminders ? 'bg-rose-700' : 'bg-gray-200'
+                      preferences.subscriptionReminders ? 'bg-brand' : 'bg-gray-200'
                     }`}
                   >
                     <span

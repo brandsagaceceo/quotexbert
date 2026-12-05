@@ -736,7 +736,7 @@ export default function BlogPage() {
       />
       <div className="min-h-screen bg-white -mt-[var(--header-height,64px)] pt-[calc(var(--header-height,64px))]">
         {/* Hero Section */}
-        <section className="bg-[#800020] text-white py-16">
+        <section className="bg-brand text-white py-16">
           <div className="max-w-6xl mx-auto px-4 flex flex-col md:flex-row md:items-center md:justify-between gap-8">
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-sm mb-4">
@@ -784,7 +784,7 @@ export default function BlogPage() {
                   onClick={() => setSelectedCategory(category)}
                   className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
                     selectedCategory === category
-                      ? "bg-[#800020] text-white shadow-md"
+                      ? "bg-brand text-white shadow-md"
                       : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >
@@ -974,7 +974,7 @@ export default function BlogPage() {
         )}
 
         {/* CTA Section */}
-        <section className="bg-[#800020] text-white py-16 mt-12">
+        <section className="bg-brand text-white py-16 mt-12">
           <div className="max-w-4xl mx-auto px-4 text-center">
             <h2 className="text-4xl font-bold mb-4">Ready to Start Your Renovation?</h2>
             <p className="text-xl text-orange-100 mb-8">

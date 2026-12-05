@@ -47,21 +47,21 @@ export default function AdminDashboard() {
       description: "Review, edit and publish approved blog drafts",
       href: "/admin/blog/seo",
       icon: Cog6ToothIcon,
-      color: "from-orange-600 to-orange-600"
+      color: "from-brand-dark to-brand"
     },
     {
       title: "Lead Pricing",
       description: "Configure lead pricing and categories",
       href: "/admin/lead-pricing",
       icon: CurrencyDollarIcon,
-      color: "from-rose-500 to-rose-700"
+      color: "from-brand to-brand-light"
     },
     {
       title: "Analytics & Insights",
       description: "View detailed analytics and insights",
       href: "/admin/insights",
       icon: ChartBarIcon,
-      color: "from-orange-500 to-orange-600"
+      color: "from-brand-dark to-brand"
     },
     {
       title: "System Monitoring",
@@ -83,11 +83,11 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-orange-100 to-red-50">
+    <div className="min-h-screen bg-neutral-50">
       <div className="max-w-7xl mx-auto px-4 py-16">
         {/* Header */}
         <div className="mb-12">
-          <h1 className="text-4xl font-bold text-[#800020] mb-4">
+          <h1 className="text-4xl font-bold text-brand mb-4">
             QuoteXbert Admin Dashboard
           </h1>
           <p className="text-xl text-slate-600">
@@ -108,13 +108,13 @@ export default function AdminDashboard() {
               href={section.href}
               className="group block"
             >
-              <div className="bg-gradient-to-br from-orange-50/80 to-red-50/80 backdrop-blur-sm rounded-xl p-6 shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-105">
+              <div className="bg-gradient-to-br from-white to-brand/5 backdrop-blur-sm rounded-xl p-6 shadow-lg hover:shadow-xl transition-all duration-200 transform hover:scale-105">
                 <div className="flex items-center mb-4">
                   <div className={`p-3 rounded-lg bg-gradient-to-r ${section.color} mr-4`}>
                     <section.icon className="h-6 w-6 text-white" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="text-xl font-semibold text-slate-900 group-hover:text-orange-700 transition-colors">
+                    <h3 className="text-xl font-semibold text-slate-900 group-hover:text-brand transition-colors">
                       {section.title}
                     </h3>
                   </div>
@@ -122,7 +122,7 @@ export default function AdminDashboard() {
                 <p className="text-slate-600 group-hover:text-slate-700 transition-colors">
                   {section.description}
                 </p>
-                <div className="mt-4 text-orange-600 font-medium group-hover:text-orange-700 transition-colors">
+                <div className="mt-4 text-brand font-medium group-hover:text-brand-dark transition-colors">
                   Access →
                 </div>
               </div>

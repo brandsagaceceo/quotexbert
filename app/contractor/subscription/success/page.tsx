@@ -81,7 +81,7 @@ export default function SubscriptionSuccess() {
           </div>
 
           {/* Success Message */}
-          <h1 className="text-4xl md:text-5xl font-bold text-[#800020] mb-4">
+          <h1 className="text-4xl md:text-5xl font-bold text-brand mb-4">
             Subscription Activated!
           </h1>
           
@@ -139,7 +139,7 @@ export default function SubscriptionSuccess() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link
               href="/profile"
-              className="inline-flex items-center justify-center gap-2 bg-[#800020] text-white px-8 py-4 rounded-xl font-semibold text-lg shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
+              className="inline-flex items-center justify-center gap-2 bg-brand text-white px-8 py-4 rounded-xl font-semibold text-lg shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
             >
               Go to Profile
               <ArrowRight className="w-5 h-5" />

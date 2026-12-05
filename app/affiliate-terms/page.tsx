@@ -165,18 +165,18 @@ export default function AffiliateTermsPage() {
           <section className="mb-8">
             <h2 className="text-2xl font-semibold text-gray-900 mb-4">13. Contact</h2>
             <p className="text-gray-700">
-              Questions about the affiliate program? Contact us at <a href="mailto:affiliates@quotexbert.com" className="text-rose-700 hover:underline">affiliates@quotexbert.com</a>
+              Questions about the affiliate program? Contact us at <a href="mailto:affiliates@quotexbert.com" className="text-brand hover:underline">affiliates@quotexbert.com</a>
             </p>
           </section>
 
-          <div className="mt-12 p-6 bg-gradient-to-r from-rose-50 to-orange-50 border border-rose-200 rounded-lg">
+          <div className="mt-12 p-6 bg-gradient-to-r from-brand/5 to-white border border-brand/20 rounded-lg">
             <h3 className="text-xl font-bold text-gray-900 mb-3">Ready to Join?</h3>
             <p className="text-gray-700 mb-4">
               Start earning commissions by referring homeowners and contractors to QuoteXbert!
             </p>
             <a 
               href="/affiliates"
-              className="inline-block bg-rose-700 hover:bg-rose-800 text-white font-semibold px-6 py-3 rounded-lg transition"
+              className="inline-block bg-brand hover:bg-brand-dark text-white font-semibold px-6 py-3 rounded-lg transition"
             >
               Apply for Affiliate Program
             </a>

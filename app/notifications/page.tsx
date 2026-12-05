@@ -265,7 +265,7 @@ export default function NotificationsPage() {
           <p className="text-gray-600 mt-2 mb-6">Please sign in to view your notifications.</p>
           <Link
             href="/sign-in"
-            className="inline-block bg-[#800020] text-white px-5 py-2.5 rounded-xl font-semibold"
+            className="inline-block bg-brand text-white px-5 py-2.5 rounded-xl font-semibold"
           >
             Sign In
           </Link>
@@ -305,7 +305,7 @@ export default function NotificationsPage() {
               onClick={() => setActiveFilter(filter.key)}
               className={`px-3 py-1.5 rounded-lg text-sm font-semibold border transition-colors ${
                 activeFilter === filter.key
-                  ? "bg-rose-700 text-white border-rose-700"
+                  ? "bg-brand text-white border-brand"
                   : "bg-white text-gray-700 border-gray-300 hover:border-gray-400"
               }`}
             >
@@ -341,7 +341,7 @@ export default function NotificationsPage() {
               {authUser?.role === 'homeowner' && activeFilter === 'all' && (
                 <Link
                   href="/create-lead"
-                  className="inline-block mt-4 px-4 py-2 bg-[#800020] text-white text-sm font-semibold rounded-lg hover:bg-[#600018] transition-all shadow-sm"
+                  className="inline-block mt-4 px-4 py-2 bg-brand text-white text-sm font-semibold rounded-lg hover:bg-brand-dark transition-all shadow-sm"
                 >
                   Post a Job
                 </Link>
@@ -457,7 +457,7 @@ function PrefRow({
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
-          checked ? 'bg-rose-600' : 'bg-gray-200'
+          checked ? 'bg-brand' : 'bg-gray-200'
         }`}
       >
         <span

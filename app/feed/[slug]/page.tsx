@@ -91,7 +91,7 @@ export default async function InspirationPostPage({
       <div className="mx-auto mb-5 max-w-6xl">
         <Link
           href="/feed"
-          className="text-sm font-bold text-[#800020] hover:underline"
+          className="text-sm font-bold text-brand hover:underline"
         >
           ← Back to inspiration
         </Link>

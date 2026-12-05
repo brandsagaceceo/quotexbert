@@ -166,12 +166,12 @@ export default function BathroomRenovationCalculatorPage() {
                         onClick={() => setBathTypeIdx(i)}
                         className={`w-full p-4 text-left rounded-xl border transition-all ${
                           bathTypeIdx === i
-                            ? 'border-[#800020] bg-rose-50/50 shadow-sm ring-1 ring-[#800020]'
+                            ? 'border-brand bg-rose-50/50 shadow-sm ring-1 ring-brand'
                             : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                         }`}
                       >
                         <div className="flex justify-between items-center">
-                          <span className={`font-bold text-sm ${bathTypeIdx === i ? 'text-[#800020]' : 'text-slate-950'}`}>{b.label}</span>
+                          <span className={`font-bold text-sm ${bathTypeIdx === i ? 'text-brand' : 'text-slate-950'}`}>{b.label}</span>
                           <span className="text-xs text-slate-400 font-mono">Base: {fmt(b.base)}</span>
                         </div>
                         <p className="text-xs text-slate-500 mt-1 leading-relaxed">{b.desc}</p>
@@ -192,12 +192,12 @@ export default function BathroomRenovationCalculatorPage() {
                         onClick={() => setFinishIdx(i)}
                         className={`w-full p-4 text-left rounded-xl border transition-all ${
                           finishIdx === i
-                            ? 'border-[#800020] bg-rose-50/50 shadow-sm ring-1 ring-[#800020]'
+                            ? 'border-brand bg-rose-50/50 shadow-sm ring-1 ring-brand'
                             : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
                         }`}
                       >
                         <div className="flex justify-between items-center">
-                          <span className={`font-bold text-sm ${finishIdx === i ? 'text-[#800020]' : 'text-slate-950'}`}>{f.label}</span>
+                          <span className={`font-bold text-sm ${finishIdx === i ? 'text-brand' : 'text-slate-950'}`}>{f.label}</span>
                           <span className="text-xs text-slate-400 font-mono">Mult: x{f.multiplier}</span>
                         </div>
                         <p className="text-xs text-slate-500 mt-1 leading-relaxed">{f.desc}</p>
@@ -215,7 +215,7 @@ export default function BathroomRenovationCalculatorPage() {
                     <select
                       value={cityKey}
                       onChange={(e) => setCityKey(e.target.value)}
-                      className="w-full p-4 border border-slate-200 rounded-xl text-base bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-[#800020] appearance-none cursor-pointer text-slate-950 font-bold"
+                      className="w-full p-4 border border-slate-200 rounded-xl text-base bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-brand appearance-none cursor-pointer text-slate-950 font-bold"
                     >
                       {CITIES.map((c) => (
                         <option key={c} value={c}>{c} (Factor: {CITY_MULT[c]})</option>
@@ -240,7 +240,7 @@ export default function BathroomRenovationCalculatorPage() {
                       type="checkbox"
                       checked={heatedFloors}
                       onChange={(e) => setHeatedFloors(e.target.checked)}
-                      className="mt-1 w-4 h-4 accent-[#800020] rounded border-slate-300"
+                      className="mt-1 w-4 h-4 accent-brand rounded border-slate-300"
                     />
                     <div>
                       <div className="font-bold text-sm text-slate-950">Heated Tiled Floors (Electric Underlayment)</div>
@@ -252,7 +252,7 @@ export default function BathroomRenovationCalculatorPage() {
                       type="checkbox"
                       checked={customGlass}
                       onChange={(e) => setCustomGlass(e.target.checked)}
-                      className="mt-1 w-4 h-4 accent-[#800020] rounded border-slate-300"
+                      className="mt-1 w-4 h-4 accent-brand rounded border-slate-300"
                     />
                     <div>
                       <div className="font-bold text-sm text-slate-950">Frameless Glass Panel Enclosure (Custom Tempered)</div>
@@ -269,7 +269,7 @@ export default function BathroomRenovationCalculatorPage() {
                     <Sparkles className="w-5 h-5 text-amber-500" /> Projected Cost Summary
                   </h3>
                   
-                  <div className="bg-[#800020] rounded-2xl p-6 text-white mb-6 shadow-md relative overflow-hidden">
+                  <div className="bg-brand rounded-2xl p-6 text-white mb-6 shadow-md relative overflow-hidden">
                     <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 opacity-5">
                       <Calculator className="w-48 h-44" />
                     </div>
@@ -315,7 +315,7 @@ export default function BathroomRenovationCalculatorPage() {
                 <div className="space-y-3 pt-6 border-t border-slate-200">
                   <Link
                     href="/create-lead"
-                    className="bg-[#800020] text-white font-bold px-6 py-4 rounded-xl hover:bg-[#990024] hover:shadow-lg transition-all text-center block text-lg"
+                    className="bg-brand text-white font-bold px-6 py-4 rounded-xl hover:bg-[#990024] hover:shadow-lg transition-all text-center block text-lg"
                   >
                     📸 Upload Photos for Accurate AI Quote →
                   </Link>
@@ -340,7 +340,7 @@ export default function BathroomRenovationCalculatorPage() {
 
             <div className="grid md:grid-cols-3 gap-6">
               <div className="p-6 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                <span className="inline-block p-2 bg-[#800020]/10 rounded-lg text-[#800020] font-sans">
+                <span className="inline-block p-2 bg-brand/10 rounded-lg text-brand font-sans">
                   <Shield className="w-5 h-5" />
                 </span>
                 <h3 className="font-bold text-slate-950 text-base">Licensed Trade Labor</h3>
@@ -350,7 +350,7 @@ export default function BathroomRenovationCalculatorPage() {
               </div>
 
               <div className="p-6 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                <span className="inline-block p-2 bg-[#800020]/10 rounded-lg text-[#800020] font-sans">
+                <span className="inline-block p-2 bg-brand/10 rounded-lg text-brand font-sans">
                   <Award className="w-5 h-5" />
                 </span>
                 <h3 className="font-bold text-slate-950 text-base">Tile Prep & Schluter</h3>
@@ -360,7 +360,7 @@ export default function BathroomRenovationCalculatorPage() {
               </div>
 
               <div className="p-6 bg-slate-50 border border-slate-200 rounded-xl space-y-2">
-                <span className="inline-block p-2 bg-[#800020]/10 rounded-lg text-[#800020] font-sans">
+                <span className="inline-block p-2 bg-brand/10 rounded-lg text-brand font-sans">
                   <FileText className="w-5 h-5" />
                 </span>
                 <h3 className="font-bold text-slate-950 text-base">Permit Management</h3>
@@ -373,7 +373,7 @@ export default function BathroomRenovationCalculatorPage() {
             {/* Real World Pricing Table */}
             <div className="space-y-4">
               <h3 className="font-black text-slate-950 text-xl flex items-center gap-2">
-                <FileText className="w-5 h-5 text-[#800020]" /> Estimated 2026 Price List Across Ontario regions
+                <FileText className="w-5 h-5 text-brand" /> Estimated 2026 Price List Across Ontario regions
               </h3>
               <div className="overflow-x-auto border border-slate-200 rounded-xl shadow-sm">
                 <table className="w-full text-left text-sm text-slate-700">
@@ -419,7 +419,7 @@ export default function BathroomRenovationCalculatorPage() {
           {/* Interactive PAA FAQ Segment */}
           <section className="bg-white rounded-2xl border border-slate-200 p-8 md:p-12 mb-12">
             <h2 className="text-3xl font-black text-slate-950 mb-3 flex items-center gap-2">
-              <HelpCircle className="w-7 h-7 text-[#800020]" /> Bathroom Renovation FAQ & PAA Playbook
+              <HelpCircle className="w-7 h-7 text-brand" /> Bathroom Renovation FAQ & PAA Playbook
             </h2>
             <p className="text-slate-600 text-sm md:text-base leading-relaxed mb-8 max-w-3xl">
               Get immediate answers to target People Also Ask (PAA) search blocks. Fully synchronized with local Ontario Building codes, construction logistics, and cash-flow mitigation tips.
@@ -464,7 +464,7 @@ export default function BathroomRenovationCalculatorPage() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="bg-white hover:bg-slate-50 text-slate-700 hover:text-[#800020] font-semibold px-4.5 py-2.5 rounded-xl border border-slate-200 text-xs shadow-sm hover:shadow-md hover:border-[#800020]/20 transition-all"
+                  className="bg-white hover:bg-slate-50 text-slate-700 hover:text-brand font-semibold px-4.5 py-2.5 rounded-xl border border-slate-200 text-xs shadow-sm hover:shadow-md hover:border-brand/20 transition-all"
                 >
                   {link.label} &rarr;
                 </Link>
@@ -475,7 +475,7 @@ export default function BathroomRenovationCalculatorPage() {
       </section>
 
       {/* Extreme CTA Footer */}
-      <section className="py-20 bg-gradient-to-br from-[#800020] to-[#5c0015] text-white text-center relative overflow-hidden">
+      <section className="py-20 bg-gradient-to-br from-brand to-[#5c0015] text-white text-center relative overflow-hidden">
         <div className="absolute inset-0 bg-black/10" />
         <div className="max-w-3xl mx-auto px-4 relative z-10 space-y-6">
           <h2 className="text-3xl md:text-5xl font-black">Ready to Start Your Bathroom Transformation?</h2>
@@ -485,7 +485,7 @@ export default function BathroomRenovationCalculatorPage() {
           <div className="pt-4">
             <Link
               href="/create-lead"
-              className="bg-white hover:bg-rose-50 text-[#800020] font-black text-lg px-8 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all inline-block"
+              className="bg-white hover:bg-rose-50 text-brand font-black text-lg px-8 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all inline-block"
             >
               Get Free Instant Estimate &rarr;
             </Link>

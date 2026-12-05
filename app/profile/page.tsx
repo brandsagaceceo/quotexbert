@@ -743,7 +743,7 @@ export default function UnifiedProfilePage() {
           <button
             data-tour="edit-profile-btn"
             onClick={() => setIsEditing(true)}
-            className="bg-[#800020] hover:bg-[#600018] text-white px-3 md:px-5 py-2 md:py-2.5 rounded-lg md:rounded-xl font-semibold transition-colors flex items-center gap-1.5 md:gap-2 shadow-sm text-xs md:text-base"
+            className="bg-brand hover:bg-brand-dark text-white px-3 md:px-5 py-2 md:py-2.5 rounded-lg md:rounded-xl font-semibold transition-colors flex items-center gap-1.5 md:gap-2 shadow-sm text-xs md:text-base"
           >
             <Edit3 className="h-3 w-3 md:h-4 md:w-4" />
             <span className="hidden sm:inline">Edit Profile</span>
@@ -775,14 +775,14 @@ export default function UnifiedProfilePage() {
       </div>
 
       {/* Profile Identity Section */}
-      <div className="relative bg-[#800020] pb-2 md:pb-6" style={{ marginTop: 'calc(-1 * var(--header-height, 64px))', paddingTop: 'calc(var(--header-height, 64px) + 4px)' }}>
+      <div className="relative bg-brand pb-2 md:pb-6" style={{ marginTop: 'calc(-1 * var(--header-height, 64px))', paddingTop: 'calc(var(--header-height, 64px) + 4px)' }}>
         <div className="container mx-auto px-4 md:px-8">
           <div className="flex flex-row items-stretch md:items-center gap-3 md:gap-5">
             {/* Profile Picture + Business Logo stacked */}
             <div className="flex flex-col items-center gap-1.5 flex-shrink-0 self-stretch md:self-auto">
               {/* Profile Picture */}
               <div className="relative group flex-1 min-h-0 md:flex-none">
-                <div className="relative w-20 md:w-32 h-full md:h-32 rounded-xl md:rounded-2xl overflow-hidden border-2 md:border-4 border-white shadow-lg md:shadow-xl bg-[#800020]/10">
+                <div className="relative w-20 md:w-32 h-full md:h-32 rounded-xl md:rounded-2xl overflow-hidden border-2 md:border-4 border-white shadow-lg md:shadow-xl bg-brand/10">
                   {profile?.profilePhoto ? (
                     <img 
                       src={profile.profilePhoto} 
@@ -790,7 +790,7 @@ export default function UnifiedProfilePage() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-[#800020]">
+                    <div className="w-full h-full flex items-center justify-center bg-brand">
                       <User className="h-12 w-12 md:h-20 md:w-20 text-white" />
                     </div>
                   )}
@@ -845,7 +845,7 @@ export default function UnifiedProfilePage() {
                     {!isEditing ? (
                       <button
                         onClick={() => setIsEditing(true)}
-                        className="bg-[#800020] hover:bg-[#600018] text-white px-2.5 py-1 rounded-lg font-semibold transition-colors flex items-center gap-1 shadow-sm text-xs"
+                        className="bg-brand hover:bg-brand-dark text-white px-2.5 py-1 rounded-lg font-semibold transition-colors flex items-center gap-1 shadow-sm text-xs"
                       >
                         <Edit3 className="h-3 w-3" />
                         Edit
@@ -1082,7 +1082,7 @@ export default function UnifiedProfilePage() {
                     <p className="text-sm text-slate-500 mb-4">Add completed projects to attract more clients</p>
                     <button
                       onClick={() => setShowPortfolioForm(true)}
-                      className="inline-flex items-center gap-2 bg-[#800020] text-white font-semibold px-5 py-2.5 rounded-xl hover:shadow-lg transition-all text-sm"
+                      className="inline-flex items-center gap-2 bg-brand text-white font-semibold px-5 py-2.5 rounded-xl hover:shadow-lg transition-all text-sm"
                     >
                       Post Your First Project
                     </button>
@@ -1167,7 +1167,7 @@ export default function UnifiedProfilePage() {
                                 </div>
                                 <Link
                                   href={item.href}
-                                  className="flex-shrink-0 text-xs bg-[#800020] text-white font-semibold px-3 py-1.5 rounded-lg hover:bg-[#600018] transition-colors whitespace-nowrap"
+                                  className="flex-shrink-0 text-xs bg-brand text-white font-semibold px-3 py-1.5 rounded-lg hover:bg-brand-dark transition-colors whitespace-nowrap"
                                 >
                                   {item.actionLabel}
                                 </Link>
@@ -1188,7 +1188,7 @@ export default function UnifiedProfilePage() {
                         <Link
                           data-tour="ai-estimate-link"
                           href="/"
-                          className="inline-flex items-center justify-center gap-2 bg-[#800020] text-white px-5 py-3 rounded-lg font-semibold hover:shadow-lg transition-all"
+                          className="inline-flex items-center justify-center gap-2 bg-brand text-white px-5 py-3 rounded-lg font-semibold hover:shadow-lg transition-all"
                         >
                           Get a Free AI Estimate
                         </Link>
@@ -1213,7 +1213,7 @@ export default function UnifiedProfilePage() {
                   <h2 className="text-lg font-bold text-slate-900">Recent Work</h2>
                   <button
                     onClick={() => setShowPortfolioForm(true)}
-                    className="bg-[#800020] text-white px-4 py-2 rounded-xl flex items-center gap-1.5 font-semibold shadow text-sm hover:shadow-md transition-all"
+                    className="bg-brand text-white px-4 py-2 rounded-xl flex items-center gap-1.5 font-semibold shadow text-sm hover:shadow-md transition-all"
                   >
                     <Plus className="h-4 w-4" />
                     Post Work
@@ -1274,7 +1274,7 @@ export default function UnifiedProfilePage() {
                     <p className="text-sm text-slate-500 mb-4 max-w-xs mx-auto">Post photos of finished projects to attract more clients</p>
                     <button
                       onClick={() => setShowPortfolioForm(true)}
-                      className="bg-[#800020] text-white px-5 py-2.5 rounded-xl font-semibold text-sm hover:shadow-md transition-all inline-flex items-center gap-2"
+                      className="bg-brand text-white px-5 py-2.5 rounded-xl font-semibold text-sm hover:shadow-md transition-all inline-flex items-center gap-2"
                     >
                       <Camera className="h-4 w-4" />
                       Post Your First Project
@@ -1320,7 +1320,7 @@ export default function UnifiedProfilePage() {
                 {maxCategories === 0 ? (
                   <div className="text-center py-8 md:py-12">
                     <div className="bg-gradient-to-br from-rose-50 to-orange-50 rounded-xl md:rounded-2xl p-6 md:p-8 max-w-md mx-auto">
-                      <div className="w-12 h-12 md:w-16 md:h-16 bg-[#800020] rounded-full flex items-center justify-center mx-auto mb-3 md:mb-4">
+                      <div className="w-12 h-12 md:w-16 md:h-16 bg-brand rounded-full flex items-center justify-center mx-auto mb-3 md:mb-4">
                         <Briefcase className="h-6 w-6 md:h-8 md:w-8 text-white" />
                       </div>
                       <h3 className="text-lg md:text-xl font-bold text-slate-900 mb-2">No Active Subscription</h3>
@@ -1329,7 +1329,7 @@ export default function UnifiedProfilePage() {
                       </p>
                       <Link
                         href="/contractor/subscriptions"
-                        className="inline-flex items-center gap-2 bg-[#800020] text-white px-5 md:px-6 py-2.5 md:py-3 rounded-lg md:rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all text-sm md:text-base"
+                        className="inline-flex items-center gap-2 bg-brand text-white px-5 md:px-6 py-2.5 md:py-3 rounded-lg md:rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all text-sm md:text-base"
                       >
                         View Subscription Tiers
                         <span className="text-lg md:text-xl">→</span>
@@ -1442,7 +1442,7 @@ export default function UnifiedProfilePage() {
                         </p>
                         <Link
                           href="/contractor/subscriptions"
-                          className="inline-flex items-center gap-2 bg-[#800020] text-white px-6 py-3 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all"
+                          className="inline-flex items-center gap-2 bg-brand text-white px-6 py-3 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all"
                         >
                           Upgrade Your Subscription
                           <span className="text-xl">→</span>
@@ -1568,7 +1568,7 @@ export default function UnifiedProfilePage() {
                     <div className="text-6xl mb-4">🤖</div>
                     <h3 className="text-xl font-bold text-slate-900 mb-2">No Estimates Yet</h3>
                     <p className="text-slate-600 mb-4">Get instant cost estimates for your renovation projects</p>
-                    <a href="/" className="inline-block bg-[#800020] text-white font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-all">
+                    <a href="/" className="inline-block bg-brand text-white font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-all">
                       Get Free Estimate
                     </a>
                   </div>
@@ -1583,7 +1583,7 @@ export default function UnifiedProfilePage() {
                   <div className="flex flex-wrap gap-2">
                     <Link
                       href="/"
-                      className="inline-flex items-center justify-center bg-[#800020] text-white font-semibold px-4 py-2.5 rounded-lg hover:shadow-lg transition-all"
+                      className="inline-flex items-center justify-center bg-brand text-white font-semibold px-4 py-2.5 rounded-lg hover:shadow-lg transition-all"
                     >
                       Get AI Estimate
                     </Link>
@@ -1648,7 +1648,7 @@ export default function UnifiedProfilePage() {
                     <div className="text-6xl mb-4">📝</div>
                     <h3 className="text-xl font-bold text-slate-900 mb-2">No Posted Jobs Yet</h3>
                     <p className="text-slate-600 mb-4">Get an AI estimate, then post it to get quotes from verified contractors</p>
-                    <a href="/" className="inline-block bg-[#800020] text-white font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-all">
+                    <a href="/" className="inline-block bg-brand text-white font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-all">
                       Get AI Estimate
                     </a>
                   </div>
@@ -1678,7 +1678,7 @@ export default function UnifiedProfilePage() {
                               className="w-14 h-14 rounded-full object-cover flex-shrink-0 ring-2 ring-white shadow-sm"
                             />
                           ) : (
-                            <div className="w-14 h-14 rounded-full bg-[#800020] text-white flex items-center justify-center font-bold text-lg flex-shrink-0 ring-2 ring-white shadow-sm">
+                            <div className="w-14 h-14 rounded-full bg-brand text-white flex items-center justify-center font-bold text-lg flex-shrink-0 ring-2 ring-white shadow-sm">
                               {(c.companyName || c.name).charAt(0).toUpperCase()}
                             </div>
                           )}
@@ -1728,7 +1728,7 @@ export default function UnifiedProfilePage() {
                     <div className="text-6xl mb-4">🛠️</div>
                     <h3 className="text-xl font-bold text-slate-900 mb-2">No contractors used yet</h3>
                     <p className="text-slate-600 mb-4">Contractors you hire through QuoteXbert will appear here.</p>
-                    <a href="/contractors" className="inline-block bg-[#800020] text-white font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-all">
+                    <a href="/contractors" className="inline-block bg-brand text-white font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-all">
                       Browse Contractors
                     </a>
                   </div>
@@ -1845,7 +1845,7 @@ export default function UnifiedProfilePage() {
                   ) : (
                     <>
                       <div className="flex items-center p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors">
-                        <div className="flex-shrink-0 w-10 h-10 bg-[#800020] rounded-lg flex items-center justify-center">
+                        <div className="flex-shrink-0 w-10 h-10 bg-brand rounded-lg flex items-center justify-center">
                           <Mail className="h-5 w-5 text-white" />
                         </div>
                         <div className="ml-3">
@@ -1855,7 +1855,7 @@ export default function UnifiedProfilePage() {
                       </div>
                       {profile?.phone ? (
                         <div className="flex items-center p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors">
-                          <div className="flex-shrink-0 w-10 h-10 bg-[#800020] rounded-lg flex items-center justify-center">
+                          <div className="flex-shrink-0 w-10 h-10 bg-brand rounded-lg flex items-center justify-center">
                             <Phone className="h-5 w-5 text-white" />
                           </div>
                           <div className="ml-3">
@@ -1871,7 +1871,7 @@ export default function UnifiedProfilePage() {
                       )}
                       {profile?.website ? (
                         <div className="flex items-center p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors">
-                          <div className="flex-shrink-0 w-10 h-10 bg-[#800020] rounded-lg flex items-center justify-center">
+                          <div className="flex-shrink-0 w-10 h-10 bg-brand rounded-lg flex items-center justify-center">
                             <Globe className="h-5 w-5 text-white" />
                           </div>
                           <div className="ml-3 flex-1 min-w-0">
@@ -1889,7 +1889,7 @@ export default function UnifiedProfilePage() {
                       )}
                       {profile?.city ? (
                         <div className="flex items-center p-3 bg-slate-50 rounded-xl hover:bg-slate-100 transition-colors">
-                          <div className="flex-shrink-0 w-10 h-10 bg-[#800020] rounded-lg flex items-center justify-center">
+                          <div className="flex-shrink-0 w-10 h-10 bg-brand rounded-lg flex items-center justify-center">
                             <MapPin className="h-5 w-5 text-white" />
                           </div>
                           <div className="ml-3">
@@ -2121,7 +2121,7 @@ function PortfolioForm({ onSubmit, onCancel, userId, initialData }: PortfolioFor
                     />
                     <label
                       htmlFor="portfolioImageUpload"
-                      className="cursor-pointer inline-flex items-center gap-2 bg-[#800020] text-white px-4 py-2 rounded-lg text-sm font-semibold hover:shadow-md transition-all"
+                      className="cursor-pointer inline-flex items-center gap-2 bg-brand text-white px-4 py-2 rounded-lg text-sm font-semibold hover:shadow-md transition-all"
                     >
                       {uploading ? 'Uploading...' : 'Upload Photo'}
                     </label>
@@ -2146,7 +2146,7 @@ function PortfolioForm({ onSubmit, onCancel, userId, initialData }: PortfolioFor
           <button
             type="button"
             onClick={() => { const f = document.getElementById('portfolioModalForm') as HTMLFormElement; f?.requestSubmit(); }}
-            className="flex-1 px-4 py-3 bg-[#800020] text-white rounded-xl text-sm font-semibold hover:shadow-md transition-all"
+            className="flex-1 px-4 py-3 bg-brand text-white rounded-xl text-sm font-semibold hover:shadow-md transition-all"
           >
             {initialData ? 'Save Changes' : 'Post Project'}
           </button>

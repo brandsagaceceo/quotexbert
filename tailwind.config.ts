@@ -21,9 +21,9 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          DEFAULT: "#800020",
-          dark: "#600018",
-          light: "#a0002a",
+          DEFAULT: "var(--brand)",
+          dark: "var(--brand-dark)",
+          light: "var(--brand-light)",
         },
         ink: {
           100: "#f8fafc",

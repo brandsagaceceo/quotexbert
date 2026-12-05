@@ -79,19 +79,19 @@ export default function SiteHeader() {
           <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1">
             <Link
               href="/"
-              className="text-gray-700 hover:text-[#800020] px-3 py-2 text-sm font-semibold rounded-lg hover:bg-rose-50 transition-colors"
+              className="text-gray-700 hover:text-brand px-3 py-2 text-sm font-semibold rounded-lg hover:bg-brand/5 transition-colors"
             >
               AI Estimate
             </Link>
             <Link
               href={isContractor ? "/contractor/jobs" : "/create-lead"}
-              className="bg-[#800020] hover:bg-[#6d001b] text-white px-3.5 py-2 rounded-lg text-sm font-bold transition-colors"
+              className="bg-brand hover:bg-brand-dark text-white px-3.5 py-2 rounded-lg text-sm font-bold transition-colors"
             >
               {isContractor ? "Browse Jobs" : "Post a Job"}
             </Link>
             <Link
               href="/contractors/join"
-              className="text-gray-700 hover:text-[#800020] px-3 py-2 text-sm font-semibold rounded-lg hover:bg-rose-50 transition-colors"
+              className="text-gray-700 hover:text-brand px-3 py-2 text-sm font-semibold rounded-lg hover:bg-brand/5 transition-colors"
             >
               For Contractors
             </Link>
@@ -101,7 +101,7 @@ export default function SiteHeader() {
                 onClick={() => toggle("more")}
                 aria-expanded={openDropdown === "more"}
                 aria-controls="desktop-more-menu"
-                className="flex items-center gap-1 text-gray-700 hover:text-[#800020] px-3 py-2 text-sm font-semibold rounded-lg hover:bg-rose-50 transition-colors"
+                className="flex items-center gap-1 text-gray-700 hover:text-brand px-3 py-2 text-sm font-semibold rounded-lg hover:bg-brand/5 transition-colors"
               >
                 More
                 <ChevronDown
@@ -119,7 +119,7 @@ export default function SiteHeader() {
                     key={href}
                     href={href}
                     onClick={() => setOpenDropdown(null)}
-                    className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-rose-50 hover:text-[#800020] transition-colors"
+                    className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-brand/5 hover:text-brand transition-colors"
                   >
                     {label}
                   </Link>
@@ -139,7 +139,7 @@ export default function SiteHeader() {
               <>
                 <Link
                   href="/messages"
-                  className="text-gray-600 hover:text-[#800020] text-sm font-semibold transition-colors px-2 py-2"
+                  className="text-gray-600 hover:text-brand text-sm font-semibold transition-colors px-2 py-2"
                 >
                   Messages
                 </Link>
@@ -150,7 +150,7 @@ export default function SiteHeader() {
                     onClick={() => toggle("account")}
                     aria-expanded={openDropdown === "account"}
                     aria-controls="desktop-account-menu"
-                    className="flex items-center gap-1.5 text-gray-700 hover:text-[#800020] text-sm font-semibold border border-gray-200 hover:border-[#800020] px-3 py-2 rounded-lg transition-colors"
+                    className="flex items-center gap-1.5 text-gray-700 hover:text-brand text-sm font-semibold border border-gray-200 hover:border-brand px-3 py-2 rounded-lg transition-colors"
                   >
                     {user.name?.split(" ")[0] || "Account"}
                     <ChevronDown
@@ -163,11 +163,11 @@ export default function SiteHeader() {
                     hidden={openDropdown !== "account"}
                     className="absolute top-full right-0 mt-1.5 w-44 bg-white rounded-xl border border-gray-100 shadow-lg py-1.5 z-50"
                   >
-                    <Link href="/profile" onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-rose-50 hover:text-[#800020] transition-colors">Profile</Link>
+                    <Link href="/profile" onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-brand/5 hover:text-brand transition-colors">Profile</Link>
                     <button
                       type="button"
                       onClick={() => { signOut(); setOpenDropdown(null); }}
-                      className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-rose-50 hover:text-[#800020] transition-colors"
+                      className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-brand/5 hover:text-brand transition-colors"
                     >
                       Sign Out
                     </button>
@@ -178,13 +178,13 @@ export default function SiteHeader() {
               <>
                 <Link
                   href="/sign-in"
-                  className="text-gray-600 hover:text-[#800020] px-3 py-2 text-sm font-semibold transition-colors"
+                  className="text-gray-600 hover:text-brand px-3 py-2 text-sm font-semibold transition-colors"
                 >
                   Sign In
                 </Link>
                 <Link
                   href="/sign-up"
-                  className="bg-[#800020] hover:bg-[#6d001b] text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors"
+                  className="bg-brand hover:bg-brand-dark text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors"
                 >
                   Get Started
                 </Link>
@@ -197,7 +197,7 @@ export default function SiteHeader() {
             <div className="lg:hidden flex items-center mr-1">
               <Link
                 href="/sign-in"
-                className="text-[#800020] border border-[#800020] text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-rose-50 transition-colors"
+                className="text-brand border border-brand text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-brand/5 transition-colors"
               >
                 Sign In
               </Link>
@@ -210,7 +210,7 @@ export default function SiteHeader() {
               setOpenDropdown(null);
               setIsMobileMenuOpen((isOpen) => !isOpen);
             }}
-            className="lg:hidden inline-flex items-center justify-center p-2 rounded-lg text-gray-700 hover:text-[#800020] hover:bg-rose-50 transition-colors"
+            className="lg:hidden inline-flex items-center justify-center p-2 rounded-lg text-gray-700 hover:text-brand hover:bg-brand/5 transition-colors"
             aria-expanded={isMobileMenuOpen}
             aria-controls="mobile-navigation-menu"
             aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -233,17 +233,17 @@ export default function SiteHeader() {
           className="lg:hidden border-t border-gray-100 bg-white pb-4"
         >
           <nav aria-label="Mobile navigation" className="px-2 pt-2 space-y-0.5">
-            <Link href="/" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">
+            <Link href="/" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
               AI Estimate
             </Link>
             <Link
               href={isContractor ? "/contractor/jobs" : "/create-lead"}
               onClick={closeMenus}
-              className="block py-3 px-3 text-sm font-bold text-white bg-[#800020] hover:bg-[#6d001b] rounded-lg transition-colors"
+              className="block py-3 px-3 text-sm font-bold text-white bg-brand hover:bg-brand-dark rounded-lg transition-colors"
             >
               {isContractor ? "Browse Jobs" : "Post a Job"}
             </Link>
-            <Link href="/contractors/join" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">
+            <Link href="/contractors/join" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
               For Contractors
             </Link>
             <div>
@@ -252,7 +252,7 @@ export default function SiteHeader() {
                 onClick={() => toggle("more")}
                 aria-expanded={openDropdown === "more"}
                 aria-controls="mobile-more-menu"
-                className="w-full flex items-center justify-between py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors"
+                className="w-full flex items-center justify-between py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors"
               >
                 More
                 <ChevronDown
@@ -270,7 +270,7 @@ export default function SiteHeader() {
                     key={href}
                     href={href}
                     onClick={closeMenus}
-                    className="block py-2.5 px-3 text-sm font-medium text-gray-600 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors"
+                    className="block py-2.5 px-3 text-sm font-medium text-gray-600 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors"
                   >
                     {label}
                   </Link>
@@ -283,27 +283,27 @@ export default function SiteHeader() {
             {isSignedIn && user ? (
               <>
                 <p className="px-3 pb-1 text-xs font-semibold text-gray-500">Account</p>
-                <Link href="/messages" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">
+                <Link href="/messages" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
                   Messages
                 </Link>
-                <Link href="/profile" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">
+                <Link href="/profile" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
                   Profile
                 </Link>
                 <button
                   type="button"
                   onClick={() => { signOut(); closeMenus(); }}
-                  className="w-full text-left py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors"
+                  className="w-full text-left py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors"
                 >
                   Sign Out
                 </button>
               </>
             ) : (
               <>
-                <Link href="/sign-up" onClick={closeMenus} className="block text-center bg-[#800020] hover:bg-[#6d001b] text-white px-4 py-3 rounded-lg text-sm font-bold transition-colors">
+                <Link href="/sign-up" onClick={closeMenus} className="block text-center bg-brand hover:bg-brand-dark text-white px-4 py-3 rounded-lg text-sm font-bold transition-colors">
                   Get Started
                 </Link>
                 {authLoading && (
-                  <Link href="/sign-in" onClick={closeMenus} className="mt-1 block text-center py-3 px-4 text-sm font-semibold text-gray-700 border border-gray-200 hover:border-[#800020] hover:text-[#800020] rounded-lg transition-colors">
+                  <Link href="/sign-in" onClick={closeMenus} className="mt-1 block text-center py-3 px-4 text-sm font-semibold text-gray-700 border border-gray-200 hover:border-brand hover:text-brand rounded-lg transition-colors">
                     Sign In
                   </Link>
                 )}

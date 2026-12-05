@@ -452,7 +452,7 @@ function ContractorJobsContent() {
           <h1 className="text-2xl font-bold text-center mb-4">Access Restricted</h1>
           <p className="text-center mb-6">You need to sign in as a contractor to view jobs.</p>
           <div className="text-center">
-            <Link href="/sign-in" className="bg-[#800020] text-white px-6 py-3 rounded-lg font-semibold">
+            <Link href="/sign-in" className="bg-brand text-white px-6 py-3 rounded-lg font-semibold">
               Sign In
             </Link>
           </div>
@@ -469,7 +469,7 @@ function ContractorJobsContent() {
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-6xl mx-auto px-4 pt-5 sm:pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]">
         <div className="mb-5">
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#800020] mb-2 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-brand mb-2 tracking-tight">
             Available Jobs
           </h1>
           <p className="text-sm sm:text-base text-gray-600">
@@ -489,7 +489,7 @@ function ContractorJobsContent() {
                 <div className="mt-2">
                   <Link 
                     href="/contractor/subscriptions" 
-                    className="inline-flex items-center px-4 py-2 bg-[#800020] text-white rounded-lg hover:bg-[#600018] transition-colors"
+                    className="inline-flex items-center px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors"
                   >
                     View Subscriptions →
                   </Link>
@@ -536,7 +536,7 @@ function ContractorJobsContent() {
 
         {/* New Job Alert Banner */}
         {newJobAlert && (
-          <div className="mb-5 bg-[#800020] text-white rounded-xl p-4 sm:p-5 shadow-sm">
+          <div className="mb-5 bg-brand text-white rounded-xl p-4 sm:p-5 shadow-sm">
             <div className="flex items-start justify-between">
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-2">
@@ -580,7 +580,7 @@ function ContractorJobsContent() {
               }}
               className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
                 !filters.urgency && !filters.sortBy
-                  ? 'bg-[#800020] text-white shadow-lg'
+                  ? 'bg-brand text-white shadow-lg'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
               }`}
             >
@@ -595,7 +595,7 @@ function ContractorJobsContent() {
               }}
               className={`px-4 py-2.5 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 ${
                 filters.urgency === 'hot'
-                  ? 'bg-[#800020] text-white shadow-lg'
+                  ? 'bg-brand text-white shadow-lg'
                   : 'bg-orange-50 text-orange-700 hover:bg-orange-100 border-2 border-orange-200'
               }`}
             >
@@ -788,7 +788,7 @@ function ContractorJobsContent() {
             <p className="text-red-800 mb-4">{loadError}</p>
             <button
               onClick={fetchJobs}
-              className="bg-[#800020] hover:bg-[#600018] text-white px-6 py-3 rounded-lg font-semibold"
+              className="bg-brand hover:bg-brand-dark text-white px-6 py-3 rounded-lg font-semibold"
             >
               Try again
             </button>
@@ -806,7 +806,7 @@ function ContractorJobsContent() {
                 <p className="text-gray-500 text-sm max-w-xs mx-auto mb-5 leading-relaxed">
                   There are no projects visible to your account right now. Check back later or review your subscribed categories.
                 </p>
-                <Link href="/contractor/subscriptions" className="inline-block bg-[#800020] text-white text-sm font-semibold px-6 py-2.5 rounded-lg shadow hover:shadow-md transition-all">
+                <Link href="/contractor/subscriptions" className="inline-block bg-brand text-white text-sm font-semibold px-6 py-2.5 rounded-lg shadow hover:shadow-md transition-all">
                   Review My Categories
                 </Link>
               </>
@@ -821,7 +821,7 @@ function ContractorJobsContent() {
                 <p className="text-gray-500 text-sm mb-5">Try adjusting your filters to see more available projects.</p>
                 <button
                   onClick={clearFilters}
-                  className="bg-[#800020] hover:bg-[#600018] text-white px-6 py-3 rounded-lg font-semibold text-sm transition-all shadow-md"
+                  className="bg-brand hover:bg-brand-dark text-white px-6 py-3 rounded-lg font-semibold text-sm transition-all shadow-md"
                 >
                   Clear All Filters
                 </button>
@@ -841,7 +841,7 @@ function ContractorJobsContent() {
               <div 
                 key={job.id} 
                 id={`job-${job.id}`}
-                className={`w-full max-w-full min-w-0 bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-200 transition-shadow duration-200 hover:shadow-md ${highlightedJobId === job.id ? 'ring-2 ring-[#800020] ring-offset-2' : ''}`}
+                className={`w-full max-w-full min-w-0 bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-200 transition-shadow duration-200 hover:shadow-md ${highlightedJobId === job.id ? 'ring-2 ring-brand ring-offset-2' : ''}`}
               >
                 <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-3 mb-3">
                   <div className="flex-1 min-w-0">
@@ -849,7 +849,7 @@ function ContractorJobsContent() {
                     <div className="flex items-center space-x-4 text-sm text-gray-600 flex-wrap gap-2 mb-2">
                       <span className="whitespace-nowrap">📍 {_displayLocation}{!_hasAccess && ' (area only)'}</span>
                       <span className="whitespace-nowrap">💰 {job.budget}</span>
-                      <span className="bg-[#800020]/10 text-[#800020] px-2 py-1 rounded whitespace-nowrap">{_displayCategory}</span>
+                      <span className="bg-brand/10 text-brand px-2 py-1 rounded whitespace-nowrap">{_displayCategory}</span>
                       {!_hasAccess && (
                         <span className="bg-gray-900 text-white px-2 py-1 rounded text-xs font-semibold whitespace-nowrap">Locked</span>
                       )}
@@ -916,7 +916,7 @@ function ContractorJobsContent() {
                     </p>
                     <div className="absolute inset-0 flex items-center justify-center bg-white/60 backdrop-blur-[1px]">
                       <Link href="/contractor/subscriptions"
-                        className="bg-[#800020] text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg hover:shadow-xl transition-all">
+                        className="bg-brand text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg hover:shadow-xl transition-all">
                         Subscribe to {_displayCategory} to unlock
                       </Link>
                     </div>
@@ -983,7 +983,7 @@ function ContractorJobsContent() {
                           <button
                             onClick={() => openAcceptanceModal(job.id, job.title)}
                             disabled={accepting === job.id}
-                            className="bg-[#800020] hover:bg-[#600018] text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 transition-colors"
+                            className="bg-brand hover:bg-brand-dark text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 transition-colors"
                           >
                             {accepting === job.id ? 'Accepting...' : 'Accept Job'}
                           </button>
@@ -1075,7 +1075,7 @@ function ContractorJobsContent() {
                 <button
                   type="submit"
                   disabled={accepting === acceptanceModal.jobId}
-                  className="flex-1 bg-[#800020] hover:bg-[#600018] text-white py-2 px-4 rounded-lg font-semibold disabled:opacity-50 transition-colors"
+                  className="flex-1 bg-brand hover:bg-brand-dark text-white py-2 px-4 rounded-lg font-semibold disabled:opacity-50 transition-colors"
                 >
                   {accepting === acceptanceModal.jobId ? 'Accepting...' : 'Accept Job'}
                 </button>

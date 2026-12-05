@@ -21,7 +21,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           type={type}
           className={cn(
             'w-full px-3 py-2.5 text-base border rounded-lg shadow-sm transition-colors',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800020] focus:border-[#800020]',
+            'focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus:border-brand',
             'disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500',
             error 
               ? 'border-red-300 focus-visible:ring-red-500 focus:border-red-500' 

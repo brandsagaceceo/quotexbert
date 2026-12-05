@@ -204,7 +204,7 @@ export function HomeownerRatingModal({
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 px-4 py-3 bg-[#800020] text-white font-semibold rounded-xl hover:shadow-lg transition-all disabled:opacity-60"
+                className="flex-1 px-4 py-3 bg-brand text-white font-semibold rounded-xl hover:shadow-lg transition-all disabled:opacity-60"
               >
                 {submitting ? "Submitting..." : "Submit Rating"}
               </button>

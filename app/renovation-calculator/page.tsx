@@ -24,7 +24,7 @@ const calculators = [
 
 export default function RenovationCalculatorHubPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
+    <main className="min-h-screen bg-neutral-50">
       <section className="py-20">
         <div className="max-w-6xl mx-auto px-4">
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-gray-600 mb-6">
@@ -69,7 +69,7 @@ export default function RenovationCalculatorHubPage() {
               Calculators give good rough estimates. For the most accurate price — specific to your home, your neighbourhood, and your project scope — upload photos and get a free AI estimate from QuoteXbert.
             </p>
             <div className="flex flex-wrap justify-center gap-4">
-              <Link href="/create-lead" className="bg-[#800020] text-white font-bold px-8 py-4 rounded-2xl hover:shadow-lg transition-all text-lg">
+              <Link href="/create-lead" className="bg-brand text-white font-bold px-8 py-4 rounded-2xl hover:shadow-lg transition-all text-lg">
                 📸 Get My Free AI Estimate →
               </Link>
               <Link href="/how-ai-works" className="border border-gray-300 text-gray-700 font-semibold px-8 py-4 rounded-2xl hover:border-rose-300 hover:text-rose-600 transition-colors">

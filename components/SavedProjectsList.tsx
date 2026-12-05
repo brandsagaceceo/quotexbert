@@ -167,7 +167,7 @@ export default function SavedProjectsList({ homeownerId }: SavedProjectsProps) {
         <div className="text-6xl mb-4">📋</div>
         <h3 className="text-xl font-bold text-slate-900 mb-2">No Saved Projects Yet</h3>
         <p className="text-slate-600 mb-6">Get an AI estimate or use the Create Job form to save projects here.</p>
-        <a href="/" className="inline-block bg-[#800020] text-white font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-shadow">
+        <a href="/" className="inline-block bg-brand text-white font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-shadow">
           Get Your First Estimate
         </a>
       </div>
@@ -192,7 +192,7 @@ export default function SavedProjectsList({ homeownerId }: SavedProjectsProps) {
           {/* Modal */}
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-auto overflow-hidden">
             {/* Burgundy top bar */}
-            <div className="bg-[#800020] px-6 py-5 text-center">
+            <div className="bg-brand px-6 py-5 text-center">
               <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-3">
                 <CheckCircle2 className="w-8 h-8 text-white" />
               </div>
@@ -218,7 +218,7 @@ export default function SavedProjectsList({ homeownerId }: SavedProjectsProps) {
                   <Link
                     href={`/homeowner/jobs/${successModal.leadId}`}
                     onClick={() => setSuccessModal(null)}
-                    className="flex-1 bg-[#800020] text-white font-bold py-3 px-4 rounded-xl text-center text-sm hover:bg-[#600018] transition-colors"
+                    className="flex-1 bg-brand text-white font-bold py-3 px-4 rounded-xl text-center text-sm hover:bg-brand-dark transition-colors"
                   >
                     View Posted Job
                   </Link>
@@ -322,7 +322,7 @@ export default function SavedProjectsList({ homeownerId }: SavedProjectsProps) {
                       <button
                         onClick={() => handlePostToBoard(project)}
                         disabled={isPublishing}
-                        className="flex-1 bg-[#800020] text-white font-bold py-2 px-3 rounded-lg hover:bg-[#600018] text-sm flex items-center justify-center gap-1 disabled:opacity-50 transition-colors"
+                        className="flex-1 bg-brand text-white font-bold py-2 px-3 rounded-lg hover:bg-brand-dark text-sm flex items-center justify-center gap-1 disabled:opacity-50 transition-colors"
                       >
                         {isPublishing ? (
                           <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />

@@ -118,7 +118,7 @@ export default function ContractorDashboard() {
       label: "Browse Jobs",
       href: "/contractor/jobs",
       icon: Briefcase,
-      color: "bg-[#800020] hover:bg-[#600018]",
+      color: "bg-brand hover:bg-brand-dark",
       description: "Find new renovation projects",
     },
     {
@@ -316,7 +316,7 @@ export default function ContractorDashboard() {
             <p className="text-sm text-gray-400 mb-6">New homeowner projects are added daily.</p>
             <Link
               href="/contractor/jobs"
-              className="inline-flex items-center px-6 py-3 bg-rose-700 text-white rounded-lg hover:bg-rose-800 transition-colors font-semibold"
+              className="inline-flex items-center px-6 py-3 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors font-semibold"
             >
               <Briefcase className="mr-2 h-5 w-5" />
               Browse All Jobs

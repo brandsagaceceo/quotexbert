@@ -1,31 +1,16 @@
-# OG Image Creation Guide
+# Social Preview Images
 
-Create a 1200x630px image for social media sharing.
+The approved QX icon and QuoteXbert wordmark are rendered into
+`public/og-image.png` (1200 × 630) and `public/twitter-image.png` (1200 × 675).
+Next.js metadata uses these PNGs for Open Graph and Twitter previews.
 
-## Required File
-Place at: `public/og-image.jpg`
+Regenerate the derived web and native icons, lockup, social images, and splash
+screens from the approved artwork with:
 
-## Design Requirements
-- **Size**: 1200px × 630px
-- **Format**: JPG or PNG
-- **Safe Zone**: Keep important content within 1200x600px center
+```sh
+node scripts/generate-favicons.mjs
+```
 
-## Content to Include
-- **Logo**: QuoteXbert logo (top left)
-- **Headline**: "AI-Powered Home Repair Estimates"
-- **Subheadline**: "Connect with Verified GTA Contractors"
-- **Background**: Gradient from orange to red (matching brand)
-- **Icons/Trust Badges**: 
-  - "✓ Serving the GTA"
-  - "🔒 Stripe-Secured"
-  - "✓ Background-Checked"
-  - "⭐ Verified Reviews"
-
-## Quick Creation Tools
-- Canva (canva.com) - Use "Facebook Post" template
-- Figma (figma.com)
-- Adobe Express
-- Or use AI: "Create a 1200x630 social media banner for QuoteXpert home services"
-
-## Alternative: Use Logo
-If you don't have time, simply copy `public/logo.svg` and convert to JPG at 1200x630px with white/orange background.
+The icon and wordmark masters live in `public/branding`. Do not replace them,
+redesign the logo, or create a separate social-image identity. The shared brand
+colors are defined in `app/globals.css`.

@@ -49,7 +49,7 @@ export default function ProfileHeader({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-[#800020]">
+                <div className="w-full h-full flex items-center justify-center bg-brand">
                   <User className="w-10 h-10 md:w-12 md:h-12 text-white" />
                 </div>
               )}
@@ -107,7 +107,7 @@ export default function ProfileHeader({
                 {!isEditing ? (
                   <button
                     onClick={onEditToggle}
-                    className="touch-target px-4 py-2 bg-[#800020] text-white rounded-lg font-medium text-sm hover:bg-[#600018] transition-all flex items-center gap-2"
+                    className="touch-target px-4 py-2 bg-brand text-white rounded-lg font-medium text-sm hover:bg-brand-dark transition-all flex items-center gap-2"
                   >
                     <Edit3 className="w-4 h-4" />
                     <span className="hidden sm:inline">Edit</span>

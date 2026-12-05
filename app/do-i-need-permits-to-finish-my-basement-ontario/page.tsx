@@ -131,7 +131,7 @@ export default function BasementPermitsPage() {
           <p className="text-xl text-slate-200 leading-relaxed max-w-3xl mb-8">
             The definitive 2026 guide — exactly which basement work requires a permit, permit costs by municipality, egress window rules, and what happens if you skip one you needed.
           </p>
-          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
+          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
             Find a Permit-Compliant Contractor <ArrowRight className="w-5 h-5" />
           </Link>
         </div>
@@ -184,7 +184,7 @@ export default function BasementPermitsPage() {
           <div className="space-y-4">
             {eggressRules.map((r, i) => (
               <div key={i} className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex gap-4">
-                <Shield className="w-6 h-6 text-[#800020] flex-shrink-0 mt-0.5" />
+                <Shield className="w-6 h-6 text-brand flex-shrink-0 mt-0.5" />
                 <div>
                   <h3 className="font-bold text-slate-900 mb-1">{r.rule}</h3>
                   <p className="text-sm text-slate-600 leading-relaxed">{r.detail}</p>
@@ -227,12 +227,12 @@ export default function BasementPermitsPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-16 bg-[#800020] text-white">
+      <section className="py-16 bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <Shield className="w-12 h-12 text-amber-400 mx-auto mb-4" />
           <h2 className="text-3xl font-black mb-4">Work With Contractors Who Handle Permits Properly</h2>
           <p className="text-lg text-rose-100 mb-8">QuoteXbert contractors are verified and experienced with Ontario permit requirements. Your project will be done right — with all required permits included in the quoted price.</p>
-          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-[#800020] font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
+          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-brand font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
             Find a Licensed Basement Contractor <ArrowRight className="w-5 h-5" />
           </Link>
         </div>
@@ -258,19 +258,19 @@ export default function BasementPermitsPage() {
         <div className="max-w-5xl mx-auto px-4">
           <h2 className="text-2xl font-black text-slate-900 mb-8">Related Basement Guides</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Link href="/how-much-does-it-cost-to-finish-a-basement-in-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
-              <Home className="w-8 h-8 text-[#800020] mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Basement Finishing Cost Ontario</h3>
+            <Link href="/how-much-does-it-cost-to-finish-a-basement-in-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
+              <Home className="w-8 h-8 text-brand mb-3" />
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Basement Finishing Cost Ontario</h3>
               <p className="text-sm text-slate-500">Per-square-foot pricing for all project types</p>
             </Link>
-            <Link href="/basement-suite-vs-open-concept-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/basement-suite-vs-open-concept-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <CheckCircle className="w-8 h-8 text-green-600 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Legal Suite vs. Open Concept</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Legal Suite vs. Open Concept</h3>
               <p className="text-sm text-slate-500">Which basement layout adds more value in Ontario?</p>
             </Link>
-            <Link href="/renovation-permit-guide-durham-region" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/renovation-permit-guide-durham-region" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <XCircle className="w-8 h-8 text-amber-500 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Durham Region Permit Guide</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Durham Region Permit Guide</h3>
               <p className="text-sm text-slate-500">All Durham municipalities, contacts, and fees</p>
             </Link>
           </div>

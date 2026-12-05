@@ -173,7 +173,7 @@ export default function HomepageJourneyCarousel() {
     }
   }, [preparedPhotos, target]);
 
-  const actionClass = "inline-flex max-w-full items-center justify-center gap-3 rounded-full bg-white px-6 py-3.5 text-center text-sm font-bold text-[#800020] shadow-lg transition-colors hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+  const actionClass = "inline-flex max-w-full items-center justify-center gap-3 rounded-full bg-white px-6 py-3.5 text-center text-sm font-bold text-brand shadow-lg transition-colors hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
   const controlClass = "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/50 bg-black/40 text-white backdrop-blur-sm hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
   return (
@@ -182,7 +182,7 @@ export default function HomepageJourneyCarousel() {
       aria-roledescription="carousel"
       aria-label="Renovation journeys"
       tabIndex={0}
-      className="journey-carousel relative isolate min-w-0 overflow-hidden bg-[#260611] text-white shadow-xl sm:rounded-3xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#800020]"
+      className="journey-carousel relative isolate min-w-0 overflow-hidden bg-[#260611] text-white shadow-xl sm:rounded-3xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
       aria-busy={target !== active && !failedPhotos.includes(target)}
       style={{ touchAction: "pan-y" }}
       onMouseEnter={() => setHovered(true)}

@@ -88,7 +88,7 @@ export default function InspirationShareButton({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label="Share this QuoteXbert page"
-        className="inline-flex min-h-10 items-center gap-2 rounded-full border border-rose-100 px-4 text-sm font-semibold text-[#800020] hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]"
+        className="inline-flex min-h-10 items-center gap-2 rounded-full border border-rose-100 px-4 text-sm font-semibold text-brand hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         <Share2 size={16} aria-hidden="true" />
         {copied ? "Link copied" : "Share"}

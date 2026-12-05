@@ -184,7 +184,7 @@ export default function BasementFinishingCostOntarioPage() {
             Real 2026 pricing for every scope — open-concept, with bathroom, legal suite. Every major Ontario city. Per-square-foot rates, full cost breakdowns, and ROI data.
           </p>
           <div className="flex flex-wrap gap-4">
-            <Link href="/create-lead" className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
+            <Link href="/create-lead" className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:bg-[#990024] transition-all text-lg">
               <Calculator className="w-5 h-5" /> Get My Free Basement Estimate <ArrowRight className="w-5 h-5" />
             </Link>
             <Link href="/basement-renovation-calculator" className="inline-flex items-center gap-2 bg-slate-800 text-white font-semibold px-6 py-4 rounded-xl border border-slate-700 hover:bg-slate-700 transition-all">
@@ -205,7 +205,7 @@ export default function BasementFinishingCostOntarioPage() {
               { label: 'Per square foot', value: '$55 – $175', sub: 'Depends on scope + city' },
             ].map((s, i) => (
               <div key={i} className="bg-slate-50 rounded-xl p-4 text-center border border-slate-200">
-                <div className="text-xl font-black text-[#800020]">{s.value}</div>
+                <div className="text-xl font-black text-brand">{s.value}</div>
                 <div className="text-xs font-bold text-slate-700 mt-1">{s.label}</div>
                 <div className="text-xs text-slate-400">{s.sub}</div>
               </div>
@@ -228,7 +228,7 @@ export default function BasementFinishingCostOntarioPage() {
                     <p className="text-sm text-slate-500 mt-0.5">Best for: {tier.bestFor}</p>
                   </div>
                   <div className="text-right">
-                    <div className="text-2xl font-black text-[#800020]">{tier.range}</div>
+                    <div className="text-2xl font-black text-brand">{tier.range}</div>
                     <div className="text-sm text-slate-500">{tier.perSqFt}</div>
                   </div>
                 </div>
@@ -284,7 +284,7 @@ export default function BasementFinishingCostOntarioPage() {
                     </td>
                     <td className="p-4 text-right font-medium">{c.openConcept}</td>
                     <td className="p-4 text-right font-medium">{c.withBath}</td>
-                    <td className="p-4 text-right font-bold text-[#800020]">{c.legalSuite}</td>
+                    <td className="p-4 text-right font-bold text-brand">{c.legalSuite}</td>
                   </tr>
                 ))}
               </tbody>
@@ -317,7 +317,7 @@ export default function BasementFinishingCostOntarioPage() {
                     <td className="p-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <div className="w-16 h-2 bg-slate-200 rounded-full overflow-hidden">
-                          <div className="h-2 bg-[#800020] rounded-full" style={{ width: `${row.percent}%` }} />
+                          <div className="h-2 bg-brand rounded-full" style={{ width: `${row.percent}%` }} />
                         </div>
                         <span className="text-sm font-medium text-slate-600 w-8 text-right">{row.percent}%</span>
                       </div>
@@ -354,12 +354,12 @@ export default function BasementFinishingCostOntarioPage() {
       </section>
 
       {/* CTA */}
-      <section className="py-16 bg-[#800020] text-white">
+      <section className="py-16 bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 text-center">
           <TrendingUp className="w-12 h-12 text-amber-400 mx-auto mb-4" />
           <h2 className="text-3xl font-black mb-4">Get a Free AI Estimate for Your Basement</h2>
           <p className="text-lg text-rose-100 mb-8">Tell QuoteXbert about your basement — size, city, scope — and get a market-calibrated estimate in seconds. Then get matched with verified local contractors.</p>
-          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-[#800020] font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
+          <Link href="/create-lead" className="inline-flex items-center gap-2 bg-white text-brand font-black px-10 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all text-lg">
             Get My Free Basement Estimate <ArrowRight className="w-5 h-5" />
           </Link>
         </div>
@@ -385,19 +385,19 @@ export default function BasementFinishingCostOntarioPage() {
         <div className="max-w-5xl mx-auto px-4">
           <h2 className="text-2xl font-black text-slate-900 mb-8">Complete Basement Renovation Series</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <Link href="/do-i-need-permits-to-finish-my-basement-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/do-i-need-permits-to-finish-my-basement-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <Home className="w-8 h-8 text-amber-500 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Do I Need Permits to Finish My Basement?</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Do I Need Permits to Finish My Basement?</h3>
               <p className="text-sm text-slate-500">Ontario permit rules by project type and municipality</p>
             </Link>
-            <Link href="/basement-suite-vs-open-concept-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
-              <Layers className="w-8 h-8 text-[#800020] mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Legal Suite vs. Open Concept — Which Adds More Value?</h3>
+            <Link href="/basement-suite-vs-open-concept-ontario" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
+              <Layers className="w-8 h-8 text-brand mb-3" />
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Legal Suite vs. Open Concept — Which Adds More Value?</h3>
               <p className="text-sm text-slate-500">ROI comparison for Ontario homeowners</p>
             </Link>
-            <Link href="/basement-renovation-calculator" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-[#800020] hover:shadow-md transition-all group">
+            <Link href="/basement-renovation-calculator" className="bg-white rounded-xl border border-slate-200 p-5 hover:border-brand hover:shadow-md transition-all group">
               <DollarSign className="w-8 h-8 text-blue-600 mb-3" />
-              <h3 className="font-bold text-slate-900 group-hover:text-[#800020] mb-1">Free Basement Renovation Calculator</h3>
+              <h3 className="font-bold text-slate-900 group-hover:text-brand mb-1">Free Basement Renovation Calculator</h3>
               <p className="text-sm text-slate-500">Instant estimate by scope, size, and city</p>
             </Link>
           </div>

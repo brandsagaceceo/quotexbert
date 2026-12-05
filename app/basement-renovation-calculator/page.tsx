@@ -39,7 +39,7 @@ export default function BasementRenovationCalculatorPage() {
   const fmt = (n: number) => `$${n.toLocaleString()}`;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
+    <main className="min-h-screen bg-neutral-50">
       <section className="py-16">
         <div className="max-w-4xl mx-auto px-4">
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-gray-600 mb-6">
@@ -109,7 +109,7 @@ export default function BasementRenovationCalculatorPage() {
               <div className="flex flex-col justify-between">
                 <div>
                   <h3 className="font-black text-gray-900 text-lg mb-6">Your Estimated Range</h3>
-                  <div className="bg-[#800020] rounded-2xl p-6 text-white mb-4">
+                  <div className="bg-brand rounded-2xl p-6 text-white mb-4">
                     <p className="text-rose-100 text-sm mb-1">Estimated Basement Renovation Cost</p>
                     <p className="text-4xl font-black mb-1">{fmt(mid)}</p>
                     <p className="text-rose-200 text-sm">Range: {fmt(low)} – {fmt(high)}</p>
@@ -127,7 +127,7 @@ export default function BasementRenovationCalculatorPage() {
                     <p className="text-xs text-amber-800">Basement finishing requires permits in all Ontario municipalities. Budget $600–$2,000 for permit fees.</p>
                   </div>
                 </div>
-                <Link href="/create-lead" className="bg-[#800020] text-white font-bold px-6 py-4 rounded-2xl hover:shadow-lg transition-all text-center block">
+                <Link href="/create-lead" className="bg-brand text-white font-bold px-6 py-4 rounded-2xl hover:shadow-lg transition-all text-center block">
                   📸 Get Accurate AI Estimate (Free) →
                 </Link>
               </div>

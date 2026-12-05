@@ -221,13 +221,13 @@ export default function VisualizerPage() {
           </Link>
 
           <div className="inline-block mb-4">
-            <div className="flex items-center gap-3 bg-[#800020] text-white px-6 py-3 rounded-full font-bold shadow-lg">
+            <div className="flex items-center gap-3 bg-brand text-white px-6 py-3 rounded-full font-bold shadow-lg">
               <span className="text-2xl">✨</span>
               <span>AI HOME VISUALIZER</span>
             </div>
           </div>
 
-          <h1 className="text-5xl sm:text-6xl lg:text-7xl font-black text-[#800020] mb-4">
+          <h1 className="text-5xl sm:text-6xl lg:text-7xl font-black text-brand mb-4">
             Visualize Your Dream Space
             <br />
             With AI Magic
@@ -369,7 +369,7 @@ export default function VisualizerPage() {
               <button
                 onClick={handleGenerate}
                 disabled={loading || !beforeImage || !description.trim()}
-                className="w-full mt-6 bg-[#800020] text-white py-5 rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-3"
+                className="w-full mt-6 bg-brand text-white py-5 rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-3"
               >
                 {loading ? (
                   <>
@@ -389,7 +389,7 @@ export default function VisualizerPage() {
             {/* Right: Why Different Section */}
             <div className="space-y-6 order-2 lg:order-2">
               {/* Why QuoteXbert is Different */}
-              <div className="bg-[#800020] rounded-3xl shadow-2xl p-8 text-white border-4 border-white">
+              <div className="bg-brand rounded-3xl shadow-2xl p-8 text-white border-4 border-white">
                 <h2 className="text-3xl font-black mb-6 flex items-center gap-3 drop-shadow-lg">
                   <span className="text-4xl">🏆</span>
                   <span className="drop-shadow-md">Why QuoteXbert is Different</span>
@@ -531,7 +531,7 @@ export default function VisualizerPage() {
                 </button>
                 <button
                   onClick={() => setShowQuoteModal(true)}
-                  className="bg-[#800020] text-white py-4 rounded-2xl font-bold text-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all"
+                  className="bg-brand text-white py-4 rounded-2xl font-bold text-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all"
                 >
                   📋 Get Real Contractor Quotes →
                 </button>

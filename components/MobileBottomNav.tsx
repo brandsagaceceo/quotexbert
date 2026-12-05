@@ -105,7 +105,7 @@ export default function MobileBottomNav() {
                 key={item.href}
                 href={item.href}
                 className={`relative flex flex-col items-center justify-center h-full transition-colors ${
-                  item.active ? "text-[#800020]" : "text-gray-500 hover:text-[#800020]"
+                  item.active ? "text-brand" : "text-gray-500 hover:text-brand"
                 }`}
               >
                 <span className="relative">
@@ -149,7 +149,7 @@ export default function MobileBottomNav() {
               key={item.href}
               href={item.href}
               className={`relative flex flex-col items-center justify-center h-full transition-colors ${
-                item.active ? "text-[#800020]" : "text-gray-500 hover:text-[#800020]"
+                item.active ? "text-brand" : "text-gray-500 hover:text-brand"
               }`}
             >
               <span className="relative">
@@ -174,7 +174,7 @@ export default function MobileBottomNav() {
           onClick={() => setShowPostChoice(true)}
           aria-label="Post a job"
           className={`flex flex-col items-center justify-center h-full transition-colors ${
-            pathname === "/create-lead" ? "text-[#800020]" : "text-gray-500 hover:text-[#800020]"
+            pathname === "/create-lead" ? "text-brand" : "text-gray-500 hover:text-brand"
           }`}
         >
           <Plus className="h-[18px] w-[18px] shrink-0" />
@@ -189,7 +189,7 @@ export default function MobileBottomNav() {
               key={item.href}
               href={item.href}
               className={`relative flex flex-col items-center justify-center h-full transition-colors ${
-                item.active ? "text-[#800020]" : "text-gray-500 hover:text-[#800020]"
+                item.active ? "text-brand" : "text-gray-500 hover:text-brand"
               }`}
             >
               <span className="relative">
@@ -234,7 +234,7 @@ export default function MobileBottomNav() {
               onClick={() => { setShowPostChoice(false); router.push("/"); }}
               className="w-full flex items-start gap-3 text-left bg-gradient-to-br from-rose-50 to-orange-50 border border-rose-200 rounded-xl p-3.5 mb-3 active:scale-[0.98] transition-transform"
             >
-              <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-[#800020] flex items-center justify-center">
+              <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-brand flex items-center justify-center">
                 <Sparkles className="h-5 w-5 text-white" />
               </div>
               <div>

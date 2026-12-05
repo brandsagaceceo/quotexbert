@@ -1,13 +1,14 @@
 import { SignIn } from '@clerk/nextjs';
+import Logo from '@/components/Logo';
 
 export default function SignInPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-amber-50 via-orange-50 to-red-50 py-12 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-neutral-50 py-12 px-4">
       <div className="w-full max-w-md">
+        <div className="flex justify-center mb-6">
+          <Logo size="lg" />
+        </div>
         <div className="text-center mb-8">
-          <h1 className="text-5xl font-bold text-[#800020] mb-3">
-            QuoteXbert
-          </h1>
           <p className="text-lg text-slate-700 font-medium">
             Welcome back!
           </p>

@@ -206,7 +206,7 @@ export default function AdminLeadPricingPage() {
               <div className="flex items-end space-x-2">
                 <button
                   type="submit"
-                  className="bg-[#800020] text-white px-4 py-2 rounded-lg hover:bg-[#600018]"
+                  className="bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-dark"
                 >
                   {editingItem ? "Update" : "Add"}
                 </button>
@@ -240,7 +240,7 @@ export default function AdminLeadPricingPage() {
               {!showAddForm && (
                 <button
                   onClick={() => setShowAddForm(true)}
-                  className="bg-[#800020] text-white px-4 py-2 rounded-lg hover:bg-[#600018]"
+                  className="bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-dark"
                 >
                   Add Pricing Rule
                 </button>
@@ -255,7 +255,7 @@ export default function AdminLeadPricingPage() {
               </div>
               <button
                 onClick={() => setShowAddForm(true)}
-                className="text-[#800020] hover:underline"
+                className="text-brand hover:underline"
               >
                 Add your first pricing rule
               </button>
@@ -316,7 +316,7 @@ export default function AdminLeadPricingPage() {
                         <div className="flex justify-end space-x-2">
                           <button
                             onClick={() => handleEdit(item)}
-                            className="text-[#800020] hover:text-[#600018] text-sm font-medium"
+                            className="text-brand hover:text-brand-dark text-sm font-medium"
                           >
                             Edit
                           </button>

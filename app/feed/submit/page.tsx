@@ -98,7 +98,7 @@ export default function SubmitInspirationPage() {
           </p>
           <Link
             href="/sign-in?redirect_url=%2Ffeed%2Fsubmit"
-            className="mt-5 inline-flex rounded-full bg-[#800020] px-6 py-3 font-bold text-white"
+            className="mt-5 inline-flex rounded-full bg-brand px-6 py-3 font-bold text-white"
           >
             Sign in
           </Link>
@@ -115,11 +115,11 @@ export default function SubmitInspirationPage() {
       >
         <Link
           href="/feed"
-          className="text-sm font-bold text-[#800020] hover:underline"
+          className="text-sm font-bold text-brand hover:underline"
         >
           ← Back to feed
         </Link>
-        <p className="mt-6 text-sm font-black uppercase tracking-[0.18em] text-[#800020]">
+        <p className="mt-6 text-sm font-black uppercase tracking-[0.18em] text-brand">
           Community inspiration
         </p>
         <h1 className="mt-2 text-3xl font-black text-[#260611]">
@@ -229,7 +229,7 @@ export default function SubmitInspirationPage() {
                 accept="image/jpeg,image/png,image/webp"
                 required={!portfolioItemId}
                 onChange={(event) => setFile(event.target.files?.[0] || null)}
-                className={`${inputClass} file:mr-3 file:rounded-full file:border-0 file:bg-rose-50 file:px-3 file:py-2 file:font-bold file:text-[#800020]`}
+                className={`${inputClass} file:mr-3 file:rounded-full file:border-0 file:bg-rose-50 file:px-3 file:py-2 file:font-bold file:text-brand`}
               />
               <span className="mt-1 block text-xs text-slate-500">
                 JPEG, PNG or WebP, max 4 MB. One vertical image per post.
@@ -254,7 +254,7 @@ export default function SubmitInspirationPage() {
           {message && (
             <p
               role="status"
-              className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-[#800020]"
+              className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-brand"
             >
               {message}
             </p>
@@ -262,7 +262,7 @@ export default function SubmitInspirationPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-12 rounded-full bg-[#800020] px-6 py-3 font-bold text-white hover:bg-[#6d001b] disabled:opacity-60"
+            className="min-h-12 rounded-full bg-brand px-6 py-3 font-bold text-white hover:bg-brand-dark disabled:opacity-60"
           >
             {submitting ? "Submitting for review…" : "Submit for review"}
           </button>
@@ -273,7 +273,7 @@ export default function SubmitInspirationPage() {
 }
 
 const inputClass =
-  "w-full rounded-xl border border-rose-100 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-[#800020] focus:ring-2 focus:ring-rose-100";
+  "w-full rounded-xl border border-rose-100 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-brand focus:ring-2 focus:ring-rose-100";
 
 function Field({
   label,
@@ -304,7 +304,7 @@ function Consent({
         name={name}
         value="true"
         required
-        className="mt-1 accent-[#800020]"
+        className="mt-1 accent-brand"
       />
       <span>{children}</span>
     </label>

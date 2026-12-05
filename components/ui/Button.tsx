@@ -12,7 +12,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const baseClasses = 'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed';
     
     const variants = {
-      primary: 'bg-[#800020] text-white hover:bg-[#600018] focus-visible:ring-[#800020]',
+      primary: 'bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand',
       secondary: 'bg-gray-100 text-gray-900 hover:bg-gray-200 focus-visible:ring-gray-400',
       success: 'bg-green-600 text-white hover:bg-green-700 focus-visible:ring-green-500',
       warning: 'bg-amber-500 text-white hover:bg-amber-600 focus-visible:ring-amber-400',

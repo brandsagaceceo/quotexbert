@@ -39,7 +39,7 @@ export function StickyCTA() {
     <>
       {/* Mobile Only - Sticky Bottom Bar */}
       <div className="sticky-cta-bar md:hidden fixed bottom-0 left-0 right-0 z-40">
-        <div className="bg-[#800020] rounded-t-2xl shadow-lg flex items-stretch" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+        <div className="bg-brand rounded-t-2xl shadow-lg flex items-stretch" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
           <Link
             href="/#estimator-tool"
             className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-white font-bold text-sm active:opacity-90 transition-opacity min-w-0"

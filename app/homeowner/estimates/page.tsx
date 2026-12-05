@@ -130,7 +130,7 @@ export default function HomeownerEstimatesPage() {
           <p className="text-red-600">{error}</p>
           <button
             onClick={fetchEstimates}
-            className="mt-4 px-4 py-2 bg-rose-700 text-white rounded-lg hover:bg-rose-800"
+            className="mt-4 px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark"
           >
             Try Again
           </button>
@@ -154,7 +154,7 @@ export default function HomeownerEstimatesPage() {
         <div className="mb-6">
           <button
             onClick={() => router.push('/')}
-            className="px-4 py-2 bg-rose-700 text-white rounded-lg hover:bg-rose-800 transition-colors"
+            className="px-4 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors"
           >
             + Get New Estimate
           </button>
@@ -170,7 +170,7 @@ export default function HomeownerEstimatesPage() {
             </p>
             <button
               onClick={() => router.push('/')}
-              className="px-6 py-3 bg-rose-700 text-white rounded-lg hover:bg-rose-800 transition-colors"
+              className="px-6 py-3 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors"
             >
               Get Your First Estimate
             </button>
@@ -237,7 +237,7 @@ export default function HomeownerEstimatesPage() {
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <div
-                        className="bg-rose-700 h-2 rounded-full"
+                        className="bg-brand h-2 rounded-full"
                         style={{ width: `${estimate.confidence * 100}%` }}
                       ></div>
                     </div>

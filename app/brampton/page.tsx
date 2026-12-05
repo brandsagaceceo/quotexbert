@@ -39,7 +39,7 @@ export default function BramptonPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-rose-50 via-orange-50 to-amber-50">
       {/* Hero Section */}
-      <div className="bg-[#800020] text-white py-16 px-4">
+      <div className="bg-brand text-white py-16 px-4">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center gap-2 mb-4">
             <MapPin className="w-6 h-6" />
@@ -61,7 +61,7 @@ export default function BramptonPage() {
             </Link>
             <Link 
               href="/contractors"
-              className="bg-rose-700 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-rose-800 transition-all border-2 border-white/30 flex items-center justify-center"
+              className="bg-brand text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-brand-dark transition-all border-2 border-white/30 flex items-center justify-center"
             >
               Browse Contractors
             </Link>
@@ -110,7 +110,7 @@ export default function BramptonPage() {
             </div>
             <Link 
               href="/#instant-quote"
-              className="mt-6 w-full bg-[#800020] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#600018] transition-all block text-center"
+              className="mt-6 w-full bg-brand text-white px-6 py-3 rounded-lg font-semibold hover:bg-brand-dark transition-all block text-center"
             >
               Get Your Free Estimate Now
             </Link>
@@ -169,7 +169,7 @@ export default function BramptonPage() {
         </div>
 
         {/* CTA Section */}
-        <div className="bg-[#800020] rounded-2xl shadow-2xl p-8 md:p-12 text-center text-white">
+        <div className="bg-brand rounded-2xl shadow-2xl p-8 md:p-12 text-center text-white">
           <h2 className="text-3xl md:text-4xl font-bold mb-4">
             Ready to Start Your Brampton Renovation?
           </h2>

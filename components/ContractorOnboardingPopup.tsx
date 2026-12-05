@@ -31,7 +31,7 @@ export function ContractorOnboardingPopup({ isOpen, onClose, contractorName }: O
         "Portfolio showcase",
         "Customer reviews"
       ],
-      color: "bg-[#800020]",
+      color: "bg-brand",
       recommended: false
     },
     {
@@ -51,7 +51,7 @@ export function ContractorOnboardingPopup({ isOpen, onClose, contractorName }: O
         "Advanced analytics",
         "Lead notifications"
       ],
-      color: "bg-[#800020]",
+      color: "bg-brand",
       recommended: true
     },
     {
@@ -73,7 +73,7 @@ export function ContractorOnboardingPopup({ isOpen, onClose, contractorName }: O
         "Dedicated account manager",
         "Custom branding"
       ],
-      color: "bg-[#800020]",
+      color: "bg-brand",
       recommended: false
     }
   ];
@@ -83,7 +83,7 @@ export function ContractorOnboardingPopup({ isOpen, onClose, contractorName }: O
       <div className="min-h-full flex items-start justify-center p-3 sm:p-4 pt-6 sm:pt-8 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:pb-8">
         <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-6xl w-full animate-scale-in">
           {/* Header */}
-        <div className="sticky top-0 bg-[#800020] text-white p-4 sm:p-6 rounded-t-2xl sm:rounded-t-3xl">
+        <div className="sticky top-0 bg-brand text-white p-4 sm:p-6 rounded-t-2xl sm:rounded-t-3xl">
           <button
             onClick={onClose}
             className="absolute top-3 right-3 sm:top-4 sm:right-4 p-1 hover:bg-white/20 rounded-full transition-colors"
@@ -115,7 +115,7 @@ export function ContractorOnboardingPopup({ isOpen, onClose, contractorName }: O
             </div>
 
             <div className="text-center p-4 sm:p-6 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl sm:rounded-2xl">
-              <div className="w-12 h-12 sm:w-16 sm:h-16 bg-rose-700 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4">
+              <div className="w-12 h-12 sm:w-16 sm:h-16 bg-brand rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4">
                 <TrendingUp className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
               </div>
               <h3 className="font-bold text-base sm:text-lg text-rose-950 mb-2">Grow Your Business</h3>
@@ -125,7 +125,7 @@ export function ContractorOnboardingPopup({ isOpen, onClose, contractorName }: O
             </div>
 
             <div className="text-center p-4 sm:p-6 bg-gradient-to-br from-rose-50 to-orange-100 rounded-xl sm:rounded-2xl">
-              <div className="w-12 h-12 sm:w-16 sm:h-16 bg-rose-700 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4">
+              <div className="w-12 h-12 sm:w-16 sm:h-16 bg-brand rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4">
                 <CheckCircle className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
               </div>
               <h3 className="font-bold text-base sm:text-lg text-rose-950 mb-2">Simple & Transparent</h3>
@@ -158,7 +158,7 @@ export function ContractorOnboardingPopup({ isOpen, onClose, contractorName }: O
               >
                 {tier.recommended && (
                   <div className="absolute -top-3 sm:-top-4 left-1/2 transform -translate-x-1/2">
-                    <span className="bg-[#800020] text-white px-3 sm:px-4 py-1 rounded-full text-xs sm:text-sm font-bold shadow-lg">
+                    <span className="bg-brand text-white px-3 sm:px-4 py-1 rounded-full text-xs sm:text-sm font-bold shadow-lg">
                       MOST POPULAR
                     </span>
                   </div>
@@ -167,7 +167,7 @@ export function ContractorOnboardingPopup({ isOpen, onClose, contractorName }: O
                 <div className="text-center mb-4 sm:mb-6">
                   <h4 className="text-lg sm:text-2xl font-bold text-slate-900 mb-2">{tier.name}</h4>
                   <div className="flex items-baseline justify-center gap-1 sm:gap-2 mb-3 sm:mb-4">
-                    <span className={`text-3xl sm:text-5xl font-black text-[#800020]`}>
+                    <span className={`text-3xl sm:text-5xl font-black text-brand`}>
                       ${tier.price}
                     </span>
                     <span className="text-xs sm:text-lg text-slate-600 font-semibold">/month</span>
@@ -196,7 +196,7 @@ export function ContractorOnboardingPopup({ isOpen, onClose, contractorName }: O
                   onClick={onClose}
                   className={`block w-full py-3 sm:py-4 rounded-lg sm:rounded-xl font-bold text-sm sm:text-lg text-center transition-all duration-300 ${
                     tier.recommended
-                      ? `bg-[#800020] hover:bg-[#600018] text-white shadow-lg hover:shadow-xl transform hover:-translate-y-1`
+                      ? `bg-brand hover:bg-brand-dark text-white shadow-lg hover:shadow-xl transform hover:-translate-y-1`
                       : "bg-slate-100 text-slate-800 hover:bg-slate-200"
                   }`}
                 >

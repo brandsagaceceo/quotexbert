@@ -112,7 +112,7 @@ export default function ContractorLeadsHubPage() {
       />
 
       {/* Hero */}
-      <section className="bg-gradient-to-br from-slate-900 via-slate-800 to-[#600018] text-white py-20 px-4">
+      <section className="bg-gradient-to-br from-slate-900 via-slate-800 to-brand-dark text-white py-20 px-4">
         <div className="max-w-5xl mx-auto text-center">
           <p className="text-rose-400 text-xs font-bold uppercase tracking-widest mb-4">
             For Contractors · Ontario-Wide
@@ -127,7 +127,7 @@ export default function ContractorLeadsHubPage() {
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-10">
             <Link
               href="/sign-up?role=contractor"
-              className="inline-flex items-center justify-center gap-2 bg-[#800020] hover:bg-[#a0002a] text-white font-black px-10 py-4 rounded-xl transition-all shadow-2xl text-lg"
+              className="inline-flex items-center justify-center gap-2 bg-brand hover:bg-brand-light text-white font-black px-10 py-4 rounded-xl transition-all shadow-2xl text-lg"
             >
               View Contractor Plans →
             </Link>
@@ -159,7 +159,7 @@ export default function ContractorLeadsHubPage() {
           <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-6">
             {HOW_IT_WORKS.map((step) => (
               <div key={step.step} className="relative">
-                <div className="w-12 h-12 bg-[#800020] rounded-full flex items-center justify-center text-white font-black text-xl mb-4 shadow-lg">
+                <div className="w-12 h-12 bg-brand rounded-full flex items-center justify-center text-white font-black text-xl mb-4 shadow-lg">
                   {step.step}
                 </div>
                 <h3 className="font-bold text-slate-900 mb-2">{step.title}</h3>

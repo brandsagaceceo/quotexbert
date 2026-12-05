@@ -84,10 +84,10 @@ export default function FloatingActionStack({
             transition-all duration-200
             hover:scale-110 active:scale-95
             ${action.variant === 'help' 
-              ? 'bg-rose-700 text-white hover:bg-rose-800' 
+              ? 'bg-brand text-white hover:bg-brand-dark'
               : action.variant === 'secondary'
               ? 'bg-white text-gray-700 border-2 border-gray-200 hover:border-gray-300'
-              : 'bg-[#800020] text-white hover:bg-[#600018]'
+              : 'bg-brand text-white hover:bg-brand-dark'
             }
           `}
           aria-label={action.label}

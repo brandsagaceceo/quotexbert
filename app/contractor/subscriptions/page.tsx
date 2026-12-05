@@ -550,7 +550,7 @@ export default function SubscriptionsPage() {
           {/* ── Pricing Tiers ── */}
           <div className="bg-gradient-to-br from-rose-50 via-orange-50 to-amber-50 rounded-3xl shadow-xl p-4 md:p-8 mb-8">
             <div className="text-center mb-6">
-              <h2 className="text-3xl md:text-4xl font-black text-[#800020] mb-2">
+              <h2 className="text-3xl md:text-4xl font-black text-brand mb-2">
                 Choose Your Plan
               </h2>
               <p className="text-gray-600 text-sm md:text-base">One monthly fee · Pick your categories · Keep every dollar you earn</p>
@@ -611,10 +611,10 @@ export default function SubscriptionsPage() {
 
                 {/* Renovation Xbert Tier */}
                 <div className="group relative isolate min-w-0 w-full h-full">
-                  <div className={`absolute -inset-1 rounded-3xl blur-xl transition duration-500 ${selectedPlan === 'renovation' ? 'bg-orange-400 opacity-90' : 'bg-gradient-to-br from-orange-400 via-rose-500 to-pink-600 opacity-60 group-hover:opacity-90'}`}></div>
-                  <div className={`relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 transition-shadow duration-300 h-full flex flex-col ${selectedPlan === 'renovation' ? 'border-4 border-orange-500 ring-4 ring-orange-200' : 'border-4 border-orange-400 hover:shadow-3xl'}`}>
+                  <div className={`absolute -inset-1 rounded-3xl blur-xl transition duration-500 ${selectedPlan === 'renovation' ? 'bg-brand opacity-90' : 'bg-gradient-to-br from-brand-dark via-brand to-brand-light opacity-60 group-hover:opacity-90'}`}></div>
+                  <div className={`relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 transition-shadow duration-300 h-full flex flex-col ${selectedPlan === 'renovation' ? 'border-4 border-brand ring-4 ring-brand/20' : 'border-4 border-brand/40 hover:shadow-3xl'}`}>
                     <div className="absolute -top-5 left-1/2 transform -translate-x-1/2 z-30">
-                      <span className="bg-[#800020] text-white px-8 py-2.5 rounded-full text-sm font-black shadow-2xl border-2 border-white whitespace-nowrap">
+                      <span className="bg-brand text-white px-8 py-2.5 rounded-full text-sm font-black shadow-2xl border-2 border-white whitespace-nowrap">
                         ⭐ MOST POPULAR
                       </span>
                     </div>
@@ -622,7 +622,7 @@ export default function SubscriptionsPage() {
                       <div className="text-5xl mb-4">🏗️</div>
                       <h3 className="text-2xl font-black text-gray-900 mb-2">Renovation Xbert</h3>
                       <div className="mb-3">
-                        <span className="text-5xl font-black text-[#800020]">$99</span>
+                        <span className="text-5xl font-black text-brand">$99</span>
                         <span className="text-gray-600 font-bold text-lg">/month</span>
                       </div>
                       {FOUNDING_OFFER_ENABLED && subscriptions.length === 0 && (
@@ -631,20 +631,20 @@ export default function SubscriptionsPage() {
                           <p className="text-[11px] text-amber-700">Then $99.00/month · New contractor offer · Cancel anytime</p>
                         </div>
                       )}
-                      <div className="bg-orange-50 rounded-xl p-3 mb-5 border border-orange-200">
-                        <p className="text-sm font-black text-orange-800">6 Categories — Best value for growing businesses</p>
+                      <div className="bg-brand/5 rounded-xl p-3 mb-5 border border-brand/20">
+                        <p className="text-sm font-black text-brand-dark">6 Categories — Best value for growing businesses</p>
                       </div>
                       <ul className="text-left space-y-2 mb-6 flex-1">
-                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-orange-600 font-bold">✓</span> Choose any 6 job categories</li>
-                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-orange-600 font-bold">✓</span> Unlimited job applications</li>
-                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-orange-600 font-bold">✓</span> Priority in search results</li>
-                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-orange-600 font-bold">✓</span> Featured contractor badge</li>
-                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-orange-600 font-bold">✓</span> Portfolio showcase</li>
+                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-brand font-bold">✓</span> Choose any 6 job categories</li>
+                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-brand font-bold">✓</span> Unlimited job applications</li>
+                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-brand font-bold">✓</span> Priority in search results</li>
+                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-brand font-bold">✓</span> Featured contractor badge</li>
+                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-brand font-bold">✓</span> Portfolio showcase</li>
                       </ul>
                       <button 
                         onClick={() => handleTierSubscription('renovation')}
                         disabled={checkoutLoading !== null}
-                        className={`w-full rounded-xl font-black text-base py-3.5 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${selectedPlan === 'renovation' ? 'bg-orange-600 text-white ring-2 ring-orange-300' : 'bg-[#800020] text-white hover:bg-[#600018]'}`}>
+                        className={`w-full rounded-xl font-black text-base py-3.5 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${selectedPlan === 'renovation' ? 'bg-brand text-white ring-2 ring-brand-light' : 'bg-brand text-white hover:bg-brand-dark'}`}>
                         {checkoutLoading === 'renovation' ? (
                           <span className="flex items-center justify-center gap-2"><span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></span>Processing...</span>
                         ) : selectedPlan === 'renovation' ? '✓ Selected — Proceed to Payment' : '🚀 Get Access →'}
@@ -655,10 +655,10 @@ export default function SubscriptionsPage() {
 
                 {/* General Contractor Tier */}
                 <div className="group relative isolate min-w-0 w-full h-full sm:col-span-2 lg:col-span-1">
-                  <div className={`absolute -inset-1 rounded-3xl blur-xl transition duration-500 ${selectedPlan === 'general' ? 'bg-rose-400 opacity-80' : 'bg-[#800020] opacity-50 group-hover:opacity-80'}`}></div>
-                  <div className={`relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 transition-shadow duration-300 h-full flex flex-col ${selectedPlan === 'general' ? 'border-4 border-rose-600 ring-4 ring-rose-200' : 'border-4 border-rose-400 hover:shadow-3xl'}`}>
+                  <div className={`absolute -inset-1 rounded-3xl blur-xl transition duration-500 ${selectedPlan === 'general' ? 'bg-brand-light opacity-80' : 'bg-brand opacity-50 group-hover:opacity-80'}`}></div>
+                  <div className={`relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 transition-shadow duration-300 h-full flex flex-col ${selectedPlan === 'general' ? 'border-4 border-brand ring-4 ring-brand/20' : 'border-4 border-brand/40 hover:shadow-3xl'}`}>
                     <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                      <span className="bg-[#800020] text-white px-6 py-2 rounded-full text-xs font-black shadow-lg">
+                      <span className="bg-brand text-white px-6 py-2 rounded-full text-xs font-black shadow-lg">
                         PRO
                       </span>
                     </div>
@@ -666,7 +666,7 @@ export default function SubscriptionsPage() {
                       <div className="text-5xl mb-4">👷</div>
                       <h3 className="text-2xl font-black text-gray-900 mb-2">General Contractor</h3>
                       <div className="mb-3">
-                        <span className="text-5xl font-black text-[#800020]">$149</span>
+                        <span className="text-5xl font-black text-brand">$149</span>
                         <span className="text-gray-600 font-bold text-lg">/month</span>
                       </div>
                       {FOUNDING_OFFER_ENABLED && subscriptions.length === 0 && (
@@ -675,20 +675,20 @@ export default function SubscriptionsPage() {
                           <p className="text-[11px] text-amber-700">Then $149.00/month · New contractor offer · Cancel anytime</p>
                         </div>
                       )}
-                      <div className="bg-rose-50 rounded-xl p-3 mb-5 border border-rose-200">
-                        <p className="text-sm font-black text-rose-900">ALL Categories — Full-service contractors</p>
+                      <div className="bg-brand/5 rounded-xl p-3 mb-5 border border-brand/20">
+                        <p className="text-sm font-black text-brand-dark">ALL Categories — Full-service contractors</p>
                       </div>
                       <ul className="text-left space-y-2 mb-6 flex-1">
-                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-rose-700 font-bold">✓</span> ALL job categories included</li>
-                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-rose-700 font-bold">✓</span> Unlimited job applications</li>
-                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-rose-700 font-bold">✓</span> Top priority in search results</li>
-                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-rose-700 font-bold">✓</span> Premium contractor badge</li>
-                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-rose-700 font-bold">✓</span> Featured homepage placement</li>
+                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-brand font-bold">✓</span> ALL job categories included</li>
+                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-brand font-bold">✓</span> Unlimited job applications</li>
+                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-brand font-bold">✓</span> Top priority in search results</li>
+                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-brand font-bold">✓</span> Premium contractor badge</li>
+                        <li className="flex items-center gap-2 text-sm text-gray-700"><span className="text-brand font-bold">✓</span> Featured homepage placement</li>
                       </ul>
                       <button 
                         onClick={() => handleTierSubscription('general')}
                         disabled={checkoutLoading !== null}
-                        className={`w-full rounded-xl font-black text-base py-3.5 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${selectedPlan === 'general' ? 'bg-rose-700 text-white ring-2 ring-rose-300' : 'bg-[#800020] text-white hover:bg-[#600018]'}`}>
+                        className={`w-full rounded-xl font-black text-base py-3.5 transition-all shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${selectedPlan === 'general' ? 'bg-brand text-white ring-2 ring-brand-light' : 'bg-brand text-white hover:bg-brand-dark'}`}>
                         {checkoutLoading === 'general' ? (
                           <span className="flex items-center justify-center gap-2"><span className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></span>Processing...</span>
                         ) : selectedPlan === 'general' ? '✓ Selected — Proceed to Payment' : '👑 Get Access →'}
@@ -760,10 +760,10 @@ export default function SubscriptionsPage() {
                     <button onClick={() => setActiveTab('billing')} className="px-3 py-2 text-sm font-semibold rounded-lg border border-gray-300 text-gray-700 hover:bg-white">
                       Manage Billing
                     </button>
-                    <button onClick={() => setActiveTab('subscriptions')} className="px-3 py-2 text-sm font-semibold rounded-lg bg-[#800020] text-white hover:bg-[#6b001b]">
+                    <button onClick={() => setActiveTab('subscriptions')} className="px-3 py-2 text-sm font-semibold rounded-lg bg-brand text-white hover:bg-[#6b001b]">
                       Upgrade Plan
                     </button>
-                    <button onClick={() => setActiveTab('subscriptions')} className="px-3 py-2 text-sm font-semibold rounded-lg border border-[#800020] text-[#800020] hover:bg-rose-50">
+                    <button onClick={() => setActiveTab('subscriptions')} className="px-3 py-2 text-sm font-semibold rounded-lg border border-brand text-brand hover:bg-rose-50">
                       Add Categories
                     </button>
                   </div>
@@ -1165,7 +1165,7 @@ export default function SubscriptionsPage() {
                     className={`flex-1 py-3 rounded-xl font-black text-white shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed text-sm ${
                       tierColor === 'green'
                         ? 'bg-gradient-to-r from-green-500 to-emerald-600'
-                        : 'bg-[#800020]'
+                        : 'bg-brand'
                     }`}
                   >
                     Continue to Payment →

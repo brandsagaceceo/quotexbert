@@ -279,7 +279,7 @@ export default function Home() {
               <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-600">
                 Upload a photo, explore renovation costs, and connect with local contractors.
               </p>
-              <a href="/create-lead" className="mt-6 inline-flex min-h-11 items-center rounded-xl border border-[#800020] px-6 py-3 font-bold text-[#800020] hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">
+              <a href="/create-lead" className="mt-6 inline-flex min-h-11 items-center rounded-xl border border-brand px-6 py-3 font-bold text-brand hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                 Post a Job
               </a>
               <p className="mt-5 text-sm text-slate-600">An estimate is a starting range, not a contractor's final quote.</p>
@@ -313,12 +313,12 @@ export default function Home() {
             <div className="rounded-2xl border border-slate-200 p-6">
               <h2 className="text-xl font-bold text-slate-900">For homeowners</h2>
               <p className="mt-2 text-sm text-slate-600">Share your project and connect with local contractors.</p>
-              <a href="/create-lead" className="mt-4 inline-flex min-h-11 items-center font-bold text-[#800020] hover:underline">Post a Job &rarr;</a>
+              <a href="/create-lead" className="mt-4 inline-flex min-h-11 items-center font-bold text-brand hover:underline">Post a Job &rarr;</a>
             </div>
             <div className="rounded-2xl border border-slate-200 p-6">
               <h2 className="text-xl font-bold text-slate-900">For contractors</h2>
               <p className="mt-2 text-sm text-slate-600">Find renovation opportunities in your area.</p>
-              <a href={isSignedIn && user?.role === 'contractor' ? "/contractor/jobs" : "/contractors/join"} className="mt-4 inline-flex min-h-11 items-center font-bold text-[#800020] hover:underline">
+              <a href={isSignedIn && user?.role === 'contractor' ? "/contractor/jobs" : "/contractors/join"} className="mt-4 inline-flex min-h-11 items-center font-bold text-brand hover:underline">
                 {isSignedIn && user?.role === 'contractor' ? "Find local jobs" : "Join as a contractor"} &rarr;
               </a>
             </div>
@@ -335,7 +335,7 @@ export default function Home() {
               { href: "/contractor-leads", label: "Contractor leads" },
               { href: "/guides", label: "Learning center" },
             ].map(({ href, label }) => (
-              <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-xl border border-rose-200 px-4 py-2 text-sm font-bold text-[#800020] hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#800020]">
+              <a key={href} href={href} className="inline-flex min-h-11 items-center rounded-xl border border-rose-200 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                 {label}
               </a>
             ))}

@@ -22,7 +22,7 @@ export default function FoundingContractorSection({
     <section
       className={`relative overflow-hidden ${
         compact ? "py-8 px-4" : "py-12 md:py-14 px-4"
-      } bg-gradient-to-br from-[#800020] via-[#6a001a] to-[#400010]`}
+      } bg-gradient-to-br from-brand via-[#6a001a] to-[#400010]`}
       aria-label={programName}
     >
       {/* Decorative background dots */}
@@ -70,7 +70,7 @@ export default function FoundingContractorSection({
           </p>
           <Link
             href={ctaHref}
-            className="group flex items-center justify-center gap-2 bg-white text-[#800020] font-black text-base py-3 px-5 rounded-lg hover:bg-yellow-50 active:scale-[0.98] transition-all shadow-2xl ring-2 ring-white/20 hover:ring-yellow-300/50"
+            className="group flex items-center justify-center gap-2 bg-white text-brand font-black text-base py-3 px-5 rounded-lg hover:bg-yellow-50 active:scale-[0.98] transition-all shadow-2xl ring-2 ring-white/20 hover:ring-yellow-300/50"
           >
             Choose a Contractor Plan
             <span className="group-hover:translate-x-1 transition-transform">→</span>

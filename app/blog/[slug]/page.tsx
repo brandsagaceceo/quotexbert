@@ -14320,7 +14320,7 @@ export default function BlogPostPage() {
             <p className="text-slate-600 mb-8">The blog post you're looking for doesn't exist.</p>
             <Link 
               href="/blog"
-              className="inline-flex items-center bg-[#800020] text-white px-6 py-3 rounded-lg font-medium hover:bg-[#600018] transition-colors"
+              className="inline-flex items-center bg-brand text-white px-6 py-3 rounded-lg font-medium hover:bg-brand-dark transition-colors"
             >
               <ArrowLeftIcon className="h-5 w-5 mr-2" />
               Back to Blog
@@ -14366,7 +14366,7 @@ export default function BlogPostPage() {
                 "name": "QuoteXbert",
                 "logo": {
                   "@type": "ImageObject",
-                  "url": "/logo.svg"
+                  "url": "/logo.svg?v=qx-brand-1"
                 }
               },
               "mainEntityOfPage": {
@@ -14524,7 +14524,7 @@ export default function BlogPostPage() {
             </p>
             <Link 
               href="/"
-              className="inline-block bg-[#800020] hover:bg-[#600018] text-white px-8 py-4 rounded-lg font-semibold transition-all transform hover:scale-105"
+              className="inline-block bg-brand hover:bg-brand-dark text-white px-8 py-4 rounded-lg font-semibold transition-all transform hover:scale-105"
             >
               Get Free Estimate
             </Link>

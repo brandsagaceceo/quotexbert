@@ -120,21 +120,21 @@ export default function AffiliatePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-rose-50 to-amber-50 relative overflow-hidden">
+    <div className="min-h-screen bg-neutral-50 relative overflow-hidden">
       {/* Animated Background Bubbles */}
-      <div className="absolute top-0 left-0 w-96 h-96 bg-orange-200 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
-      <div className="absolute top-0 right-0 w-96 h-96 bg-rose-200 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
-      <div className="absolute -bottom-8 left-1/2 w-96 h-96 bg-amber-200 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
+      <div className="absolute top-0 left-0 w-96 h-96 bg-brand/10 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
+      <div className="absolute top-0 right-0 w-96 h-96 bg-brand-light/10 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
+      <div className="absolute -bottom-8 left-1/2 w-96 h-96 bg-brand-dark/10 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 py-12">
         {/* Hero Section */}
         <div className="text-center mb-16">
           <div className="inline-block mb-6">
-            <span className="px-6 py-2 bg-[#800020] text-white rounded-full text-sm font-bold shadow-lg animate-float">
+            <span className="px-6 py-2 bg-brand text-white rounded-full text-sm font-bold shadow-lg animate-float">
               🎉 Now Accepting New Affiliates - Limited Spots!
             </span>
           </div>
-          <h1 className="text-6xl md:text-7xl font-black mb-6 text-[#800020] leading-tight">
+          <h1 className="text-6xl md:text-7xl font-black mb-6 text-brand leading-tight">
             Earn While You Help Others
           </h1>
           <p className="text-2xl text-gray-700 mb-4 font-medium max-w-3xl mx-auto">
@@ -157,7 +157,7 @@ export default function AffiliatePage() {
           
           <div className="flex flex-col sm:flex-row justify-center gap-4">
             <button className="group relative overflow-hidden rounded-2xl px-8 py-4 font-black text-lg shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-105">
-              <div className="absolute inset-0 bg-[#800020] bg-[length:200%_100%] animate-gradient"></div>
+              <div className="absolute inset-0 bg-brand bg-[length:200%_100%] animate-gradient"></div>
               <div className="relative text-white flex items-center justify-center gap-2">
                 <span>Join Free Today</span>
                 <span className="text-2xl group-hover:translate-x-1 transition-transform">→</span>
@@ -165,7 +165,7 @@ export default function AffiliatePage() {
             </button>
             
             <Link href="#how-it-works">
-              <button className="px-8 py-4 bg-white rounded-2xl font-bold text-lg text-gray-800 shadow-xl hover:shadow-2xl transition-all border-2 border-gray-200 hover:border-orange-300 transform hover:scale-105">
+              <button className="px-8 py-4 bg-white rounded-2xl font-bold text-lg text-gray-800 shadow-xl hover:shadow-2xl transition-all border-2 border-gray-200 hover:border-brand transform hover:scale-105">
                 Learn More
               </button>
             </Link>
@@ -175,8 +175,8 @@ export default function AffiliatePage() {
         {/* Stats Section */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mb-20">
           {stats.map((stat, index) => (
-            <div key={index} className="bg-white rounded-2xl shadow-xl p-6 text-center transform hover:scale-105 transition-all border-2 border-orange-100">
-              <div className="text-4xl font-black text-[#800020] mb-2">
+            <div key={index} className="bg-white rounded-2xl shadow-xl p-6 text-center transform hover:scale-105 transition-all border-2 border-brand/10">
+              <div className="text-4xl font-black text-brand mb-2">
                 {stat.number}
               </div>
               <div className="text-sm text-gray-600 font-semibold">{stat.label}</div>
@@ -186,7 +186,7 @@ export default function AffiliatePage() {
 
         {/* Benefits Section */}
         <div className="mb-20">
-          <h2 className="text-5xl font-black text-center mb-4 text-[#800020]">
+          <h2 className="text-5xl font-black text-center mb-4 text-brand">
             Why Partner With Us?
           </h2>
           <p className="text-center text-gray-600 text-lg mb-12">Everything you need to succeed as an affiliate</p>
@@ -205,13 +205,13 @@ export default function AffiliatePage() {
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
             {benefits.map((benefit, index) => (
               <div key={index} className="group relative">
-                <div className="absolute -inset-1 bg-[#800020] rounded-3xl blur opacity-25 group-hover:opacity-50 transition duration-500"></div>
+                <div className="absolute -inset-1 bg-brand rounded-3xl blur opacity-25 group-hover:opacity-50 transition duration-500"></div>
                 <div className="relative bg-white rounded-3xl shadow-xl p-8 h-full transform hover:scale-105 transition-all duration-300">
                   <div className="text-5xl mb-4">{benefit.icon}</div>
                   <h3 className="text-xl font-black text-gray-900 mb-3">{benefit.title}</h3>
                   <p className="text-gray-600 mb-4">{benefit.description}</p>
-                  <div className="inline-block px-4 py-2 bg-rose-50 rounded-full">
-                    <span className="text-sm font-bold text-orange-700">{benefit.highlight}</span>
+                  <div className="inline-block px-4 py-2 bg-brand/5 rounded-full">
+                    <span className="text-sm font-bold text-brand">{benefit.highlight}</span>
                   </div>
                 </div>
               </div>
@@ -239,7 +239,7 @@ export default function AffiliatePage() {
               </div>
             </div>
             
-            <div className="bg-[#800020] rounded-2xl shadow-2xl p-8 text-center transform hover:scale-110 transition-all text-white relative overflow-hidden">
+            <div className="bg-brand rounded-2xl shadow-2xl p-8 text-center transform hover:scale-110 transition-all text-white relative overflow-hidden">
               <div className="absolute top-0 right-0 bg-yellow-400 text-yellow-900 px-3 py-1 rounded-bl-xl font-black text-xs">
                 BEST VALUE
               </div>
@@ -257,12 +257,12 @@ export default function AffiliatePage() {
             <div className="bg-white rounded-2xl shadow-xl p-8 text-center transform hover:scale-105 transition-all">
               <div className="text-6xl mb-4">🎁</div>
               <h3 className="text-2xl font-black text-gray-900 mb-2">Performance Bonuses</h3>
-              <div className="text-4xl font-black text-[#800020] mb-2">
+              <div className="text-4xl font-black text-brand mb-2">
                 Extra
               </div>
               <p className="text-gray-600 text-sm mb-4">Quarterly rewards for top performers</p>
-              <div className="bg-rose-100 rounded-lg p-3">
-                <p className="text-rose-900 font-bold">Up to $1,000</p>
+              <div className="bg-brand/10 rounded-lg p-3">
+                <p className="text-brand-dark font-bold">Up to $1,000</p>
               </div>
             </div>
           </div>
@@ -270,7 +270,7 @@ export default function AffiliatePage() {
           <div className="bg-white rounded-2xl shadow-xl p-8">
             <h3 className="text-2xl font-black text-gray-900 mb-6 text-center">Example Earnings Calculator</h3>
             <div className="grid md:grid-cols-2 gap-8">
-              <div className="bg-gradient-to-br from-rose-50 to-orange-50 rounded-xl p-6 border-2 border-rose-200">
+              <div className="bg-gradient-to-br from-brand/5 to-white rounded-xl p-6 border-2 border-brand/20">
                 <h4 className="font-bold text-gray-900 mb-4">Scenario A: Real Estate Agent</h4>
                 <ul className="space-y-2 text-gray-700">
                   <li className="flex justify-between">
@@ -292,7 +292,7 @@ export default function AffiliatePage() {
                 </ul>
               </div>
               
-              <div className="bg-gradient-to-br from-orange-50 to-rose-50 rounded-xl p-6 border-2 border-orange-200">
+              <div className="bg-gradient-to-br from-white to-brand/5 rounded-xl p-6 border-2 border-brand/20">
                 <h4 className="font-bold text-gray-900 mb-4">Scenario B: Content Creator</h4>
                 <ul className="space-y-2 text-gray-700">
                   <li className="flex justify-between">
@@ -319,7 +319,7 @@ export default function AffiliatePage() {
 
         {/* How It Works */}
         <div id="how-it-works" className="mb-20 bg-white rounded-3xl shadow-2xl p-12">
-          <h2 className="text-5xl font-black text-center mb-4 text-[#800020]">
+          <h2 className="text-5xl font-black text-center mb-4 text-brand">
             How It Works
           </h2>
           <p className="text-center text-gray-600 text-lg mb-12">Start earning in 4 simple steps</p>
@@ -327,7 +327,7 @@ export default function AffiliatePage() {
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
             {howItWorks.map((item, index) => (
               <div key={index} className="text-center">
-                <div className="w-20 h-20 bg-[#800020] rounded-full mx-auto mb-6 flex items-center justify-center text-white text-3xl font-black shadow-xl transform hover:scale-110 transition-all">
+                <div className="w-20 h-20 bg-brand rounded-full mx-auto mb-6 flex items-center justify-center text-white text-3xl font-black shadow-xl transform hover:scale-110 transition-all">
                   {item.step}
                 </div>
                 <div className="text-4xl mb-4">{item.icon}</div>
@@ -340,7 +340,7 @@ export default function AffiliatePage() {
 
         {/* Who It's For Section */}
         <div className="mb-20">
-          <h2 className="text-5xl font-black text-center mb-4 text-[#800020]">
+          <h2 className="text-5xl font-black text-center mb-4 text-brand">
             Who Is This For?
           </h2>
           <p className="text-center text-gray-600 text-lg mb-12">Perfect for anyone connected to the home improvement industry</p>
@@ -413,8 +413,8 @@ export default function AffiliatePage() {
         </div>
 
         {/* Real World Examples */}
-        <div className="mb-20 bg-gradient-to-br from-rose-50 to-orange-50 rounded-3xl p-12 border-4 border-rose-200">
-          <h2 className="text-5xl font-black text-center mb-4 text-[#800020]">
+        <div className="mb-20 bg-gradient-to-br from-brand/5 to-white rounded-3xl p-12 border-4 border-brand/20">
+          <h2 className="text-5xl font-black text-center mb-4 text-brand">
             Real-World Examples
           </h2>
           <p className="text-center text-gray-700 text-lg mb-12">See how affiliates are earning with QuoteXbert</p>
@@ -496,7 +496,7 @@ export default function AffiliatePage() {
 
         {/* How Payouts Work */}
         <div className="mb-20 bg-white rounded-3xl shadow-2xl p-12">
-          <h2 className="text-5xl font-black text-center mb-4 text-[#800020]">
+          <h2 className="text-5xl font-black text-center mb-4 text-brand">
             How Payouts Work
           </h2>
           <p className="text-center text-gray-600 text-lg mb-12">Transparent, fast, and reliable payments</p>
@@ -518,7 +518,7 @@ export default function AffiliatePage() {
               </div>
             </div>
             
-            <div className="flex items-start gap-6 bg-gradient-to-r from-rose-50 to-orange-50 rounded-2xl p-6 border-2 border-rose-200">
+            <div className="flex items-start gap-6 bg-gradient-to-r from-brand/5 to-white rounded-2xl p-6 border-2 border-brand/20">
               <div className="text-4xl">📅</div>
               <div className="flex-1">
                 <h3 className="text-2xl font-black text-gray-900 mb-2">Payment Schedule</h3>
@@ -534,7 +534,7 @@ export default function AffiliatePage() {
               </div>
             </div>
             
-            <div className="flex items-start gap-6 bg-gradient-to-r from-rose-50 to-orange-50 rounded-2xl p-6 border-2 border-rose-200">
+            <div className="flex items-start gap-6 bg-gradient-to-r from-brand/5 to-white rounded-2xl p-6 border-2 border-brand/20">
               <div className="text-4xl">💳</div>
               <div className="flex-1">
                 <h3 className="text-2xl font-black text-gray-900 mb-2">Payment Methods</h3>
@@ -558,7 +558,7 @@ export default function AffiliatePage() {
               </div>
             </div>
             
-            <div className="flex items-start gap-6 bg-gradient-to-r from-orange-50 to-rose-50 rounded-2xl p-6 border-2 border-orange-200">
+            <div className="flex items-start gap-6 bg-gradient-to-r from-white to-brand/5 rounded-2xl p-6 border-2 border-brand/20">
               <div className="text-4xl">🏆</div>
               <div className="flex-1">
                 <h3 className="text-2xl font-black text-gray-900 mb-2">Performance Bonuses</h3>
@@ -586,7 +586,7 @@ export default function AffiliatePage() {
 
         {/* Testimonials */}
         <div className="mb-20">
-          <h2 className="text-5xl font-black text-center mb-4 text-[#800020]">
+          <h2 className="text-5xl font-black text-center mb-4 text-brand">
             Success Stories
           </h2>
           <p className="text-center text-gray-600 text-lg mb-12">Hear from our top-performing affiliates</p>
@@ -594,7 +594,7 @@ export default function AffiliatePage() {
           <div className="grid md:grid-cols-2 gap-8">
             {testimonials.map((testimonial, index) => (
               <div key={index} className="group relative">
-                <div className="absolute -inset-1 bg-gradient-to-r from-orange-400 via-rose-400 to-amber-400 rounded-3xl blur opacity-30 group-hover:opacity-50 transition duration-500"></div>
+                <div className="absolute -inset-1 bg-gradient-to-r from-brand-dark via-brand to-brand-light rounded-3xl blur opacity-20 group-hover:opacity-35 transition duration-500"></div>
                 <div className="relative bg-white rounded-3xl shadow-xl p-8 transform hover:scale-105 transition-all duration-300">
                   <div className="flex items-start gap-4 mb-4">
                     <div className="relative w-16 h-16 rounded-full overflow-hidden flex-shrink-0">
@@ -627,7 +627,7 @@ export default function AffiliatePage() {
                       <div className="text-xs text-gray-500 font-semibold">{testimonial.period}</div>
                     </div>
                     <div className="text-right">
-                      <div className="text-2xl font-black text-orange-600">{testimonial.referrals}</div>
+                      <div className="text-2xl font-black text-brand">{testimonial.referrals}</div>
                       <div className="text-xs text-gray-500 font-semibold">Referrals</div>
                     </div>
                   </div>
@@ -638,11 +638,11 @@ export default function AffiliatePage() {
         </div>
 
         {/* CTA Section */}
-        <div className="bg-gradient-to-br from-orange-500 via-rose-500 to-amber-500 rounded-3xl shadow-2xl p-12 text-center text-white">
+        <div className="bg-gradient-to-br from-brand-dark via-brand to-brand-light rounded-3xl shadow-2xl p-12 text-center text-white">
           <h2 className="text-5xl font-black mb-6">Ready to Start Earning?</h2>
           <p className="text-xl mb-8 opacity-90">Join thousands of successful affiliates earning passive income</p>
           
-          <button className="group relative overflow-hidden rounded-2xl px-12 py-5 font-black text-xl shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-105 bg-white text-orange-600">
+          <button className="group relative overflow-hidden rounded-2xl px-12 py-5 font-black text-xl shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-105 bg-white text-brand">
             <div className="relative flex items-center gap-3">
               <span>Create Free Account</span>
               <span className="text-2xl group-hover:translate-x-2 transition-transform">→</span>

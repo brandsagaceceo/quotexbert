@@ -12,7 +12,7 @@ export function UnreadBadge({ count, className = "" }: UnreadBadgeProps) {
         inline-flex items-center justify-center 
         min-w-[22px] h-[22px] 
         text-xs font-bold text-white 
-        bg-[#800020] 
+        bg-brand
         rounded-full 
         px-1.5
         shadow-lg shadow-red-500/50

@@ -70,8 +70,8 @@ export function useMessageNotifications(options: MessageNotificationOptions = {}
 
     try {
       const notification = new Notification(title, {
-        icon: '/icon.svg',
-        badge: '/favicon.svg',
+        icon: '/favicon-192x192.png?v=qx-brand-1',
+        badge: '/favicon-32x32.png?v=qx-brand-1',
         ...options
       });
 

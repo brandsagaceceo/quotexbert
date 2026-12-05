@@ -97,7 +97,7 @@ const faqs = [
 
 export default function PickeringPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-rose-50">
+    <main className="min-h-screen bg-neutral-50">
       {/* Hero */}
       <section className="relative py-20 overflow-hidden">
         <div className="absolute inset-0 bg-grid-slate-100 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.5))] -z-10" />
@@ -117,7 +117,7 @@ export default function PickeringPage() {
             </div>
 
             <h1 className="text-5xl md:text-7xl font-black leading-tight">
-              <span className="text-[#800020]">
+              <span className="text-brand">
                 Instant Renovation<br />Estimates in Pickering
               </span>
             </h1>
@@ -146,7 +146,7 @@ export default function PickeringPage() {
             <div className="pt-4">
               <Link
                 href="/create-lead"
-                className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-lg"
+                className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-lg"
               >
                 📸 Get My Free Pickering Estimate
                 <ArrowRight className="w-5 h-5" />
@@ -275,7 +275,7 @@ export default function PickeringPage() {
           </div>
           <Link
             href="/create-lead"
-            className="inline-flex items-center gap-2 bg-[#800020] text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-base"
+            className="inline-flex items-center gap-2 bg-brand text-white font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all text-base"
           >
             Get a Free Estimate for Your Pickering Project →
           </Link>
