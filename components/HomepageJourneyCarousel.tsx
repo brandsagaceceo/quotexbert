@@ -15,7 +15,7 @@ interface Journey {
   title: string;
   description: string;
   action: string;
-  href?: string;
+  href: string;
   photo: StaticImageData;
   alt: string;
   photographer: string;
@@ -31,8 +31,8 @@ interface PhotoStyle extends CSSProperties {
 
 const journeys: Journey[] = [
   {
-    title: "Take a picture. Get an instant quote.",
-    description: "Upload a photo and let AI estimate the cost of your renovation.",
+    title: "Take a Picture. Get an Instant Home Renovation Estimate.",
+    description: "Upload a project photo for a helpful starting estimate.",
     action: "Get an estimate",
     href: "#estimator-tool",
     photo: photoEstimate,
@@ -43,8 +43,8 @@ const journeys: Journey[] = [
     desktopPosition: "50% 25%",
   },
   {
-    title: "Post a job. Get local quotes.",
-    description: "Upload a picture of what you need done and receive quotes from local contractors.",
+    title: "Post a Job From a Picture. Get Local Contractor Bids.",
+    description: "Share a photo and project details to receive bids from local contractors.",
     action: "Post a job",
     href: "/create-lead",
     photo: contractorTeam,
@@ -55,9 +55,10 @@ const journeys: Journey[] = [
     desktopPosition: "50% 35%",
   },
   {
-    title: "Get help with your renovation.",
-    description: "Explore estimates, cost guides and design ideas for your next project.",
-    action: "Ask QuoteXbert AI",
+    title: "Plan Your Renovation With QuoteXbert.",
+    description: "Explore practical guides and planning ideas for your next project.",
+    action: "Explore renovation guides",
+    href: "/guides",
     photo: renovationPlanning,
     alt: "Two people comparing fabric and colour samples together at a design table.",
     photographer: "Thirdman",
@@ -66,9 +67,9 @@ const journeys: Journey[] = [
     desktopPosition: "50% 38%",
   },
   {
-    title: "See it before you build it.",
-    description: "Upload a photo of your space and see how it could look after a renovation.",
-    action: "Visualize your space",
+    title: "See Your Renovation Before You Start.",
+    description: "Upload a photo to explore a possible new look for your space.",
+    action: "Try the visualizer",
     href: "/visualizer",
     photo: finishedKitchen,
     alt: "A finished white kitchen with a large island, pendant lighting and a sunny dining area.",
@@ -78,9 +79,9 @@ const journeys: Journey[] = [
     desktopPosition: "50% 45%",
   },
   {
-    title: "Your dream home starts here.",
-    description: "Explore renovation ideas and find inspiration for your next home project.",
-    action: "Get inspired",
+    title: "Browse Renovation Ideas and Get Inspired.",
+    description: "Explore renovation styles and ideas for your next project.",
+    action: "Browse renovation ideas",
     href: "/visualizer-library",
     photo: finishedLivingRoom,
     alt: "A completed contemporary living room with a curved sofa, warm wood stairs and detailed lighting.",
@@ -90,8 +91,8 @@ const journeys: Journey[] = [
     desktopPosition: "50% 50%",
   },
   {
-    title: "More jobs. More opportunities.",
-    description: "Find local renovation jobs, send quotes and grow your contracting business.",
+    title: "Contractors: Find Local Renovation Jobs.",
+    description: "Browse renovation jobs and send a quote to grow your business.",
     action: "Find local jobs",
     href: "/contractor/jobs",
     photo: contractorFlooring,
@@ -103,7 +104,7 @@ const journeys: Journey[] = [
   },
 ];
 
-export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAssistant: () => void }) {
+export default function HomepageJourneyCarousel() {
   const [active, setActive] = useState(0);
   const [target, setTarget] = useState(0);
   const [preparedPhotos, setPreparedPhotos] = useState<number[]>([0]);
@@ -275,15 +276,9 @@ export default function HomepageJourneyCarousel({ onOpenAssistant }: { onOpenAss
               <div className="journey-copy">
                 <h2 className="journey-heading">{journey.title}</h2>
                 <p className="journey-description">{journey.description}</p>
-                {journey.href ? (
-                  <Link href={journey.href} tabIndex={current ? 0 : -1} className={actionClass}>
-                    {journey.action}<ArrowRight size={18} className="shrink-0" aria-hidden="true" />
-                  </Link>
-                ) : (
-                  <button type="button" onClick={onOpenAssistant} tabIndex={current ? 0 : -1} className={actionClass}>
-                    {journey.action}<ArrowRight size={18} className="shrink-0" aria-hidden="true" />
-                  </button>
-                )}
+                <Link href={journey.href} tabIndex={current ? 0 : -1} className={actionClass}>
+                  {journey.action}<ArrowRight size={18} className="shrink-0" aria-hidden="true" />
+                </Link>
               </div>
             </div>
           );

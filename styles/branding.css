@@ -17,11 +17,20 @@
   transform: translateY(1px);
 }
 
+.qx-logo-header .qx-logo-icon:not(:last-child) {
+  transform: none;
+}
+
 .qx-logo-wordmark {
   display: block;
   width: calc(var(--qx-logo-size, 36px) * 5.5);
   min-width: 0;
   flex-shrink: 1;
+}
+
+.qx-logo-header .qx-logo-wordmark {
+  width: calc(var(--qx-logo-size, 36px) * 5);
+  transform: translateY(7.5%);
 }
 
 .qx-logo-icon img,

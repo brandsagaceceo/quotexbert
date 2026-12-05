@@ -25,20 +25,6 @@ export default function Home() {
   const { authUser: user, isSignedIn } = useAuth();
   const toast = useToast();
 
-  const handleOpenPlanning = () => {
-    const panel = document.getElementById("quotexbert-ai-panel");
-    if (panel) {
-      panel.focus();
-      return;
-    }
-    const launcher = document.getElementById("quotexbert-ai-launcher");
-    if (!launcher) {
-      toast.error("The assistant is still loading. Please try again in a moment.");
-      return;
-    }
-    launcher.click();
-  };
-
   // Read localStorage on mount to know if this visitor already used their free estimate
   useEffect(() => {
     setHasUsedFree(localStorage.getItem('estimateUsed') === '1');
@@ -340,7 +326,7 @@ export default function Home() {
         </section>
 
         <section className="mx-auto max-w-6xl px-4 pb-12" aria-label="Explore renovation tools">
-          <HomepageJourneyCarousel onOpenAssistant={handleOpenPlanning} />
+          <HomepageJourneyCarousel />
           <nav aria-label="More renovation tools" className="mt-6 flex flex-wrap gap-3">
             {[
               { href: "/renovation-calculator", label: "Renovation calculators" },

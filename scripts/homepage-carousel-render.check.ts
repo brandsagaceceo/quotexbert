@@ -19,12 +19,12 @@ const html = renderToStaticMarkup(
 );
 
 for (const title of [
-  "Take a picture. Get an instant quote.",
-  "Post a job. Get local quotes.",
-  "Get help with your renovation.",
-  "See it before you build it.",
-  "Your dream home starts here.",
-  "More jobs. More opportunities.",
+  "Take a Picture. Get an Instant Home Renovation Estimate.",
+  "Post a Job From a Picture. Get Local Contractor Bids.",
+  "Plan Your Renovation With QuoteXbert.",
+  "See Your Renovation Before You Start.",
+  "Browse Renovation Ideas and Get Inspired.",
+  "Contractors: Find Local Renovation Jobs.",
 ]) {
   assert.ok(html.includes(title), `missing carousel heading: ${title}`);
 }
@@ -32,13 +32,14 @@ for (const title of [
 for (const [href, action] of [
   ["#estimator-tool", "Get an estimate"],
   ["/create-lead", "Post a job"],
-  ["/visualizer", "Visualize your space"],
-  ["/visualizer-library", "Get inspired"],
+  ["/guides", "Explore renovation guides"],
+  ["/visualizer", "Try the visualizer"],
+  ["/visualizer-library", "Browse renovation ideas"],
   ["/contractor/jobs", "Find local jobs"],
 ]) {
   assert.match(html, new RegExp(`<a\\s[^>]*href="${href}"[^>]*>${action}`));
 }
-assert.match(html, /<button\s[^>]*>Ask QuoteXbert AI/);
+assert.ok(!html.includes("Ask QuoteXbert AI"));
 assert.ok(!html.includes("visualize-phone"));
 
 assert.ok(!html.includes("/api/local-banner-review/"));
