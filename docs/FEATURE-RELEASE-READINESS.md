@@ -10,6 +10,8 @@ those production facts.
 
 - [x] Release the approved homepage, QX branding, homeowner identity and
   private-photo fixes, saved-project handoff, and Blog Studio review interface.
+- [x] Verify Production branding commit `c725199` on desktop and mobile,
+  including the QX favicon, social cards, homepage banners and navigation.
 - [x] Resolve the 26 prior TypeScript diagnostics; the last typecheck had zero.
 - [x] Create and stop a reusable isolated local PostgreSQL cluster; rehearse
   existing Feed SQL and test the core Blog budget ledger and Feed transactions.
@@ -17,8 +19,9 @@ those production facts.
   deserialization failure.
 - [ ] Prove the current Production database identity, migration history, schema
   compatibility and usable recovery point; request approval for exact SQL.
-- [ ] Finish Feed image storage, mobile, portfolio, conversion, privacy and
-  paid-lead end-to-end testing before separately approved activation.
+- [ ] Verify Feed image uploads/display with isolated real Blob storage, then
+  complete conversion, privacy and paid-lead end-to-end testing before
+  separately approved activation.
 - [ ] Finish Blog provider/model/pricing and billing reconciliation,
   generation-level duplicate and metadata testing; obtain spending approval.
 - [ ] Reconcile PR #32 consent, relay, acknowledgement, audit and recovery
@@ -30,25 +33,49 @@ those production facts.
 
 ## Inspiration Feed
 
-- Existing implementation: `app\feed`, `components\InspirationFeed.tsx`,
-  `app\api\inspiration`, `app\api\admin\inspiration`, and
-  `lib\inspiration`. Keep `INSPIRATION_FEED_ENABLED` and
-  `INSPIRATION_DATABASE_READY` disabled in Production.
-- Candidates preserved on PR #31: `20261124010000_add_seo_publishing_controls`,
-  `20261124030000_add_seo_content_update_proposals`, and
-  `20261203200000_add_inspiration_feed_and_catalog`. Their actual production
-  status is unknown. The latter creates twelve Feed/catalog tables; the
-  preceding migrations support the bundle-to-blog flow. Check every pending
-  migration, not just these candidates.
-- A local PostgreSQL rehearsal applied the original SQL atomically. Fictional
-  submission, moderation, likes, saves, comments, reports, blocking, AI labels
-  and response privacy were tested against PostgreSQL; image storage was mocked.
-  Complete real isolated image upload/display, mobile UI, portfolio, conversion,
-  private image, paid-lead and solicitation end-to-end testing before release.
-- Confirm imagery rights, moderation staffing, storage credentials and all
-  privacy checks before separate activation approval. On trouble, disable both
-  flags and stop writes; preserve migration history and logs. A production
-  restore requires a separately approved recovery point and data-loss window.
+- The existing `live` implementation already includes the single-image Feed,
+  post/detail/creator/blocked pages, homeowner and contractor submissions,
+  private Vercel Blob uploads, Sharp WebP normalization, portfolio-photo reuse,
+  likes, saves, follows, comments, reports, blocking, admin image/content review,
+  affiliate disclosures, and links to the estimator, job posting and
+  visualizer. Extend these paths; do not rebuild them.
+- Feed pages and APIs stay hidden unless both
+  `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY` are true. Both
+  variables were absent from the authenticated Production project environment
+  listing. Blob-related environment variable names were present, but Production
+  store association and write access were not verified. Do not expose values or
+  create test uploads in Production.
+- Safe submission hardening in `8bff225` rejects empty/oversized images
+  before the extra buffer copy, requires an active contractor profile for
+  submissions/portfolio reuse, and redirects unauthenticated reports to sign-in.
+  Focused safety, submission, blocking, image-privacy and media tests passed,
+  along with TypeScript. The Vercel Production deployment is Ready and assigned
+  to `www.quotexbert.com`; the homepage loads, while `/feed` and
+  `/api/inspiration/posts` return 404 with feature flags unset.
+- PR #31 remains open against `main` and is not the source of truth for `live`.
+  It carries three migration candidates plus SEO, catalog, bundle and other
+  changes; its branch also removes current focused Feed tests. Review only
+  necessary Feed changes and never merge the PR wholesale.
+- `live` has no Feed migration. PR #31's
+  `20261203200000_add_inspiration_feed_and_catalog` creates twelve Feed/catalog
+  tables and depends on the earlier PR migrations
+  `20261124010000_add_seo_publishing_controls` and
+  `20261124030000_add_seo_content_update_proposals`. Production migration
+  history and table state are unknown.
+- In the authenticated `quotexbert-production` Vercel settings, `DATABASE_URL`
+  appeared only with Preview scope; no Production-scoped database URL was
+  visible. No credential was revealed. Do not query Preview as if it were
+  Production. Production identity, `_prisma_migrations`, schema compatibility,
+  and verified backup/recovery availability remain blockers; establish them
+  read-only before requesting approval for exact migrations.
+- Current verified Production release: `8bff225`. Branding commit `c725199`
+  remains the recorded logo/favicon/homepage release within its history.
+- Local PostgreSQL rehearsals and mocked storage tests do not prove Production
+  readiness. Complete isolated real Blob upload/display, mobile workflow,
+  contact/privacy and paid-lead bypass tests with non-production data. Image
+  contact details, QR codes, private information and rights still require
+  documented human review before publication. Obtain separate approval for
+  migration, recovery and feature activation.
 
 ## Blog AI Studio
 

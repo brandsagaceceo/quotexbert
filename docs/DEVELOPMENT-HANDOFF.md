@@ -45,8 +45,9 @@ the current state after later changes.
   error, warning, success, and chart colors distinct from brand colors.
 - Robot artwork may remain as a character or illustration, but must not be
   reintroduced as the QuoteXbert company logo.
-- The final Production commit for the cross-platform branding update will be
-  recorded here after its deployment is verified.
+- The cross-platform branding release was verified on `www.quotexbert.com` at
+  Production commit `c725199`; its Vercel Production check completed
+  successfully.
 
 ## Homepage, carousel and logo source of truth
 
@@ -105,10 +106,14 @@ the current state after later changes.
 
 ## Verified Production and tests
 
-The last verified Production branch head before the current header update was
-`84d74c2d9f33289353a630a3fe7beb8bb108f743`. Verify the exact post-update
-commit's Vercel Production status and `www.quotexbert.com` assignment before
-reporting the release as complete; do not infer it from an earlier deployment.
+The verified Production branch head is `8bff225` (`fix: harden Inspiration
+Feed submissions`). Its Vercel Production deployment is Ready and assigned to
+`www.quotexbert.com`. The public homepage loads; `/feed` and
+`/api/inspiration/posts` return 404 while the Feed flags are unset. The earlier
+branding release `c725199` was checked for QX icons, social cards, desktop and
+mobile header, and carousel.
+
+The Feed implementation remains disabled in Production.
 
 After that release, the homepage and signed-in homeowner saved-project and job
 APIs, contractor jobs API, and admin SEO API returned 200. Anonymous admin SEO
@@ -156,22 +161,29 @@ provider or cloud database was used.
 
 ## Blockers and exact next steps
 
-1. **Production database:** The current Vercel Production connection could not
-   be revealed. An older local environment copy and the Neon project named
-   `quotexbert-staging` do not establish the current target or isolation.
-   Have an authorized owner privately match the Production endpoint, project,
-   branch and database to Neon without disclosing credentials. Then inspect
-   `_prisma_migrations`, schema compatibility, all pending migrations and a
-   usable recovery point read-only. Request separate approval for exact SQL and
-   recovery before any Production migration.
-2. **Feed:** Existing PR #31 code is deployed behind disabled
-   `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY` gates. Candidate
-   migrations are `20261124010000_add_seo_publishing_controls`,
-   `20261124030000_add_seo_content_update_proposals`, and
-   `20261203200000_add_inspiration_feed_and_catalog`; Production status is
-   unknown. Complete isolated real image upload/display, mobile UI, portfolio,
-   conversion, contact/privacy and paid-lead bypass tests. Verify moderation,
-   imagery rights and recovery before separate activation approval.
+1. **Production database:** In the authenticated `quotexbert-production`
+   Vercel settings, `DATABASE_URL` was visible only with Preview scope; no
+   Production-scoped database URL was visible. Secret values were not revealed.
+   The production endpoint, provider project/branch, `_prisma_migrations`, Feed
+   table state and a usable recovery point remain unverified. Do not run Prisma
+   status against the Preview URL or infer Production state from local tests.
+   Have the authorized owner identify the Production database and verify
+   migration history, schema and recovery read-only; obtain approval for the
+   exact SQL and recovery point before any migration.
+2. **Feed:** `live` already contains the Feed pages, single-image component,
+   post/comment/action APIs, admin review UI, private Blob image handling,
+   contractor-portfolio reuse, post permissions, likes, saves, reporting,
+   blocking, contact-content checks and focused tests. PR #31 remains open
+   against `main` and diverges substantially; its three candidate migrations
+   are not on `live`. Do not merge it wholesale. Blob-related environment
+   variable names were present, but Production store association and write
+   access were not verified. Both `INSPIRATION_FEED_ENABLED` and
+   `INSPIRATION_DATABASE_READY` are absent, so Feed routes remain disabled.
+   The Production database and its tables are unverified, and no real upload
+   was created in Production. Human review of image contact details, QR codes,
+   private information and image rights remains mandatory. Keep both flags
+   unset until database/recovery approval, isolated real-storage verification,
+   moderation staffing and separate activation approval.
 3. **Blog:** The existing scheduler is Monday/Wednesday/Friday at 14:00 UTC,
    but paid drafting is hard-disabled and automatic public publishing remains
    off. Verify a supported model, structured outputs, token limits, actual
