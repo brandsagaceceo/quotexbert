@@ -14,9 +14,17 @@ export async function GET() {
   try {
     const user = await prisma.user.findUnique({
       where: { id: authResult.user.dbUserId },
-      select: { role: true, contractorProfile: { select: { id: true } } },
+      select: {
+        role: true,
+        isActive: true,
+        contractorProfile: { select: { id: true, isActive: true } },
+      },
     });
-    if (user?.role !== "contractor" || !user.contractorProfile) {
+    if (
+      !user?.isActive ||
+      user.role !== "contractor" ||
+      !user.contractorProfile?.isActive
+    ) {
       return NextResponse.json({ items: [] });
     }
     const items = await prisma.portfolioItem.findMany({

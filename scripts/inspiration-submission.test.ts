@@ -14,12 +14,19 @@ function mock(name: string, exports: object) {
 }
 
 let role = "homeowner";
+let contractorProfileActive = true;
 let created: { contentType: string; status: string } | undefined;
+let uploadCount = 0;
+let portfolioQueryCount = 0;
 mock("@/lib/server-auth", {
   resolveAuthUser: async () => ({ user: { dbUserId: "user" } }),
 });
 mock("@/lib/inspiration/media", {
-  uploadInspirationImage: async () => "inspiration-submissions/user/test.webp",
+  MAX_INSPIRATION_IMAGE_BYTES: 4 * 1024 * 1024,
+  uploadInspirationImage: async () => {
+    uploadCount++;
+    return "inspiration-submissions/user/test.webp";
+  },
   deleteInspirationImage: async () => {},
 });
 mock("@/lib/prisma", {
@@ -29,8 +36,17 @@ mock("@/lib/prisma", {
         id: "user",
         role,
         isActive: true,
-        contractorProfile: role === "contractor" ? { id: "contractor" } : null,
+        contractorProfile:
+          role === "contractor"
+            ? { id: "contractor", isActive: contractorProfileActive }
+            : null,
       }),
+    },
+    portfolioItem: {
+      findMany: async () => {
+        portfolioQueryCount++;
+        return [];
+      },
     },
     $transaction: async (run: (tx: object) => Promise<unknown>) =>
       run({
@@ -50,8 +66,9 @@ mock("@/lib/prisma", {
   },
 });
 const { POST } = require("../app/api/inspiration/posts/route");
+const { GET: portfolioOptions } = require("../app/api/inspiration/portfolio-options/route");
 
-function request() {
+function request(fileSize = 1) {
   const data = new FormData();
   for (const [key, value] of Object.entries({
     title: "Oak shelves",
@@ -66,7 +83,7 @@ function request() {
     data.set(key, value);
   data.set(
     "file",
-    new File([new Uint8Array([1])], "test.webp", { type: "image/webp" }),
+    new File([new Uint8Array(fileSize)], "test.webp", { type: "image/webp" }),
   );
   return new NextRequest("http://localhost/api/inspiration/posts", {
     method: "POST",
@@ -78,11 +95,26 @@ async function main() {
   process.env.INSPIRATION_FEED_ENABLED = "true";
   process.env.INSPIRATION_DATABASE_READY = "true";
   process.env.VERCEL_ENV = "production";
+
+  const oversized = await POST(request(4 * 1024 * 1024 + 1));
+  assert.equal(oversized.status, 413);
+  assert.equal(uploadCount, 0);
+
   const homeowner = await POST(request());
   assert.equal(homeowner.status, 201);
   assert.equal(created?.contentType, "diy");
   assert.equal(created?.status, "pending");
+
   role = "contractor";
+  contractorProfileActive = false;
+  const inactiveContractor = await POST(request());
+  assert.equal(inactiveContractor.status, 403);
+  assert.equal(uploadCount, 1);
+  const inactiveOptions = await portfolioOptions();
+  assert.deepEqual(await inactiveOptions.json(), { items: [] });
+  assert.equal(portfolioQueryCount, 0);
+
+  contractorProfileActive = true;
   const contractor = await POST(request());
   assert.equal(contractor.status, 400);
   console.log("Inspiration submission tests passed");

@@ -4,7 +4,7 @@ import sharp from "sharp";
 import { getPrivateBlobCredentials } from "@/lib/upload";
 
 const ROOT = "inspiration-submissions";
-const MAX_FILE_BYTES = 4 * 1024 * 1024;
+export const MAX_INSPIRATION_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_PIXELS = 40_000_000;
 
 export function isInspirationImagePath(pathname: string): boolean {
@@ -20,7 +20,7 @@ export function isInspirationImagePath(pathname: string): boolean {
 export async function normalizeInspirationImage(
   input: Buffer,
 ): Promise<Buffer> {
-  if (input.length === 0 || input.length > MAX_FILE_BYTES) {
+  if (input.length === 0 || input.length > MAX_INSPIRATION_IMAGE_BYTES) {
     throw new Error("IMAGE_SIZE_INVALID");
   }
 

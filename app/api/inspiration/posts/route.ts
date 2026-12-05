@@ -11,6 +11,7 @@ import {
   isInspirationFeedEnabled,
 } from "@/lib/inspiration/feature-flags";
 import {
+  MAX_INSPIRATION_IMAGE_BYTES,
   uploadInspirationImage,
   deleteInspirationImage,
 } from "@/lib/inspiration/media";
@@ -244,13 +245,15 @@ export async function POST(request: NextRequest) {
         id: true,
         role: true,
         isActive: true,
-        contractorProfile: { select: { id: true } },
+        contractorProfile: { select: { id: true, isActive: true } },
       },
     });
     if (
       !user ||
       !user.isActive ||
-      !["homeowner", "contractor"].includes(user.role || "")
+      !["homeowner", "contractor"].includes(user.role || "") ||
+      (user.role === "contractor" &&
+        (!user.contractorProfile || !user.contractorProfile.isActive))
     ) {
       return NextResponse.json(
         { error: "An active homeowner or contractor account is required." },
@@ -413,6 +416,18 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           { error: "Upload one JPEG, PNG or WebP inspiration image." },
           { status: 400 },
+        );
+      }
+      if (file.size === 0) {
+        return NextResponse.json(
+          { error: "The selected image is empty." },
+          { status: 400 },
+        );
+      }
+      if (file.size > MAX_INSPIRATION_IMAGE_BYTES) {
+        return NextResponse.json(
+          { error: "Images must be 4 MB or smaller." },
+          { status: 413 },
         );
       }
       uploadedPath = await uploadInspirationImage(

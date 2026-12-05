@@ -162,6 +162,7 @@ export default function InspirationFeed({
         },
       );
       const data = await response.json();
+      if (response.status === 401) return requireSignIn();
       if (!response.ok)
         throw new Error(data.error || "Unable to submit your report.");
       setMessage("Thanks. Your report has been sent for review.");
