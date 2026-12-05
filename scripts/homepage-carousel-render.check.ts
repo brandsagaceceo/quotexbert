@@ -15,7 +15,7 @@ require.extensions[".webp"] = (module, filename) => {
 
 const HomepageJourneyCarousel = require("../components/HomepageJourneyCarousel").default;
 const html = renderToStaticMarkup(
-  React.createElement(HomepageJourneyCarousel, { onOpenAssistant: () => {} }),
+  React.createElement(HomepageJourneyCarousel),
 );
 
 for (const title of [
@@ -28,6 +28,11 @@ for (const title of [
 ]) {
   assert.ok(html.includes(title), `missing carousel heading: ${title}`);
 }
+assert.ok(
+  html.indexOf("Post a Job From a Picture. Get Local Contractor Bids.") <
+    html.indexOf("Take a Picture. Get an Instant Home Renovation Estimate."),
+  "the carousel should lead with a feature that does not repeat the homepage introduction",
+);
 
 for (const [href, action] of [
   ["#estimator-tool", "Get an estimate"],

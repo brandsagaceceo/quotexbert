@@ -31,18 +31,6 @@ interface PhotoStyle extends CSSProperties {
 
 const journeys: Journey[] = [
   {
-    title: "Take a Picture. Get an Instant Home Renovation Estimate.",
-    description: "Upload a project photo for a helpful starting estimate.",
-    action: "Get an estimate",
-    href: "#estimator-tool",
-    photo: photoEstimate,
-    alt: "A woman taking smartphone photos inside a bright kitchen and living space.",
-    photographer: "MART PRODUCTION",
-    source: "https://www.pexels.com/photo/woman-taking-photos-using-her-cellphone-7414962/",
-    mobilePosition: "52% 25%",
-    desktopPosition: "50% 25%",
-  },
-  {
     title: "Post a Job From a Picture. Get Local Contractor Bids.",
     description: "Share a photo and project details to receive bids from local contractors.",
     action: "Post a job",
@@ -53,6 +41,18 @@ const journeys: Journey[] = [
     source: "https://www.pexels.com/photo/people-holding-a-piece-of-paper-while-standing-near-white-walls-8470045/",
     mobilePosition: "54% 30%",
     desktopPosition: "50% 35%",
+  },
+  {
+    title: "Take a Picture. Get an Instant Home Renovation Estimate.",
+    description: "Upload a project photo for a helpful starting estimate.",
+    action: "Get an estimate",
+    href: "#estimator-tool",
+    photo: photoEstimate,
+    alt: "A woman taking smartphone photos inside a bright kitchen and living space.",
+    photographer: "MART PRODUCTION",
+    source: "https://www.pexels.com/photo/woman-taking-photos-using-her-cellphone-7414962/",
+    mobilePosition: "52% 25%",
+    desktopPosition: "50% 25%",
   },
   {
     title: "Plan Your Renovation With QuoteXbert.",

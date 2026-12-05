@@ -370,7 +370,9 @@ export default function NotificationBell() {
           }
           setIsOpen(!isOpen);
         }}
-        className="relative p-2.5 text-gray-700 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-rose-500"
+        aria-label={isOpen ? "Close notifications" : "Open notifications"}
+        aria-expanded={isOpen}
+        className="relative p-2.5 text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-xl transition-colors focus:outline-none focus:ring-2 focus:ring-[#800020]"
       >
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
@@ -392,13 +394,14 @@ export default function NotificationBell() {
         <div
           style={dropdownStyle}
           className="bg-white rounded-2xl shadow-2xl border border-gray-100 z-[9999] overflow-hidden flex flex-col"
-        >          <div className="px-5 py-4 bg-gradient-to-r from-rose-50 to-orange-50 flex justify-between items-center gap-2">
+        >
+          <div className="px-5 py-4 bg-rose-50 flex justify-between items-center gap-2">
             <h3 className="text-lg font-bold text-gray-900">Notifications</h3>
             <div className="flex items-center gap-1 flex-shrink-0">
               {unreadCount > 0 && (
                 <button
                   onClick={markAllAsRead}
-                  className="text-sm text-rose-600 hover:text-rose-700 font-semibold hover:bg-white px-3 py-1 rounded-lg transition-all"
+                  className="text-sm text-[#800020] hover:text-[#6d001b] font-semibold hover:bg-white px-3 py-1 rounded-lg transition-colors"
                 >
                   Mark all read
                 </button>
@@ -448,7 +451,7 @@ export default function NotificationBell() {
                 ) : (
                   <>
                     <p className="font-medium text-gray-700">No {activeFilter} notifications</p>
-                    <button onClick={() => setActiveFilter('all')} className="text-xs text-rose-600 hover:underline mt-2 font-medium">View all</button>
+                    <button onClick={() => setActiveFilter('all')} className="text-xs text-[#800020] hover:underline mt-2 font-medium">View all</button>
                   </>
                 )}
               </div>
@@ -459,7 +462,7 @@ export default function NotificationBell() {
 
                 return (
                   <div key={groupName}>
-                    <div className="px-4 py-2 bg-gradient-to-r from-gray-50 to-gray-100 text-[11px] font-extrabold uppercase tracking-wider text-gray-700">
+                    <div className="px-4 py-2 bg-gray-50 text-[11px] font-extrabold uppercase tracking-wider text-gray-700">
                       {groupName}
                     </div>
                     {groupItems.map((notification) => (
@@ -505,7 +508,7 @@ export default function NotificationBell() {
                   setIsOpen(false);
                   window.location.href = "/notifications";
                 }}
-                className="w-full text-center text-sm text-rose-600 hover:text-white hover:bg-[#800020] font-bold py-2 rounded-lg transition-all"
+                className="w-full text-center text-sm text-[#800020] hover:text-white hover:bg-[#800020] font-bold py-2 rounded-lg transition-colors"
               >
                 View all notifications →
               </button>

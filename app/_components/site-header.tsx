@@ -8,21 +8,43 @@ import NotificationBell from "@/components/NotificationBell";
 import { useClerk } from "@clerk/nextjs";
 import { ChevronDown } from "lucide-react";
 
+const MORE_LINKS = [
+  { href: "/renovation-costs", label: "Renovation Costs" },
+  { href: "/guides", label: "Renovation Guides" },
+  { href: "/blog", label: "Blog" },
+  { href: "/about", label: "About" },
+  { href: "/contact", label: "Contact" },
+  { href: "/affiliates", label: "Affiliate Program" },
+] as const;
+
 export default function SiteHeader() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<"more" | "account" | null>(null);
   const { isSignedIn, authLoading, authUser: user } = useAuth();
   const { signOut } = useClerk();
   const headerRef = useRef<HTMLElement>(null);
+  const isContractor = isSignedIn && user?.role === "contractor";
 
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
+    function handleClickOutside(e: PointerEvent) {
       if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
         setOpenDropdown(null);
+        setIsMobileMenuOpen(false);
       }
     }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("pointerdown", handleClickOutside);
+    return () => document.removeEventListener("pointerdown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpenDropdown(null);
+        setIsMobileMenuOpen(false);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   // Notify AIAssistantPopup when mobile menu opens/closes so it can hide
@@ -34,8 +56,12 @@ export default function SiteHeader() {
     }
   }, [isMobileMenuOpen]);
 
-  const toggle = (name: string) =>
+  const toggle = (name: "more" | "account") =>
     setOpenDropdown((prev) => (prev === name ? null : name));
+  const closeMenus = () => {
+    setOpenDropdown(null);
+    setIsMobileMenuOpen(false);
+  };
 
   return (
     <header
@@ -50,38 +76,31 @@ export default function SiteHeader() {
             <Logo size="responsive-header" showText={true} />
           </div>
 
-          {/* Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-0.5">
-
-            {/* AI Estimate - primary highlighted */}
+          <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-1">
             <Link
               href="/"
-              className="flex items-center gap-1.5 bg-[#800020] hover:bg-[#6d001b] text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors mr-1"
-            >
-              <span className="text-xs">✨</span>
-              AI Estimate
-            </Link>
-
-            {/* Renovation Costs */}
-            <Link
-              href="/renovation-costs"
               className="text-gray-700 hover:text-[#800020] px-3 py-2 text-sm font-semibold rounded-lg hover:bg-rose-50 transition-colors"
             >
-              Renovation Costs
+              AI Estimate
             </Link>
-
-            {/* For Contractors */}
+            <Link
+              href={isContractor ? "/contractor/jobs" : "/create-lead"}
+              className="bg-[#800020] hover:bg-[#6d001b] text-white px-3.5 py-2 rounded-lg text-sm font-bold transition-colors"
+            >
+              {isContractor ? "Browse Jobs" : "Post a Job"}
+            </Link>
             <Link
               href="/contractors/join"
               className="text-gray-700 hover:text-[#800020] px-3 py-2 text-sm font-semibold rounded-lg hover:bg-rose-50 transition-colors"
             >
               For Contractors
             </Link>
-
-            {/* More dropdown */}
             <div className="relative">
               <button
+                type="button"
                 onClick={() => toggle("more")}
+                aria-expanded={openDropdown === "more"}
+                aria-controls="desktop-more-menu"
                 className="flex items-center gap-1 text-gray-700 hover:text-[#800020] px-3 py-2 text-sm font-semibold rounded-lg hover:bg-rose-50 transition-colors"
               >
                 More
@@ -90,39 +109,34 @@ export default function SiteHeader() {
                   className={`transition-transform duration-200 ${openDropdown === "more" ? "rotate-180" : ""}`}
                 />
               </button>
-              {openDropdown === "more" && (
-                <div className="absolute top-full left-0 mt-1.5 w-44 bg-white rounded-xl border border-gray-100 shadow-xl py-1.5 z-50">
-                  <Link href="/blog" onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-rose-50 hover:text-[#800020] transition-colors">Blog</Link>
-                  <Link href="/about" onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-rose-50 hover:text-[#800020] transition-colors">About</Link>
-                  <Link href="/contact" onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-rose-50 hover:text-[#800020] transition-colors">Contact Us</Link>
-                  <div className="border-t border-gray-100 mt-1 pt-1">
-                    <Link href="/affiliates" onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-rose-50 hover:text-[#800020] transition-colors">💰 Affiliate Program</Link>
-                  </div>
-                </div>
-              )}
+              <div
+                id="desktop-more-menu"
+                hidden={openDropdown !== "more"}
+                className="absolute top-full left-0 mt-1.5 w-56 bg-white rounded-xl border border-gray-100 shadow-lg py-1.5 z-50"
+              >
+                {MORE_LINKS.map(({ href, label }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    onClick={() => setOpenDropdown(null)}
+                    className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-rose-50 hover:text-[#800020] transition-colors"
+                  >
+                    {label}
+                  </Link>
+                ))}
+              </div>
             </div>
           </nav>
 
-          {/* Desktop Auth */}
+          {!authLoading && isSignedIn && user && (
+            <div className="flex items-center">
+              <NotificationBell />
+            </div>
+          )}
+
           <div className="hidden lg:flex items-center gap-2">
             {isSignedIn && user ? (
               <>
-                {user.role === "homeowner" ? (
-                  <Link
-                    href="/create-lead"
-                    className="bg-gradient-to-r from-[#800020] to-orange-600 hover:opacity-90 text-white px-4 py-2 rounded-lg text-sm font-bold transition-opacity"
-                  >
-                    Post Project
-                  </Link>
-                ) : (
-                  <Link
-                    href="/contractor/jobs"
-                    className="bg-gradient-to-r from-[#800020] to-orange-600 hover:opacity-90 text-white px-4 py-2 rounded-lg text-sm font-bold transition-opacity"
-                  >
-                    Browse Jobs
-                  </Link>
-                )}
-
                 <Link
                   href="/messages"
                   className="text-gray-600 hover:text-[#800020] text-sm font-semibold transition-colors px-2 py-2"
@@ -130,12 +144,12 @@ export default function SiteHeader() {
                   Messages
                 </Link>
 
-                <NotificationBell />
-
-                {/* Account dropdown */}
                 <div className="relative">
                   <button
+                    type="button"
                     onClick={() => toggle("account")}
+                    aria-expanded={openDropdown === "account"}
+                    aria-controls="desktop-account-menu"
                     className="flex items-center gap-1.5 text-gray-700 hover:text-[#800020] text-sm font-semibold border border-gray-200 hover:border-[#800020] px-3 py-2 rounded-lg transition-colors"
                   >
                     {user.name?.split(" ")[0] || "Account"}
@@ -144,17 +158,20 @@ export default function SiteHeader() {
                       className={`transition-transform duration-200 ${openDropdown === "account" ? "rotate-180" : ""}`}
                     />
                   </button>
-                  {openDropdown === "account" && (
-                    <div className="absolute top-full right-0 mt-1.5 w-44 bg-white rounded-xl border border-gray-100 shadow-xl py-1.5 z-50">
-                      <Link href="/profile" onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors">Profile</Link>
-                      <button
-                        onClick={() => { signOut(); setOpenDropdown(null); }}
-                        className="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
-                      >
-                        Sign Out
-                      </button>
-                    </div>
-                  )}
+                  <div
+                    id="desktop-account-menu"
+                    hidden={openDropdown !== "account"}
+                    className="absolute top-full right-0 mt-1.5 w-44 bg-white rounded-xl border border-gray-100 shadow-lg py-1.5 z-50"
+                  >
+                    <Link href="/profile" onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-rose-50 hover:text-[#800020] transition-colors">Profile</Link>
+                    <button
+                      type="button"
+                      onClick={() => { signOut(); setOpenDropdown(null); }}
+                      className="w-full text-left px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-rose-50 hover:text-[#800020] transition-colors"
+                    >
+                      Sign Out
+                    </button>
+                  </div>
                 </div>
               </>
             ) : (
@@ -167,7 +184,7 @@ export default function SiteHeader() {
                 </Link>
                 <Link
                   href="/sign-up"
-                  className="bg-[#800020] hover:bg-[#6d001b] text-white px-5 py-2 rounded-lg text-sm font-bold transition-colors"
+                  className="bg-[#800020] hover:bg-[#6d001b] text-white px-4 py-2 rounded-lg text-sm font-bold transition-colors"
                 >
                   Get Started
                 </Link>
@@ -187,14 +204,17 @@ export default function SiteHeader() {
             </div>
           )}
 
-          {/* Mobile hamburger */}
           <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            type="button"
+            onClick={() => {
+              setOpenDropdown(null);
+              setIsMobileMenuOpen((isOpen) => !isOpen);
+            }}
             className="lg:hidden inline-flex items-center justify-center p-2 rounded-lg text-gray-700 hover:text-[#800020] hover:bg-rose-50 transition-colors"
             aria-expanded={isMobileMenuOpen}
-            aria-label="Toggle navigation menu"
+            aria-controls="mobile-navigation-menu"
+            aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
           >
-            <span className="sr-only">Open main menu</span>
             {isMobileMenuOpen ? (
               <svg className="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -207,60 +227,90 @@ export default function SiteHeader() {
           </button>
         </div>
 
-        {/* Mobile Menu */}
-        {isMobileMenuOpen && (
-          <div className="lg:hidden border-t border-gray-100 bg-white pb-4">
-            <div className="px-2 pt-2 space-y-0.5">
-              {/* GET A QUOTE */}
-              <p className="px-3 pt-2 pb-1 text-[10px] font-black text-slate-400 uppercase tracking-widest">Get a Quote</p>
-              <Link href="/" onClick={() => setIsMobileMenuOpen(false)} className="flex items-center gap-2 py-3 px-3 text-sm font-bold text-[#800020] bg-rose-50 rounded-lg">
-                ✨ AI Estimate
-              </Link>
-              <Link href="/renovation-costs" onClick={() => setIsMobileMenuOpen(false)} className="block py-3 px-3 text-sm font-semibold text-gray-800 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">Renovation Cost Guides</Link>
-
-              {/* FOR CONTRACTORS */}
-              <p className="px-3 pt-3 pb-1 text-[10px] font-black text-slate-400 uppercase tracking-widest">For Contractors</p>
-              <Link href="/contractors/join" onClick={() => setIsMobileMenuOpen(false)} className="block py-3 px-3 text-sm font-semibold text-gray-800 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">🔧 Join as Contractor</Link>
-              <Link href="/contractor/jobs" onClick={() => setIsMobileMenuOpen(false)} className="block py-3 px-3 text-sm font-semibold text-gray-800 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">📋 Browse Jobs</Link>
-
-              {/* ACCOUNT */}
-              <div className="border-t border-gray-100 mt-2 pt-2">
-                {isSignedIn && user ? (
-                  <>
-                    <p className="px-3 pb-1 text-[10px] font-black text-slate-400 uppercase tracking-widest">Account</p>
-                    <Link href="/messages" onClick={() => setIsMobileMenuOpen(false)} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">💬 Messages</Link>
-                    <Link href="/profile" onClick={() => setIsMobileMenuOpen(false)} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">👤 Profile</Link>
-                    <button
-                      onClick={() => { signOut(); setIsMobileMenuOpen(false); }}
-                      className="w-full text-left py-3 px-3 text-sm font-semibold text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                    >
-                      Sign Out
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <p className="px-3 pb-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">Account</p>
-                    <Link href="/sign-up" onClick={() => setIsMobileMenuOpen(false)} className="block text-center bg-[#800020] hover:bg-[#6d001b] text-white px-4 py-3 rounded-xl text-sm font-bold transition-colors mb-1">
-                      Create Free Account
-                    </Link>
-                    <Link href="/sign-in" onClick={() => setIsMobileMenuOpen(false)} className="block text-center py-3 px-4 text-sm font-semibold text-gray-700 border border-gray-200 hover:border-[#800020] hover:text-[#800020] rounded-xl transition-colors">
-                      Sign In
-                    </Link>
-                  </>
-                )}
-              </div>
-
-              {/* COMPANY */}
-              <div className="border-t border-gray-100 mt-2 pt-2">
-                <p className="px-3 pb-1 text-[10px] font-black text-slate-400 uppercase tracking-widest">Company</p>
-                <Link href="/blog" onClick={() => setIsMobileMenuOpen(false)} className="block py-2.5 px-3 text-sm font-semibold text-gray-600 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">Blog</Link>
-                <Link href="/about" onClick={() => setIsMobileMenuOpen(false)} className="block py-2.5 px-3 text-sm font-semibold text-gray-600 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">About</Link>
-                <Link href="/contact" onClick={() => setIsMobileMenuOpen(false)} className="block py-2.5 px-3 text-sm font-semibold text-gray-600 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">Contact</Link>
-                <Link href="/affiliates" onClick={() => setIsMobileMenuOpen(false)} className="block py-2.5 px-3 text-sm font-semibold text-gray-600 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">💰 Affiliate Program</Link>
+        <div
+          id="mobile-navigation-menu"
+          hidden={!isMobileMenuOpen}
+          className="lg:hidden border-t border-gray-100 bg-white pb-4"
+        >
+          <nav aria-label="Mobile navigation" className="px-2 pt-2 space-y-0.5">
+            <Link href="/" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">
+              AI Estimate
+            </Link>
+            <Link
+              href={isContractor ? "/contractor/jobs" : "/create-lead"}
+              onClick={closeMenus}
+              className="block py-3 px-3 text-sm font-bold text-white bg-[#800020] hover:bg-[#6d001b] rounded-lg transition-colors"
+            >
+              {isContractor ? "Browse Jobs" : "Post a Job"}
+            </Link>
+            <Link href="/contractors/join" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">
+              For Contractors
+            </Link>
+            <div>
+              <button
+                type="button"
+                onClick={() => toggle("more")}
+                aria-expanded={openDropdown === "more"}
+                aria-controls="mobile-more-menu"
+                className="w-full flex items-center justify-between py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors"
+              >
+                More
+                <ChevronDown
+                  size={16}
+                  className={`transition-transform duration-200 ${openDropdown === "more" ? "rotate-180" : ""}`}
+                />
+              </button>
+              <div
+                id="mobile-more-menu"
+                hidden={openDropdown !== "more"}
+                className="pl-3"
+              >
+                {MORE_LINKS.map(({ href, label }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    onClick={closeMenus}
+                    className="block py-2.5 px-3 text-sm font-medium text-gray-600 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors"
+                  >
+                    {label}
+                  </Link>
+                ))}
               </div>
             </div>
+          </nav>
+
+          <div className="border-t border-gray-100 mt-2 pt-2 px-2">
+            {isSignedIn && user ? (
+              <>
+                <p className="px-3 pb-1 text-xs font-semibold text-gray-500">Account</p>
+                <Link href="/messages" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">
+                  Messages
+                </Link>
+                <Link href="/profile" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors">
+                  Profile
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => { signOut(); closeMenus(); }}
+                  className="w-full text-left py-3 px-3 text-sm font-semibold text-gray-700 hover:text-[#800020] hover:bg-rose-50 rounded-lg transition-colors"
+                >
+                  Sign Out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/sign-up" onClick={closeMenus} className="block text-center bg-[#800020] hover:bg-[#6d001b] text-white px-4 py-3 rounded-lg text-sm font-bold transition-colors">
+                  Get Started
+                </Link>
+                {authLoading && (
+                  <Link href="/sign-in" onClick={closeMenus} className="mt-1 block text-center py-3 px-4 text-sm font-semibold text-gray-700 border border-gray-200 hover:border-[#800020] hover:text-[#800020] rounded-lg transition-colors">
+                    Sign In
+                  </Link>
+                )}
+              </>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </header>
   );
