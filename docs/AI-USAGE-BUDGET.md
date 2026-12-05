@@ -20,9 +20,13 @@ controls independently before enabling paid inference.
 
 SEO drafting also requires `SEO_DRAFT_BUDGET_APPROVED=true` and a separate
 `SEO_DRAFT_OPENAI_API_KEY`; it will not fall back to `OPENAI_API_KEY` or accept
-the same key. Configure and verify a provider-enforced monthly hard limit on
-the dedicated key before setting either approval or automation flag. The
-approval flag is an operator attestation, not a way to verify the provider's
-limit. Provider enforcement can lag, so actual spend may slightly exceed the
-configured limit. Verify model availability and budget settings before
-activation. Scheduled public article publishing is not enabled by this cron.
+the same key. Drafting is currently hard-disabled even if the flags and key are
+set: the required application-side monetary cap has not been implemented.
+Before removing that block, implement and test a fail-closed monthly spending
+control, including concurrent reservations and uncertain provider outcomes.
+Verify the approved model, its prices and supported response format, and
+configure a provider-enforced monthly hard limit on the dedicated key as an
+additional safeguard. Provider enforcement can lag, so actual spend may
+slightly exceed the configured limit. The approval flag is an operator
+attestation, not verification of either limit. Scheduled public article
+publishing is not enabled by this cron.
