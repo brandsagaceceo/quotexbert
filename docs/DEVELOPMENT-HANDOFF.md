@@ -22,6 +22,38 @@ the current state after later changes.
   data, or connection strings. The proposed USD $10 monthly Blog allowance is
   not authorization to spend.
 
+## Homepage, carousel and logo source of truth
+
+- `app/page.tsx` is the single authoritative homepage. It renders the existing
+  `components/HomepageJourneyCarousel.tsx`; do not create or merge a parallel
+  homepage implementation.
+- `components/Logo.tsx` is the authoritative logo component. It uses the
+  approved `public/branding/quotexbert-qx-icon-display.webp` and
+  `public/branding/quotexbert-wordmark-display.webp` assets, with responsive
+  sizing and optical alignment in `styles/branding.css`.
+- The existing carousel, transitions, mobile photo positions, and public
+  credited images remain authoritative. Image provenance is recorded in
+  `public/homepage/photography-credits.json`.
+- Approved banner copy and working destinations:
+  1. “Take a Picture. Get an Instant Home Renovation Estimate.” →
+     `#estimator-tool`
+  2. “Post a Job From a Picture. Get Local Contractor Bids.” → `/create-lead`
+  3. “Plan Your Renovation With QuoteXbert.” → `/guides`
+  4. “See Your Renovation Before You Start.” → `/visualizer`
+  5. “Browse Renovation Ideas and Get Inspired.” → `/visualizer-library`
+  6. “Contractors: Find Local Renovation Jobs.” → `/contractor/jobs`
+- Production reports `GET /api/ai/assistant` as disabled. The planning banner
+  therefore links to the existing guides instead of claiming AI planning is
+  available. Do not enable the AI feature flag as part of this homepage release.
+- The homepage and logo implementation is in commit `643be60`, on `live` and
+  included in this release. No database migration or environment-variable
+  change is required.
+- `release/homepage-visuals-v1`, `feat/homepage-burgundy-motion`,
+  `feat/qx-logo-wordmark`, and
+  `integration/release-1-homepage-security-preview` are historical references
+  only. Do not merge them wholesale; in particular, keep private banner-review
+  assets and logic out of Production.
+
 ## Verified Production and tests
 
 The last application-code release at checkpoint time was
