@@ -262,6 +262,12 @@ export default function InspirationAdminPage() {
             `[name="blog-${CSS.escape(post.id)}"]`,
           )
           ?.value.trim() || "",
+      note:
+        document
+          .querySelector<HTMLTextAreaElement>(
+            `[name="note-${CSS.escape(post.id)}"]`,
+          )
+          ?.value.trim() || "",
       scheduledFor: (() => {
         const value = document.querySelector<HTMLInputElement>(
           `[name="schedule-${CSS.escape(post.id)}"]`,
@@ -479,9 +485,7 @@ export default function InspirationAdminPage() {
                   <p className="text-xs font-semibold text-slate-500">
                     {label}
                   </p>
-                  <p className="mt-1 text-2xl font-black text-brand">
-                    {count}
-                  </p>
+                  <p className="mt-1 text-2xl font-black text-brand">{count}</p>
                 </div>
               ))}
             </div>
@@ -1383,6 +1387,19 @@ function PostReviewCard({
               ))}
           </div>
         </fieldset>
+        <label className="mt-4 block text-xs font-bold text-slate-600">
+          Internal moderation note (optional)
+          <textarea
+            name={`note-${post.id}`}
+            maxLength={1000}
+            rows={2}
+            placeholder="Record the reason for this moderation decision."
+            className={`${adminInput} mt-1`}
+          />
+          <span className="mt-1 block font-normal">
+            Saved to the moderation record. Do not include personal information.
+          </span>
+        </label>
         <fieldset className="mt-4 rounded-2xl bg-amber-50 p-4">
           <legend className="px-1 text-xs font-bold text-amber-950">
             Required manual image review before approval

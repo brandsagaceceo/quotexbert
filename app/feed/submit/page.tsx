@@ -1,9 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
+import {
+  getInspirationImageValidationIssue,
+  INSPIRATION_IMAGE_MIME_TYPES,
+  INSPIRATION_IMAGE_VALIDATION_MESSAGES,
+} from "@/lib/inspiration/image-validation";
 
 interface PortfolioOption {
   id: string;
@@ -18,6 +24,20 @@ export default function SubmitInspirationPage() {
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const submissionLock = useRef(false);
+
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
 
   useEffect(() => {
     if (!isSignedIn || authUser?.role !== "contractor") return;
@@ -37,30 +57,50 @@ export default function SubmitInspirationPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setMessage("");
-    const formElement = event.currentTarget;
-    const data = new FormData(formElement);
-    if (portfolioItemId) data.set("portfolioItemId", portfolioItemId);
-    if (file && !portfolioItemId) data.set("file", file);
-    data.set("ownershipConfirmed", String(data.has("ownershipConfirmed")));
-    data.set(
-      "publicationPermissionConfirmed",
-      String(data.has("publicationPermissionConfirmed")),
-    );
-    data.set(
-      "clientPermissionConfirmed",
-      String(data.has("clientPermissionConfirmed")),
-    );
-    data.set("beforeAfter", String(data.has("beforeAfter")));
+    if (submissionLock.current) return;
+    submissionLock.current = true;
     setSubmitting(true);
+    setMessage("");
+    setNeedsSignIn(false);
+    const formElement = event.currentTarget;
     try {
+      if (!portfolioItemId) {
+        if (!file) {
+          setMessage("Choose one project photo before submitting.");
+          return;
+        }
+        const imageIssue = getInspirationImageValidationIssue(file);
+        if (imageIssue) {
+          setMessage(INSPIRATION_IMAGE_VALIDATION_MESSAGES[imageIssue]);
+          setFile(null);
+          if (imageInputRef.current) imageInputRef.current.value = "";
+          return;
+        }
+      }
+
+      const data = new FormData(formElement);
+      if (portfolioItemId) data.set("portfolioItemId", portfolioItemId);
+      if (file && !portfolioItemId) data.set("file", file);
+      data.set("ownershipConfirmed", String(data.has("ownershipConfirmed")));
+      data.set(
+        "publicationPermissionConfirmed",
+        String(data.has("publicationPermissionConfirmed")),
+      );
+      data.set(
+        "clientPermissionConfirmed",
+        String(data.has("clientPermissionConfirmed")),
+      );
+      data.set("beforeAfter", String(data.has("beforeAfter")));
       const response = await fetch("/api/inspiration/posts", {
         method: "POST",
         body: data,
       });
       const result = await response.json();
       if (response.status === 401) {
-        window.location.href = `/sign-in?redirect_url=${encodeURIComponent("/feed/submit")}`;
+        setNeedsSignIn(true);
+        setMessage(
+          "Your sign-in session expired. Your project details and image are still on this page. Sign in in a new tab, then return here to submit.",
+        );
         return;
       }
       if (!response.ok)
@@ -68,14 +108,17 @@ export default function SubmitInspirationPage() {
       formElement.reset();
       setFile(null);
       setPortfolioItemId("");
+      setNeedsSignIn(false);
       setMessage(result.message || "Your post is awaiting review.");
     } catch (error) {
+      setNeedsSignIn(false);
       setMessage(
         error instanceof Error
           ? error.message
           : "Your post could not be submitted.",
       );
     } finally {
+      submissionLock.current = false;
       setSubmitting(false);
     }
   };
@@ -210,7 +253,15 @@ export default function SubmitInspirationPage() {
             <Field label="Reuse an existing public portfolio photo (no re-upload needed)">
               <select
                 value={portfolioItemId}
-                onChange={(event) => setPortfolioItemId(event.target.value)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setPortfolioItemId(value);
+                  if (value) {
+                    setFile(null);
+                    if (imageInputRef.current) imageInputRef.current.value = "";
+                  }
+                  setMessage("");
+                }}
                 className={inputClass}
               >
                 <option value="">Upload a new completed-project photo</option>
@@ -225,15 +276,64 @@ export default function SubmitInspirationPage() {
           {!portfolioItemId && (
             <Field label="One project photo">
               <input
+                ref={imageInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept={INSPIRATION_IMAGE_MIME_TYPES.join(",")}
                 required={!portfolioItemId}
-                onChange={(event) => setFile(event.target.files?.[0] || null)}
+                onChange={(event) => {
+                  const selectedFile = event.currentTarget.files?.[0] || null;
+                  setNeedsSignIn(false);
+                  if (!selectedFile) {
+                    setFile(null);
+                    return;
+                  }
+                  const imageIssue =
+                    getInspirationImageValidationIssue(selectedFile);
+                  if (imageIssue) {
+                    setFile(null);
+                    event.currentTarget.value = "";
+                    setMessage(
+                      INSPIRATION_IMAGE_VALIDATION_MESSAGES[imageIssue],
+                    );
+                    return;
+                  }
+                  setFile(selectedFile);
+                  setMessage("");
+                }}
                 className={`${inputClass} file:mr-3 file:rounded-full file:border-0 file:bg-rose-50 file:px-3 file:py-2 file:font-bold file:text-brand`}
               />
               <span className="mt-1 block text-xs text-slate-500">
                 JPEG, PNG or WebP, max 4 MB. One vertical image per post.
               </span>
+              {file && previewUrl && (
+                <div className="mt-3 rounded-2xl border border-rose-100 bg-[#fffafc] p-3">
+                  <Image
+                    src={previewUrl}
+                    alt="Preview of your selected project photo"
+                    width={800}
+                    height={1000}
+                    unoptimized
+                    className="mx-auto max-h-80 w-full rounded-xl object-contain sm:max-h-96"
+                  />
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                    <p className="min-w-0 break-all text-xs text-slate-600">
+                      {file.name} · {(file.size / (1024 * 1024)).toFixed(1)} MB
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFile(null);
+                        setMessage("");
+                        if (imageInputRef.current)
+                          imageInputRef.current.value = "";
+                      }}
+                      className="min-h-11 rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
+                    >
+                      Remove image
+                    </button>
+                  </div>
+                </div>
+              )}
             </Field>
           )}
 
@@ -253,15 +353,26 @@ export default function SubmitInspirationPage() {
 
           {message && (
             <p
-              role="status"
+              role={needsSignIn ? "alert" : "status"}
               className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-brand"
             >
               {message}
+              {needsSignIn && (
+                <Link
+                  href="/sign-in?redirect_url=%2Ffeed%2Fsubmit"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ml-1 font-bold underline"
+                >
+                  Sign in
+                </Link>
+              )}
             </p>
           )}
           <button
             type="submit"
             disabled={submitting}
+            aria-busy={submitting}
             className="min-h-12 rounded-full bg-brand px-6 py-3 font-bold text-white hover:bg-brand-dark disabled:opacity-60"
           >
             {submitting ? "Submitting for review…" : "Submit for review"}

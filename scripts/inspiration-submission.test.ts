@@ -17,6 +17,7 @@ let role = "homeowner";
 let contractorProfileActive = true;
 let created: { contentType: string; status: string } | undefined;
 let uploadCount = 0;
+let uploadError: Error | null = null;
 let portfolioQueryCount = 0;
 mock("@/lib/server-auth", {
   resolveAuthUser: async () => ({ user: { dbUserId: "user" } }),
@@ -24,6 +25,7 @@ mock("@/lib/server-auth", {
 mock("@/lib/inspiration/media", {
   MAX_INSPIRATION_IMAGE_BYTES: 4 * 1024 * 1024,
   uploadInspirationImage: async () => {
+    if (uploadError) throw uploadError;
     uploadCount++;
     return "inspiration-submissions/user/test.webp";
   },
@@ -66,9 +68,11 @@ mock("@/lib/prisma", {
   },
 });
 const { POST } = require("../app/api/inspiration/posts/route");
-const { GET: portfolioOptions } = require("../app/api/inspiration/portfolio-options/route");
+const {
+  GET: portfolioOptions,
+} = require("../app/api/inspiration/portfolio-options/route");
 
-function request(fileSize = 1) {
+function request(fileSize = 1, mimeType = "image/webp") {
   const data = new FormData();
   for (const [key, value] of Object.entries({
     title: "Oak shelves",
@@ -83,7 +87,7 @@ function request(fileSize = 1) {
     data.set(key, value);
   data.set(
     "file",
-    new File([new Uint8Array(fileSize)], "test.webp", { type: "image/webp" }),
+    new File([new Uint8Array(fileSize)], "test.webp", { type: mimeType }),
   );
   return new NextRequest("http://localhost/api/inspiration/posts", {
     method: "POST",
@@ -98,6 +102,22 @@ async function main() {
 
   const oversized = await POST(request(4 * 1024 * 1024 + 1));
   assert.equal(oversized.status, 413);
+  assert.equal(uploadCount, 0);
+
+  const unsupported = await POST(request(1, "image/gif"));
+  assert.equal(unsupported.status, 400);
+  assert.match((await unsupported.json()).error, /JPEG, PNG, or WebP/);
+
+  const empty = await POST(request(0));
+  assert.equal(empty.status, 400);
+  assert.match((await empty.json()).error, /empty/);
+  assert.equal(uploadCount, 0);
+
+  uploadError = new Error("IMAGE_FORMAT_INVALID");
+  const unreadableImage = await POST(request());
+  assert.equal(unreadableImage.status, 400);
+  assert.match((await unreadableImage.json()).error, /not a readable/);
+  uploadError = null;
   assert.equal(uploadCount, 0);
 
   const homeowner = await POST(request());

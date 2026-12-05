@@ -2,10 +2,12 @@ import { del, get, put } from "@vercel/blob";
 import { nanoid } from "nanoid";
 import sharp from "sharp";
 import { getPrivateBlobCredentials } from "@/lib/upload";
+import { MAX_INSPIRATION_IMAGE_BYTES } from "@/lib/inspiration/image-validation";
 
 const ROOT = "inspiration-submissions";
-export const MAX_INSPIRATION_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_PIXELS = 40_000_000;
+
+export { MAX_INSPIRATION_IMAGE_BYTES } from "@/lib/inspiration/image-validation";
 
 export function isInspirationImagePath(pathname: string): boolean {
   const parts = pathname.split("/");

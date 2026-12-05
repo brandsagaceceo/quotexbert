@@ -7,11 +7,14 @@ import {
   INSPIRATION_CONTENT_TYPES,
 } from "@/lib/inspiration/constants";
 import {
+  getInspirationImageValidationIssue,
+  INSPIRATION_IMAGE_VALIDATION_MESSAGES,
+} from "@/lib/inspiration/image-validation";
+import {
   canWriteInspirationContent,
   isInspirationFeedEnabled,
 } from "@/lib/inspiration/feature-flags";
 import {
-  MAX_INSPIRATION_IMAGE_BYTES,
   uploadInspirationImage,
   deleteInspirationImage,
 } from "@/lib/inspiration/media";
@@ -23,7 +26,6 @@ import {
 
 const PAGE_SIZE = 12;
 const MAX_POSTS_PER_DAY = 3;
-const PUBLIC_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -412,22 +414,17 @@ export async function POST(request: NextRequest) {
         );
       }
     } else {
-      if (!(file instanceof File) || !PUBLIC_IMAGE_TYPES.has(file.type)) {
+      if (!(file instanceof File)) {
         return NextResponse.json(
           { error: "Upload one JPEG, PNG or WebP inspiration image." },
           { status: 400 },
         );
       }
-      if (file.size === 0) {
+      const imageIssue = getInspirationImageValidationIssue(file);
+      if (imageIssue) {
         return NextResponse.json(
-          { error: "The selected image is empty." },
-          { status: 400 },
-        );
-      }
-      if (file.size > MAX_INSPIRATION_IMAGE_BYTES) {
-        return NextResponse.json(
-          { error: "Images must be 4 MB or smaller." },
-          { status: 413 },
+          { error: INSPIRATION_IMAGE_VALIDATION_MESSAGES[imageIssue] },
+          { status: imageIssue === "too_large" ? 413 : 400 },
         );
       }
       uploadedPath = await uploadInspirationImage(
@@ -499,6 +496,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "You can submit up to three posts per day." },
         { status: 429 },
+      );
+    }
+    if (error instanceof Error && error.message === "IMAGE_FORMAT_INVALID") {
+      return NextResponse.json(
+        {
+          error:
+            "This file is not a readable JPEG, PNG, or WebP image. Choose a valid image.",
+        },
+        { status: 400 },
+      );
+    }
+    if (error instanceof Error && error.message === "IMAGE_SIZE_INVALID") {
+      return NextResponse.json(
+        {
+          error: "Images must be 4 MB or smaller. Choose a smaller image.",
+        },
+        { status: 413 },
       );
     }
     console.error(
