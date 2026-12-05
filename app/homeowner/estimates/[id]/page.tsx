@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
 import {
   ArrowLeft,
@@ -54,15 +54,15 @@ interface Estimate {
   };
 }
 
-export default function EstimateDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default function EstimateDetailPage() {
   const router = useRouter();
+  const { id } = useParams<{ id: string }>();
   const { user, isLoaded } = useUser();
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
-  const [unwrappedParams, setUnwrappedParams] = useState<{ id: string } | null>(null);
   // Photo carryover: the AI estimate's uploaded photos, prefilled from estimate.images.
   // The homeowner can review/add/remove before posting to the job board.
   const [photos, setPhotos] = useState<string[]>([]);
@@ -77,17 +77,13 @@ export default function EstimateDetailPage({ params }: { params: Promise<{ id: s
   const [budgetEdited, setBudgetEdited] = useState(false);
 
   useEffect(() => {
-    params.then(setUnwrappedParams);
-  }, [params]);
-
-  useEffect(() => {
-    if (isLoaded && user && unwrappedParams) {
+    if (isLoaded && user && id) {
       fetchEstimate();
     }
-  }, [isLoaded, user, unwrappedParams]);
+  }, [isLoaded, user, id]);
 
   const fetchEstimate = async () => {
-    if (!unwrappedParams) return;
+    if (!id) return;
     
     try {
       setLoading(true);
@@ -95,7 +91,7 @@ export default function EstimateDetailPage({ params }: { params: Promise<{ id: s
       const data = await response.json();
 
       if (data.success) {
-        const foundEstimate = data.estimates.find((e: Estimate) => e.id === unwrappedParams.id);
+        const foundEstimate = data.estimates.find((e: Estimate) => e.id === id);
         if (foundEstimate) {
           setEstimate(foundEstimate);
           // Initialize selected items

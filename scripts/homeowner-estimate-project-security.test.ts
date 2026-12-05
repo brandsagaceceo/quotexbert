@@ -502,6 +502,12 @@ async function main() {
   assert.match(createLeadPage, /payload\.alreadyPublished === true/);
   assert.match(createLeadPage, /if \(!result\.alreadyPublished\) \{/);
   assert.match(estimateDetailPage, /if \(!data\.alreadyPublished\) \{/);
+  assert.match(estimateDetailPage, /useParams<\{\s*id:\s*string\s*\}>\(\)/);
+  assert.doesNotMatch(
+    estimateDetailPage,
+    /params\.then/,
+    "the estimate detail page reads Next.js client route params synchronously",
+  );
   assert.ok(
     estimatePublishRoute.indexOf(
       "return alreadyPublishedResponse(estimate.lead)",
