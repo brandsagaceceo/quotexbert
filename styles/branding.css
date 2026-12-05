@@ -29,7 +29,7 @@
 }
 
 .qx-logo-header .qx-logo-wordmark {
-  width: calc(var(--qx-logo-size, 36px) * 5);
+  width: calc(var(--qx-logo-size, 36px) * 4.5);
   transform: translateY(7.5%);
 }
 

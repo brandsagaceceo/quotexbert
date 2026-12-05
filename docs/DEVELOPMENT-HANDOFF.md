@@ -56,7 +56,8 @@ the current state after later changes.
 - `components/Logo.tsx` is the authoritative logo component. It uses the
   approved `public/branding/quotexbert-qx-icon-display.webp` and
   `public/branding/quotexbert-wordmark-display.webp` assets, with responsive
-  sizing and optical alignment in `styles/branding.css`. Its masters and
+  sizing and optical alignment in `styles/branding.css`. The header wordmark is
+  sized to 4.5 times the icon width and vertically centered. Its masters and
   generated favicon/native derivatives are documented above.
 - The existing carousel, transitions, mobile photo positions, and public
   credited images remain authoritative. Image provenance is recorded in
