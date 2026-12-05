@@ -34,7 +34,7 @@ mock("@/lib/prisma", {
     },
     $transaction: async (run: (tx: object) => Promise<unknown>) =>
       run({
-        $queryRaw: async () => {},
+        $executeRaw: async () => {},
         inspirationPost: {
           count: async () => 0,
           create: async ({

@@ -426,7 +426,7 @@ export async function POST(request: NextRequest) {
       normalizeInspirationSlug(title) || "renovation-inspiration";
     const slug = `${slugBase}-${nanoid(8).toLowerCase()}`;
     const post = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
       const recentPosts = await tx.inspirationPost.count({
         where: {
           authorId: user.id,

@@ -42,8 +42,10 @@ Reservations cover this dedicated drafting workflow only.
 Before removing the hard block, verify the approved model, its prices,
 context limit and supported response format, validate the ledger against a
 real isolated PostgreSQL database including concurrent requests and failures,
-and obtain explicit spending approval. Verify provider billing reconciliation
-and month-boundary handling. Then
+and obtain explicit spending approval. An isolated PostgreSQL test now checks
+concurrent reservations, exhaustion, unresolved holds, reconciliation and
+month-boundary accounting; it does not verify actual provider billing or all
+failure modes. Verify provider billing reconciliation. Then
 configure a provider-enforced monthly hard limit on the dedicated key as an
 additional safeguard. Provider enforcement can lag, so actual spend may
 slightly exceed the configured limit. The approval flag is an operator

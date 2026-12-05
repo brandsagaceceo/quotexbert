@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 
 type TestUser = {
   id: string;
@@ -336,22 +334,6 @@ async function main() {
     200,
     "legacy homeowner profile without a role remains authorized",
   );
-
-  const dashboardPath = path.join(
-    process.cwd(),
-    "app",
-    "homeowner",
-    "dashboard",
-    "page.tsx",
-  );
-  const dashboardSource = fs.readFileSync(dashboardPath, "utf8");
-  assert.match(
-    dashboardSource,
-    /const homeownerJobs = Array\.isArray\(jobsData\) \? jobsData : \[\]/,
-  );
-  assert.match(dashboardSource, /postedJobs:\s*homeownerJobs\.length/);
-  assert.match(dashboardSource, /activeProjects:\s*homeownerJobs\.filter/);
-  assert.doesNotMatch(dashboardSource, /jobsData\.jobs/);
 
   console.log("homeowner jobs authorization tests passed");
 }

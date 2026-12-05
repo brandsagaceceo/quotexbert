@@ -23,7 +23,12 @@ const code = ts.transpileModule(
   { compilerOptions: { target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React } },
 ).outputText;
 
-async function render(authLoading: boolean, isSignedIn: boolean, role: string | null, failStats = false) {
+async function render(
+  authLoading: boolean,
+  isSignedIn: boolean,
+  role: string | null,
+  scenario: "success" | "unauthorized" | "malformed" = "success",
+) {
   const redirects: string[] = [];
   const requests: string[] = [];
   const effects: Array<() => void> = [];
@@ -42,8 +47,8 @@ async function render(authLoading: boolean, isSignedIn: boolean, role: string | 
     fetch: async (url: string) => {
       requests.push(url);
       return {
-        ok: !failStats,
-        json: async () => url.startsWith("/api/homeowner/jobs") ? [{ status: "open" }] :
+        ok: scenario !== "unauthorized" || !url.startsWith("/api/homeowner/jobs"),
+        json: async () => url.startsWith("/api/homeowner/jobs") ? (scenario === "malformed" ? { jobs: [] } : [{ status: "open" }]) :
           url.startsWith("/api/notifications") ? { notifications: [{ read: false, type: "NEW_MESSAGE" }] } :
           url.startsWith("/api/ai-estimates") ? { success: true, estimates: [{}, {}] } :
           { success: true, savedProjects: [{}] },
@@ -62,7 +67,9 @@ test("homeowner dashboard waits for auth and keeps non-homeowner redirects", asy
   assert.deepEqual(loading.redirects, []);
   assert.deepEqual(loading.requests, []);
   assert.deepEqual((await render(false, false, null)).redirects, ["/sign-in"]);
-  assert.deepEqual((await render(false, true, "contractor")).redirects, ["/"]);
+  const contractor = await render(false, true, "contractor");
+  assert.deepEqual(contractor.redirects, ["/"]);
+  assert.deepEqual(contractor.requests, []);
 });
 
 test("dashboard links estimates and private projects to their existing pages", async () => {
@@ -80,8 +87,10 @@ test("dashboard links estimates and private projects to their existing pages", a
   assert.equal(stats.unreadMessages, 1);
 });
 
-test("dashboard reports failed counts rather than showing an empty state", async () => {
-  const result = await render(false, true, "homeowner", true);
-  assert.ok(result.updates.includes("Could not load dashboard counts. Refresh to try again."));
-  assert.equal(result.updates.some((value) => value && typeof value === "object"), false);
+test("dashboard rejects unauthorized and malformed jobs responses", async () => {
+  for (const scenario of ["unauthorized", "malformed"] as const) {
+    const result = await render(false, true, "homeowner", scenario);
+    assert.ok(result.updates.includes("Could not load dashboard counts. Refresh to try again."));
+    assert.equal(result.updates.some((value) => value && typeof value === "object"), false);
+  }
 });

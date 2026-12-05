@@ -182,7 +182,7 @@ export async function POST(
       );
 
     const created = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${authResult.user.dbUserId}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${authResult.user.dbUserId}))`;
       const recent = await tx.inspirationComment.count({
         where: {
           authorId: authResult.user.dbUserId,
