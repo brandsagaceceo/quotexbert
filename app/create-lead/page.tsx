@@ -349,6 +349,7 @@ export default function CreateLeadPage() {
         error?: string;
         code?: string;
         leadId?: string;
+        alreadyPublished?: boolean;
         fieldErrors?: Record<string, string>;
         requestId?: string;
       };
@@ -392,6 +393,7 @@ export default function CreateLeadPage() {
               : {}),
           ...(response.status === 401 ? { code: "SESSION_EXPIRED" } : {}),
           ...(leadId ? { leadId } : {}),
+          ...(payload.alreadyPublished === true ? { alreadyPublished: true } : {}),
         };
       } else {
         result = await submitLead(submitFormData);
@@ -399,24 +401,30 @@ export default function CreateLeadPage() {
 
       if (result.success) {
         setPostedJobId(typeof result.leadId === "string" ? result.leadId : null);
-        setSuccessMessage("Your project is live on the Job Board.");
-        
-        // Track Lead event in Meta Pixel (Requirement 3)
-        try {
-          const { trackLead } = await import("@/lib/metaPixel");
-          trackLead(formData.budget || "$5,000", formData.category, result.leadId || `lead_${Date.now()}`);
-        } catch (trackErr) {
-          console.error("Meta Pixel Lead tracking failed:", trackErr);
-        }
+        setSuccessMessage(
+          result.alreadyPublished
+            ? "Your project is already live on the Job Board."
+            : "Your project is live on the Job Board.",
+        );
 
-        // Track Clarity event for successful lead creation
-        if (typeof window !== 'undefined' && (window as any).clarity) {
-          (window as any).clarity('event', 'lead_created_success', {
-            hasPhotos: photos.length > 0,
-            photoCount: photos.length,
-            hasDescription: formData.description.length > 0,
-            requestId: result.requestId
-          });
+        if (!result.alreadyPublished) {
+          // Track Lead event in Meta Pixel (Requirement 3)
+          try {
+            const { trackLead } = await import("@/lib/metaPixel");
+            trackLead(formData.budget || "$5,000", formData.category, result.leadId || `lead_${Date.now()}`);
+          } catch (trackErr) {
+            console.error("Meta Pixel Lead tracking failed:", trackErr);
+          }
+
+          // Track Clarity event for successful lead creation
+          if (typeof window !== 'undefined' && (window as any).clarity) {
+            (window as any).clarity('event', 'lead_created_success', {
+              hasPhotos: photos.length > 0,
+              photoCount: photos.length,
+              hasDescription: formData.description.length > 0,
+              requestId: result.requestId
+            });
+          }
         }
         
         // Clear form

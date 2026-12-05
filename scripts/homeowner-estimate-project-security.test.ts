@@ -403,6 +403,11 @@ async function main() {
     "app/api/ai-estimates/[id]/post/route.ts",
     "utf8",
   );
+  const createLeadPage = fs.readFileSync("app/create-lead/page.tsx", "utf8");
+  const estimateDetailPage = fs.readFileSync(
+    "app/homeowner/estimates/[id]/page.tsx",
+    "utf8",
+  );
   const publishRoute = fs.readFileSync(
     "app/api/saved-projects/[id]/publish/route.ts",
     "utf8",
@@ -483,6 +488,32 @@ async function main() {
   );
   assert.match(estimatePublishRoute, /jobDetails\?\.title/);
   assert.match(estimatePublishRoute, /jobDetails\?\.description/);
+  assert.match(
+    estimatePublishRoute,
+    /if \(estimate\.leadId\) \{[\s\S]*alreadyPublishedResponse\(estimate\.lead\)/,
+    "retries return the existing job as a successful response",
+  );
+  assert.match(
+    estimatePublishRoute,
+    /if \(error instanceof EstimatePublishConflictError\) \{[\s\S]*prisma\.aIEstimate\.findFirst\([\s\S]*alreadyPublishedResponse\(publishedEstimate\.lead\)/,
+    "concurrent retries recover the job created by the winning request",
+  );
+  assert.match(estimatePublishRoute, /alreadyPublished:\s*true/);
+  assert.match(createLeadPage, /payload\.alreadyPublished === true/);
+  assert.match(createLeadPage, /if \(!result\.alreadyPublished\) \{/);
+  assert.match(estimateDetailPage, /if \(!data\.alreadyPublished\) \{/);
+  assert.ok(
+    estimatePublishRoute.indexOf(
+      "return alreadyPublishedResponse(estimate.lead)",
+    ) < estimatePublishRoute.indexOf("NotificationService.notifyAllContractors"),
+    "an already-published retry does not repeat contractor notifications",
+  );
+  assert.ok(
+    estimatePublishRoute.indexOf(
+      "return alreadyPublishedResponse(publishedEstimate.lead)",
+    ) < estimatePublishRoute.indexOf("NotificationService.notifyAllContractors"),
+    "a concurrent retry does not repeat contractor notifications",
+  );
   assert.match(publishRoute, /alreadyPublished:\s*true/);
   assert.match(boardRoute, /savedProject,\s*message:/);
   assert.ok(

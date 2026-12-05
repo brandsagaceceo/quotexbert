@@ -13,6 +13,15 @@ import {
 
 class EstimatePublishConflictError extends Error {}
 
+function alreadyPublishedResponse(lead: { id: string }) {
+  return NextResponse.json({
+    success: true,
+    lead,
+    alreadyPublished: true,
+    message: "This project is already live on the Job Board.",
+  });
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -40,6 +49,13 @@ export async function POST(
             homeownerProfile: true,
           },
         },
+        lead: {
+          select: {
+            id: true,
+            homeownerId: true,
+            title: true,
+          },
+        },
       },
     });
 
@@ -62,14 +78,16 @@ export async function POST(
     }
 
     if (estimate.leadId) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Estimate already posted to job board",
-          leadId: estimate.leadId,
-        },
-        { status: 400 },
-      );
+      if (
+        !estimate.lead ||
+        !identity.homeownerIds.includes(estimate.lead.homeownerId)
+      ) {
+        return NextResponse.json(
+          { success: false, error: "The posted job could not be found." },
+          { status: 409 },
+        );
+      }
+      return alreadyPublishedResponse(estimate.lead);
     }
 
     let body: Record<string, unknown>;
@@ -315,73 +333,101 @@ export async function POST(
       });
     }
 
-    const { lead, updatedEstimate } = await prisma.$transaction(async (tx) => {
-      const lead = await tx.lead.create({
-        data: {
-          title:
-            jobDetails?.title ??
-            `Home Renovation: ${estimate.description.substring(0, 50)}${estimate.description.length > 50 ? "..." : ""}`,
-          description: fullDescription,
-          budget: finalBudget,
-          city: jobDetails?.city ?? null,
-          province: jobDetails?.province ?? null,
-          zipCode,
-          category: primaryCategory,
-          status: "open",
-          published: true,
-          homeownerId: estimate.homeownerId!,
-          photos: JSON.stringify(finalPhotos),
-        },
-      });
+    let lead: Awaited<ReturnType<typeof prisma.lead.create>>;
+    let updatedEstimate: Awaited<
+      ReturnType<typeof prisma.aIEstimate.findFirstOrThrow>
+    >;
+    try {
+      ({ lead, updatedEstimate } = await prisma.$transaction(async (tx) => {
+        const lead = await tx.lead.create({
+          data: {
+            title:
+              jobDetails?.title ??
+              `Home Renovation: ${estimate.description.substring(0, 50)}${estimate.description.length > 50 ? "..." : ""}`,
+            description: fullDescription,
+            budget: finalBudget,
+            city: jobDetails?.city ?? null,
+            province: jobDetails?.province ?? null,
+            zipCode,
+            category: primaryCategory,
+            status: "open",
+            published: true,
+            homeownerId: estimate.homeownerId!,
+            photos: JSON.stringify(finalPhotos),
+          },
+        });
 
-      const claimed = await tx.aIEstimate.updateMany({
-        where: {
-          id,
-          homeownerId: { in: identity.homeownerIds },
-          leadId: null,
-        },
-        data: {
-          leadId: lead.id,
-          status: "posted",
-          isPublic: true,
-          images: JSON.stringify(finalPhotos),
-          imageCount: finalPhotos.length,
-        },
-      });
-      if (claimed.count !== 1) {
-        throw new EstimatePublishConflictError();
+        const claimed = await tx.aIEstimate.updateMany({
+          where: {
+            id,
+            homeownerId: { in: identity.homeownerIds },
+            leadId: null,
+          },
+          data: {
+            leadId: lead.id,
+            status: "posted",
+            isPublic: true,
+            images: JSON.stringify(finalPhotos),
+            imageCount: finalPhotos.length,
+          },
+        });
+        if (claimed.count !== 1) {
+          throw new EstimatePublishConflictError();
+        }
+
+        await tx.savedProject.updateMany({
+          where: {
+            aiEstimateId: id,
+            homeownerId: { in: identity.homeownerIds },
+            status: "draft",
+            postedAsLeadId: null,
+          },
+          data: {
+            status: "posted",
+            postedAsLeadId: lead.id,
+            photos: JSON.stringify(finalPhotos),
+            ...(jobDetails
+              ? {
+                  title: jobDetails.title,
+                  description: jobDetails.description,
+                  category: primaryCategory,
+                  city: jobDetails.city,
+                  province: jobDetails.province,
+                  zipCode: jobDetails.zipCode || zipCode,
+                  budget: finalBudget,
+                }
+              : {}),
+          },
+        });
+
+        const updatedEstimate = await tx.aIEstimate.findFirstOrThrow({
+          where: { id, homeownerId: { in: identity.homeownerIds } },
+        });
+        return { lead, updatedEstimate };
+      }));
+    } catch (error) {
+      if (error instanceof EstimatePublishConflictError) {
+        const publishedEstimate = await prisma.aIEstimate.findFirst({
+          where: { id, homeownerId: { in: identity.homeownerIds } },
+          select: {
+            lead: {
+              select: {
+                id: true,
+                homeownerId: true,
+                title: true,
+              },
+            },
+          },
+        });
+        if (
+          publishedEstimate?.lead &&
+          identity.homeownerIds.includes(publishedEstimate.lead.homeownerId)
+        ) {
+          return alreadyPublishedResponse(publishedEstimate.lead);
+        }
       }
-
-      await tx.savedProject.updateMany({
-        where: {
-          aiEstimateId: id,
-          homeownerId: { in: identity.homeownerIds },
-          status: "draft",
-          postedAsLeadId: null,
-        },
-        data: {
-          status: "posted",
-          postedAsLeadId: lead.id,
-          photos: JSON.stringify(finalPhotos),
-          ...(jobDetails
-            ? {
-                title: jobDetails.title,
-                description: jobDetails.description,
-                category: primaryCategory,
-                city: jobDetails.city,
-                province: jobDetails.province,
-                zipCode: jobDetails.zipCode || zipCode,
-                budget: finalBudget,
-              }
-            : {}),
-        },
-      });
-
-      const updatedEstimate = await tx.aIEstimate.findFirstOrThrow({
-        where: { id, homeownerId: { in: identity.homeownerIds } },
-      });
-      return { lead, updatedEstimate };
-    });
+      throw error;
+    }
     await deleteUnreferencedPrivatePhotos(
       previousEstimatePhotos.filter((photo) => !finalPhotos.includes(photo)),
     );
