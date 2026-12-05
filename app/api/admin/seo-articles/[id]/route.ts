@@ -59,15 +59,29 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
         { status: 400 },
       );
 
-    const updated = await prisma.seoArticle.update({
-      where: { id: article.id },
+    const updateResult = await prisma.seoArticle.updateMany({
+      where: { id: article.id, status: { not: "published" } },
       data: {
         ...edits,
         tags: JSON.stringify(edits.tags),
         affiliateProductIds: JSON.stringify(edits.affiliateProductIds),
+        status: "draft",
+        approvedAt: null,
       },
+    });
+    if (updateResult.count === 0) {
+      return NextResponse.json(
+        { error: "Published articles cannot be edited here" },
+        { status: 409 },
+      );
+    }
+
+    const updated = await prisma.seoArticle.findUnique({
+      where: { id: article.id },
       select: { id: true, updatedAt: true },
     });
+    if (!updated)
+      return NextResponse.json({ error: "Article not found" }, { status: 404 });
     return NextResponse.json({ success: true, article: updated });
   } catch (error) {
     console.error("[SEO_ADMIN] Failed to update article", safeErrorType(error));

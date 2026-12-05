@@ -98,6 +98,7 @@ export default function SeoArticleReviewPage() {
 
   async function saveArticle() {
     if (!selectedId || !edit) return;
+    const requiresFreshApproval = selectedArticle?.status !== "draft";
     await performAction(async () => {
       const response = await fetch(`/api/admin/seo-articles/${selectedId}`, {
         method: "PUT",
@@ -108,7 +109,11 @@ export default function SeoArticleReviewPage() {
       if (!response.ok) throw new Error(data.error || "Unable to save article");
       await refresh();
       setDirty(false);
-      setMessage("Draft saved.");
+      setMessage(
+        requiresFreshApproval
+          ? "Draft saved. Review and approve this version before publishing."
+          : "Draft saved.",
+      );
     });
   }
 

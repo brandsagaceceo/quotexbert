@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 let sessionUserId: string | null = null;
 let sessionEmail = "visitor@example.test";
 let articleStatus = "draft";
+let articleApprovedAt: Date | null = null;
 let articleUpdateCount = 0;
 let listCount = 0;
 
@@ -60,12 +61,27 @@ installModuleMock("@/lib/prisma", {
       },
       findUnique: async () => ({
         id: "article-1",
+        topicId: "whitby-kitchen-cabinet-replacement",
         status: articleStatus,
+        updatedAt: new Date(),
       }),
-      update: async (args: { data: { status?: string } }) => {
+      update: async (args: {
+        data: { status?: string; approvedAt?: Date | null };
+      }) => {
         articleUpdateCount += 1;
         if (args.data.status) articleStatus = args.data.status;
+        if ("approvedAt" in args.data)
+          articleApprovedAt = args.data.approvedAt ?? null;
         return { id: "article-1" };
+      },
+      updateMany: async (args: {
+        data: { status: string; approvedAt: null };
+      }) => {
+        if (articleStatus === "published") return { count: 0 };
+        articleUpdateCount += 1;
+        articleStatus = args.data.status;
+        articleApprovedAt = args.data.approvedAt;
+        return { count: 1 };
       },
     },
   },
@@ -81,6 +97,31 @@ const actionRoute =
       context: { params: { id: string } },
     ) => Promise<Response>;
   };
+const articleRoute = require("../app/api/admin/seo-articles/[id]/route") as {
+  PUT: (
+    request: NextRequest,
+    context: { params: { id: string } },
+  ) => Promise<Response>;
+};
+
+const articleEdits = {
+  title: "A Practical Ontario Home Renovation Planning Guide",
+  excerpt:
+    "Learn how to plan a renovation scope, compare local quotes, choose materials, and prepare useful questions before work begins.",
+  content: Array.from(
+    { length: 3 },
+    (_, section) =>
+      `## Planning step ${section + 1}\n\n${Array.from(
+        { length: 140 },
+        (_, word) => `advice${section}item${word}`,
+      ).join(" ")}`,
+  ).join("\n\n"),
+  seoTitle: "Ontario Renovation Planning: Homeowner Guide",
+  seoDescription:
+    "Plan an Ontario renovation with practical advice on scope, local quotes, material choices, timelines, and questions for qualified contractors.",
+  tags: ["Ontario renovation"],
+  affiliateProductIds: [],
+};
 
 async function postAction(action: string) {
   return actionRoute.POST(
@@ -92,6 +133,17 @@ async function postAction(action: string) {
         body: JSON.stringify({ action }),
       },
     ),
+    { params: { id: "article-1" } },
+  );
+}
+
+async function putArticle() {
+  return articleRoute.PUT(
+    new NextRequest("http://localhost/api/admin/seo-articles/article-1", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(articleEdits),
+    }),
     { params: { id: "article-1" } },
   );
 }
@@ -117,6 +169,20 @@ async function main() {
   assert.equal(articleStatus, "draft");
   assert.equal((await postAction("approve")).status, 200);
   assert.equal(articleStatus, "approved");
+  assert.ok(articleApprovedAt);
+
+  assert.equal((await putArticle()).status, 200);
+  assert.equal(articleStatus, "draft");
+  assert.equal(articleApprovedAt, null);
+  assert.equal((await postAction("approve")).status, 200);
+  assert.equal(articleStatus, "approved");
+  assert.equal((await postAction("reject")).status, 200);
+  assert.equal(articleStatus, "rejected");
+  assert.equal((await putArticle()).status, 200);
+  assert.equal(articleStatus, "draft");
+  assert.equal(articleApprovedAt, null);
+  assert.equal((await postAction("approve")).status, 200);
+  assert.equal(articleStatus, "approved");
 
   process.env.VERCEL_ENV = "preview";
   assert.equal((await postAction("publish")).status, 403);
@@ -125,7 +191,8 @@ async function main() {
   process.env.VERCEL_ENV = "production";
   assert.equal((await postAction("publish")).status, 200);
   assert.equal(articleStatus, "published");
-  assert.equal(articleUpdateCount, 2);
+  assert.equal((await putArticle()).status, 409);
+  assert.equal(articleUpdateCount, 7);
   if (originalVercelEnv === undefined) delete process.env.VERCEL_ENV;
   else process.env.VERCEL_ENV = originalVercelEnv;
 
