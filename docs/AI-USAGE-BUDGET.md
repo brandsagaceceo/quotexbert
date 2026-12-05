@@ -21,10 +21,29 @@ controls independently before enabling paid inference.
 SEO drafting also requires `SEO_DRAFT_BUDGET_APPROVED=true` and a separate
 `SEO_DRAFT_OPENAI_API_KEY`; it will not fall back to `OPENAI_API_KEY` or accept
 the same key. Drafting is currently hard-disabled even if the flags and key are
-set: the required application-side monetary cap has not been implemented.
-Before removing that block, implement and test a fail-closed monthly spending
-control, including concurrent reservations and uncertain provider outcomes.
-Verify the approved model, its prices and supported response format, and
+set: the required application-side monetary cap has not been verified and
+approved for use.
+The draft workflow now includes a persistent, serializable monthly reservation
+ledger in the existing analytics table. It retains the full worst-case request
+reservation for the UTC month; unknown outcomes remain reserved in later months
+until reconciled. The Studio shows confirmed estimated cost separately from
+conservative reservations. Provider retries are disabled for drafting.
+
+The ledger requires `SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS` (for example,
+`10000000` means USD $10), `SEO_DRAFT_CONTEXT_WINDOW_TOKENS`,
+`SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION`, and
+`SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION`. These are positive integer values,
+not authorization to spend. Rates must conservatively cover every possible
+charge for the approved model, and the configured context must cover its
+maximum possible input. Missing, invalid or exhausted configuration denies
+inference; database errors and unknown provider outcomes retain reservations.
+Reservations cover this dedicated drafting workflow only.
+
+Before removing the hard block, verify the approved model, its prices,
+context limit and supported response format, validate the ledger against a
+real isolated PostgreSQL database including concurrent requests and failures,
+and obtain explicit spending approval. Verify provider billing reconciliation
+and month-boundary handling. Then
 configure a provider-enforced monthly hard limit on the dedicated key as an
 additional safeguard. Provider enforcement can lag, so actual spend may
 slightly exceed the configured limit. The approval flag is an operator

@@ -28,7 +28,7 @@ export function getSeoDraftingClient(): OpenAI | null {
   if (!apiKey || apiKey.toLowerCase().includes("demo") || apiKey === sharedKey) {
     return null;
   }
-  return new OpenAI({ apiKey, timeout: 60_000 });
+  return new OpenAI({ apiKey, timeout: 60_000, maxRetries: 0 });
 }
 
 export function isAiFeatureEnabled(name: "QUOTEXBERT_AI_ENABLED" | "SEO_DRAFT_AUTOMATION_ENABLED") {

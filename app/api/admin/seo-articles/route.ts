@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getSeoDraftBudget } from "@/lib/ai-usage-budget";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -35,12 +36,27 @@ export async function GET() {
       },
     });
 
+    let budget: Awaited<ReturnType<typeof getSeoDraftBudget>> = null;
+    let budgetError: string | null = null;
+    try {
+      budget = await getSeoDraftBudget();
+    } catch (error) {
+      console.error(
+        "[SEO_ADMIN] Failed to load draft budget",
+        safeErrorType(error),
+      );
+      budgetError =
+        "Budget information is unavailable; drafting must remain disabled.";
+    }
+
     return NextResponse.json({
       articles: articles.map((article) => ({
         ...article,
         tags: parseStringArray(article.tags),
         affiliateProductIds: parseStringArray(article.affiliateProductIds),
       })),
+      budget,
+      budgetError,
     });
   } catch (error) {
     console.error("[SEO_ADMIN] Failed to list articles", safeErrorType(error));

@@ -3,7 +3,11 @@ import {
   getSeoDraftingClient,
   OPENAI_MODELS,
 } from "@/lib/openai-client";
-import { reserveGlobalAiRequest } from "@/lib/ai-usage-budget";
+import {
+  reserveGlobalAiRequest,
+  reserveSeoDraftSpend,
+  settleSeoDraftSpend,
+} from "@/lib/ai-usage-budget";
 import { prisma } from "@/lib/prisma";
 import { parseGeneratedSeoArticle } from "@/lib/seo/article-validation";
 import {
@@ -43,6 +47,7 @@ Use Canadian English. Explain practical decisions and local context; avoid keywo
 Write 800-1,200 words with a clear introduction, at least five useful H2/H3 headings, practical steps/checklists, a concise conclusion, and natural links only to the supplied QuoteXbert pages. No HTML. Avoid legal, structural, electrical, or safety advice beyond general cautions and refer readers to the relevant local authority or qualified professional.
 Recommend only products whose IDs appear in the approved catalog. The catalog is empty unless supplied; never invent products, merchants, tracking IDs, product URLs, or prices. Return no more than three catalog IDs.
 Do not claim that keyword metrics or Search Console research were used.`;
+const SEO_MAX_OUTPUT_TOKENS = 5000;
 
 export async function generateNextSeoDraft() {
   if (!isSeoDraftAutomationEnabled()) return { kind: "disabled" as const };
@@ -97,11 +102,15 @@ export async function generateNextSeoDraft() {
     if (!(await reserveGlobalAiRequest("seo_drafting"))) {
       return recordFailure(reservation.id, slotKey, "GlobalAiUsageBudgetReached");
     }
+    const spendReservation = await reserveSeoDraftSpend(SEO_MAX_OUTPUT_TOKENS);
+    if (!spendReservation) {
+      return recordFailure(reservation.id, slotKey, "SeoMonthlyBudgetUnavailable");
+    }
 
     const response = await client.responses.create(
       {
         model: OPENAI_MODELS.seoDrafting,
-        max_output_tokens: 5000,
+        max_output_tokens: SEO_MAX_OUTPUT_TOKENS,
         store: false,
         input: [
           { role: "system", content: editorialPrompt },
@@ -135,6 +144,7 @@ export async function generateNextSeoDraft() {
       },
       { timeout: 45_000 },
     );
+    await settleSeoDraftSpend(spendReservation, response.usage);
 
     let generated: ReturnType<typeof parseGeneratedSeoArticle> = null;
     try {

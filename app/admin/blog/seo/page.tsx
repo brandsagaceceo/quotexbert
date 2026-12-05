@@ -22,6 +22,15 @@ interface SeoArticle {
   createdAt: string;
 }
 
+interface SeoDraftBudget {
+  limitMicros: number;
+  confirmedMicros: number;
+  heldMicros: number;
+  remainingMicros: number;
+  requestCount: number;
+  unresolvedCount: number;
+}
+
 type EditableArticle = Pick<
   SeoArticle,
   | "title"
@@ -42,15 +51,22 @@ export default function SeoArticleReviewPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [budget, setBudget] = useState<SeoDraftBudget | null>(null);
+  const [budgetError, setBudgetError] = useState("");
+  const [budgetLoaded, setBudgetLoaded] = useState(false);
 
   const refresh = useCallback(async () => {
     setError("");
+    setBudgetLoaded(false);
     const response = await fetch("/api/admin/seo-articles", {
       cache: "no-store",
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Unable to load articles");
     setArticles(data.articles);
+    setBudget(data.budget);
+    setBudgetError(data.budgetError || "");
+    setBudgetLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -100,7 +116,9 @@ export default function SeoArticleReviewPage() {
     action: "approve" | "reject" | "publish",
   ) {
     if (dirty && selectedId === id) {
-      setError("Save your edits before approving, rejecting or publishing this article.");
+      setError(
+        "Save your edits before approving, rejecting or publishing this article.",
+      );
       return;
     }
     const confirmation = {
@@ -191,6 +209,42 @@ export default function SeoArticleReviewPage() {
           </p>
         )}
 
+        <section
+          aria-label="Drafting budget"
+          className="mb-6 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-700"
+        >
+          <h2 className="font-semibold text-slate-900">AI drafting budget</h2>
+          <p className="mt-1">
+            Automatic drafting is disabled until spending controls and
+            configuration are approved.
+          </p>
+          {!budgetLoaded ? (
+            <p className="mt-1">
+              {loading
+                ? "Loading budget information…"
+                : "Budget information is unavailable; refresh to retry."}
+            </p>
+          ) : budgetError ? (
+            <p role="alert" className="mt-1 text-red-800">
+              {budgetError}
+            </p>
+          ) : budget ? (
+            <p className="mt-1">
+              UTC month: limit ${(budget.limitMicros / 1_000_000).toFixed(2)}{" "}
+              USD; confirmed estimated cost $
+              {(budget.confirmedMicros / 1_000_000).toFixed(4)}; conservatively
+              reserved ${(budget.heldMicros / 1_000_000).toFixed(4)}; available
+              ${(budget.remainingMicros / 1_000_000).toFixed(4)}.{" "}
+              {budget.requestCount} requests; {budget.unresolvedCount}{" "}
+              unresolved.
+            </p>
+          ) : (
+            <p className="mt-1">
+              No valid monthly drafting budget is configured.
+            </p>
+          )}
+        </section>
+
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <section aria-label="SEO article drafts" className="space-y-3">
             {loading ? (
@@ -199,8 +253,8 @@ export default function SeoArticleReviewPage() {
               </p>
             ) : articles.length === 0 ? (
               <p className="rounded-lg bg-white p-5 text-slate-600">
-                No generated articles yet. Scheduled drafting requires
-                approved automation settings and an AI usage budget.
+                No generated articles yet. Scheduled drafting requires approved
+                automation settings and an AI usage budget.
               </p>
             ) : (
               articles.map((article) => (
@@ -414,7 +468,11 @@ export default function SeoArticleReviewPage() {
                   </button>
                   <button
                     onClick={() => {
-                      if (dirty && !window.confirm("Discard your unsaved edits?")) return;
+                      if (
+                        dirty &&
+                        !window.confirm("Discard your unsaved edits?")
+                      )
+                        return;
                       setSelectedId(null);
                       setEdit(null);
                       setDirty(false);
