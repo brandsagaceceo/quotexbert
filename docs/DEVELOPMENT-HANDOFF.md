@@ -161,15 +161,19 @@ provider or cloud database was used.
 
 ## Blockers and exact next steps
 
-1. **Production database:** In the authenticated `quotexbert-production`
-   Vercel settings, `DATABASE_URL` was visible only with Preview scope; no
-   Production-scoped database URL was visible. Secret values were not revealed.
-   The production endpoint, provider project/branch, `_prisma_migrations`, Feed
-   table state and a usable recovery point remain unverified. Do not run Prisma
-   status against the Preview URL or infer Production state from local tests.
-   Have the authorized owner identify the Production database and verify
-   migration history, schema and recovery read-only; obtain approval for the
-   exact SQL and recovery point before any migration.
+1. **Production database:** Vercel confirms that `quotexbert-production` has a
+   Production-scoped `DATABASE_URL`; its value must remain private. The exact
+   Neon project/branch targeted by that connection has not been matched. A
+   read-only inspection of the Neon `quotexbert` project's `production` branch
+   found `_prisma_migrations` entries `0_init` and
+   `20261104130000_add_seo_article_workflow`, with no Feed tables, but it has not
+   been established that this is the database connected to Vercel Production.
+   Neon reports a six-hour history-retention window; a usable recovery point
+   for the actual Production database has not been verified. Do not infer
+   Production schema state from this unlinked branch or local tests. Match the
+   connection to its exact Neon project/branch and verify schema and recovery
+   read-only; obtain approval for the exact SQL and recovery point before any
+   migration.
 2. **Feed:** `live` already contains the Feed pages, single-image component,
    post/comment/action APIs, admin review UI, private Blob image handling,
    contractor-portfolio reuse, post permissions, likes, saves, reporting,
@@ -221,9 +225,45 @@ tips are ahead of their same-named remote refs, but their current tip commits
 are reachable through other existing remote branches. They were not reset,
 force-pushed, or moved. Confirm reachability again before any cleanup.
 
-Private banner review material remains outside the repository. Its rights have
-not been established; preserve it locally and use only commercially cleared
-images publicly. Do not add these assets or private records to Git.
+Private banner review material remains outside the repository. Preserve all 12
+recovered desktop/mobile files unchanged. On 2026-12-05, the owner confirmed
+that the six final banners use real photographs with ChatGPT-assisted additions
+and enhancements. This is an owner attestation, not independently verified
+photo provenance. Local browser download history ties the package and six
+desktop WebP files to a ChatGPT conversation, but not to the underlying photo
+sources; that conversation was inaccessible for review.
+
+The original package notes that the photographs were owner-supplied and their
+stock licenses were not verified. Pexels and Unsplash were discussed as
+possible sources, but no per-photo listing, creator, or license was identified.
+The existing fallback-photo credits do not establish provenance for these
+custom photographs, and visual resemblance is not a source match. No obvious
+brand marks or watermarks were seen; that does not establish photo rights.
+Keep all six photographs private until each source and commercial-use permission
+is documented. Exclude the rejected `visualize-phone` draft.
+
+### Focused visual source-matching checklist
+
+For each photographic background—`estimate`, `local-bids`, `ai-planning`,
+`visualize-kitchen`, `inspiration`, and `contractor`:
+
+- [ ] Preserve the approved desktop/mobile files and composition; compare a
+  candidate to the original photograph's distinctive details, not merely its
+  renovation subject or color palette.
+- [ ] Use reverse-image lookup only in an owner-authorized service. Do not
+  upload the private images to an external service without approval. Where an
+  exact source listing is already known, compare the listing image directly.
+- [ ] Confirm the exact original listing and creator, and record its URL and
+  source identifier in the existing private licensing manifest.
+- [ ] Verify the applicable license permits commercial website publication
+  and the edits/derivatives used in the banner; retain the license evidence
+  and access date. A search result or visual resemblance alone is not proof.
+- [ ] If no source and rights can be verified, keep that photograph private.
+  Propose a properly licensed substitute for that background only and obtain
+  owner approval before changing the approved artwork.
+
+Do not redesign or regenerate the banners, create another carousel, or include
+the rejected phone-visualization draft.
 
 ## Resume safely
 

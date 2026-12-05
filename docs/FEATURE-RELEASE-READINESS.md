@@ -62,12 +62,15 @@ those production facts.
   `20261124010000_add_seo_publishing_controls` and
   `20261124030000_add_seo_content_update_proposals`. Production migration
   history and table state are unknown.
-- In the authenticated `quotexbert-production` Vercel settings, `DATABASE_URL`
-  appeared only with Preview scope; no Production-scoped database URL was
-  visible. No credential was revealed. Do not query Preview as if it were
-  Production. Production identity, `_prisma_migrations`, schema compatibility,
-  and verified backup/recovery availability remain blockers; establish them
-  read-only before requesting approval for exact migrations.
+- Vercel confirms that `quotexbert-production` has a Production-scoped
+  `DATABASE_URL`; do not expose its value. Its exact Neon project/branch remains
+  unmatched. Read-only inspection of the Neon `quotexbert` project's
+  `production` branch found `_prisma_migrations` entries `0_init` and
+  `20261104130000_add_seo_article_workflow`, with no Feed tables, but this
+  branch has not been verified as Vercel Production's target. Neon reports a
+  six-hour history-retention window; a usable recovery point for the actual
+  Production database is unverified. Match the exact connection and verify
+  schema/recovery read-only before requesting approval for exact migrations.
 - Current verified Production release: `8bff225`. Branding commit `c725199`
   remains the recorded logo/favicon/homepage release within its history.
 - Local PostgreSQL rehearsals and mocked storage tests do not prove Production
