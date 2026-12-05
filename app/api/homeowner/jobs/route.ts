@@ -109,6 +109,7 @@ export async function POST(request: NextRequest) {
       budget,
       category,
       city,
+      province,
       zipCode,
       maxContractors = 3,
     } = body;
@@ -120,6 +121,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (
+      province !== undefined &&
+      province !== null &&
+      (typeof province !== "string" || province.length > 50)
+    ) {
+      return NextResponse.json(
+        { error: "Province must be a string of 50 characters or fewer" },
+        { status: 400 },
+      );
+    }
+
     const job = await prisma.lead.create({
       data: {
         title,
@@ -127,6 +139,7 @@ export async function POST(request: NextRequest) {
         budget: budget ? budget.toString() : null,
         category,
         city: city || null,
+        province: typeof province === "string" ? province.trim() || null : null,
         zipCode: zipCode || null,
         status: "open",
         maxContractors,

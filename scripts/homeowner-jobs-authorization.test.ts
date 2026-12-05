@@ -262,6 +262,7 @@ async function main() {
       budget: 10000,
       category: "Kitchen",
       city: "Toronto",
+      province: " ON ",
       zipCode: "M5A 1A1",
       homeownerId: "other-homeowner-db",
     }),
@@ -278,6 +279,7 @@ async function main() {
     "homeowner-db",
     "POST ignores another homeowner's body ID",
   );
+  assert.equal(createData?.province, "ON", "POST saves a validated province");
   assert.equal(
     notificationCount,
     1,
@@ -288,6 +290,21 @@ async function main() {
     1,
     "successful job creation sends the homeowner confirmation email",
   );
+
+  const homeownerPostWithInvalidProvince = await POST(
+    postRequest({
+      title: "Garage renovation",
+      description: "Update the garage",
+      category: "Garage",
+      province: "O".repeat(51),
+    }),
+  );
+  assert.equal(
+    homeownerPostWithInvalidProvince.status,
+    400,
+    "province values longer than the stored field limit are rejected",
+  );
+  assert.equal(createCount, 1, "invalid province data cannot create a job");
 
   const homeownerPostWithoutId = await POST(
     postRequest({
