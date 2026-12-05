@@ -130,4 +130,10 @@ assert.match(
   "the messages page must resolve the quote conversation deep link",
 );
 
+assert.match(
+  contractorQuotesPage,
+  /href=\{`\/messages\?conversationId=\$\{encodeURIComponent\(\s*selectedQuote\.conversation\.id,?\s*\)\}`\}/,
+  "contractors must be able to open the homeowner conversation for the selected quote",
+);
+
 console.log("quote-send-flow tests passed");

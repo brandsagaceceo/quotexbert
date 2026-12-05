@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useRouter } from 'next/navigation';
 import { formatBudgetDisplay } from '@/lib/currency';
@@ -30,6 +31,9 @@ interface Quote {
     description: string;
     budget: number;
     category: string;
+  };
+  conversation: {
+    id: string;
   };
   items: QuoteItem[];
 }
@@ -361,6 +365,14 @@ export default function QuoteManagementPage() {
                         <p className="text-sm text-gray-500 mt-2">
                           Budget: {formatBudgetDisplay(selectedQuote.job.budget)} | Category: {selectedQuote.job.category}
                         </p>
+                        <Link
+                          href={`/messages?conversationId=${encodeURIComponent(
+                            selectedQuote.conversation.id,
+                          )}`}
+                          className="inline-flex mt-3 rounded-lg border border-rose-200 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50"
+                        >
+                          Message homeowner
+                        </Link>
                       </div>
                       <div className="flex space-x-2">
                         {!editing && selectedQuote.status.toLowerCase() === 'draft' && (
