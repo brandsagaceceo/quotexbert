@@ -430,6 +430,12 @@ async function main() {
     ) as () => void;
   let estimatePostUrl = "";
   let estimatePostBody: Record<string, unknown> | undefined;
+  let estimatePostCalls = 0;
+  let releaseEstimatePost!: () => void;
+  const estimatePostGate = new Promise<void>((resolve) => {
+    releaseEstimatePost = resolve;
+  });
+  const submissionLock = { current: false };
   const submitSavedEstimate = runInNewContext(
     ts.transpileModule(`(${submitLeadHandler.getText(createLeadSource)})`, {
       compilerOptions: { target: ts.ScriptTarget.ES2020 },
@@ -437,6 +443,7 @@ async function main() {
     {
       user: { id: "owner-1" },
       estimatePhotosPending: false,
+      submissionInFlight: submissionLock,
       formData: {
         title: "Kitchen renovation",
         description: "Replace cabinets and counters",
@@ -454,8 +461,10 @@ async function main() {
       setSuccessMessage: () => {},
       setIsSubmitting: () => {},
       fetch: async (url: string, init: RequestInit) => {
+        estimatePostCalls++;
         estimatePostUrl = url;
         estimatePostBody = JSON.parse(String(init.body));
+        await estimatePostGate;
         return reply({ success: false, error: "Fixture conflict" }, 409);
       },
       FormData,
@@ -465,7 +474,14 @@ async function main() {
       window: {},
     },
   ) as (event: { preventDefault: () => void }) => Promise<void>;
-  await submitSavedEstimate({ preventDefault: () => {} });
+  const submitEvent = { preventDefault: () => {} };
+  const firstSubmission = submitSavedEstimate(submitEvent);
+  const duplicateSubmission = submitSavedEstimate(submitEvent);
+  await Promise.resolve();
+  assert.equal(estimatePostCalls, 1, "a repeated submit cannot start a second request");
+  releaseEstimatePost();
+  await Promise.all([firstSubmission, duplicateSubmission]);
+  assert.equal(submissionLock.current, false, "the submit lock clears after completion");
   assert.equal(
     estimatePostUrl,
     "/api/ai-estimates/saved-estimate-id/post",
@@ -484,6 +500,12 @@ async function main() {
       budget: "$10,000 - $20,000",
     },
   });
+  assert.match(
+    createLeadSource.getFullText(),
+    /href=\{\`\/homeowner\/jobs\/\$\{postedJobId\}\`\}/,
+    "the success confirmation links directly to the new job",
+  );
+  assert.match(createLeadSource.getFullText(), /href="\/profile\?tab=jobs"/);
   const savedDraft = JSON.stringify({ title: "Existing draft" });
   const savedPhotos = JSON.stringify(["private-draft-photo"]);
   const waitingEstimate = JSON.stringify({

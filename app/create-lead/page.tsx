@@ -49,11 +49,13 @@ export default function CreateLeadPage() {
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [postedJobId, setPostedJobId] = useState<string | null>(null);
   const [hasPendingEstimate, setHasPendingEstimate] = useState(false);
   const [estimatePhotosPending, setEstimatePhotosPending] = useState(false);
   const loadedSavedData = useRef(false);
   const draftBlocksEstimate = useRef(false);
   const uploadingEstimatePhotos = useRef(false);
+  const submissionInFlight = useRef(false);
 
   // Function to determine category from description
   const detectCategoryFromDescription = (description: string): string => {
@@ -282,6 +284,7 @@ export default function CreateLeadPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submissionInFlight.current) return;
     if (estimatePhotosPending) {
       setError("Wait for your estimate photos to finish uploading, or refresh to retry.");
       return;
@@ -320,6 +323,7 @@ export default function CreateLeadPage() {
       return;
     }
 
+    submissionInFlight.current = true;
     setIsSubmitting(true);
     setError("");
 
@@ -394,7 +398,8 @@ export default function CreateLeadPage() {
       }
 
       if (result.success) {
-        setSuccessMessage("Your project has been posted successfully! Redirecting...");
+        setPostedJobId(typeof result.leadId === "string" ? result.leadId : null);
+        setSuccessMessage("Your project is live on the Job Board.");
         
         // Track Lead event in Meta Pixel (Requirement 3)
         try {
@@ -433,10 +438,6 @@ export default function CreateLeadPage() {
         localStorage.removeItem('create_lead_draft');
         localStorage.removeItem('create_lead_draft_photos');
         
-        // Redirect after showing success message
-        setTimeout(() => {
-          router.push(`/profile?tab=jobs`);
-        }, 1500);
       } else {
         console.error("Lead submission failed:", result);
         
@@ -507,6 +508,7 @@ export default function CreateLeadPage() {
         setError("An unexpected error occurred. Please refresh the page and try again.");
       }
     } finally {
+      submissionInFlight.current = false;
       setIsSubmitting(false);
     }
   };
@@ -975,6 +977,22 @@ export default function CreateLeadPage() {
                   <CheckCircle className="w-6 h-6 text-green-600 flex-shrink-0" />
                   <p className="text-green-800 font-medium">{successMessage}</p>
                 </div>
+                {postedJobId && (
+                  <div className="mt-4 flex flex-wrap gap-3">
+                    <Link
+                      href={`/homeowner/jobs/${postedJobId}`}
+                      className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
+                    >
+                      View Posted Job
+                    </Link>
+                    <Link
+                      href="/profile?tab=jobs"
+                      className="rounded-lg border border-brand px-4 py-2 text-sm font-semibold text-brand hover:bg-rose-50"
+                    >
+                      Go to My Jobs
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
 

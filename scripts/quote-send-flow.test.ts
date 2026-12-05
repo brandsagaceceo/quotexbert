@@ -88,4 +88,29 @@ assert.match(
   "Send Quote button must stay disabled while sending and require a positive amount"
 );
 
+// ── 7. Legacy contractor quote page shows server errors and fresh status ───
+const contractorQuotesPage = fs.readFileSync("app/contractor/quotes/page.tsx", "utf8");
+assert.match(
+  contractorQuotesPage,
+  /typeof data\.error === ['"]string['"] \? data\.error/,
+  "contractors must see actionable quote-send errors returned by the API"
+);
+assert.match(
+  contractorQuotesPage,
+  /setSelectedQuote\(\(current\) =>\s*current \? \{ \.\.\.current, \.\.\.data\.quote \} : current,?\s*\)/,
+  "a successfully sent quote must update the selected quote state"
+);
+assert.match(
+  contractorQuotesPage,
+  /quote\.status\.toLowerCase\(\)/,
+  "quote labels and actions must handle the server's lowercase lifecycle states"
+);
+assert.match(contractorQuotesPage, /role="status"[\s\S]*actionNotice/);
+assert.match(contractorQuotesPage, /role="alert"[\s\S]*actionError/);
+assert.doesNotMatch(
+  contractorQuotesPage,
+  /alert\('Failed to send quote'\)/,
+  "the contractor page must not hide a server's useful send error",
+);
+
 console.log("quote-send-flow tests passed");

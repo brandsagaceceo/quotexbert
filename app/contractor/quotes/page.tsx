@@ -52,6 +52,8 @@ export default function QuoteManagementPage() {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [actionNotice, setActionNotice] = useState('');
 
   useEffect(() => {
     if (!isSignedIn) {
@@ -71,12 +73,24 @@ export default function QuoteManagementPage() {
       if (response.ok) {
         const data = await response.json();
         setQuotes(data.quotes || []);
-        if (data.quotes?.length > 0 && !selectedQuote) {
-          setSelectedQuote(data.quotes[0]);
+        if (data.quotes?.length > 0) {
+          setSelectedQuote((current) =>
+            current
+              ? data.quotes.find(
+                  (quote: Quote) => quote.id === current.id,
+                ) ?? current
+              : data.quotes[0],
+          );
         }
+      } else {
+        const data = await response.json().catch(() => ({}));
+        setActionError(
+          typeof data.error === 'string' ? data.error : 'Could not load your quotes.',
+        );
       }
     } catch (error) {
       console.error('Error fetching quotes:', error);
+      setActionError('Could not load your quotes. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -85,6 +99,8 @@ export default function QuoteManagementPage() {
   const updateQuote = async (updatedQuote: Partial<Quote>) => {
     if (!selectedQuote) return;
 
+    setActionError('');
+    setActionNotice('');
     setSaving(true);
     try {
       const response = await fetch(`/api/quotes/${selectedQuote.id}`, {
@@ -100,9 +116,16 @@ export default function QuoteManagementPage() {
         setSelectedQuote(data.quote);
         await fetchQuotes();
         setEditing(false);
+        setActionNotice('Quote draft saved.');
+      } else {
+        const data = await response.json().catch(() => ({}));
+        setActionError(
+          typeof data.error === 'string' ? data.error : 'Could not save the quote.',
+        );
       }
     } catch (error) {
       console.error('Error updating quote:', error);
+      setActionError('Could not save the quote. Check your connection and try again.');
     } finally {
       setSaving(false);
     }
@@ -111,21 +134,30 @@ export default function QuoteManagementPage() {
   const sendQuote = async () => {
     if (!selectedQuote) return;
 
+    setActionError('');
+    setActionNotice('');
     setSending(true);
     try {
       const response = await fetch(`/api/quotes/${selectedQuote.id}/send`, {
         method: 'POST',
       });
-
-      if (response.ok) {
-        await fetchQuotes();
-        alert('Quote sent successfully!');
-      } else {
-        alert('Failed to send quote');
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setActionError(
+          typeof data.error === 'string' ? data.error : 'Could not send the quote.',
+        );
+        return;
       }
+      if (data.quote) {
+        setSelectedQuote((current) =>
+          current ? { ...current, ...data.quote } : current,
+        );
+      }
+      await fetchQuotes();
+      setActionNotice('Quote sent to the homeowner.');
     } catch (error) {
       console.error('Error sending quote:', error);
-      alert('Error sending quote');
+      setActionError('Could not send the quote. Check your connection and try again.');
     } finally {
       setSending(false);
     }
@@ -234,6 +266,23 @@ export default function QuoteManagementPage() {
           </button>
         </div>
 
+        {actionError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          >
+            {actionError}
+          </div>
+        )}
+        {actionNotice && (
+          <div
+            role="status"
+            className="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800"
+          >
+            {actionNotice}
+          </div>
+        )}
+
         {quotes.length === 0 ? (
           <div className="bg-white rounded-lg shadow p-8 text-center">
             <h2 className="text-xl font-semibold text-gray-900 mb-2">No quotes yet</h2>
@@ -256,43 +305,46 @@ export default function QuoteManagementPage() {
                   <h2 className="text-lg font-semibold text-gray-900">Your Quotes</h2>
                 </div>
                 <div className="divide-y divide-gray-200 max-h-96 overflow-y-auto">
-                  {quotes.map((quote) => (
-                    <div
-                      key={quote.id}
-                      onClick={() => setSelectedQuote(quote)}
-                      className={`p-4 cursor-pointer hover:bg-gray-50 ${
-                        selectedQuote?.id === quote.id ? 'bg-rose-50' : ''
-                      }`}
-                    >
-                      <div className="flex justify-between items-start">
-                        <div className="flex-1">
-                          <h3 className="text-sm font-semibold text-gray-900 truncate">
-                            {quote.job.title}
-                          </h3>
-                          <p className="text-lg font-bold text-green-600">
-                            ${quote.totalCost.toLocaleString()}
-                          </p>
-                          <span className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${
-                            quote.status === 'SENT' ? 'bg-rose-100 text-rose-900' :
-                            quote.status === 'ACCEPTED' ? 'bg-green-100 text-green-800' :
-                            quote.status === 'REJECTED' ? 'bg-red-100 text-red-800' :
-                            'bg-gray-100 text-gray-800'
-                          }`}>
-                            {quote.status}
-                          </span>
+                  {quotes.map((quote) => {
+                    const status = quote.status.toLowerCase();
+                    return (
+                      <div
+                        key={quote.id}
+                        onClick={() => setSelectedQuote(quote)}
+                        className={`p-4 cursor-pointer hover:bg-gray-50 ${
+                          selectedQuote?.id === quote.id ? 'bg-rose-50' : ''
+                        }`}
+                      >
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <h3 className="text-sm font-semibold text-gray-900 truncate">
+                              {quote.job.title}
+                            </h3>
+                            <p className="text-lg font-bold text-green-600">
+                              ${quote.totalCost.toLocaleString()}
+                            </p>
+                            <span className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${
+                              status === 'sent' ? 'bg-rose-100 text-rose-900' :
+                              status === 'accepted' ? 'bg-green-100 text-green-800' :
+                              status === 'rejected' ? 'bg-red-100 text-red-800' :
+                              'bg-gray-100 text-gray-800'
+                            }`}>
+                              {status.replace(/_/g, ' ')}
+                            </span>
+                          </div>
                         </div>
+                        <p className="text-xs text-gray-500 mt-2">
+                          Created: {new Date(quote.createdAt).toLocaleDateString()}
+                        </p>
+                        {quote.aiAnalysis && (
+                          <div className="flex items-center mt-2">
+                            <div className="w-2 h-2 bg-purple-500 rounded-full mr-2"></div>
+                            <span className="text-xs text-purple-600">AI Generated</span>
+                          </div>
+                        )}
                       </div>
-                      <p className="text-xs text-gray-500 mt-2">
-                        Created: {new Date(quote.createdAt).toLocaleDateString()}
-                      </p>
-                      {quote.aiAnalysis && (
-                        <div className="flex items-center mt-2">
-                          <div className="w-2 h-2 bg-purple-500 rounded-full mr-2"></div>
-                          <span className="text-xs text-purple-600">AI Generated</span>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -311,7 +363,7 @@ export default function QuoteManagementPage() {
                         </p>
                       </div>
                       <div className="flex space-x-2">
-                        {!editing && selectedQuote.status === 'draft' && (
+                        {!editing && selectedQuote.status.toLowerCase() === 'draft' && (
                           <button
                             onClick={() => setEditing(true)}
                             className="bg-rose-700 text-white px-4 py-2 rounded-md hover:bg-rose-800"
@@ -336,7 +388,7 @@ export default function QuoteManagementPage() {
                             </button>
                           </>
                         )}
-                        {!editing && selectedQuote.status === 'draft' && (
+                        {!editing && selectedQuote.status.toLowerCase() === 'draft' && (
                           <button
                             onClick={sendQuote}
                             disabled={sending}
