@@ -34,3 +34,8 @@ export function formatBudgetDisplay(raw: string | number | null | undefined): st
   if (formatted.length === 0) return 'Budget TBD';
   return formatted.join(' – ');
 }
+
+export function formatProposedPrice(raw: string | null): string {
+  const price = parseFloat(raw ?? '');
+  return Number.isFinite(price) ? `$${price.toLocaleString()}` : 'Price not provided';
+}

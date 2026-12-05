@@ -22,7 +22,8 @@ const baseLead = {
   createdAt: new Date("2026-08-02T10:00:00.000Z"),
   claimed: true,
   claimedBy: "contractor-secret-id",
-  claimedAt: "2026-08-02T12:00:00.000Z",
+  claimedAt: new Date("2026-08-02T12:00:00.000Z"),
+  acceptedContractors: "[]",
   _count: { applications: 2 },
 };
 

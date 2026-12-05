@@ -3,23 +3,12 @@
 import { useState } from "react";
 import { formatBudgetDisplay } from "@/lib/currency";
 import JobPhotoGallery from "@/components/JobPhotoGallery";
+import type { Lead as PrismaLead } from "@prisma/client";
 
-interface Lead {
-  id: string;
-  createdAt: Date;
-  title: string;
-  description: string;
-  budget: string; // Changed from number to string to match updated schema
-  zipCode: string;
-  category: string;
-  status: string;
-  claimed: boolean;
-  published: boolean;
-  homeownerId: string;
-  contractorId: string | null;
-  acceptedById: string | null;
-  photos: string;
-}
+type Lead = Pick<PrismaLead,
+  "id" | "createdAt" | "title" | "budget" | "zipCode" | "category" |
+  "status" | "published" | "photos"
+>;
 
 interface AdminLeadsTableProps {
   leads: Lead[];
@@ -101,7 +90,7 @@ export default function AdminLeadsTable({ leads }: AdminLeadsTableProps) {
                     {lead.category}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {lead.zipCode}
+                    {lead.zipCode || "Location not provided"}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {formatBudgetDisplay(lead.budget)}

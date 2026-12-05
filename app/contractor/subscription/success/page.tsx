@@ -14,13 +14,13 @@ export default function SubscriptionSuccess() {
   useEffect(() => {
     if (sessionId) {
       // Verify the session and update user's subscription
-      verifySession();
+      verifySession(sessionId);
     } else {
       setLoading(false);
     }
   }, [sessionId]);
 
-  const verifySession = async () => {
+  const verifySession = async (sessionId: string) => {
     try {
       const response = await fetch(`/api/contractor/verify-subscription?session_id=${sessionId}`);
       if (response.ok) {
