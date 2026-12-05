@@ -613,6 +613,29 @@ async function main() {
     scope: ["Replace cabinets"],
     lineItems: [{ description: "Cabinet installation" }],
   });
+  const location = { href: "" };
+  const redirects: Array<() => void> = [];
+  storage.setItem("create_lead_draft", savedDraft);
+  storage.setItem("create_lead_draft_photos", savedPhotos);
+  const successfulSave = compileHandler(saveProject, {
+    user: { id: "owner-1" },
+    estimatePhotosPending: false,
+    formData: { ...prefilled, city: "", province: "ON", zipCode: "" },
+    photos: ["private-photo"],
+    setError: () => {}, setFieldErrors: () => {}, setIsSaving: () => {},
+    setSuccessMessage: () => {},
+    fetch: async () => reply({ success: true }),
+    localStorage: storage,
+    setTimeout: (callback: () => void) => redirects.push(callback),
+    window: { location },
+  });
+  await successfulSave();
+  assert.equal(redirects.length, 1);
+  redirects[0]?.();
+  assert.equal(location.href, "/homeowner/saved-projects");
+  assert.equal(storage.getItem("create_lead_draft"), null);
+  assert.equal(storage.getItem("create_lead_draft_photos"), null);
+  storage.clear();
   let blockedMessage = "";
   let blockedRequest = false;
   const blockedSave = compileHandler(saveProject, {

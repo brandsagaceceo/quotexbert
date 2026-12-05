@@ -543,7 +543,7 @@ export default function CreateLeadPage() {
         localStorage.removeItem("create_lead_draft_photos");
         setSuccessMessage("Project saved to your profile! Redirecting...");
         setTimeout(() => {
-          router.push("/homeowner/saved-projects");
+          window.location.href = "/homeowner/saved-projects";
         }, 1200);
       } else {
         setError(data.error || "Failed to save project. Please try again.");
