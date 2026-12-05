@@ -34,10 +34,12 @@ the current state after later changes.
 - The existing carousel, transitions, mobile photo positions, and public
   credited images remain authoritative. Image provenance is recorded in
   `public/homepage/photography-credits.json`.
+- The existing carousel now opens on the job-posting banner so it does not
+  repeat the homepage introduction's estimate headline.
 - Approved banner copy and working destinations:
-  1. “Take a Picture. Get an Instant Home Renovation Estimate.” →
+  1. “Post a Job From a Picture. Get Local Contractor Bids.” → `/create-lead`
+  2. “Take a Picture. Get an Instant Home Renovation Estimate.” →
      `#estimator-tool`
-  2. “Post a Job From a Picture. Get Local Contractor Bids.” → `/create-lead`
   3. “Plan Your Renovation With QuoteXbert.” → `/guides`
   4. “See Your Renovation Before You Start.” → `/visualizer`
   5. “Browse Renovation Ideas and Get Inspired.” → `/visualizer-library`
@@ -45,23 +47,40 @@ the current state after later changes.
 - Production reports `GET /api/ai/assistant` as disabled. The planning banner
   therefore links to the existing guides instead of claiming AI planning is
   available. Do not enable the AI feature flag as part of this homepage release.
-- The homepage and logo implementation is in commit `643be60`, on `live` and
-  included in this release. No database migration or environment-variable
-  change is required.
+- The approved logo styling remains in `styles/branding.css`; the header
+  navigation and carousel-order polish is in commit `c9b3799`. No logo artwork,
+  database migration, or environment-variable change was required.
 - `release/homepage-visuals-v1`, `feat/homepage-burgundy-motion`,
   `feat/qx-logo-wordmark`, and
   `integration/release-1-homepage-security-preview` are historical references
   only. Do not merge them wholesale; in particular, keep private banner-review
   assets and logic out of Production.
 
+## Approved header navigation
+
+- `app/_components/site-header.tsx` is the single authoritative header. Extend
+  it rather than adding a parallel navigation system.
+- Visitors and homeowners see AI Estimate (`/`), Post a Job (`/create-lead`),
+  For Contractors (`/contractors/join`), and More. Visitors retain Sign In and
+  Get Started.
+- Signed-in contractors get Browse Jobs (`/contractor/jobs`) as their
+  role-appropriate action; signed-in users retain Messages, notifications,
+  account access, and sign out. The notification bell is mounted once for
+  desktop and mobile.
+- More contains Renovation Costs (`/renovation-costs`), Renovation Guides
+  (`/guides`), Blog, About, Contact, and Affiliate Program. Keep these pages
+  and their footer links; do not promote secondary education links into primary
+  navigation.
+- Keep header actions and the notification panel in the burgundy/maroon palette
+  without orange gradients. Preserve the existing approved logo component,
+  assets, proportions, and optical alignment.
+
 ## Verified Production and tests
 
-The last application-code release at checkpoint time was
-`75af112b26991324fd4242f1395cce421a3431f5`, Vercel deployment
-`dpl_6zRSFfBUeBSastovbWEAq7XzTYNC`, Ready and assigned to
-`www.quotexbert.com`. This handoff may be followed by a documentation-only
-commit; use `git log` and the Vercel deployment overview to identify the actual
-current Production commit rather than assuming it is still the SHA above.
+The last verified Production branch head before the current header update was
+`84d74c2d9f33289353a630a3fe7beb8bb108f743`. Verify the exact post-update
+commit's Vercel Production status and `www.quotexbert.com` assignment before
+reporting the release as complete; do not infer it from an earlier deployment.
 
 After that release, the homepage and signed-in homeowner saved-project and job
 APIs, contractor jobs API, and admin SEO API returned 200. Anonymous admin SEO
