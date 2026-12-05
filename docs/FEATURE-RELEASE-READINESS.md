@@ -6,6 +6,28 @@ its complete migration history and schema, verifying a recovery point, and
 obtaining approval for the exact change. Local rehearsal does not prove any of
 those production facts.
 
+## Master task list
+
+- [x] Release the approved homepage, QX branding, homeowner identity and
+  private-photo fixes, saved-project handoff, and Blog Studio review interface.
+- [x] Resolve the 26 prior TypeScript diagnostics; the last typecheck had zero.
+- [x] Create and stop a reusable isolated local PostgreSQL cluster; rehearse
+  existing Feed SQL and test the core Blog budget ledger and Feed transactions.
+- [x] Fix the stale homeowner authorization regression and Feed advisory-lock
+  deserialization failure.
+- [ ] Prove the current Production database identity, migration history, schema
+  compatibility and usable recovery point; request approval for exact SQL.
+- [ ] Finish Feed image storage, mobile, portfolio, conversion, privacy and
+  paid-lead end-to-end testing before separately approved activation.
+- [ ] Finish Blog provider/model/pricing and billing reconciliation,
+  generation-level duplicate and metadata testing; obtain spending approval.
+- [ ] Reconcile PR #32 consent, relay, acknowledgement, audit and recovery
+  against the current website; finish isolated testing and privacy review.
+- [ ] Preserve PR #30 billing work; finalize approved pricing and isolated
+  Stripe testing before any new billing activation.
+- [ ] Review the recovery checkout's untracked diagnostics locally before any
+  decision to share or commit them. They may contain sensitive data.
+
 ## Inspiration Feed
 
 - Existing implementation: `app\feed`, `components\InspirationFeed.tsx`,

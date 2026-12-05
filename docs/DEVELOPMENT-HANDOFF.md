@@ -1,0 +1,149 @@
+# QuoteXbert development handoff
+
+Checkpoint: 2026-12-05 UTC. This file records verified facts and outstanding
+work so a new session need not rely on earlier chat history. Recheck branch,
+deployment, and worktree status before acting; this is a snapshot, not proof of
+the current state after later changes.
+
+## Operating rules and source of truth
+
+- The existing Production project is `quotexbert-production`, served at
+  `https://www.quotexbert.com`; the authoritative Production branch is `live`.
+  Work in the existing `C:\Users\quote\QuoteXbert-ai-qa` checkout. Do not
+  create a new worktree or replace completed features with duplicate systems.
+- Use one coding session, sequential focused tests, no parallel builds or
+  persistent development server. Preserve the existing QX icon and wordmark,
+  maroon design, homepage carousel, navigation, Stripe subscriptions, private
+  homeowner photos, and all existing worktrees and branches.
+- No production database migrations, changes to production data, feature
+  activation, public test jobs, contractor outreach, paid lead unlocks, Stripe
+  changes, or paid AI calls without the relevant explicit approval.
+- Do not print, commit, or share credentials, environment files, private customer
+  data, or connection strings. The proposed USD $10 monthly Blog allowance is
+  not authorization to spend.
+
+## Verified Production and tests
+
+The last application-code release at checkpoint time was
+`75af112b26991324fd4242f1395cce421a3431f5`, Vercel deployment
+`dpl_6zRSFfBUeBSastovbWEAq7XzTYNC`, Ready and assigned to
+`www.quotexbert.com`. This handoff may be followed by a documentation-only
+commit; use `git log` and the Vercel deployment overview to identify the actual
+current Production commit rather than assuming it is still the SHA above.
+
+After that release, the homepage and signed-in homeowner saved-project and job
+APIs, contractor jobs API, and admin SEO API returned 200. Anonymous admin SEO
+and cron requests returned 403 and 401; Feed pages and APIs returned 404.
+These are read-only endpoint checks, not complete workflow acceptance tests.
+
+The approved homepage, homeowner identity and private-photo fixes, saved-project
+handoff and Blog review UI are already released. A private estimate-to-project
+handoff was verified earlier; do not publish a test job. The 26 historical
+TypeScript diagnostics were resolved in `b11614b9a3015015765b46ee3059e12b579c09d6`.
+The latest `npm.cmd run typecheck` passed with zero diagnostics. The local
+production build passed but logged the known missing local `DATABASE_URL`
+prerender warning.
+
+`75af112` fixed a real Feed submission/comment failure: Prisma `$queryRaw`
+could not deserialize PostgreSQL advisory lock's `void` return. Both paths use
+`$executeRaw` instead. Focused homeowner, authorization, Feed, Blog, Stripe,
+private-photo and HQ-signature tests passed. See the [master task list and
+release plan](./FEATURE-RELEASE-READINESS.md) for precise coverage and gaps.
+
+## Isolated PostgreSQL
+
+The existing local PostgreSQL 17 cluster was created solely for fictional test
+data under `%LOCALAPPDATA%\QuoteXbert\local-postgres`, with loopback-only
+binding, SCRAM and a current-user-protected password. It was stopped at the
+checkpoint. [Local instructions](./LOCAL-POSTGRES-TESTING.md) describe the
+guarded start, test and stop commands. The runner constructs its own connection,
+checks the listener process and database marker, and does not use a supplied
+Production `DATABASE_URL`. Do not run raw migration or seed commands against an
+unidentified database.
+
+The local database has the two migrations from `live` in Prisma history. The
+three original PR #31 SEO/Feed migrations were also rehearsed as SQL in a
+transaction, but **not** registered in Prisma migration history. A local-only
+corrected HQ candidate was rehearsed too. Do not rerun these rehearsals on the
+same cluster or interpret the local state as Production migration history.
+The guards refuse to reapply existing objects.
+
+Real PostgreSQL tests passed for concurrent Blog reservations, exhaustion,
+unresolved holds, settlement and month accounting; unique article slots,
+administrator approval and local sitemap publication; and fictional Feed
+submission, moderation, likes, saves, reporting, blocking, comment rate limits
+and response privacy. Feed authentication and image storage were mocked. No
+provider or cloud database was used.
+
+## Blockers and exact next steps
+
+1. **Production database:** The current Vercel Production connection could not
+   be revealed. An older local environment copy and the Neon project named
+   `quotexbert-staging` do not establish the current target or isolation.
+   Have an authorized owner privately match the Production endpoint, project,
+   branch and database to Neon without disclosing credentials. Then inspect
+   `_prisma_migrations`, schema compatibility, all pending migrations and a
+   usable recovery point read-only. Request separate approval for exact SQL and
+   recovery before any Production migration.
+2. **Feed:** Existing PR #31 code is deployed behind disabled
+   `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY` gates. Candidate
+   migrations are `20261124010000_add_seo_publishing_controls`,
+   `20261124030000_add_seo_content_update_proposals`, and
+   `20261203200000_add_inspiration_feed_and_catalog`; Production status is
+   unknown. Complete isolated real image upload/display, mobile UI, portfolio,
+   conversion, contact/privacy and paid-lead bypass tests. Verify moderation,
+   imagery rights and recovery before separate activation approval.
+3. **Blog:** The existing scheduler is Monday/Wednesday/Friday at 14:00 UTC,
+   but paid drafting is hard-disabled and automatic public publishing remains
+   off. Verify a supported model, structured outputs, token limits, actual
+   provider pricing and billing reconciliation, full generation-level duplicate
+   handling and metadata. Obtain explicit budget approval and a dedicated key
+   before considering a separately reviewed activation. Keep human approval.
+4. **HQ:** Reconcile #32 selectively with current `live`; do not overwrite
+   `app\create-lead\page.tsx`. The PR's migration alters `"Lead"` while the
+   current baseline maps the table to `leads`; its original SQL failed locally,
+   and a local corrected candidate succeeded. Do not rewrite an applied shared
+   migration: Production history remains unknown. The signing helper from #32
+   was preserved with a corrected replay-window expiry but is not connected to
+   a live relay. Complete consent, replay persistence, acknowledgement,
+   idempotency, audit, failure recovery and end-to-end privacy tests; locate and
+   verify the HQ-side consumer. Pattern-based redaction is not a privacy proof.
+5. **Billing:** Preserve #30; pricing is unapproved. Keep lead credits separate
+   from AI credits and retain existing Stripe checkout/subscription behavior.
+   No new paid system should be enabled without approved prices and isolated
+   Stripe test-mode acceptance.
+
+## Existing branches, worktrees, and local-only material
+
+All existing worktrees remain in place. The `live` checkout was clean after
+the application release. The separate `C:\Users\quote\QuoteXbert` checkout is
+on `recovery/security-hardening-2026-11-19` and had 45 untracked entries,
+including diagnostics, logs and a preview directory. They were not read in
+full, committed, deleted, or pushed; they may contain sensitive data. Review
+them locally before deciding whether anything is safe and necessary to save
+elsewhere. They are **not** a clean working tree or a GitHub backup.
+
+Existing branches for #21, #23, #24, #28, #30, #31 and #32 remain preserved;
+do not merge older branches wholesale. The local
+`integration/spring-2027-staging` and `security/quotexbert-hardening` branch
+tips are ahead of their same-named remote refs, but their current tip commits
+are reachable through other existing remote branches. They were not reset,
+force-pushed, or moved. Confirm reachability again before any cleanup.
+
+Private banner review material remains outside the repository. Its rights have
+not been established; preserve it locally and use only commercially cleared
+images publicly. Do not add these assets or private records to Git.
+
+## Resume safely
+
+1. Inspect `git status --short --branch` in the relevant existing checkout and
+   `git worktree list` before editing. Preserve unrelated work.
+2. Read [release readiness](./FEATURE-RELEASE-READINESS.md),
+   [local PostgreSQL testing](./LOCAL-POSTGRES-TESTING.md), and
+   [AI usage budget](./AI-USAGE-BUDGET.md). Start the local cluster only for
+   guarded tests and stop it afterward.
+3. Prioritize the highest unblocked item above. Run focused tests and
+   `npm.cmd run typecheck` sequentially; do not enable gated features.
+4. For an independently safe release, review the exact diff, push to `live`,
+   verify the specific Vercel Production commit and domain, and record actual
+   live results separately from mocks or isolated tests.

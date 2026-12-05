@@ -17,6 +17,13 @@
 
 </div>
 
+## Development checkpoint
+
+Start with the [development handoff](./docs/DEVELOPMENT-HANDOFF.md) and
+[master release task list](./docs/FEATURE-RELEASE-READINESS.md). Production
+uses the `live` branch; unfinished features and database migrations must not be
+activated without the approvals described there.
+
 ## 🌟 What is QuoteXbert?
 
 QuoteXbert is a comprehensive home improvement platform that connects homeowners with verified contractors. The platform features AI-powered estimate generation, Clerk authentication with Google OAuth, real-time messaging, secure payments, and mobile-optimized experiences.
@@ -75,11 +82,13 @@ QuoteXbert is a comprehensive home improvement platform that connects homeowners
    # Edit .env.local with your configuration
    ```
 
-4. **Initialize the database**
+4. **Prepare the Prisma client and an isolated test database**
    ```bash
    npx prisma generate
-   npx prisma db push
    ```
+   Follow the [local PostgreSQL instructions](./docs/LOCAL-POSTGRES-TESTING.md)
+   before running database migrations or tests. Do not run `prisma db push`
+   against Production or an unidentified database.
 
 5. **Start the development server**
    ```bash
