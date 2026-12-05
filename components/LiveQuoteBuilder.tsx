@@ -64,6 +64,7 @@ interface LiveQuoteBuilderProps {
   jobTitle: string;
   jobId: string;
   homeownerId: string;
+  isMarketplaceTestJob?: boolean;
   onClose: () => void;
   /** Called after a quote is sent so the chat can refresh messages */
   onQuoteSent: (quote: QuoteData) => void;
@@ -123,6 +124,7 @@ export default function LiveQuoteBuilder({
   jobTitle,
   jobId,
   homeownerId,
+  isMarketplaceTestJob = false,
   onClose,
   onQuoteSent,
   reviseQuoteId,
@@ -172,12 +174,18 @@ export default function LiveQuoteBuilder({
   // Auto-generate when opened from auto-draft CTA (prefill provided, no revision or edit)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (autoDraftPrefill && !reviseQuoteId && !editDraftQuoteId) {
+    if (
+      autoDraftPrefill &&
+      !isMarketplaceTestJob &&
+      !reviseQuoteId &&
+      !editDraftQuoteId
+    ) {
       generateQuote();
     }
   }, []);
   // Fetch price suggestion once on mount
   useEffect(() => {
+    if (isMarketplaceTestJob) return;
     let cancelled = false;
     fetch(`/api/quotes/price-suggestion?jobId=${encodeURIComponent(jobId)}`)
       .then((r) => r.json())
@@ -224,6 +232,33 @@ export default function LiveQuoteBuilder({
       setQuote(q);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Unknown error');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const createManualTestQuote = async () => {
+    setGenerating(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/quotes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversationId,
+          jobId,
+          title: `[QX TEST] Quote for ${jobTitle}`,
+          description: 'Synthetic quote for the isolated marketplace test. Replace with test details before sending.',
+          scope: 'Synthetic test scope. Replace with the proposed work items before sending.',
+          totalCost: 0,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create a manual test quote');
+      if (!data.quote?.id) throw new Error('The manual test quote was not created. Please try again.');
+      setQuote({ ...data.quote, items: data.quote.items ?? [] } as QuoteData);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to create a manual test quote');
     } finally {
       setGenerating(false);
     }
@@ -373,7 +408,11 @@ export default function LiveQuoteBuilder({
   // Generate a brand-new quote (resets current state)
   const startNewQuote = () => {
     setQuote(null);
-    generateQuote();
+    if (isMarketplaceTestJob) {
+      createManualTestQuote();
+    } else {
+      generateQuote();
+    }
   };
 
   // Discard a draft quote — deletes from DB and closes the builder
@@ -438,17 +477,23 @@ export default function LiveQuoteBuilder({
               </div>
               <div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-1">
-                  {reviseQuoteId ? 'Preparing Revision…' : 'AI Quote Generator'}
+                  {reviseQuoteId
+                    ? 'Preparing Revision…'
+                    : isMarketplaceTestJob
+                      ? 'Manual Test Quote'
+                      : 'AI Quote Generator'}
                 </h3>
                 <p className="text-sm text-gray-500 max-w-xs">
                   {reviseQuoteId
                     ? 'Loading your previous quote for editing.'
-                    : 'Analyzes your conversation to create a professional, itemized quote in seconds.'}
+                    : isMarketplaceTestJob
+                      ? 'Create a clearly labelled test draft without using paid AI.'
+                      : 'Analyzes your conversation to create a professional, itemized quote in seconds.'}
                 </p>
               </div>
               {!reviseQuoteId && (
                 <button
-                  onClick={generateQuote}
+                  onClick={isMarketplaceTestJob ? createManualTestQuote : generateQuote}
                   disabled={generating}
                   className="flex items-center gap-2 bg-brand hover:bg-brand-dark text-white px-6 py-3 rounded-xl font-semibold disabled:opacity-60 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
                 >
@@ -459,15 +504,19 @@ export default function LiveQuoteBuilder({
                     </>
                   ) : (
                     <>
-                      <SparklesIcon className="w-5 h-5" />
-                      Generate Quote with AI
+                      {isMarketplaceTestJob ? (
+                        <DocumentTextIcon className="w-5 h-5" />
+                      ) : (
+                        <SparklesIcon className="w-5 h-5" />
+                      )}
+                      {isMarketplaceTestJob ? 'Create Manual Test Quote' : 'Generate Quote with AI'}
                     </>
                   )}
                 </button>
               )}
 
               {/* Phase C: Show price suggestion before generation if available */}
-              {priceSuggestion && (
+              {!isMarketplaceTestJob && priceSuggestion && (
                 <div className="flex items-center gap-2.5 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2.5 w-full max-w-xs text-left">
                   <ChartBarIcon className="w-4 h-4 text-blue-500 flex-shrink-0" />
                   <div className="min-w-0">

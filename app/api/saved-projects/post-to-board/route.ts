@@ -11,6 +11,11 @@ import {
   SavedProjectPublishValidationError,
 } from "@/lib/saved-project-publishing";
 import { NotificationService } from "@/lib/notifications";
+import {
+  hasInvalidMarketplaceTestConfiguration,
+  isMarketplaceTestHomeowner,
+  marketplaceTestJobTitle,
+} from "@/lib/marketplace-test-isolation";
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,6 +24,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: identity.error },
         { status: identity.status },
+      );
+    }
+    if (hasInvalidMarketplaceTestConfiguration()) {
+      return NextResponse.json(
+        { error: "Marketplace test isolation is misconfigured. No job was posted." },
+        { status: 503 },
       );
     }
 
@@ -51,16 +62,22 @@ export async function POST(request: NextRequest) {
             "Only photos attached to this project can be approved for publication.",
           );
         }
+        const isTestHomeowner = isMarketplaceTestHomeowner(
+          identity.user.dbUserId,
+        );
         return {
-          title: project.title,
+          title: marketplaceTestJobTitle(project.title, isTestHomeowner),
           description: project.description,
           category: project.category,
           budget: project.budget || "$5,000 - $10,000",
           zipCode: project.location || "M5A 1A1",
           photos: JSON.stringify(photos),
-          homeownerId: project.homeownerId,
+          homeownerId: isTestHomeowner
+            ? identity.user.dbUserId
+            : project.homeownerId,
           status: "open",
           published: true,
+          isSeeded: isTestHomeowner,
           claimed: false,
           maxContractors: 3,
         };

@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
             select: {
               homeownerId: true,
               contractorId: true,
+              isSeeded: true,
               acceptances: {
                 where: { status: { in: ["accepted", "quoted", "selected"] } },
                 select: { contractorId: true },
@@ -51,6 +52,9 @@ export async function GET(request: NextRequest) {
           },
         },
       });
+      if (thread?.lead.isSeeded) {
+        return NextResponse.json({ error: "Thread not found" }, { status: 404 });
+      }
       const isParticipant = thread && (
         thread.lead.homeownerId === dbUserId ||
         thread.lead.contractorId === dbUserId ||
@@ -121,6 +125,7 @@ export async function GET(request: NextRequest) {
                   { applications: { some: { contractorId: dbUserId, status: { in: ["accepted", "in_progress", "completed"] } } } },
                 ],
               },
+              { isSeeded: false },
               { conversations: { none: {} } },
             ],
           }
@@ -229,6 +234,7 @@ export async function POST(request: NextRequest) {
         id: true,
         homeownerId: true,
         contractorId: true,
+        isSeeded: true,
         acceptances: {
           where: { status: { in: ["accepted", "quoted", "selected"] } },
           select: { contractorId: true },
@@ -242,6 +248,9 @@ export async function POST(request: NextRequest) {
     });
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+    }
+    if (lead.isSeeded) {
+      return NextResponse.json({ error: "Thread not found" }, { status: 404 });
     }
     if (lead.conversations.length) {
       return NextResponse.json(

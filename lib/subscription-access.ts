@@ -2,6 +2,10 @@ import { prisma } from "@/lib/prisma";
 import { ALL_CATEGORIES, getCategoryById, normalizeCategory } from "@/lib/categories";
 import { canAccessLead as canAccessLeadGod, isGodUser } from "@/lib/god-access";
 import { MAX_ACTIVE_QUOTES_PER_JOB, isActiveQuoteStatus } from "@/lib/quote-limits";
+import {
+  canDiscoverMarketplaceTestLead,
+  marketplaceTestLeadWhereForContractor,
+} from "@/lib/marketplace-test-isolation";
 
 const ACCESS_STATUSES = new Set(["active", "trialing"]);
 
@@ -211,7 +215,7 @@ export async function getVisibleLeads(contractorId: string) {
 
     const [activeCategories, leads, user] = await Promise.all([
       getActiveSubscriptionCategories(dbContractorId),
-      getAllOpenLeads(),
+      getAllOpenLeads(dbContractorId),
       prisma.user.findUnique({
         where: { id: dbContractorId },
         select: { email: true },
@@ -222,7 +226,10 @@ export async function getVisibleLeads(contractorId: string) {
 
     return leads.map((lead) => ({
       ...lead,
-      hasAccess: hasGodAccess || activeCategories.includes(normalizeCategory(lead.category)),
+      hasAccess:
+        canDiscoverMarketplaceTestLead(lead, dbContractorId) ||
+        hasGodAccess ||
+        activeCategories.includes(normalizeCategory(lead.category)),
     }));
   } catch (error) {
     console.error('Error fetching visible leads:', error);
@@ -234,13 +241,18 @@ export async function getVisibleLeads(contractorId: string) {
  * Get all open leads regardless of subscription status
  * Contractors can view all leads but only apply to subscribed categories
  */
-export async function getAllOpenLeads() {
+export async function getAllOpenLeads(contractorId?: string) {
   try {
+    const testLeadWhere = contractorId
+      ? marketplaceTestLeadWhereForContractor(contractorId)
+      : null;
     const leads = await prisma.lead.findMany({
       where: {
         status: { in: ['open', 'reviewing', 'claimed'] },
         published: true,   // Only show published leads
-        isSeeded: false,   // Never show demo/seed data in production
+        ...(testLeadWhere
+          ? { OR: [{ isSeeded: false }, testLeadWhere] }
+          : { isSeeded: false }),
       },
       orderBy: { createdAt: 'desc' },
       include: {

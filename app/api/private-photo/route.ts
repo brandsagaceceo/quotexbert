@@ -8,6 +8,9 @@ import {
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { privatePhotoAccessAllowed } from "@/lib/private-photo-records";
+import {
+  marketplaceTestLeadWhereForContractor,
+} from "@/lib/marketplace-test-isolation";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +42,9 @@ export async function GET(request: NextRequest) {
     let isActiveContractor = false;
 
     if (!isOwner) {
+      const testLeadWhere = marketplaceTestLeadWhereForContractor(
+        authResult.user.dbUserId,
+      );
       const [actor, lead] = await Promise.all([
         prisma.user.findUnique({
           where: { id: authResult.user.dbUserId },
@@ -49,6 +55,9 @@ export async function GET(request: NextRequest) {
             homeownerId: ownerId,
             published: true,
             photos: { contains: photoUrl },
+            ...(testLeadWhere
+              ? { OR: [{ isSeeded: false }, testLeadWhere] }
+              : { isSeeded: false }),
           },
           select: { id: true },
         }),

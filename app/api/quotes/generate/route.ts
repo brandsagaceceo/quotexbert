@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { extractQuoteContextFromConversation } from "@/lib/quote-context";
 import { normalizeQuoteDraft, sanitizeMoneyValue, RESIDENTIAL_CAP } from "@/lib/quote-validation";
 import { resolveAuthUser } from "@/lib/server-auth";
+import {
+  canUseMarketplaceTestConversation,
+} from "@/lib/marketplace-test-isolation";
 
 export async function POST(request: NextRequest) {
   try {
@@ -37,6 +40,7 @@ export async function POST(request: NextRequest) {
             budget: true,
             zipCode: true,
             homeownerId: true,
+            isSeeded: true,
           },
         },
         homeowner: { select: { id: true, name: true, email: true } },
@@ -59,6 +63,18 @@ export async function POST(request: NextRequest) {
       conversation.job.homeownerId !== conversation.homeownerId
     ) {
       return NextResponse.json({ error: "You do not have access to this conversation." }, { status: 403 });
+    }
+    if (
+      conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(conversation.job, conversation)
+    ) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+    }
+    if (conversation.job.isSeeded) {
+      return NextResponse.json(
+        { error: "AI quote generation is disabled for isolated test jobs. Enter a manual quote instead." },
+        { status: 403 },
+      );
     }
     if (conversation.contractor?.role !== "contractor" || !conversation.contractor.isActive) {
       return NextResponse.json({ error: "Active contractor access required" }, { status: 403 });

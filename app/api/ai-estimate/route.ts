@@ -3,6 +3,10 @@ import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { resolveHomeownerIdentity } from '@/lib/homeowner-auth';
 import { getOpenAIClient, OPENAI_MODELS } from '@/lib/openai-client';
+import {
+  hasInvalidMarketplaceTestConfiguration,
+  isMarketplaceTestHomeowner,
+} from '@/lib/marketplace-test-isolation';
 
 const prisma = new PrismaClient();
 
@@ -268,13 +272,32 @@ export async function POST(request: NextRequest) {
     const hasVoice = formData.get('hasVoice') === 'true';
     const imageCount = parseInt(formData.get('imageCount') as string) || 0;
     const requestedHomeownerId = formData.get('homeownerId');
+    const identity = await resolveHomeownerIdentity();
+    if (
+      identity.success &&
+      hasInvalidMarketplaceTestConfiguration()
+    ) {
+      return NextResponse.json(
+        { error: 'Marketplace test isolation is misconfigured. AI estimation is temporarily unavailable.' },
+        { status: 503 },
+      );
+    }
+    if (
+      identity.success &&
+      isMarketplaceTestHomeowner(identity.user.dbUserId)
+    ) {
+      return NextResponse.json(
+        { error: 'AI estimates are disabled for the isolated marketplace test account. Use an existing saved estimate.' },
+        { status: 403 },
+      );
+    }
+
     let resolvedHomeownerId: string | null = null;
     if (requestedHomeownerId !== null) {
       if (typeof requestedHomeownerId !== 'string' || !requestedHomeownerId) {
         return NextResponse.json({ error: 'Invalid homeowner ID' }, { status: 400 });
       }
 
-      const identity = await resolveHomeownerIdentity();
       if (!identity.success) {
         return NextResponse.json(
           { error: identity.error },

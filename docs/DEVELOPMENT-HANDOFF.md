@@ -134,6 +134,30 @@ could not deserialize PostgreSQL advisory lock's `void` return. Both paths use
 private-photo and HQ-signature tests passed. See the [master task list and
 release plan](./FEATURE-RELEASE-READINESS.md) for precise coverage and gaps.
 
+## Isolated marketplace verification
+
+The private marketplace test path is closed unless both
+`MARKETPLACE_TEST_HOMEOWNER_USER_ID` and
+`MARKETPLACE_TEST_CONTRACTOR_USER_ID` are configured with distinct, valid
+database user IDs. If either setting is present but invalid or incomplete,
+job-posting and authenticated AI-estimate requests are unavailable until the
+configuration is corrected. With both settings absent, test isolation is
+disabled and the normal homeowner posting flow remains available; never begin
+a synthetic test until the IDs are configured and verified.
+
+Posts by the designated homeowner are marked seeded and visibly labeled
+`[QX TEST]`; only the paired contractor can discover and accept them. Saved
+projects and estimates use the authenticated homeowner identity when creating
+that seeded job, even when the source record belongs to a linked legacy ID.
+Test-job email notifications and daily digests are suppressed, and the main
+paid estimator plus the alternate estimate endpoint block the signed-in test
+homeowner. The test quote flow uses the existing manual quote builder.
+
+Test jobs, quotes, conversations, projects, estimates and photos are retained
+until cleanup is explicitly approved. Test-job/project photo edits that would
+remove stored photos are rejected. Do not set Production IDs, deploy, create
+test records or perform cleanup without the owner's separate approval.
+
 ## Isolated PostgreSQL
 
 The existing local PostgreSQL 17 cluster was created solely for fictional test

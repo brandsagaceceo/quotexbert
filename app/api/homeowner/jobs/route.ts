@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendJobPostedEmail } from "@/lib/email";
+import {
+  hasInvalidMarketplaceTestConfiguration,
+  homeownerLeadVisibilityWhere,
+  isMarketplaceTestHomeowner,
+  marketplaceTestJobTitle,
+} from "@/lib/marketplace-test-isolation";
 import { NotificationService } from "@/lib/notifications";
 import { resolveAuthUser } from "@/lib/server-auth";
 
@@ -68,7 +74,7 @@ export async function GET(request: NextRequest) {
     const jobs = await prisma.lead.findMany({
       where: {
         homeownerId: { in: identity.homeownerIds },
-        isSeeded: false,
+        ...homeownerLeadVisibilityWhere(identity.user.dbUserId),
       },
       include: {
         applications: {
@@ -101,6 +107,12 @@ export async function POST(request: NextRequest) {
   try {
     const identity = await resolveHomeownerIdentity();
     if ("error" in identity) return identity.error;
+    if (hasInvalidMarketplaceTestConfiguration()) {
+      return NextResponse.json(
+        { error: "Marketplace test isolation is misconfigured. No job was posted." },
+        { status: 503 },
+      );
+    }
 
     const body = await request.json();
     const {
@@ -132,9 +144,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const isTestHomeowner = isMarketplaceTestHomeowner(identity.user.dbUserId);
     const job = await prisma.lead.create({
       data: {
-        title,
+        title: marketplaceTestJobTitle(
+          title,
+          isTestHomeowner,
+        ),
         description,
         budget: budget ? budget.toString() : null,
         category,
@@ -142,6 +158,8 @@ export async function POST(request: NextRequest) {
         province: typeof province === "string" ? province.trim() || null : null,
         zipCode: zipCode || null,
         status: "open",
+        published: true,
+        isSeeded: isTestHomeowner,
         maxContractors,
         homeownerId: identity.user.dbUserId,
       },
@@ -151,7 +169,7 @@ export async function POST(request: NextRequest) {
     try {
       await NotificationService.notifyAllContractors({
         leadId: job.id,
-        title,
+        title: job.title,
         description,
         budget: typeof budget === "number" ? budget : null,
         city: city || undefined,
@@ -175,7 +193,7 @@ export async function POST(request: NextRequest) {
           },
           select: { id: true, email: true, name: true },
         });
-        if (homeownerUser) {
+        if (homeownerUser && !job.isSeeded) {
           const confirmResult = await sendJobPostedEmail({
             homeowner: {
               id: homeownerUser.id,
@@ -184,7 +202,7 @@ export async function POST(request: NextRequest) {
             },
             job: {
               id: job.id,
-              title,
+              title: job.title,
               category,
               city: city || "",
               zipCode: zipCode || "",

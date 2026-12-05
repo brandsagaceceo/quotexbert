@@ -7,6 +7,11 @@ import {
   privatePhotosBelongTo,
 } from '@/lib/private-photo-records';
 import { privatePhotoPath } from '@/lib/upload';
+import {
+  homeownerLeadVisibilityWhere,
+  isMarketplaceTestLead,
+  marketplaceTestJobTitle,
+} from '@/lib/marketplace-test-isolation';
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +61,7 @@ export async function GET(
       where: {
         id: resolvedParams.id,
         homeownerId: authResult.user.dbUserId,
-        isSeeded: false,
+        ...homeownerLeadVisibilityWhere(authResult.user.dbUserId),
       },
       include: {
         applications: {
@@ -104,12 +109,18 @@ export async function DELETE(
       where: {
         id: resolvedParams.id,
         homeownerId: authResult.user.dbUserId,
-        isSeeded: false,
+        ...homeownerLeadVisibilityWhere(authResult.user.dbUserId),
       },
     });
 
     if (!job) {
       return NextResponse.json({ error: 'Job not found or you do not have permission to delete it' }, { status: 404 });
+    }
+    if (isMarketplaceTestLead(job)) {
+      return NextResponse.json(
+        { error: 'Test records are retained until cleanup is explicitly approved.' },
+        { status: 409 },
+      );
     }
 
     // Delete the job (applications will be deleted automatically via cascade)
@@ -145,7 +156,7 @@ export async function PATCH(
       where: {
         id: resolvedParams.id,
         homeownerId: authResult.user.dbUserId,
-        isSeeded: false,
+        ...homeownerLeadVisibilityWhere(authResult.user.dbUserId),
       },
       include: {
         applications: { select: { contractorId: true, status: true } },
@@ -155,6 +166,12 @@ export async function PATCH(
 
     if (!job) {
       return NextResponse.json({ error: 'Job not found or you do not have permission to edit it' }, { status: 404 });
+    }
+    if (isMarketplaceTestLead(job) && typeof body.photos !== 'undefined') {
+      return NextResponse.json(
+        { error: 'Test job photos are retained until cleanup is explicitly approved.' },
+        { status: 409 },
+      );
     }
 
     if (job.status === 'completed' || job.status === 'closed') {
@@ -179,7 +196,12 @@ export async function PATCH(
     const nextProvince = cleanText(body.province, 50);
     const nextZipCode = cleanText(body.zipCode, 20)?.toUpperCase();
 
-    if (typeof body.title !== 'undefined') updateData.title = nextTitle ?? job.title;
+    if (typeof body.title !== 'undefined') {
+      updateData.title = marketplaceTestJobTitle(
+        nextTitle ?? job.title,
+        isMarketplaceTestLead(job),
+      );
+    }
     if (typeof body.description !== 'undefined') updateData.description = nextDescription ?? job.description;
     if (typeof body.category !== 'undefined') {
       const rawCategory = nextCategory ?? '';

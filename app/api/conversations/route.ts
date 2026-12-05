@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
+import { canUseMarketplaceTestConversation } from "@/lib/marketplace-test-isolation";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,8 @@ export async function GET(request: NextRequest) {
           select: {
             id: true,
             title: true,
+            homeownerId: true,
+            isSeeded: true,
             description: true,
             budget: true,
             category: true,
@@ -81,9 +84,15 @@ export async function GET(request: NextRequest) {
       }
     });
 
+    const visibleConversations = conversations.filter(
+      (conversation) =>
+        !conversation.job.isSeeded ||
+        canUseMarketplaceTestConversation(conversation.job, conversation),
+    );
+
     // Transform conversations to include last message info and unread counts
     const conversationsWithDetails = await Promise.all(
-      conversations.map(async (conversation) => {
+      visibleConversations.map(async (conversation) => {
         // Count unread messages in this conversation for the current user
         const unreadCount = await prisma.conversationMessage.count({
           where: {
@@ -149,7 +158,8 @@ export async function POST(request: NextRequest) {
       where: { id: conversationId },
       include: {
         homeowner: true,
-        contractor: true
+        contractor: true,
+        job: { select: { homeownerId: true, isSeeded: true, title: true } },
       }
     });
 
@@ -158,6 +168,12 @@ export async function POST(request: NextRequest) {
         { error: "Conversation not found" },
         { status: 404 }
       );
+    }
+    if (
+      conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(conversation.job, conversation)
+    ) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     }
 
     // Determine receiver

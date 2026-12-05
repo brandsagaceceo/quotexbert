@@ -8,6 +8,10 @@ import {
   isLegacyThreadParticipant,
   legacyMessageVisibilityWhere,
 } from "@/lib/messaging-access";
+import {
+  canUseMarketplaceTestConversation,
+  suppressExternalMarketplaceNotifications,
+} from "@/lib/marketplace-test-isolation";
 
 const ACTIVE_ACCEPTANCE_STATUSES = ['accepted', 'quoted', 'selected'];
 const ACTIVE_APPLICATION_STATUSES = ['accepted', 'in_progress', 'completed'];
@@ -20,6 +24,8 @@ async function getThreadParticipants(threadId: string) {
         select: {
           homeownerId: true,
           contractorId: true,
+          isSeeded: true,
+          title: true,
           acceptances: {
             where: { status: { in: ACTIVE_ACCEPTANCE_STATUSES } },
             select: { contractorId: true },
@@ -43,6 +49,13 @@ async function getConversation(conversationId: string) {
       jobId: true,
       homeownerId: true,
       contractorId: true,
+      job: {
+        select: {
+          homeownerId: true,
+          isSeeded: true,
+          title: true,
+        },
+      },
     },
   });
 }
@@ -87,6 +100,12 @@ export async function GET(
       if (dbUserId !== conversation.homeownerId && dbUserId !== conversation.contractorId) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
+      if (
+        conversation.job.isSeeded &&
+        !canUseMarketplaceTestConversation(conversation.job, conversation)
+      ) {
+        return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+      }
 
       const conversationMessages = await prisma.conversationMessage.findMany({
         where: { conversationId: conversation.id },
@@ -112,6 +131,9 @@ export async function GET(
     const thread = await getThreadParticipants(threadId);
 
     if (!thread) {
+      return NextResponse.json({ error: "Thread not found" }, { status: 404 });
+    }
+    if (thread.lead.isSeeded) {
       return NextResponse.json({ error: "Thread not found" }, { status: 404 });
     }
 
@@ -219,6 +241,12 @@ export async function POST(
       ) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
+      if (
+        conversation.job.isSeeded &&
+        !canUseMarketplaceTestConversation(conversation.job, conversation)
+      ) {
+        return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+      }
 
       const newConversationMessage = await prisma.conversationMessage.create({
         data: {
@@ -257,7 +285,10 @@ export async function POST(
         },
       });
 
-      if (toUser.notifyMessageEmail !== false) {
+      if (
+        !suppressExternalMarketplaceNotifications(conversation.job) &&
+        toUser.notifyMessageEmail !== false
+      ) {
         try {
           const { sendNewMessageEmail } = await import("@/lib/email");
           await sendNewMessageEmail(
@@ -291,6 +322,9 @@ export async function POST(
     }
 
     const thread = await getThreadParticipants(threadId);
+    if (thread?.lead.isSeeded) {
+      return NextResponse.json({ error: "Thread not found" }, { status: 404 });
+    }
     if (isMigratedLegacyThread(thread)) {
       return NextResponse.json(
         { error: "This legacy shared thread is archived. Select a contractor-specific conversation." },
@@ -481,6 +515,12 @@ export async function PATCH(
       if (dbViewerId !== conversation.homeownerId && dbViewerId !== conversation.contractorId) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
+      if (
+        conversation.job.isSeeded &&
+        !canUseMarketplaceTestConversation(conversation.job, conversation)
+      ) {
+        return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+      }
       await prisma.conversationMessage.updateMany({
         where: { conversationId: conversation.id, receiverId: dbViewerId, readAt: null },
         data: { readAt: new Date() },
@@ -489,6 +529,9 @@ export async function PATCH(
     }
 
     const legacyThread = await getThreadParticipants(threadId);
+    if (legacyThread?.lead.isSeeded) {
+      return NextResponse.json({ error: "Thread not found" }, { status: 404 });
+    }
     if (!legacyThread || !isThreadParticipant(legacyThread, dbViewerId)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }

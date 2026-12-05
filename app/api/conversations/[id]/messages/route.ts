@@ -4,6 +4,10 @@ import { sendEmailNotification } from "@/lib/email-notifications";
 import { updateContractorResponseTime } from "@/lib/responseTime";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { isConversationMessagePair } from "@/lib/messaging-access";
+import {
+  canUseMarketplaceTestConversation,
+  suppressExternalMarketplaceNotifications,
+} from "@/lib/marketplace-test-isolation";
 
 export async function GET(
   request: NextRequest,
@@ -20,13 +24,23 @@ export async function GET(
 
     const conversation = await prisma.conversation.findUnique({
       where: { id: conversationId },
-      select: { homeownerId: true, contractorId: true },
+      select: {
+        homeownerId: true,
+        contractorId: true,
+        job: { select: { homeownerId: true, isSeeded: true, title: true } },
+      },
     });
     if (!conversation) {
       return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     }
     if (dbUserId !== conversation.homeownerId && dbUserId !== conversation.contractorId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (
+      conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(conversation.job, conversation)
+    ) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     }
 
     // Get all messages for this exact conversation
@@ -106,6 +120,12 @@ export async function POST(
         { error: "Conversation not found" },
         { status: 404 }
       );
+    }
+    if (
+      conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(conversation.job, conversation)
+    ) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     }
 
     const [requestedSender, requestedReceiver] = await Promise.all([
@@ -200,7 +220,10 @@ export async function POST(
     }
 
     // Send email notification to receiver (skipped if opted out)
-    if (receiverPrefs?.notifyMessageEmail !== false) {
+    if (
+      !suppressExternalMarketplaceNotifications(conversation.job) &&
+      receiverPrefs?.notifyMessageEmail !== false
+    ) {
       try {
         const conversationUrl = `${process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_BASE_URL || 'https://www.quotexbert.com'}/messages/${conversationId}`;
         

@@ -21,6 +21,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
+import { canUseMarketplaceTestConversation } from "@/lib/marketplace-test-isolation";
 
 export const dynamic = "force-dynamic";
 
@@ -44,11 +45,23 @@ export async function GET(request: NextRequest) {
   // contractor-specific conversation.
   const directConversation = await prisma.conversation.findUnique({
     where: { id: threadId },
-    select: { id: true, jobId: true, homeownerId: true, contractorId: true },
+    select: {
+      id: true,
+      jobId: true,
+      homeownerId: true,
+      contractorId: true,
+      job: { select: { homeownerId: true, isSeeded: true, title: true } },
+    },
   });
   if (directConversation) {
     if (dbUserId !== directConversation.homeownerId && dbUserId !== directConversation.contractorId) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (
+      directConversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(directConversation.job, directConversation)
+    ) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     }
     return NextResponse.json({
       conversationId: directConversation.id,
@@ -67,6 +80,8 @@ export async function GET(request: NextRequest) {
           id: true,
           homeownerId: true,
           contractorId: true,
+          isSeeded: true,
+          title: true,
         },
       },
     },
@@ -111,6 +126,15 @@ export async function GET(request: NextRequest) {
     // contractor — the Conversation/Quote must be attributed to THEM, not to
     // whoever happens to be Lead.contractorId.
     resolvedContractorId = dbUserId;
+  }
+  if (
+    lead.isSeeded &&
+    !canUseMarketplaceTestConversation(lead, {
+      homeownerId: lead.homeownerId,
+      contractorId: resolvedContractorId!,
+    })
+  ) {
+    return NextResponse.json({ error: "Job not found" }, { status: 404 });
   }
 
   // 5. Find or create the Conversation using the @@unique index as the upsert key.

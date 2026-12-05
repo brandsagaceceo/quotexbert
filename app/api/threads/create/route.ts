@@ -22,6 +22,7 @@ export async function POST(request: NextRequest) {
     const lead = await prisma.lead.findUnique({
       where: { id: leadId },
       select: {
+        isSeeded: true,
         homeownerId: true,
         contractorId: true,
         acceptances: {
@@ -36,6 +37,9 @@ export async function POST(request: NextRequest) {
     });
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+    }
+    if (lead.isSeeded) {
+      return NextResponse.json({ error: "Thread not found" }, { status: 404 });
     }
     const contractorIds = [
       ...(lead.contractorId ? [lead.contractorId] : []),

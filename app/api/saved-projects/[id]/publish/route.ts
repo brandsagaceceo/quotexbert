@@ -12,6 +12,11 @@ import {
 } from "@/lib/saved-project-publishing";
 import { NotificationService } from "@/lib/notifications";
 import { sendJobPostedEmail } from "@/lib/email";
+import {
+  hasInvalidMarketplaceTestConfiguration,
+  isMarketplaceTestHomeowner,
+  marketplaceTestJobTitle,
+} from "@/lib/marketplace-test-isolation";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +30,12 @@ export async function POST(
       return NextResponse.json(
         { error: identity.error },
         { status: identity.status },
+      );
+    }
+    if (hasInvalidMarketplaceTestConfiguration()) {
+      return NextResponse.json(
+        { error: "Marketplace test isolation is misconfigured. No job was posted." },
+        { status: 503 },
       );
     }
 
@@ -78,9 +89,14 @@ export async function POST(
           );
         }
 
+        const isTestHomeowner = isMarketplaceTestHomeowner(
+          identity.user.dbUserId,
+        );
         return {
-          homeownerId: project.homeownerId,
-          title: project.title,
+          homeownerId: isTestHomeowner
+            ? identity.user.dbUserId
+            : project.homeownerId,
+          title: marketplaceTestJobTitle(project.title, isTestHomeowner),
           description: project.description,
           category: project.category,
           city,
@@ -90,6 +106,7 @@ export async function POST(
           photos: JSON.stringify(photos),
           status: "open",
           published: true,
+          isSeeded: isTestHomeowner,
         };
       },
     );
@@ -134,27 +151,30 @@ export async function POST(
       city: lead.city || undefined,
       province: lead.province || undefined,
       budget: null,
+      isSeeded: lead.isSeeded,
     }).catch((err) =>
       console.error("[Publish] notifyAllContractors error:", err),
     );
 
-    sendJobPostedEmail({
-      homeowner: {
-        id: identity.user.dbUserId,
-        email: identity.user.email,
-        name: identity.user.name,
-      },
-      job: {
-        id: lead.id,
-        title: lead.title,
-        category: lead.category,
-        city: lead.city || "",
-        province: lead.province || "",
-        ...(lead.zipCode ? { zipCode: lead.zipCode } : {}),
-      },
-    }).catch((err) =>
-      console.error("[Publish] sendJobPostedEmail error:", err),
-    );
+    if (!lead.isSeeded) {
+      sendJobPostedEmail({
+        homeowner: {
+          id: identity.user.dbUserId,
+          email: identity.user.email,
+          name: identity.user.name,
+        },
+        job: {
+          id: lead.id,
+          title: lead.title,
+          category: lead.category,
+          city: lead.city || "",
+          province: lead.province || "",
+          ...(lead.zipCode ? { zipCode: lead.zipCode } : {}),
+        },
+      }).catch((err) =>
+        console.error("[Publish] sendJobPostedEmail error:", err),
+      );
+    }
 
     return NextResponse.json({ success: true, lead });
   } catch (error) {

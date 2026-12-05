@@ -9,6 +9,7 @@ import {
 import { resolveAuthUser } from "@/lib/server-auth";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
 import { privatePhotoIsReferenced } from "@/lib/private-photo-records";
+import { isMarketplaceTestHomeowner } from "@/lib/marketplace-test-isolation";
 
 export const dynamic = "force-dynamic";
 
@@ -183,6 +184,12 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json(
         { error: authResult.error },
         { status: authResult.status },
+      );
+    }
+    if (isMarketplaceTestHomeowner(authResult.user.dbUserId)) {
+      return NextResponse.json(
+        { error: "Test photos are retained until cleanup is explicitly approved." },
+        { status: 409 },
       );
     }
 

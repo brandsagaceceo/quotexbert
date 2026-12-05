@@ -5,6 +5,7 @@ import { isGodUser } from "@/lib/god-access";
 import { sendJobAcceptedEmail } from "@/lib/email";
 import { countPendingAcceptedLeads, MAX_PENDING_ACCEPTED_LEADS_PER_CONTRACTOR } from "@/lib/job-acceptance";
 import { resolveAuthUser } from "@/lib/server-auth";
+import { canDiscoverMarketplaceTestLead } from "@/lib/marketplace-test-isolation";
 
 function parseAcceptedContractors(value: string | null | undefined): string[] {
   try {
@@ -39,7 +40,7 @@ export async function POST(
 
     // Get the lead and check if it exists
     const currentLead = await prisma.lead.findUnique({
-      where: { id: jobId, isSeeded: false },
+      where: { id: jobId },
       include: {
         homeowner: {
           select: { name: true, email: true }
@@ -52,6 +53,12 @@ export async function POST(
         { error: "Job not found" },
         { status: 404 }
       );
+    }
+    const isTestJob =
+      currentLead.isSeeded &&
+      canDiscoverMarketplaceTestLead(currentLead, contractorId);
+    if (currentLead.isSeeded && !isTestJob) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
 
     // Allow acceptance when status is open, claimed, or reviewing (up to 3 contractors)
@@ -92,8 +99,7 @@ export async function POST(
     
     // Use the authenticated DB id for all subsequent operations.
     const dbContractorId = contractor.id;
-    
-    if (!isGod) {
+    if (!isGod && !isTestJob) {
       // Check if contractor has subscription for this category (only for non-god users)
       const hasAccess = await canAccessLead(dbContractorId, currentLead.category);
       if (!hasAccess) {
@@ -117,9 +123,12 @@ export async function POST(
 
     const acceptanceResult = await prisma.$transaction(async (tx) => {
       const latestLead = await tx.lead.findUnique({
-        where: { id: jobId, isSeeded: false },
+        where: { id: jobId },
         select: {
           id: true,
+          homeownerId: true,
+          isSeeded: true,
+          title: true,
           status: true,
           published: true,
           acceptedContractors: true,
@@ -131,7 +140,16 @@ export async function POST(
         },
       });
 
-      if (!latestLead || !acceptableStatuses.includes(latestLead.status) || !latestLead.published) {
+      if (
+        !latestLead ||
+        latestLead.isSeeded !== currentLead.isSeeded ||
+        (latestLead.isSeeded &&
+          !canDiscoverMarketplaceTestLead(latestLead, dbContractorId))
+      ) {
+        return { ok: false as const, error: "Job not found", status: 404 as const };
+      }
+
+      if (!acceptableStatuses.includes(latestLead.status) || !latestLead.published) {
         return { ok: false as const, error: "This job is no longer accepting contractors", status: 409 as const };
       }
 
@@ -200,7 +218,8 @@ export async function POST(
           id: jobId,
           status: latestLead.status,
           published: true,
-          isSeeded: false,
+          isSeeded: latestLead.isSeeded,
+          title: latestLead.title,
           acceptedContractors: latestLead.acceptedContractors,
           claimed: latestLead.claimed,
           claimedBy: latestLead.claimedBy,
@@ -314,33 +333,34 @@ export async function POST(
     });
 
     // Send email notification to homeowner using new email template
-    try {
-      // Get contractor details for email
-      const contractorProfile = await prisma.contractorProfile.findUnique({
-        where: { userId: dbContractorId },
-        select: { companyName: true, trade: true }
-      });
+    if (!isTestJob) {
+      try {
+        const contractorProfile = await prisma.contractorProfile.findUnique({
+          where: { userId: dbContractorId },
+          select: { companyName: true, trade: true }
+        });
 
-      await sendJobAcceptedEmail(
-        {
-          id: currentLead.homeownerId,
-          name: currentLead.homeowner.name || 'Homeowner',
-          email: currentLead.homeowner.email,
-        },
-        {
-          id: dbContractorId,
-          name: contractor.name || contractor.email,
-          companyName: contractorProfile?.companyName || contractor.name || contractor.email,
-        },
-        {
-          id: currentLead.id,
-          title: currentLead.title,
-          category: currentLead.category,
-        }
-      );
-    } catch (emailError) {
-      console.error('Failed to send job accepted email to homeowner:', emailError);
-      // Don't fail the request if email fails
+        await sendJobAcceptedEmail(
+          {
+            id: currentLead.homeownerId,
+            name: currentLead.homeowner.name || 'Homeowner',
+            email: currentLead.homeowner.email,
+          },
+          {
+            id: dbContractorId,
+            name: contractor.name || contractor.email,
+            companyName: contractorProfile?.companyName || contractor.name || contractor.email,
+          },
+          {
+            id: currentLead.id,
+            title: currentLead.title,
+            category: currentLead.category,
+          }
+        );
+      } catch (emailError) {
+        console.error('Failed to send job accepted email to homeowner:', emailError);
+        // Don't fail the request if email fails
+      }
     }
 
     // NOTE: We intentionally do NOT create a notification for the contractor here.

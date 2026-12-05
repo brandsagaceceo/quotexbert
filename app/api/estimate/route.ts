@@ -4,6 +4,10 @@ import { auth } from "@clerk/nextjs/server";
 import { logEventServer } from "@/lib/analytics";
 import { emitQuoteSignal } from "@/lib/quote-signals";
 import { prisma } from "@/lib/prisma";
+import {
+  hasInvalidMarketplaceTestConfiguration,
+  isMarketplaceTestHomeowner,
+} from "@/lib/marketplace-test-isolation";
 import { getOpenAIClient, OPENAI_MODELS } from "@/lib/openai-client";
 import {
   generateAstraEstimate,
@@ -56,6 +60,8 @@ export async function POST(req: NextRequest) {
   let projectType: string = '';
   let postalCode: string | undefined;
   let userId: string | undefined;
+  let clerkUserId: string | null = null;
+  let authenticatedDbUserId: string | null = null;
 
   try {
     let body: EstimateRequest;
@@ -110,6 +116,30 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    clerkUserId = (await auth()).userId;
+    if (clerkUserId && hasInvalidMarketplaceTestConfiguration()) {
+      return NextResponse.json(
+        { error: "Marketplace test isolation is misconfigured. AI estimation is temporarily unavailable." },
+        { status: 503 },
+      );
+    }
+    if (clerkUserId) {
+      const dbUser = await prisma.user.findFirst({
+        where: { OR: [{ clerkUserId }, { id: clerkUserId }] },
+        select: { id: true },
+      });
+      authenticatedDbUserId = dbUser?.id ?? null;
+      if (
+        authenticatedDbUserId &&
+        isMarketplaceTestHomeowner(authenticatedDbUserId)
+      ) {
+        return NextResponse.json(
+          { error: "AI estimates are disabled for the isolated marketplace test account. Use an existing saved estimate." },
+          { status: 403 },
+        );
+      }
+    }
+
     // Check if OpenAI API key is configured
     if (!openai) {
       console.warn("OpenAI API key not configured, using fallback");
@@ -159,19 +189,12 @@ export async function POST(req: NextRequest) {
     // body, as the client may send a Clerk ID (user_xxx) instead of the database User.id (cuid).
     let estimateProfileWarning: string | undefined;
     try {
-      const { userId: clerkUserId } = await auth();
       if (clerkUserId) {
-        // Look up the DB user by clerkUserId (the canonical mapping)
-        const dbUser = await prisma.user.findFirst({
-          where: { OR: [{ clerkUserId }, { id: clerkUserId }] },
-          select: { id: true },
-        });
-
-        if (dbUser) {
+        if (authenticatedDbUserId) {
           // Dedup: skip if an identical estimate was saved in the last 60 s (prevents double-save on retry)
           const recentDuplicate = await prisma.aIEstimate.findFirst({
             where: {
-              homeownerId: dbUser.id,
+              homeownerId: authenticatedDbUserId,
               minCost: estimate.totals.total_low,
               maxCost: estimate.totals.total_high,
               createdAt: { gte: new Date(Date.now() - 60_000) },
@@ -184,7 +207,7 @@ export async function POST(req: NextRequest) {
           } else {
             await prisma.aIEstimate.create({
               data: {
-                homeownerId: dbUser.id,
+                homeownerId: authenticatedDbUserId,
                 description: description || "AI-generated estimate",
                 minCost: estimate.totals.total_low,
                 maxCost: estimate.totals.total_high,

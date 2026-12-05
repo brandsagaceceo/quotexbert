@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
+import { isMarketplaceTestHomeowner } from "@/lib/marketplace-test-isolation";
 
 export async function GET(request: NextRequest) {
   try {
@@ -69,6 +70,12 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json(
         { error: identity.error },
         { status: identity.status },
+      );
+    }
+    if (isMarketplaceTestHomeowner(identity.user.dbUserId)) {
+      return NextResponse.json(
+        { error: "Test estimates are retained until cleanup is explicitly approved." },
+        { status: 409 },
       );
     }
 

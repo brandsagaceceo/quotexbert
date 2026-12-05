@@ -5,6 +5,10 @@ import { sendQuoteReceivedEmail } from '@/lib/email';
 import { canSubmitQuote, MAX_ACTIVE_QUOTES_PER_JOB } from '@/lib/quote-limits';
 import { markAcceptanceQuoted } from '@/lib/job-acceptance';
 import { resolveAuthUser } from '@/lib/server-auth';
+import {
+  canUseMarketplaceTestConversation,
+  suppressExternalMarketplaceNotifications,
+} from '@/lib/marketplace-test-isolation';
 
 export async function POST(
   request: NextRequest,
@@ -41,6 +45,7 @@ export async function POST(
             id: true,
             title: true,
             homeownerId: true,
+            isSeeded: true,
             homeowner: { select: { id: true, email: true, name: true } },
           },
         },
@@ -50,6 +55,7 @@ export async function POST(
             jobId: true,
             homeownerId: true,
             contractorId: true,
+            job: { select: { homeownerId: true, isSeeded: true, title: true } },
           },
         },
       },
@@ -64,6 +70,12 @@ export async function POST(
       quote.conversation.homeownerId !== quote.job.homeownerId
     ) {
       return NextResponse.json({ error: 'Quote relationship mismatch' }, { status: 403 });
+    }
+    if (
+      quote.job.isSeeded &&
+      !canUseMarketplaceTestConversation(quote.job, quote.conversation)
+    ) {
+      return NextResponse.json({ error: 'Quote not found' }, { status: 404 });
     }
     if (!['draft', 'revision_requested'].includes(quote.status)) {
       return NextResponse.json(
@@ -120,23 +132,25 @@ export async function POST(
     });
 
     // Send email notification to homeowner
-    try {
-      const contractorName = quote.contractor?.name ?? quote.contractor?.email ?? 'Your contractor';
-      await sendQuoteReceivedEmail({
-        homeowner: {
-          id: quote.job.homeownerId,
-          email: quote.job.homeowner.email,
-          name: quote.job.homeowner.name,
-        },
-        contractorName,
-        jobTitle: quote.job.title,
-        totalCost: quote.totalCost ?? 0,
-        leadId: quote.job.id,
-      });
-      console.log('[QUOTE/SEND] Quote-received email sent to', quote.job.homeowner.email);
-    } catch (emailError) {
-      console.error('[QUOTE/SEND] Failed to send email notification (non-fatal):', emailError);
-      // Don't fail the request if email fails
+    if (!suppressExternalMarketplaceNotifications(quote.job)) {
+      try {
+        const contractorName = quote.contractor?.name ?? quote.contractor?.email ?? 'Your contractor';
+        await sendQuoteReceivedEmail({
+          homeowner: {
+            id: quote.job.homeownerId,
+            email: quote.job.homeowner.email,
+            name: quote.job.homeowner.name,
+          },
+          contractorName,
+          jobTitle: quote.job.title,
+          totalCost: quote.totalCost ?? 0,
+          leadId: quote.job.id,
+        });
+        console.log('[QUOTE/SEND] Quote-received email sent to', quote.job.homeowner.email);
+      } catch (emailError) {
+        console.error('[QUOTE/SEND] Failed to send email notification (non-fatal):', emailError);
+        // Don't fail the request if email fails
+      }
     }
 
     return NextResponse.json({

@@ -17,6 +17,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { emitQuoteSignal } from '@/lib/quote-signals';
 import { resolveAuthUser } from '@/lib/server-auth';
+import { canUseMarketplaceTestConversation } from '@/lib/marketplace-test-isolation';
 
 export async function POST(
   _request: NextRequest,
@@ -44,7 +45,15 @@ export async function POST(
       where: { id: quoteId },
       include: {
         items: { orderBy: { createdAt: 'asc' } },
-        conversation: { select: { id: true, homeownerId: true, contractorId: true, jobId: true } },
+        conversation: {
+          select: {
+            id: true,
+            homeownerId: true,
+            contractorId: true,
+            jobId: true,
+            job: { select: { homeownerId: true, isSeeded: true, title: true } },
+          },
+        },
       },
     });
 
@@ -67,6 +76,15 @@ export async function POST(
       original.conversation.jobId !== original.jobId
     ) {
       return NextResponse.json({ error: 'Quote relationship mismatch' }, { status: 403 });
+    }
+    if (
+      original.conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(
+        original.conversation.job,
+        original.conversation,
+      )
+    ) {
+      return NextResponse.json({ error: 'Quote not found' }, { status: 404 });
     }
 
     const completeQuote = await prisma.$transaction(async (tx) => {

@@ -5,6 +5,7 @@ import {
   deleteUnreferencedPrivatePhotos,
   privatePhotosBelongTo,
 } from "@/lib/private-photo-records";
+import { isMarketplaceTestHomeowner } from "@/lib/marketplace-test-isolation";
 
 export const dynamic = "force-dynamic";
 
@@ -190,6 +191,15 @@ export async function PUT(request: NextRequest) {
     if (!previousProject) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
+    if (
+      isMarketplaceTestHomeowner(resolved.user.dbUserId) &&
+      (photos !== undefined || visualizerImages !== undefined)
+    ) {
+      return NextResponse.json(
+        { error: "Test project photos are retained until cleanup is explicitly approved." },
+        { status: 409 },
+      );
+    }
 
     const updateData: Record<string, unknown> = {};
     if (title !== undefined) updateData.title = title;
@@ -261,6 +271,12 @@ export async function DELETE(request: NextRequest) {
         { error: resolved.error },
         { status: resolved.status },
       );
+    if (isMarketplaceTestHomeowner(resolved.user.dbUserId)) {
+      return NextResponse.json(
+        { error: "Test projects are retained until cleanup is explicitly approved." },
+        { status: 409 },
+      );
+    }
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id");

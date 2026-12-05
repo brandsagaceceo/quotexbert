@@ -3,15 +3,26 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { resolveAuthUser } from '@/lib/server-auth';
 import { isConversationParticipant, isLegacyThreadParticipant } from '@/lib/messaging-access';
+import { canUseMarketplaceTestConversation } from '@/lib/marketplace-test-isolation';
 
 export const dynamic = "force-dynamic";
 
 async function getAccessibleHomeownerId(threadId: string, userId: string) {
   const conversation = await prisma.conversation.findUnique({
     where: { id: threadId },
-    select: { homeownerId: true, contractorId: true },
+    select: {
+      homeownerId: true,
+      contractorId: true,
+      job: { select: { homeownerId: true, isSeeded: true, title: true } },
+    },
   });
   if (conversation) {
+    if (
+      conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(conversation.job, conversation)
+    ) {
+      return null;
+    }
     return isConversationParticipant(userId, conversation) ? conversation.homeownerId : null;
   }
 
@@ -22,6 +33,7 @@ async function getAccessibleHomeownerId(threadId: string, userId: string) {
         select: {
           homeownerId: true,
           contractorId: true,
+          isSeeded: true,
           conversations: { select: { id: true } },
           acceptances: {
             where: { status: { in: ['accepted', 'quoted', 'selected'] } },
@@ -35,7 +47,11 @@ async function getAccessibleHomeownerId(threadId: string, userId: string) {
       },
     },
   });
-  if (!thread || (thread.lead.conversations.length > 0 && userId !== thread.lead.homeownerId)) {
+  if (
+    !thread ||
+    thread.lead.isSeeded ||
+    (thread.lead.conversations.length > 0 && userId !== thread.lead.homeownerId)
+  ) {
     return null;
   }
   const contractorIds = [

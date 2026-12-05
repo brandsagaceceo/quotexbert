@@ -77,7 +77,11 @@ export async function publishSavedProject(
           status: project.status,
           postedAsLeadId: null,
         },
-        data: { status: "posted", postedAsLeadId: lead.id },
+        data: {
+          status: "posted",
+          postedAsLeadId: lead.id,
+          ...(lead.isSeeded ? { title: lead.title } : {}),
+        },
       });
 
       if (claimed.count !== 1) {
@@ -90,7 +94,11 @@ export async function publishSavedProject(
             id: project.aiEstimateId,
             homeownerId: { in: homeownerIds },
           },
-          data: { status: "posted", isPublic: true, leadId: lead.id },
+          data: {
+            status: "posted",
+            isPublic: !lead.isSeeded,
+            leadId: lead.id,
+          },
         });
       }
 

@@ -31,6 +31,7 @@ interface Conversation {
   job: {
     title: string;
     budget: string;
+    isSeeded?: boolean;
   };
   homeowner: {
     id: string;
@@ -945,6 +946,7 @@ isOwn ? 'justify-end' : 'justify-start'}`}
           jobTitle={selectedConversation.job.title}
           jobId={selectedConversation.jobId}
           homeownerId={selectedConversation.homeowner.id}
+          isMarketplaceTestJob={selectedConversation.job.isSeeded === true}
           reviseQuoteId={reviseQuoteId ?? undefined}
           onClose={() => { setShowQuoteBuilder(false); setReviseQuoteId(null); }}
           onQuoteSent={handleQuoteSent}

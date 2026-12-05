@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
+import { canUseMarketplaceTestConversation } from "@/lib/marketplace-test-isolation";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,8 @@ export async function GET(request: NextRequest) {
           select: {
             id: true,
             title: true,
+            homeownerId: true,
+            isSeeded: true,
             homeowner: {
               include: {
                 contractorProfile: { select: { companyName: true, profilePhoto: true } },
@@ -93,13 +96,20 @@ export async function GET(request: NextRequest) {
       orderBy: { lastMessageAt: "desc" },
     });
 
-    const conversationThreads: any[] = conversations.map((conversation) => ({
+    const authorizedConversations = conversations.filter(
+      (conversation) =>
+        !conversation.job.isSeeded ||
+        canUseMarketplaceTestConversation(conversation.job, conversation),
+    );
+
+    const conversationThreads: any[] = authorizedConversations.map((conversation) => ({
       id: conversation.id,
       unreadCount: conversation._count.messages,
       createdAt: conversation.createdAt,
       lead: {
         id: conversation.job.id,
         title: conversation.job.title,
+        isSeeded: conversation.job.isSeeded,
         homeowner: conversation.job.homeowner,
         contractor: conversation.contractor,
       },
@@ -128,7 +138,15 @@ export async function GET(request: NextRequest) {
     const legacyThreads = await prisma.thread.findMany({
       where: {
         OR: [
-          { lead: { AND: [leadAccess, { conversations: { none: {} } }] } },
+          {
+            lead: {
+              AND: [
+                leadAccess,
+                { conversations: { none: {} } },
+                { isSeeded: false },
+              ],
+            },
+          },
         ],
       },
       include: {

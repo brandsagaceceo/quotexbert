@@ -26,11 +26,22 @@ export async function DELETE(
 
     const conversation = await prisma.conversation.findUnique({
       where: { id: threadId },
-      select: { id: true, homeownerId: true, contractorId: true },
+      select: {
+        id: true,
+        homeownerId: true,
+        contractorId: true,
+        job: { select: { isSeeded: true } },
+      },
     });
     if (conversation) {
       if (dbUserId !== conversation.homeownerId && dbUserId !== conversation.contractorId) {
         return NextResponse.json({ error: 'You are not a participant in this conversation' }, { status: 403 });
+      }
+      if (conversation.job.isSeeded) {
+        return NextResponse.json(
+          { error: 'Test conversations are retained until cleanup is explicitly approved.' },
+          { status: 409 },
+        );
       }
       await prisma.conversation.delete({ where: { id: conversation.id } });
       return NextResponse.json({ success: true });
@@ -44,6 +55,7 @@ export async function DELETE(
           select: {
             homeownerId: true,
             contractorId: true,
+            isSeeded: true,
             conversations: { select: { id: true } },
             acceptances: {
               where: { status: { in: ['accepted', 'quoted', 'selected'] } },
@@ -60,6 +72,12 @@ export async function DELETE(
 
     if (!thread) {
       return NextResponse.json({ error: 'Thread not found' }, { status: 404 });
+    }
+    if (thread.lead.isSeeded) {
+      return NextResponse.json(
+        { error: 'Test threads are retained until cleanup is explicitly approved.' },
+        { status: 409 },
+      );
     }
 
     if (thread.lead.conversations.length > 0) {

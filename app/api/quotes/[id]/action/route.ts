@@ -15,6 +15,10 @@ import { prisma } from '@/lib/prisma';
 import { emitQuoteSignal } from '@/lib/quote-signals';
 import { resolveAuthUser } from '@/lib/server-auth';
 import { acceptQuoteForHomeowner } from '@/lib/quote-lifecycle';
+import {
+  canUseMarketplaceTestConversation,
+  suppressExternalMarketplaceNotifications,
+} from '@/lib/marketplace-test-isolation';
 
 export async function POST(
   request: NextRequest,
@@ -70,7 +74,14 @@ export async function POST(
             id: true,
             homeownerId: true,
             contractorId: true,
-            job: { select: { id: true, title: true, homeownerId: true } },
+            job: {
+              select: {
+                id: true,
+                title: true,
+                homeownerId: true,
+                isSeeded: true,
+              },
+            },
           },
         },
         contractor: { select: { id: true, name: true, email: true } },
@@ -88,6 +99,15 @@ export async function POST(
       quote.jobId !== quote.conversation.job.id
     ) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    if (
+      quote.conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(
+        quote.conversation.job,
+        quote.conversation,
+      )
+    ) {
+      return NextResponse.json({ error: 'Quote not found' }, { status: 404 });
     }
     if (quote.status !== "sent") {
       return NextResponse.json({ error: "Only a sent quote can be actioned." }, { status: 409 });
@@ -123,7 +143,10 @@ export async function POST(
 
       // Email the contractor — mirrors the request_changes email leg below.
       // Previously missing entirely, so acceptance only ever reached the in-app bell.
-      if (quote.contractor?.email) {
+      if (
+        quote.contractor?.email &&
+        !suppressExternalMarketplaceNotifications(quote.conversation.job)
+      ) {
         try {
           const homeownerUser = await prisma.user.findUnique({
             where: { id: homeowner.id },
@@ -249,7 +272,10 @@ export async function POST(
       where: { id: quote.conversation.contractorId },
       select: { email: true, name: true, contractorProfile: { select: { companyName: true } } },
     }).catch(() => null);
-    if (contractorUser?.email) {
+    if (
+      contractorUser?.email &&
+      !suppressExternalMarketplaceNotifications(quote.conversation.job)
+    ) {
       try {
         const { sendQuoteChangeRequestEmail } = await import('@/lib/email');
         await sendQuoteChangeRequestEmail(

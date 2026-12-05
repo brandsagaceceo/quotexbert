@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { resolveAuthUser } from '@/lib/server-auth';
+import { canUseMarketplaceTestConversation } from '@/lib/marketplace-test-isolation';
 
 const prisma = new PrismaClient();
 
@@ -24,7 +25,13 @@ export async function GET(
   try {
     const conversation = await prisma.conversation.findUnique({
       where: { id: conversationId },
-      select: { id: true, jobId: true, homeownerId: true, contractorId: true },
+      select: {
+        id: true,
+        jobId: true,
+        homeownerId: true,
+        contractorId: true,
+        job: { select: { homeownerId: true, isSeeded: true, title: true } },
+      },
     });
 
     if (!conversation) {
@@ -34,6 +41,12 @@ export async function GET(
     // Only participants can look up this conversation
     if (dbUserId !== conversation.homeownerId && dbUserId !== conversation.contractorId) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    if (
+      conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(conversation.job, conversation)
+    ) {
+      return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
     }
 
     return NextResponse.json({
@@ -62,13 +75,24 @@ export async function DELETE(
 
     const conversation = await prisma.conversation.findUnique({
       where: { id: conversationId },
-      select: { id: true, homeownerId: true, contractorId: true },
+      select: {
+        id: true,
+        homeownerId: true,
+        contractorId: true,
+        job: { select: { isSeeded: true } },
+      },
     });
     if (!conversation) {
       return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
     }
     if (dbUserId !== conversation.homeownerId && dbUserId !== conversation.contractorId) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    if (conversation.job.isSeeded) {
+      return NextResponse.json(
+        { error: 'Test conversations are retained until cleanup is explicitly approved.' },
+        { status: 409 },
+      );
     }
 
     // First delete all messages in the conversation

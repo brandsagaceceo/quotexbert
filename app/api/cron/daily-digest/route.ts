@@ -3,6 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { isGodUser } from "@/lib/god-access";
 import { sendContractorDigestEmail, sendHomeownerDigestEmail } from "@/lib/email";
 import { categoryMatchesEntitlement } from "@/lib/subscription-access";
+import {
+  isMarketplaceTestContractor,
+  isMarketplaceTestHomeowner,
+} from "@/lib/marketplace-test-isolation";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +51,9 @@ async function runContractorDigests() {
   let failed = 0;
 
   for (const contractor of contractors) {
+    if (isMarketplaceTestContractor(contractor.id)) {
+      continue;
+    }
     if (!isDue(contractor.lastContractorDigestAt, contractor.digestFrequency)) {
       skippedNotDue++;
       continue;
@@ -146,6 +153,9 @@ async function runHomeownerDigests() {
   let failed = 0;
 
   for (const homeowner of homeowners) {
+    if (isMarketplaceTestHomeowner(homeowner.id)) {
+      continue;
+    }
     if (!isDue(homeowner.lastHomeownerDigestAt, homeowner.digestFrequency)) {
       skippedNotDue++;
       continue;

@@ -43,6 +43,9 @@ export async function POST(
     if (!lead) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
+    if (lead.isSeeded) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    }
 
     // Only the contractor formally hired for this job can mark it complete
     if (!lead.contractorId || lead.contractorId !== contractorId) {

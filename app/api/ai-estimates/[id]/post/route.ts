@@ -10,6 +10,11 @@ import {
   deleteUnreferencedPrivatePhotos,
   privatePhotosBelongTo,
 } from "@/lib/private-photo-records";
+import {
+  hasInvalidMarketplaceTestConfiguration,
+  isMarketplaceTestHomeowner,
+  marketplaceTestJobTitle,
+} from "@/lib/marketplace-test-isolation";
 
 class EstimatePublishConflictError extends Error {}
 
@@ -34,6 +39,12 @@ export async function POST(
       return NextResponse.json(
         { success: false, error: identity.error },
         { status: identity.status },
+      );
+    }
+    if (hasInvalidMarketplaceTestConfiguration()) {
+      return NextResponse.json(
+        { success: false, error: "Marketplace test isolation is misconfigured. No job was posted." },
+        { status: 503 },
       );
     }
 
@@ -89,6 +100,10 @@ export async function POST(
       }
       return alreadyPublishedResponse(estimate.lead);
     }
+
+    const isTestHomeowner = isMarketplaceTestHomeowner(
+      identity.user.dbUserId,
+    );
 
     let body: Record<string, unknown>;
     try {
@@ -341,9 +356,11 @@ export async function POST(
       ({ lead, updatedEstimate } = await prisma.$transaction(async (tx) => {
         const lead = await tx.lead.create({
           data: {
-            title:
+            title: marketplaceTestJobTitle(
               jobDetails?.title ??
-              `Home Renovation: ${estimate.description.substring(0, 50)}${estimate.description.length > 50 ? "..." : ""}`,
+                `Home Renovation: ${estimate.description.substring(0, 50)}${estimate.description.length > 50 ? "..." : ""}`,
+              isTestHomeowner,
+            ),
             description: fullDescription,
             budget: finalBudget,
             city: jobDetails?.city ?? null,
@@ -352,7 +369,10 @@ export async function POST(
             category: primaryCategory,
             status: "open",
             published: true,
-            homeownerId: estimate.homeownerId!,
+            isSeeded: isTestHomeowner,
+            homeownerId: isTestHomeowner
+              ? identity.user.dbUserId
+              : estimate.homeownerId!,
             photos: JSON.stringify(finalPhotos),
           },
         });
@@ -366,7 +386,7 @@ export async function POST(
           data: {
             leadId: lead.id,
             status: "posted",
-            isPublic: true,
+            isPublic: !isTestHomeowner,
             images: JSON.stringify(finalPhotos),
             imageCount: finalPhotos.length,
           },
@@ -388,7 +408,7 @@ export async function POST(
             photos: JSON.stringify(finalPhotos),
             ...(jobDetails
               ? {
-                  title: jobDetails.title,
+                  title: lead.title,
                   description: jobDetails.description,
                   category: primaryCategory,
                   city: jobDetails.city,
@@ -396,6 +416,8 @@ export async function POST(
                   zipCode: jobDetails.zipCode || zipCode,
                   budget: finalBudget,
                 }
+              : isTestHomeowner
+                ? { title: lead.title }
               : {}),
           },
         });
@@ -428,15 +450,17 @@ export async function POST(
       }
       throw error;
     }
-    await deleteUnreferencedPrivatePhotos(
-      previousEstimatePhotos.filter((photo) => !finalPhotos.includes(photo)),
-    );
+    if (!isTestHomeowner) {
+      await deleteUnreferencedPrivatePhotos(
+        previousEstimatePhotos.filter((photo) => !finalPhotos.includes(photo)),
+      );
+    }
 
     // 🚀 NOTIFY ALL CONTRACTORS IMMEDIATELY about this new job
     try {
       // Resolve city: prefer homeowner profile city, then derive from postal code
       const homeownerWithProfile = await prisma.user.findUnique({
-        where: { id: estimate.homeownerId },
+        where: { id: lead.homeownerId },
         include: { homeownerProfile: true },
       });
 

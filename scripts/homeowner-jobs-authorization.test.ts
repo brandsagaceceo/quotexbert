@@ -279,6 +279,7 @@ async function main() {
     "homeowner-db",
     "POST ignores another homeowner's body ID",
   );
+  assert.equal(createData?.published, true, "posted jobs are discoverable");
   assert.equal(createData?.province, "ON", "POST saves a validated province");
   assert.equal(
     notificationCount,
@@ -351,6 +352,47 @@ async function main() {
     200,
     "legacy homeowner profile without a role remains authorized",
   );
+
+  const previousTestHomeownerId =
+    process.env.MARKETPLACE_TEST_HOMEOWNER_USER_ID;
+  const previousTestContractorId =
+    process.env.MARKETPLACE_TEST_CONTRACTOR_USER_ID;
+  try {
+    process.env.MARKETPLACE_TEST_HOMEOWNER_USER_ID =
+      "test-homeowner-db-id";
+    delete process.env.MARKETPLACE_TEST_CONTRACTOR_USER_ID;
+    const createCountBeforeInvalidConfig = createCount;
+    const invalidConfigPost = await POST(
+      postRequest({
+        title: "Synthetic kitchen renovation",
+        description: "Isolated test job",
+        category: "Kitchen",
+      }),
+    );
+    assert.equal(
+      invalidConfigPost.status,
+      503,
+      "partially configured test isolation fails closed before posting",
+    );
+    assert.equal(
+      createCount,
+      createCountBeforeInvalidConfig,
+      "invalid isolation configuration cannot create a public job",
+    );
+  } finally {
+    if (previousTestHomeownerId === undefined) {
+      delete process.env.MARKETPLACE_TEST_HOMEOWNER_USER_ID;
+    } else {
+      process.env.MARKETPLACE_TEST_HOMEOWNER_USER_ID =
+        previousTestHomeownerId;
+    }
+    if (previousTestContractorId === undefined) {
+      delete process.env.MARKETPLACE_TEST_CONTRACTOR_USER_ID;
+    } else {
+      process.env.MARKETPLACE_TEST_CONTRACTOR_USER_ID =
+        previousTestContractorId;
+    }
+  }
 
   console.log("homeowner jobs authorization tests passed");
 }

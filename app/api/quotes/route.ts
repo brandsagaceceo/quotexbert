@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { HOMEOWNER_VISIBLE_QUOTE_STATUSES } from "@/lib/quote-lifecycle";
+import { canUseMarketplaceTestConversation } from "@/lib/marketplace-test-isolation";
 
 export const dynamic = "force-dynamic";
 
@@ -49,13 +50,24 @@ export async function GET(request: NextRequest) {
       // tampered conversationId can't surface a co-bidder's quotes.
       const conversation = await prisma.conversation.findUnique({
         where: { id: conversationId },
-        select: { homeownerId: true, contractorId: true, jobId: true },
+        select: {
+          homeownerId: true,
+          contractorId: true,
+          jobId: true,
+          job: { select: { homeownerId: true, isSeeded: true, title: true } },
+        },
       });
       if (!conversation) return NextResponse.json({ quotes: [] });
       const isHomeowner = conversation.homeownerId === dbUserId;
       const isContractor = conversation.contractorId === dbUserId;
       if (!isHomeowner && !isContractor) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+      if (
+        conversation.job.isSeeded &&
+        !canUseMarketplaceTestConversation(conversation.job, conversation)
+      ) {
+        return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
       }
       where.conversationId = conversationId;
       where.jobId = conversation.jobId;
@@ -85,6 +97,8 @@ export async function GET(request: NextRequest) {
         job: {
           select: {
             id: true,
+            homeownerId: true,
+            isSeeded: true,
             title: true,
             description: true,
             budget: true,
@@ -120,7 +134,16 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json({ quotes });
+    const visibleQuotes = quotes.filter(
+      (quote) =>
+        !quote.job.isSeeded ||
+        canUseMarketplaceTestConversation(
+          quote.job,
+          quote.conversation,
+        ),
+    );
+
+    return NextResponse.json({ quotes: visibleQuotes });
   } catch (error) {
     console.error("[GET /api/quotes] Error:", error);
     return NextResponse.json({ error: "Failed to fetch quotes" }, { status: 500 });
@@ -182,7 +205,13 @@ export async function POST(request: NextRequest) {
 
     const conversation = await prisma.conversation.findUnique({
       where: { id: conversationId },
-      select: { id: true, jobId: true, homeownerId: true, contractorId: true },
+      select: {
+        id: true,
+        jobId: true,
+        homeownerId: true,
+        contractorId: true,
+        job: { select: { homeownerId: true, isSeeded: true, title: true } },
+      },
     });
     if (!conversation) {
       return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
@@ -190,18 +219,30 @@ export async function POST(request: NextRequest) {
     if (conversation.contractorId !== contractor.id) {
       return NextResponse.json({ error: "You do not have access to this conversation" }, { status: 403 });
     }
+    if (
+      conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(conversation.job, conversation)
+    ) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+    }
     if (conversation.jobId !== jobId) {
       return NextResponse.json({ error: "Conversation does not belong to this project" }, { status: 400 });
     }
     const job = await prisma.lead.findUnique({
       where: { id: jobId },
-      select: { id: true, homeownerId: true },
+      select: { id: true, homeownerId: true, isSeeded: true, title: true },
     });
     if (!job) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
     if (job.homeownerId !== conversation.homeownerId) {
       return NextResponse.json({ error: "Conversation project owner mismatch" }, { status: 403 });
+    }
+    if (
+      job.isSeeded &&
+      !canUseMarketplaceTestConversation(job, conversation)
+    ) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     }
 
     const quote = await prisma.quote.create({

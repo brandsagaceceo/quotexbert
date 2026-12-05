@@ -37,6 +37,7 @@ interface Thread {
   lead: {
     id: string;
     title: string;
+    isSeeded?: boolean;
     homeowner: UserInThread;
     contractor?: UserInThread | null;
   };
@@ -1095,6 +1096,7 @@ export default function MessagesPage() {
           jobTitle={selectedThread.lead.title}
           jobId={bridgeJobId || selectedThread.lead.id}
           homeownerId={bridgeHomeownerId}
+          isMarketplaceTestJob={selectedThread.lead.isSeeded === true}
           {...(reviseQuoteId !== undefined ? { reviseQuoteId } : {})}
           {...(editDraftQuoteId !== undefined ? { editDraftQuoteId } : {})}
           autoDraftPrefill={autoDraftPrefill}

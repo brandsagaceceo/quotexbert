@@ -9,6 +9,11 @@ import { auth, clerkClient } from "@clerk/nextjs/server";
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 import { postalCodeToCity } from "@/lib/postal-to-city";
 import { privatePhotosBelongTo } from "@/lib/private-photo-records";
+import {
+  hasInvalidMarketplaceTestConfiguration,
+  isMarketplaceTestHomeowner,
+  marketplaceTestJobTitle,
+} from "@/lib/marketplace-test-isolation";
 
 const leadSchema = z.object({
   city: z
@@ -344,6 +349,16 @@ export async function submitLead(formData: FormData) {
       };
     }
 
+    if (hasInvalidMarketplaceTestConfiguration()) {
+      return {
+        success: false,
+        error: "Marketplace test isolation is misconfigured. No job was posted.",
+        code: "TEST_ISOLATION_CONFIG_INVALID",
+        blocked: true,
+        requestId,
+      };
+    }
+
     if (!privatePhotosBelongTo(data.photos, user.id)) {
       return {
         success: false,
@@ -370,11 +385,12 @@ export async function submitLead(formData: FormData) {
     console.log(`CREATED JOB homeownerId: ${user.id} (clerkUserId: ${userId})`);
 
     // Save lead to database
+    const isTestHomeowner = isMarketplaceTestHomeowner(user.id);
     let lead;
     try {
       lead = await prisma.lead.create({
         data: {
-          title: data.title,
+          title: marketplaceTestJobTitle(data.title, isTestHomeowner),
           city: data.city,
           province: data.province,
           zipCode: data.postalCode || null,
@@ -385,6 +401,7 @@ export async function submitLead(formData: FormData) {
           homeownerId: user.id,
           status: "open",
           published: true,
+          isSeeded: isTestHomeowner,
         },
       });
       
@@ -502,6 +519,7 @@ export async function submitLead(formData: FormData) {
     // IMPORTANT: use finalBudget (the canonical saved lead budget), NOT the local hash-based
     // `estimate` variable, which was generating a random divergent value.
     const resolvedCity = data.city || postalCodeToCity(data.postalCode);
+    if (!lead.isSeeded) {
     try {
       await sendLeadEmail({
         postalCode: data.postalCode,
@@ -510,7 +528,7 @@ export async function submitLead(formData: FormData) {
         estimate: finalBudget,
         source: rawData.affiliateCode ? "affiliate" : "web",
         city: resolvedCity,
-        title: data.title,
+        title: lead.title,
         homeownerName: user.name ?? null,
         homeownerEmail: user.email ?? null,
         leadId: lead.id,
@@ -520,12 +538,13 @@ export async function submitLead(formData: FormData) {
       console.error(`[submitLead:${requestId}] Admin email notification error:`, emailError);
       // Don't fail the request if email fails
     }
+    }
 
     // Notify all active contractors about the new job
     try {
       await NotificationService.notifyAllContractors({
         leadId: lead.id,
-        title: data.title,
+        title: lead.title,
         description: data.description,
         budget: null, // budget is a string range; pass null to avoid type mismatch
         city: resolvedCity || undefined,
@@ -541,14 +560,14 @@ export async function submitLead(formData: FormData) {
     }
 
     // Send homeowner job-posted confirmation email
-    if (user.email) {
+    if (user.email && !lead.isSeeded) {
       try {
         const jobCity = data.city || resolvedCity;
         await sendJobPostedEmail({
           homeowner: { id: user.id, email: user.email, name: user.name },
           job: {
             id: lead.id,
-            title: data.title,
+            title: lead.title,
             category: data.projectType,
             ...(jobCity ? { city: jobCity } : {}),
             ...(data.province ? { province: data.province } : {}),

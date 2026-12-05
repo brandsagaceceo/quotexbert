@@ -46,6 +46,9 @@ export async function POST(
     if (!lead) {
       return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
+    if (lead.isSeeded) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    }
 
     if (lead.homeownerId !== homeownerId) {
       return NextResponse.json(

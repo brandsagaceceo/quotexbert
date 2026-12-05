@@ -24,13 +24,12 @@ export async function POST(
     // Verify caller owns the homeowner role on this quote's job
     const quote = await prisma.quote.findUnique({
       where: { id: quoteId },
-      include: { job: { select: { homeownerId: true } } },
+      include: { job: { select: { homeownerId: true, isSeeded: true } } },
     });
 
     if (!quote) {
       return NextResponse.json({ error: 'Quote not found' }, { status: 404 });
     }
-
     if (quote.job) {
       // Look up caller by clerkUserId (the correct schema field).
       // Also accept id === userId for legacy accounts where User.id was set to the Clerk ID.
@@ -46,6 +45,12 @@ export async function POST(
       if (!isHomeowner) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
+    }
+    if (quote.job?.isSeeded) {
+      return NextResponse.json(
+        { error: 'AI quote analysis is disabled for isolated test jobs.' },
+        { status: 403 },
+      );
     }
 
     const analysis = await analyzeQuote(quoteId);

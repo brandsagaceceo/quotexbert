@@ -4,6 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { logEventServer } from "@/lib/analytics";
 import { sendContractorHiredEmail } from "@/lib/email";
 import { resolveAuthUser } from "@/lib/server-auth";
+import {
+  canUseMarketplaceTestConversation,
+  suppressExternalMarketplaceNotifications,
+} from "@/lib/marketplace-test-isolation";
 
 function parseAcceptedContractors(value: string | null | undefined): string[] {
   try {
@@ -64,6 +68,15 @@ export async function POST(
       return NextResponse.json({ error: "An active contractor is required" }, { status: 400 });
     }
     const dbContractorId = contractorUser.id;
+    if (
+      lead.isSeeded &&
+      !canUseMarketplaceTestConversation(lead, {
+        homeownerId: lead.homeownerId,
+        contractorId: dbContractorId,
+      })
+    ) {
+      return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+    }
 
     const acceptance = await prisma.jobAcceptance.findUnique({
       where: { leadId_contractorId: { leadId: id, contractorId: dbContractorId } },
@@ -137,7 +150,10 @@ export async function POST(
     });
 
     // Notify the contractor by email that they were hired — non-blocking (chat gap fix)
-    if (contractorUser?.email) {
+    if (
+      contractorUser?.email &&
+      !suppressExternalMarketplaceNotifications(lead)
+    ) {
       try {
         await sendContractorHiredEmail(
           { id: contractorUser.id, email: contractorUser.email, name: contractorUser.name },

@@ -6,6 +6,10 @@ import { canSubmitQuote, MAX_ACTIVE_QUOTES_PER_JOB } from "@/lib/quote-limits";
 import { markAcceptanceQuoted } from "@/lib/job-acceptance";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { isHomeownerVisibleQuoteStatus } from "@/lib/quote-lifecycle";
+import {
+  canUseMarketplaceTestConversation,
+  suppressExternalMarketplaceNotifications,
+} from "@/lib/marketplace-test-isolation";
 
 class QuoteDeletionConflictError extends Error {}
 
@@ -37,6 +41,8 @@ export async function GET(
             job: {
               select: {
                 id: true,
+                homeownerId: true,
+                isSeeded: true,
                 title: true,
                 description: true,
                 budget: true,
@@ -79,6 +85,12 @@ export async function GET(
       quote.conversation?.homeownerId === dbUserId;
     if (!ownsAsContractor && !ownsAsHomeowner) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (
+      quote.conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(quote.conversation.job, quote.conversation)
+    ) {
+      return NextResponse.json({ error: "Quote not found" }, { status: 404 });
     }
     if (
       ownsAsHomeowner &&
@@ -140,7 +152,12 @@ export async function PUT(
         jobId: true,
         contractorId: true,
         conversation: {
-          select: { jobId: true, contractorId: true },
+          select: {
+            jobId: true,
+            homeownerId: true,
+            contractorId: true,
+            job: { select: { homeownerId: true, isSeeded: true, title: true } },
+          },
         },
       },
     });
@@ -154,6 +171,15 @@ export async function PUT(
       existing.conversation.jobId !== existing.jobId
     ) {
       return NextResponse.json({ error: "You do not have access to this quote." }, { status: 403 });
+    }
+    if (
+      existing.conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(
+        existing.conversation.job,
+        existing.conversation,
+      )
+    ) {
+      return NextResponse.json({ error: "Quote not found" }, { status: 404 });
     }
     if (!["draft", "revision_requested"].includes(existing.status)) {
       return NextResponse.json(
@@ -242,6 +268,8 @@ export async function PUT(
               job: {
                 select: {
                   id: true,
+                  homeownerId: true,
+                  isSeeded: true,
                   title: true,
                   description: true,
                   budget: true,
@@ -306,26 +334,28 @@ export async function PUT(
       }
 
       // Email homeowner — non-fatal if Resend is not configured
-      try {
-        const contractorName =
-          updatedQuote.conversation.contractor?.name ??
-          updatedQuote.conversation.contractor?.email ??
-          'Your contractor';
-        await sendQuoteReceivedEmail({
-          homeowner: {
-            id: updatedQuote.conversation.homeowner.id,
-            email: updatedQuote.conversation.homeowner.email,
-            name: updatedQuote.conversation.homeowner.name,
-          },
-          contractorName,
-          jobTitle: updatedQuote.conversation.job.title,
-          totalCost: parseFloat(totalCost || 0),
-          leadId: updatedQuote.conversation.job.id,
-          contractorId: updatedQuote.contractorId,
-        });
-        console.log(`[QUOTE] Quote-received email sent to ${updatedQuote.conversation.homeowner.email}`);
-      } catch (emailErr) {
-        console.error('[QUOTE] Failed to send quote-received email (non-fatal):', emailErr);
+      if (!suppressExternalMarketplaceNotifications(updatedQuote.conversation.job)) {
+        try {
+          const contractorName =
+            updatedQuote.conversation.contractor?.name ??
+            updatedQuote.conversation.contractor?.email ??
+            'Your contractor';
+          await sendQuoteReceivedEmail({
+            homeowner: {
+              id: updatedQuote.conversation.homeowner.id,
+              email: updatedQuote.conversation.homeowner.email,
+              name: updatedQuote.conversation.homeowner.name,
+            },
+            contractorName,
+            jobTitle: updatedQuote.conversation.job.title,
+            totalCost: parseFloat(totalCost || 0),
+            leadId: updatedQuote.conversation.job.id,
+            contractorId: updatedQuote.contractorId,
+          });
+          console.log(`[QUOTE] Quote-received email sent to ${updatedQuote.conversation.homeowner.email}`);
+        } catch (emailErr) {
+          console.error('[QUOTE] Failed to send quote-received email (non-fatal):', emailErr);
+        }
       }
     }
     // Phase 6: learning signal for sent quotes
@@ -369,13 +399,38 @@ export async function DELETE(
     }
     const existing = await prisma.quote.findUnique({
       where: { id: quoteId },
-      select: { status: true, contractorId: true },
+      select: {
+        status: true,
+        contractorId: true,
+        conversation: {
+          select: {
+            homeownerId: true,
+            contractorId: true,
+            job: { select: { homeownerId: true, isSeeded: true, title: true } },
+          },
+        },
+      },
     });
     if (!existing) {
       return NextResponse.json({ error: "Quote not found" }, { status: 404 });
     }
     if (existing.contractorId !== authResult.user.dbUserId) {
       return NextResponse.json({ error: "You do not have access to this quote." }, { status: 403 });
+    }
+    if (
+      existing.conversation.job.isSeeded &&
+      !canUseMarketplaceTestConversation(
+        existing.conversation.job,
+        existing.conversation,
+      )
+    ) {
+      return NextResponse.json({ error: "Quote not found" }, { status: 404 });
+    }
+    if (existing.conversation.job.isSeeded) {
+      return NextResponse.json(
+        { error: "Test quotes are retained until cleanup is explicitly approved." },
+        { status: 409 },
+      );
     }
     if (!['draft', 'revision_requested'].includes(existing.status)) {
       return NextResponse.json(
