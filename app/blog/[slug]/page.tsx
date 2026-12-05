@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import Head from "next/head";
 import SeoArticleMarkdown from "@/components/blog/SeoArticleMarkdown";
+import BlogProductRecommendations from "@/components/BlogProductRecommendations";
 import { 
   CalendarDaysIcon, 
   ClockIcon, 
@@ -14449,6 +14450,8 @@ export default function BlogPostPage() {
                   <div dangerouslySetInnerHTML={{ __html: post.content }} />
                 )}
               </div>
+
+              <BlogProductRecommendations slug={post.slug} />
 
               {/* Author Note / Human Guidance */}
               <div className="mt-10 p-5 bg-rose-50 border border-rose-200 rounded-lg">

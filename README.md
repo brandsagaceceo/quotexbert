@@ -199,6 +199,10 @@ Real signed-in browsing and acceptance still require an authorized isolated acco
 
 The admin dashboard links to the existing `/admin/blog/seo` review queue. The older `/admin/blog` page contains sample data and is labelled accordingly. Draft generation, scheduling and publishing retain their existing settings; authenticated review still requires an authorized admin account.
 
+### Inspiration Feed rollout
+
+The Feed and its moderation, image and blog-product endpoints remain unavailable unless both `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY` are `true`. Leave both unset or false until the exact Production migrations and recovery plan are approved and verified. The additive Prisma client models do not apply migrations; the existing migration files remain on PR #31. Feed automation is not enabled by this release.
+
 ## 🔧 Configuration
 
 ### Environment Variables

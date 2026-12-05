@@ -98,6 +98,16 @@ model User {
   // AI Estimates
   aiEstimates         AIEstimate[]   @relation("HomeownerEstimates")
   savedProjects       SavedProject[] @relation("HomeownerSavedProjects")
+  inspirationPosts            InspirationPost[]            @relation("InspirationAuthor")
+  inspirationComments         InspirationComment[]
+  inspirationLikes            InspirationPostLike[]
+  inspirationSaves            InspirationPostSave[]
+  inspirationFollowsGiven     InspirationFollow[]          @relation("InspirationFollowActor")
+  inspirationFollowsReceived  InspirationFollow[]          @relation("InspirationFollowCreator")
+  inspirationBlocksGiven      InspirationBlock[]           @relation("InspirationBlockActor")
+  inspirationBlocksReceived   InspirationBlock[]           @relation("InspirationBlockTarget")
+  inspirationReports          InspirationReport[]          @relation("InspirationReporter")
+  inspirationModerationEvents InspirationModerationEvent[] @relation("InspirationModerator")
   
   // AI Visualizer
   visualizerSubscription VisualizerSubscription?
@@ -536,6 +546,7 @@ model PortfolioItem {
   updatedAt    DateTime @updatedAt
   
   likes        PortfolioLike[]
+  inspirationPosts InspirationPost[]
   
   @@map("portfolio_items")
 }
@@ -908,6 +919,8 @@ model SeoArticle {
   generationError     String?
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
+  affiliateProducts   AffiliateProductArticle[]
+  contentBundles      InspirationContentBundle[]
 
   @@index([status, scheduledFor])
   @@index([topicId, status])
@@ -1236,4 +1249,271 @@ model ActivityFeedEvent {
   @@index([type])
   @@index([createdAt])
   @@map("activity_feed_events")
+}
+
+model InspirationPost {
+  id                      String                       @id @default(cuid())
+  slug                    String                       @unique
+  authorId                String
+  author                  User                         @relation("InspirationAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  portfolioItemId         String?                      @unique
+  portfolioItem           PortfolioItem?               @relation(fields: [portfolioItemId], references: [id], onDelete: SetNull)
+  title                   String
+  caption                 String                       @db.Text
+  category                String
+  contentType             String                       @default("homeowner")
+  imagePath               String?
+  imageUrl                String?
+  imageAlt                String
+  imageRightsSource       String
+  aiGenerated             Boolean                      @default(false)
+  beforeAfter             Boolean                      @default(false)
+  ownershipConfirmedAt    DateTime?
+  publicationPermissionAt DateTime?
+  clientPermissionAt      DateTime?
+  status                  String                       @default("pending")
+  moderatedAt             DateTime?
+  approvedAt              DateTime?
+  moderatorId             String?
+  moderationNote          String?                      @db.Text
+  relatedBlogSlug         String?
+  scheduledFor            DateTime?
+  publishedAt             DateTime?
+  createdAt               DateTime                     @default(now())
+  updatedAt               DateTime                     @updatedAt
+  comments                InspirationComment[]
+  likes                   InspirationPostLike[]
+  saves                   InspirationPostSave[]
+  reports                 InspirationReport[]
+  products                InspirationPostProduct[]
+  moderationEvents        InspirationModerationEvent[]
+  contentBundles          InspirationContentBundle[]
+
+  @@index([status, publishedAt(sort: Desc), id])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([category, status, publishedAt(sort: Desc)])
+  @@index([status, scheduledFor])
+  @@map("inspiration_posts")
+}
+
+model InspirationComment {
+  id          String          @id @default(cuid())
+  postId      String
+  post        InspirationPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body        String          @db.VarChar(1000)
+  status      String          @default("published")
+  moderatedAt DateTime?
+  moderatorId String?
+  createdAt   DateTime        @default(now())
+
+  @@index([postId, status, createdAt])
+  @@index([authorId, createdAt])
+  @@map("inspiration_comments")
+}
+
+model InspirationPostLike {
+  postId    String
+  post      InspirationPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+
+  @@id([postId, userId])
+  @@index([userId, createdAt])
+  @@map("inspiration_post_likes")
+}
+
+model InspirationPostSave {
+  postId    String
+  post      InspirationPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+
+  @@id([postId, userId])
+  @@index([userId, createdAt])
+  @@map("inspiration_post_saves")
+}
+
+model InspirationFollow {
+  followerId String
+  follower   User     @relation("InspirationFollowActor", fields: [followerId], references: [id], onDelete: Cascade)
+  creatorId  String
+  creator    User     @relation("InspirationFollowCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([followerId, creatorId])
+  @@index([creatorId, createdAt])
+  @@map("inspiration_follows")
+}
+
+model InspirationBlock {
+  blockerId String
+  blocker   User     @relation("InspirationBlockActor", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("InspirationBlockTarget", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId, createdAt])
+  @@map("inspiration_blocks")
+}
+
+model InspirationReport {
+  id         String          @id @default(cuid())
+  postId     String
+  post       InspirationPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reporterId String
+  reporter   User            @relation("InspirationReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     String
+  details    String?         @db.VarChar(1000)
+  status     String          @default("pending")
+  reviewedBy String?
+  reviewedAt DateTime?
+  createdAt  DateTime        @default(now())
+
+  @@unique([postId, reporterId])
+  @@index([status, createdAt])
+  @@map("inspiration_reports")
+}
+
+model InspirationModerationEvent {
+  id          String           @id @default(cuid())
+  postId      String?
+  post        InspirationPost? @relation(fields: [postId], references: [id], onDelete: SetNull)
+  moderatorId String
+  moderator   User             @relation("InspirationModerator", fields: [moderatorId], references: [id], onDelete: Restrict)
+  action      String
+  note        String?          @db.VarChar(1000)
+  createdAt   DateTime         @default(now())
+
+  @@index([postId, createdAt])
+  @@index([moderatorId, createdAt])
+  @@map("inspiration_moderation_events")
+}
+
+model AffiliateProduct {
+  id                 String                     @id @default(cuid())
+  productIdentifier  String                     @unique
+  asin               String?                    @unique
+  name               String
+  merchant           String                     @default("Amazon.ca")
+  category           String
+  destinationUrl     String
+  trackingUrl        String
+  description        String                     @db.Text
+  relatedBlogSlug    String?
+  imageRightsSource  String?
+  relatedCategories  String                     @default("[]") @db.Text
+  verificationStatus String                     @default("unverified")
+  editorialStatus    String                     @default("pending")
+  lastVerifiedAt     DateTime?
+  active             Boolean                    @default(false)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  feedPosts          InspirationPostProduct[]
+  articles           AffiliateProductArticle[]
+  contentBundles     InspirationContentBundle[]
+
+  @@index([active, editorialStatus, category])
+  @@index([verificationStatus, updatedAt])
+  @@map("affiliate_products")
+}
+
+model InspirationPostProduct {
+  postId    String
+  post      InspirationPost  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  productId String
+  product   AffiliateProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+
+  @@id([postId, productId])
+  @@map("inspiration_post_products")
+}
+
+model AffiliateProductArticle {
+  productId String
+  product   AffiliateProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  articleId String
+  article   SeoArticle       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdAt DateTime         @default(now())
+
+  @@id([productId, articleId])
+  @@map("affiliate_product_articles")
+}
+
+model InspirationContentBundle {
+  id                 String            @id @default(cuid())
+  idempotencyKey     String            @unique
+  productId          String?
+  product            AffiliateProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  articleId          String?
+  article            SeoArticle?       @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  relatedBlogSlug    String?
+  postId             String?
+  post               InspirationPost?  @relation(fields: [postId], references: [id], onDelete: SetNull)
+  status             String            @default("draft")
+  caption            String?           @db.Text
+  articleUpdateDraft String?           @db.Text
+  imagePrompt        String?           @db.Text
+  imageAlt           String?
+  shareTitle         String?
+  shareDescription   String?           @db.Text
+  imageRightsSource  String?
+  discoverySource    String?
+  scheduledFor       DateTime?
+  publishedAt        DateTime?
+  failureType        String?
+  createdBy          String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([status, scheduledFor])
+  @@index([productId, createdAt])
+  @@map("inspiration_content_bundles")
+}
+
+model SeoPublishingSettings {
+  id              String    @id @default("default")
+  autoPublish     Boolean   @default(false)
+  paused          Boolean   @default(false)
+  weeklyLimit     Int       @default(3)
+  lastPublishedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("seo_publishing_settings")
+}
+
+model SeoPublishingEvent {
+  id        String   @id @default(cuid())
+  articleId String?
+  actorId   String?
+  action    String
+  detail    String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([articleId, createdAt])
+  @@map("seo_publishing_events")
+}
+
+model SeoContentUpdateProposal {
+  id            String    @id @default(cuid())
+  articleId     String
+  baseUpdatedAt DateTime
+  proposedData  Json
+  reason        String?   @db.Text
+  status        String    @default("pending")
+  proposedBy    String
+  reviewedBy    String?
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([articleId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("seo_content_update_proposals")
 }

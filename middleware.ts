@@ -1,4 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { isInspirationFeedEnabled, isInspirationRoute } from "@/lib/inspiration/feature-flags";
 
 const isProtectedRoute = createRouteMatcher([
   // Admin area — must be first so /admin is never publicly accessible
@@ -32,7 +34,7 @@ const isProtectedRoute = createRouteMatcher([
   "/project/(.*)",
 ]);
 
-export default clerkMiddleware(async (auth, req) => {
+const authMiddleware = clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {
     // Construct absolute URL for redirect
     const signInUrl = new URL('/sign-in', req.url);
@@ -41,6 +43,13 @@ export default clerkMiddleware(async (auth, req) => {
     });
   }
 });
+
+export default function middleware(req: NextRequest, event: NextFetchEvent) {
+  if (isInspirationRoute(req.nextUrl.pathname) && !isInspirationFeedEnabled()) {
+    return new NextResponse(null, { status: 404 });
+  }
+  return authMiddleware(req, event);
+}
 
 export const config = {
   matcher: [

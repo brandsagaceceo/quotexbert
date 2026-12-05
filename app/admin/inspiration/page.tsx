@@ -1,0 +1,1508 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
+
+interface ProductRecord {
+  id: string;
+  productIdentifier: string;
+  asin: string | null;
+  name: string;
+  category: string;
+  destinationUrl: string;
+  trackingUrl: string;
+  description: string;
+  relatedBlogSlug: string | null;
+  verificationStatus: string;
+  editorialStatus: string;
+  active: boolean;
+}
+
+interface PostRecord {
+  id: string;
+  slug: string;
+  title: string;
+  caption: string;
+  category: string;
+  contentType: string;
+  imageAlt: string;
+  imageRightsSource: string;
+  aiGenerated: boolean;
+  beforeAfter: boolean;
+  status: string;
+  relatedBlogSlug: string | null;
+  scheduledFor: string | null;
+  createdAt: string;
+  previewUrl: string;
+  creatorName: string;
+  products: {
+    productId: string;
+    product: { name: string; editorialStatus: string; active: boolean };
+  }[];
+}
+
+interface ReviewQueue {
+  enabled: boolean;
+  posts: PostRecord[];
+  reports: {
+    id: string;
+    reason: string;
+    details: string | null;
+    post: { id: string; slug: string; title: string; status: string };
+  }[];
+  products: ProductRecord[];
+  bundles: {
+    id: string;
+    status: string;
+    caption: string | null;
+    articleUpdateDraft: string | null;
+    imagePrompt: string | null;
+    imageAlt: string | null;
+    shareTitle: string | null;
+    shareDescription: string | null;
+    relatedBlogSlug: string | null;
+    imageRightsSource: string | null;
+    scheduledFor: string | null;
+    publishedAt: string | null;
+    failureType: string | null;
+    product: {
+      id: string;
+      name: string;
+      description: string;
+      destinationUrl: string;
+      trackingUrl: string;
+      relatedBlogSlug: string | null;
+      verificationStatus: string;
+      editorialStatus: string;
+      active: boolean;
+    } | null;
+    article: { id: string; slug: string; title: string; status: string } | null;
+    post: { id: string; slug: string; title: string; status: string } | null;
+  }[];
+  comments: {
+    id: string;
+    body: string;
+    status: string;
+    post: { id: string; slug: string; title: string };
+    author: { displayName: string | null; role: string | null };
+  }[];
+  postCounts: Record<string, number>;
+}
+
+const inputClass =
+  "w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#800020]";
+
+export default function InspirationAdminPage() {
+  const [queue, setQueue] = useState<ReviewQueue | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [productChecks, setProductChecks] = useState<
+    Record<
+      string,
+      {
+        destinationVerified: boolean;
+        associatesTagVerified: boolean;
+        imageRightsReviewed: boolean;
+      }
+    >
+  >({});
+  const [postChecks, setPostChecks] = useState<
+    Record<
+      string,
+      {
+        contactDetailsReviewed: boolean;
+        qrCodesReviewed: boolean;
+        privateInformationReviewed: boolean;
+        imageRightsReviewed: boolean;
+      }
+    >
+  >({});
+
+  const loadQueue = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/admin/inspiration", {
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(
+          data.error || "Unable to load the content review queue.",
+        );
+      setQueue(data as ReviewQueue);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to load the content review queue.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadQueue();
+  }, [loadQueue]);
+
+  const submitProduct = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    const form = new FormData(formElement);
+    const body = Object.fromEntries(form.entries());
+    try {
+      const response = await fetch("/api/admin/inspiration/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || "Unable to save product.");
+      setNotice(data.message || "Product candidate saved.");
+      formElement.reset();
+      await loadQueue();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to save product.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const submitPost = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    const form = new FormData(formElement);
+    try {
+      const response = await fetch("/api/admin/inspiration/posts", {
+        method: "POST",
+        body: form,
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || "Unable to save curated post.");
+      setNotice(data.message || "Curated post saved.");
+      formElement.reset();
+      await loadQueue();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to save curated post.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveBundle = async (
+    bundleId: string,
+    body: Record<string, unknown>,
+  ) => {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `/api/admin/inspiration/bundles/${encodeURIComponent(bundleId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || "Unable to save the bundle.");
+      setNotice(data.message || "Bundle saved.");
+      await loadQueue();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to save the bundle.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const postAction = async (
+    post: PostRecord,
+    action: "approve" | "reject" | "hide" | "restore",
+  ) => {
+    const current = postChecks[post.id] || emptyPostChecks();
+    const body = {
+      action,
+      title: (
+        document.querySelector<HTMLInputElement>(
+          `[name="title-${CSS.escape(post.id)}"]`,
+        )?.value || post.title
+      ).trim(),
+      caption: (
+        document.querySelector<HTMLTextAreaElement>(
+          `[name="caption-${CSS.escape(post.id)}"]`,
+        )?.value || post.caption
+      ).trim(),
+      contentType:
+        document.querySelector<HTMLSelectElement>(
+          `[name="type-${CSS.escape(post.id)}"]`,
+        )?.value || post.contentType,
+      relatedBlogSlug:
+        document
+          .querySelector<HTMLInputElement>(
+            `[name="blog-${CSS.escape(post.id)}"]`,
+          )
+          ?.value.trim() || "",
+      scheduledFor: (() => {
+        const value = document.querySelector<HTMLInputElement>(
+          `[name="schedule-${CSS.escape(post.id)}"]`,
+        )?.value;
+        return value ? new Date(value).toISOString() : "";
+      })(),
+      ...(["approve", "restore"].includes(action)
+        ? {
+            productIds: Array.from(
+              document.querySelectorAll<HTMLInputElement>(
+                `[name="products-${CSS.escape(post.id)}"]:checked`,
+              ),
+            ).map((input) => input.value),
+          }
+        : {}),
+      imageReview: current,
+    };
+    if (action === "reject" || action === "hide")
+      delete (body as Partial<typeof body>).imageReview;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `/api/admin/inspiration/posts/${encodeURIComponent(post.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to update post.");
+      setNotice(
+        `Post ${action === "approve" || action === "restore" ? (body.scheduledFor ? "scheduled" : "published") : action === "reject" ? "rejected" : "hidden"}.`,
+      );
+      await loadQueue();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to update post.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const productAction = async (
+    product: ProductRecord,
+    action: "approve" | "deactivate" | "reject",
+  ) => {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `/api/admin/inspiration/products/${encodeURIComponent(product.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action,
+            ...(productChecks[product.id] || {}),
+          }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || "Unable to update product.");
+      setNotice(
+        `Product ${action === "approve" ? "approved" : action === "reject" ? "rejected" : "deactivated"}.`,
+      );
+      await loadQueue();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to update product.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reportAction = async (id: string, action: "resolve" | "dismiss") => {
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/admin/inspiration/reports/${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || "Unable to update report.");
+      setNotice(`Report ${action === "resolve" ? "resolved" : "dismissed"}.`);
+      await loadQueue();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to update report.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const commentAction = async (id: string, action: "hide" | "restore") => {
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/admin/inspiration/comments/${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        },
+      );
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || "Unable to moderate comment.");
+      setNotice(`Comment ${action === "hide" ? "hidden" : "restored"}.`);
+      await loadQueue();
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to moderate comment.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pendingPosts =
+    queue?.posts.filter((post) => post.status === "pending") || [];
+  const actionableProducts =
+    queue?.products.filter(
+      (product) => product.editorialStatus === "pending",
+    ) || [];
+
+  return (
+    <main className="min-h-screen bg-[#fffafc] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-black uppercase tracking-[0.18em] text-[#800020]">
+              QuoteXbert Blog Studio
+            </p>
+            <h1 className="mt-2 text-3xl font-black text-[#260611] sm:text-4xl">
+              Inspiration & product review
+            </h1>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+              One queue for public posts, product candidates, reports and
+              scheduled bundles. New content stays private until a human
+              approves it.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/blog/seo"
+              className="rounded-full border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-[#800020] hover:bg-rose-50"
+            >
+              Open SEO Blog Studio
+            </Link>
+            <Link
+              href="/feed"
+              className="rounded-full bg-[#800020] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#6d001b]"
+            >
+              View public feed
+            </Link>
+          </div>
+        </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800"
+          >
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p
+            role="status"
+            className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          >
+            {notice}
+          </p>
+        )}
+        {!loading && queue && !queue.enabled && (
+          <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            The feed is disabled. Preview writes additionally require an
+            isolated database and explicit feature flags.
+          </p>
+        )}
+        {loading && (
+          <p role="status" className="py-12 text-center text-slate-600">
+            Loading review queue…
+          </p>
+        )}
+
+        {queue && (
+          <>
+            <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                ["Posts awaiting review", queue.postCounts.pending || 0],
+                ["Published posts", queue.postCounts.published || 0],
+                ["Product candidates", actionableProducts.length],
+                ["Reports to review", queue.reports.length],
+              ].map(([label, count]) => (
+                <div
+                  key={label}
+                  className="rounded-2xl border border-rose-100 bg-white p-4"
+                >
+                  <p className="text-xs font-semibold text-slate-500">
+                    {label}
+                  </p>
+                  <p className="mt-1 text-2xl font-black text-[#800020]">
+                    {count}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-black text-[#260611]">
+                Add a manual product candidate
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Only enter information verified from an approved Amazon.ca
+                source. Prices, ratings and availability are not collected or
+                shown.
+              </p>
+              <form
+                onSubmit={submitProduct}
+                className="mt-5 grid gap-4 sm:grid-cols-2"
+              >
+                <AdminField label="Internal product identifier">
+                  <input
+                    name="productIdentifier"
+                    required
+                    maxLength={100}
+                    className={adminInput}
+                    placeholder="manual-bathroom-shower-01"
+                  />
+                </AdminField>
+                <AdminField label="ASIN (if verified)">
+                  <input
+                    name="asin"
+                    maxLength={10}
+                    className={adminInput}
+                    placeholder="10-character ASIN"
+                  />
+                </AdminField>
+                <AdminField label="Product name">
+                  <input
+                    name="name"
+                    required
+                    maxLength={180}
+                    className={adminInput}
+                  />
+                </AdminField>
+                <AdminField label="Category">
+                  <input
+                    name="category"
+                    required
+                    maxLength={80}
+                    className={adminInput}
+                    placeholder="bathroom-renovation"
+                  />
+                </AdminField>
+                <AdminField label="Amazon.ca destination URL">
+                  <input
+                    name="destinationUrl"
+                    type="url"
+                    required
+                    className={adminInput}
+                    placeholder="Verified Amazon.ca product destination"
+                  />
+                </AdminField>
+                <AdminField label="Approved Associates tracking URL">
+                  <input
+                    name="trackingUrl"
+                    type="url"
+                    required
+                    className={adminInput}
+                    placeholder="Exact Amazon.ca tagged link"
+                  />
+                </AdminField>
+                <AdminField label="Related published blog slug">
+                  <input
+                    name="relatedBlogSlug"
+                    required
+                    maxLength={100}
+                    className={adminInput}
+                    placeholder="rainfall-shower-renovation-guide"
+                  />
+                </AdminField>
+                <AdminField label="Image rights/source record">
+                  <input
+                    name="imageRightsSource"
+                    required
+                    maxLength={250}
+                    className={adminInput}
+                    placeholder="Amazon Creators API / owned / licensed record"
+                  />
+                </AdminField>
+                <div className="sm:col-span-2">
+                  <AdminField label="Verified product description">
+                    <textarea
+                      name="description"
+                      required
+                      minLength={30}
+                      maxLength={3000}
+                      rows={3}
+                      className={adminInput}
+                      placeholder="Describe only verified product details; do not add unverified specs, prices, discounts or ratings."
+                    />
+                  </AdminField>
+                </div>
+                <button
+                  disabled={saving}
+                  className="rounded-full bg-[#800020] px-5 py-3 text-sm font-bold text-white disabled:opacity-60 sm:col-span-2 sm:justify-self-start"
+                >
+                  {saving ? "Saving…" : "Save inactive candidate"}
+                </button>
+              </form>
+            </section>
+
+            <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-black text-[#260611]">
+                Create a curated feed draft
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Use an owned, licensed or clearly labeled AI-generated cover.
+                Amazon product images are not used as social covers.
+              </p>
+              <form
+                onSubmit={submitPost}
+                className="mt-5 grid gap-4 sm:grid-cols-2"
+              >
+                <AdminField label="AI bundle to turn into a reviewable feed post">
+                  <select
+                    name="bundleId"
+                    className={adminInput}
+                    onChange={(event) => {
+                      const bundle = queue.bundles.find(
+                        (item) => item.id === event.target.value,
+                      );
+                      if (!bundle) return;
+                      const form = event.currentTarget.form;
+                      if (!form) return;
+                      const set = (name: string, value: string) => {
+                        const input = form.elements.namedItem(name);
+                        if (
+                          input instanceof HTMLInputElement ||
+                          input instanceof HTMLTextAreaElement ||
+                          input instanceof HTMLSelectElement
+                        )
+                          input.value = value;
+                      };
+                      set("title", bundle.shareTitle || "");
+                      set("caption", bundle.caption || "");
+                      set("imageAlt", bundle.imageAlt || "");
+                      set("relatedBlogSlug", bundle.relatedBlogSlug || "");
+                      set("contentType", "featured_product");
+                    }}
+                  >
+                    <option value="">No AI bundle</option>
+                    {queue.bundles
+                      .filter(
+                        (bundle) =>
+                          bundle.status === "pending_review" &&
+                          bundle.product &&
+                          bundle.relatedBlogSlug,
+                      )
+                      .map((bundle) => (
+                        <option key={bundle.id} value={bundle.id}>
+                          {bundle.product?.name} — {bundle.relatedBlogSlug}
+                        </option>
+                      ))}
+                  </select>
+                </AdminField>
+                <AdminField label="Title">
+                  <input
+                    name="title"
+                    required
+                    maxLength={120}
+                    className={adminInput}
+                  />
+                </AdminField>
+                <AdminField label="Post type">
+                  <select name="contentType" className={adminInput}>
+                    <option value="tip">Renovation tip</option>
+                    <option value="ai_concept">AI design concept</option>
+                    <option value="featured_product">Featured product</option>
+                    <option value="before_after">Before and after</option>
+                  </select>
+                </AdminField>
+                <AdminField label="Category">
+                  <select name="category" required className={adminInput}>
+                    {INSPIRATION_CATEGORIES.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </AdminField>
+                <AdminField label="Image source/rights">
+                  <select
+                    name="imageRightsSource"
+                    required
+                    defaultValue=""
+                    className={adminInput}
+                  >
+                    <option value="" disabled>
+                      Select the rights source for the uploaded image
+                    </option>
+                    <option value="owned">QuoteXbert-owned image</option>
+                    <option value="licensed">Licensed image</option>
+                    <option value="ai_generated">
+                      AI-generated concept image
+                    </option>
+                  </select>
+                </AdminField>
+                <div className="sm:col-span-2">
+                  <AdminField label="Caption">
+                    <textarea
+                      name="caption"
+                      required
+                      maxLength={1800}
+                      rows={3}
+                      className={adminInput}
+                    />
+                  </AdminField>
+                </div>
+                <AdminField label="Image description">
+                  <input
+                    name="imageAlt"
+                    required
+                    maxLength={220}
+                    className={adminInput}
+                  />
+                </AdminField>
+                <AdminField label="Related published blog slug (required for featured products)">
+                  <input
+                    name="relatedBlogSlug"
+                    maxLength={100}
+                    className={adminInput}
+                  />
+                </AdminField>
+                <AdminField label="One original/rights-cleared image">
+                  <input
+                    type="file"
+                    name="file"
+                    required
+                    accept="image/jpeg,image/png,image/webp"
+                    className={adminInput}
+                  />
+                </AdminField>
+                <p className="text-xs leading-5 text-slate-600 sm:col-span-2">
+                  An AI image brief is not a finished image. Upload the actual
+                  original or rights-cleared image and choose its verified
+                  source above; do not use an Amazon product image as the
+                  inspiration cover.
+                </p>
+                <AdminField label="Attach approved products">
+                  <select
+                    name="productIds"
+                    multiple
+                    className={`${adminInput} min-h-28`}
+                  >
+                    {queue.products
+                      .filter(
+                        (product) =>
+                          product.active &&
+                          product.editorialStatus === "approved" &&
+                          product.verificationStatus === "verified",
+                      )
+                      .map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.name}
+                        </option>
+                      ))}
+                  </select>
+                </AdminField>
+                <button
+                  disabled={saving}
+                  className="rounded-full bg-[#800020] px-5 py-3 text-sm font-bold text-white disabled:opacity-60 sm:col-span-2 sm:justify-self-start"
+                >
+                  {saving ? "Saving…" : "Save draft for review"}
+                </button>
+              </form>
+            </section>
+
+            <section className="mb-8">
+              <h2 className="mb-4 text-2xl font-black text-[#260611]">
+                Posts awaiting review ({pendingPosts.length})
+              </h2>
+              <div className="space-y-5">
+                {pendingPosts.map((post) => (
+                  <PostReviewCard
+                    key={post.id}
+                    post={post}
+                    products={queue.products}
+                    checks={postChecks[post.id] || emptyPostChecks()}
+                    setChecks={(checks) =>
+                      setPostChecks((current) => ({
+                        ...current,
+                        [post.id]: checks,
+                      }))
+                    }
+                    saving={saving}
+                    onAction={(action) => void postAction(post, action)}
+                  />
+                ))}
+                {pendingPosts.length === 0 && (
+                  <p className="rounded-2xl bg-white p-6 text-sm text-slate-600">
+                    No posts are waiting for review.
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <section className="mb-8">
+              <h2 className="mb-4 text-2xl font-black text-[#260611]">
+                Published and hidden posts
+              </h2>
+              <div className="space-y-5">
+                {queue.posts
+                  .filter(
+                    (post) =>
+                      post.status === "published" ||
+                      post.status === "scheduled" ||
+                      post.status === "hidden",
+                  )
+                  .map((post) => (
+                    <PostReviewCard
+                      key={post.id}
+                      post={post}
+                      products={queue.products}
+                      checks={postChecks[post.id] || emptyPostChecks()}
+                      setChecks={(checks) =>
+                        setPostChecks((current) => ({
+                          ...current,
+                          [post.id]: checks,
+                        }))
+                      }
+                      saving={saving}
+                      onAction={(action) => void postAction(post, action)}
+                    />
+                  ))}
+                {queue.posts.every(
+                  (post) =>
+                    post.status !== "published" &&
+                    post.status !== "scheduled" &&
+                    post.status !== "hidden",
+                ) && (
+                  <p className="rounded-2xl bg-white p-6 text-sm text-slate-600">
+                    No published, scheduled or hidden posts are in the queue.
+                  </p>
+                )}
+              </div>
+            </section>
+
+            <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-black text-[#260611]">
+                Product approval queue
+              </h2>
+              <div className="mt-4 space-y-4">
+                {actionableProducts.map((product) => {
+                  const checks = productChecks[product.id] || {
+                    destinationVerified: false,
+                    associatesTagVerified: false,
+                    imageRightsReviewed: false,
+                  };
+                  return (
+                    <div
+                      key={product.id}
+                      className="rounded-2xl border border-rose-100 p-4"
+                    >
+                      <h3 className="font-bold text-slate-900">
+                        {product.name}
+                      </h3>
+                      <p className="mt-1 break-all text-xs text-slate-600">
+                        ASIN: {product.asin || "not supplied"} ·{" "}
+                        {product.category} · linked guide:{" "}
+                        {product.relatedBlogSlug}
+                      </p>
+                      <p className="mt-2 break-all text-xs text-slate-500">
+                        Destination:{" "}
+                        <a
+                          href={product.destinationUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#800020] underline"
+                        >
+                          verify Amazon.ca product
+                        </a>{" "}
+                        · Associates link:{" "}
+                        <a
+                          href={product.trackingUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#800020] underline"
+                        >
+                          verify exact tagged URL
+                        </a>
+                      </p>
+                      <div className="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-3">
+                        {(
+                          [
+                            "destinationVerified",
+                            "associatesTagVerified",
+                            "imageRightsReviewed",
+                          ] as const
+                        ).map((field) => (
+                          <label key={field} className="flex gap-2">
+                            <input
+                              type="checkbox"
+                              checked={checks[field]}
+                              onChange={(event) =>
+                                setProductChecks((current) => ({
+                                  ...current,
+                                  [product.id]: {
+                                    ...checks,
+                                    [field]: event.target.checked,
+                                  },
+                                }))
+                              }
+                              className="mt-1 accent-[#800020]"
+                            />
+                            {field === "destinationVerified"
+                              ? "Amazon.ca product identity/destination verified"
+                              : field === "associatesTagVerified"
+                                ? "Approved Associates tag confirmed"
+                                : "Image/source rights reviewed"}
+                          </label>
+                        ))}
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          disabled={saving}
+                          onClick={() => void productAction(product, "approve")}
+                          className="rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+                        >
+                          Approve product
+                        </button>
+                        <button
+                          disabled={saving}
+                          onClick={() => void productAction(product, "reject")}
+                          className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-[#800020] disabled:opacity-60"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {actionableProducts.length === 0 && (
+                  <p className="text-sm text-slate-600">
+                    No product candidates need approval.
+                  </p>
+                )}
+                {queue.products
+                  .filter((product) => product.active)
+                  .map((product) => (
+                    <div
+                      key={product.id}
+                      className="flex flex-wrap items-center justify-between gap-2 border-t border-rose-50 pt-3 text-sm"
+                    >
+                      <span>
+                        {product.name} · active · guide:{" "}
+                        {product.relatedBlogSlug}
+                      </span>
+                      <button
+                        disabled={saving}
+                        onClick={() =>
+                          void productAction(product, "deactivate")
+                        }
+                        className="rounded-full border border-rose-200 px-3 py-1.5 font-semibold text-[#800020]"
+                      >
+                        Deactivate
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </section>
+
+            <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-black text-[#260611]">
+                Reported posts
+              </h2>
+              <div className="mt-4 space-y-3">
+                {queue.reports.map((report) => (
+                  <div key={report.id} className="rounded-xl bg-[#fffafc] p-4">
+                    <Link
+                      className="font-bold text-[#800020] hover:underline"
+                      href={`/feed/${encodeURIComponent(report.post.slug)}`}
+                    >
+                      {report.post.title}
+                    </Link>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {report.reason}
+                      {report.details ? ` — ${report.details}` : ""}
+                    </p>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        disabled={saving}
+                        onClick={() => void reportAction(report.id, "resolve")}
+                        className="rounded-full bg-[#800020] px-4 py-2 text-xs font-bold text-white"
+                      >
+                        Resolve
+                      </button>
+                      <button
+                        disabled={saving}
+                        onClick={() => void reportAction(report.id, "dismiss")}
+                        className="rounded-full border border-rose-200 px-4 py-2 text-xs font-bold text-[#800020]"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {queue.reports.length === 0 && (
+                  <p className="text-sm text-slate-600">No open reports.</p>
+                )}
+              </div>
+            </section>
+
+            <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-black text-[#260611]">
+                Recent comments
+              </h2>
+              <div className="mt-4 space-y-3">
+                {queue.comments.map((comment) => (
+                  <div key={comment.id} className="rounded-xl bg-[#fffafc] p-4">
+                    <p className="text-sm text-slate-700">{comment.body}</p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      On: {comment.post.title} · {comment.status}
+                    </p>
+                    <button
+                      disabled={saving}
+                      onClick={() =>
+                        void commentAction(
+                          comment.id,
+                          comment.status === "hidden" ? "restore" : "hide",
+                        )
+                      }
+                      className="mt-2 rounded-full border border-rose-200 px-3 py-1.5 text-xs font-bold text-[#800020]"
+                    >
+                      {comment.status === "hidden"
+                        ? "Restore comment"
+                        : "Hide comment"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-black text-[#260611]">
+                Daily AI content bundles
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                New AI generations require explicit activation and remain drafts
+                until approved. Scheduled publishing only applies after a human
+                has approved a complete bundle.
+              </p>
+              <div className="mt-4 space-y-2">
+                {queue.bundles.map((bundle) => (
+                  <BundleReviewCard
+                    key={bundle.id}
+                    bundle={bundle}
+                    saving={saving}
+                    onSave={(body) => void saveBundle(bundle.id, body)}
+                  />
+                ))}
+                {queue.bundles.length === 0 && (
+                  <p className="text-sm text-slate-600">
+                    No bundles have been generated. Daily generation remains
+                    disabled until configured.
+                  </p>
+                )}
+              </div>
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function BundleReviewCard({
+  bundle,
+  saving,
+  onSave,
+}: {
+  bundle: ReviewQueue["bundles"][number];
+  saving: boolean;
+  onSave: (body: Record<string, unknown>) => void;
+}) {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const product = bundle.product
+      ? {
+          name: String(form.get("productName") || ""),
+          description: String(form.get("productDescription") || ""),
+          destinationUrl: String(form.get("destinationUrl") || ""),
+          trackingUrl: String(form.get("trackingUrl") || ""),
+        }
+      : undefined;
+    onSave({
+      caption: String(form.get("caption") || ""),
+      articleUpdateDraft: String(form.get("articleUpdateDraft") || ""),
+      imagePrompt: String(form.get("imagePrompt") || ""),
+      imageAlt: String(form.get("imageAlt") || ""),
+      shareTitle: String(form.get("shareTitle") || ""),
+      shareDescription: String(form.get("shareDescription") || ""),
+      scheduledFor: String(form.get("scheduledFor") || ""),
+      ...(product ? { product } : {}),
+    });
+  };
+
+  return (
+    <form
+      onSubmit={submit}
+      className="rounded-xl border border-rose-100 bg-[#fffafc] p-4 text-sm"
+    >
+      <p className="font-bold text-slate-900">
+        {bundle.product?.name || "Product not selected"} · {bundle.status}
+      </p>
+      {bundle.product && (
+        <>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-bold text-slate-600">
+              Product name
+              <input
+                name="productName"
+                required
+                maxLength={180}
+                defaultValue={bundle.product.name}
+                className={`${inputClass} mt-1`}
+              />
+            </label>
+            <label className="text-xs font-bold text-slate-600">
+              Product description
+              <textarea
+                name="productDescription"
+                required
+                minLength={30}
+                maxLength={3000}
+                rows={2}
+                defaultValue={bundle.product.description}
+                className={`${inputClass} mt-1`}
+              />
+            </label>
+            <label className="text-xs font-bold text-slate-600">
+              Amazon.ca destination
+              <input
+                name="destinationUrl"
+                type="url"
+                required
+                defaultValue={bundle.product.destinationUrl}
+                className={`${inputClass} mt-1`}
+              />
+            </label>
+            <label className="text-xs font-bold text-slate-600">
+              Associates tracking URL
+              <input
+                name="trackingUrl"
+                type="url"
+                required
+                defaultValue={bundle.product.trackingUrl}
+                className={`${inputClass} mt-1`}
+              />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-amber-900">
+            Current status: {bundle.product.editorialStatus}/
+            {bundle.product.verificationStatus}
+            {bundle.product.active ? " · active" : " · inactive"}. Any product
+            or destination edit makes it inactive until reverified and approved.
+          </p>
+        </>
+      )}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-bold text-slate-600">
+          Feed caption
+          <textarea
+            name="caption"
+            required
+            maxLength={1800}
+            rows={3}
+            defaultValue={bundle.caption || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Proposed guide update
+          <textarea
+            name="articleUpdateDraft"
+            maxLength={30000}
+            rows={6}
+            defaultValue={bundle.articleUpdateDraft || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Image concept brief (not an image)
+          <textarea
+            name="imagePrompt"
+            maxLength={3000}
+            rows={3}
+            defaultValue={bundle.imagePrompt || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Image description
+          <input
+            name="imageAlt"
+            maxLength={220}
+            defaultValue={bundle.imageAlt || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Social title
+          <input
+            name="shareTitle"
+            maxLength={120}
+            defaultValue={bundle.shareTitle || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Social description
+          <textarea
+            name="shareDescription"
+            maxLength={500}
+            rows={2}
+            defaultValue={bundle.shareDescription || ""}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          Preferred publication time (after approval)
+          <input
+            name="scheduledFor"
+            type="datetime-local"
+            defaultValue={toDateTimeLocal(bundle.scheduledFor)}
+            className={`${inputClass} mt-1`}
+          />
+        </label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+        {bundle.relatedBlogSlug && (
+          <a
+            href={`/blog/${encodeURIComponent(bundle.relatedBlogSlug)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-bold text-[#800020] underline"
+          >
+            View linked guide
+          </a>
+        )}
+        {bundle.article?.id && (
+          <Link
+            href="/admin/blog/seo"
+            className="font-bold text-[#800020] underline"
+          >
+            Open Blog Studio
+          </Link>
+        )}
+        {!bundle.article && bundle.relatedBlogSlug && (
+          <span>
+            This guide is not a Blog Studio article; its update remains a
+            private editorial task in this bundle.
+          </span>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-slate-600">
+        A guide update is submitted as a pending Blog Studio proposal; it does
+        not change a published article until a separate editor approves it. The
+        image brief remains a task until an actual rights-cleared image is
+        uploaded in the curated feed draft form.
+      </p>
+      {bundle.failureType && (
+        <p className="mt-2 text-red-700">Issue: {bundle.failureType}</p>
+      )}
+      <button
+        type="submit"
+        disabled={saving || bundle.status !== "pending_review"}
+        className="mt-4 rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+      >
+        {saving ? "Saving…" : "Save editable bundle for approval"}
+      </button>
+    </form>
+  );
+}
+
+function toDateTimeLocal(value: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
+function PostReviewCard({
+  post,
+  products,
+  checks,
+  setChecks,
+  saving,
+  onAction,
+}: {
+  post: PostRecord;
+  products: ProductRecord[];
+  checks: ReturnType<typeof emptyPostChecks>;
+  setChecks: (checks: ReturnType<typeof emptyPostChecks>) => void;
+  saving: boolean;
+  onAction: (action: "approve" | "reject" | "hide" | "restore") => void;
+}) {
+  return (
+    <article className="grid gap-5 rounded-3xl border border-rose-100 bg-white p-4 shadow-sm md:grid-cols-[minmax(240px,0.65fr)_minmax(0,1.35fr)] sm:p-6">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#260611]">
+        <img
+          src={post.previewUrl}
+          alt={post.imageAlt}
+          className="h-full w-full object-cover"
+        />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs font-bold uppercase tracking-wide text-[#800020]">
+          {post.status} · {post.creatorName} · {post.imageRightsSource}
+        </p>
+        <label className="mt-3 block text-xs font-bold text-slate-600">
+          Title
+          <input
+            name={`title-${post.id}`}
+            defaultValue={post.title}
+            maxLength={120}
+            className={`${adminInput} mt-1`}
+          />
+        </label>
+        <label className="mt-3 block text-xs font-bold text-slate-600">
+          Caption
+          <textarea
+            name={`caption-${post.id}`}
+            defaultValue={post.caption}
+            maxLength={1800}
+            rows={3}
+            className={`${adminInput} mt-1`}
+          />
+        </label>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-bold text-slate-600">
+            Content type
+            <select
+              name={`type-${post.id}`}
+              defaultValue={post.contentType}
+              className={`${adminInput} mt-1`}
+            >
+              {[
+                "homeowner",
+                "contractor",
+                "before_after",
+                "ai_concept",
+                "tip",
+                "featured_product",
+              ].map((item) => (
+                <option key={item} value={item}>
+                  {item.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-bold text-slate-600">
+            Related published blog slug
+            <input
+              name={`blog-${post.id}`}
+              defaultValue={post.relatedBlogSlug || ""}
+              maxLength={100}
+              className={`${adminInput} mt-1`}
+            />
+          </label>
+        </div>
+        <fieldset className="mt-4">
+          <legend className="text-xs font-bold text-slate-600">
+            Attach verified and approved products
+          </legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {products
+              .filter(
+                (product) =>
+                  product.active &&
+                  product.editorialStatus === "approved" &&
+                  product.verificationStatus === "verified",
+              )
+              .map((product) => (
+                <label
+                  key={product.id}
+                  className="flex items-start gap-2 text-sm text-slate-700"
+                >
+                  <input
+                    type="checkbox"
+                    name={`products-${post.id}`}
+                    value={product.id}
+                    defaultChecked={post.products.some(
+                      (item) => item.productId === product.id,
+                    )}
+                    className="mt-1 accent-[#800020]"
+                  />
+                  {product.name}
+                </label>
+              ))}
+          </div>
+        </fieldset>
+        <fieldset className="mt-4 rounded-2xl bg-amber-50 p-4">
+          <legend className="px-1 text-xs font-bold text-amber-950">
+            Required manual image review before approval
+          </legend>
+          <div className="grid gap-2 text-xs text-amber-950 sm:grid-cols-2">
+            {(
+              [
+                "contactDetailsReviewed",
+                "qrCodesReviewed",
+                "privateInformationReviewed",
+                "imageRightsReviewed",
+              ] as const
+            ).map((field) => (
+              <label key={field} className="flex gap-2">
+                <input
+                  type="checkbox"
+                  checked={checks[field]}
+                  onChange={(event) =>
+                    setChecks({ ...checks, [field]: event.target.checked })
+                  }
+                  className="mt-0.5 accent-[#800020]"
+                />
+                {field === "contactDetailsReviewed"
+                  ? "No visible phone, email or contact solicitations"
+                  : field === "qrCodesReviewed"
+                    ? "No QR codes or scannable off-platform links"
+                    : field === "privateInformationReviewed"
+                      ? "No addresses, job details or private homeowner information"
+                      : "Image ownership and publication rights verified"}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {post.status === "pending" && (
+            <>
+              <label className="text-xs font-bold text-slate-600">
+                Schedule publication (optional)
+                <input
+                  name={`schedule-${post.id}`}
+                  type="datetime-local"
+                  defaultValue={toDateTimeLocal(post.scheduledFor)}
+                  className={`${adminInput} mt-1`}
+                />
+              </label>
+              <p className="text-xs text-slate-500">
+                Scheduled posts are checked once daily at 23:00 UTC on the
+                current Vercel Hobby plan. They may publish up to 59 minutes
+                after that run starts; posts scheduled later wait until the next
+                daily run.
+              </p>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => onAction("approve")}
+                className="rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+              >
+                Approve / schedule
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => onAction("reject")}
+                className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-[#800020] disabled:opacity-60"
+              >
+                Reject
+              </button>
+            </>
+          )}
+          {(post.status === "published" || post.status === "scheduled") && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => onAction("hide")}
+              className="rounded-full border border-rose-200 px-4 py-2 text-sm font-bold text-[#800020]"
+            >
+              {post.status === "scheduled"
+                ? "Cancel scheduled post"
+                : "Unpublish"}
+            </button>
+          )}
+          {post.status === "hidden" && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => onAction("restore")}
+              className="rounded-full bg-[#800020] px-4 py-2 text-sm font-bold text-white"
+            >
+              Restore after review
+            </button>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function AdminField({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block text-xs font-bold text-slate-700">
+      {label}
+      <span className="mt-1.5 block">{children}</span>
+    </label>
+  );
+}
+
+function emptyPostChecks() {
+  return {
+    contactDetailsReviewed: false,
+    qrCodesReviewed: false,
+    privateInformationReviewed: false,
+    imageRightsReviewed: false,
+  };
+}
+
+const adminInput =
+  "w-full rounded-xl border border-rose-100 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-[#800020]";

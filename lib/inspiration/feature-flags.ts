@@ -1,0 +1,27 @@
+export function isInspirationFeedEnabled(): boolean {
+  return (
+    process.env.INSPIRATION_FEED_ENABLED === "true" &&
+    process.env.INSPIRATION_DATABASE_READY === "true"
+  );
+}
+
+export function isInspirationRoute(pathname: string): boolean {
+  const isUnder = (root: string) =>
+    pathname === root || pathname.startsWith(`${root}/`);
+  return (
+    isUnder("/feed") ||
+    isUnder("/admin/inspiration") ||
+    isUnder("/api/inspiration") ||
+    isUnder("/api/admin/inspiration") ||
+    /^\/api\/blog\/[^/]+\/products\/?$/.test(pathname)
+  );
+}
+
+export function canWriteInspirationContent(): boolean {
+  if (!isInspirationFeedEnabled()) return false;
+  if (process.env.VERCEL_ENV === "production") return true;
+  return (
+    process.env.QUOTEXBERT_PREVIEW_ISOLATED === "true" &&
+    process.env.INSPIRATION_PREVIEW_WRITES_ENABLED === "true"
+  );
+}
