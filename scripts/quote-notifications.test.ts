@@ -4,6 +4,9 @@
 // and that none of this is routed through the plain-message send endpoint.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
 
 const putRoute = fs.readFileSync("app/api/quotes/[id]/route.ts", "utf8");
 const actionRoute = fs.readFileSync("app/api/quotes/[id]/action/route.ts", "utf8");
@@ -52,5 +55,71 @@ assert.equal((requestChangesBranch.match(/prisma\.notification\.create/g) || [])
 // Quote notifications must NOT be routed through the plain-message send endpoint.
 assert.doesNotMatch(putRoute, /api\/threads\/.*\/messages/, "PUT quote route does not call the plain-message send API");
 assert.doesNotMatch(actionRoute, /fetch\(.*\/api\/threads\//, "quote action route does not call the plain-message send API");
+
+test("homeowner quote decisions roll back if their in-app follow-up fails", async () => {
+  const lifecycleSource = fs.readFileSync("lib/quote-lifecycle.ts", "utf8");
+  const compileFunction = (source: string, name: string) => {
+    const ast = ts.createSourceFile("route.ts", source, ts.ScriptTarget.Latest, true);
+    const node = ast.statements.find((statement): statement is ts.FunctionDeclaration =>
+      ts.isFunctionDeclaration(statement) && statement.name?.text === name,
+    );
+    assert.ok(node);
+    return ts.transpileModule(`(${node.getText(ast).replace(/^export\s+/, "")})`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2020 },
+    }).outputText;
+  };
+  type State = { quoteStatus: string; leadStatus: string; notifications: number; messages: number };
+  const run = async (action: "accept" | "reject", failure?: "notification" | "message") => {
+    let state: State = { quoteStatus: "sent", leadStatus: "open", notifications: 0, messages: 0 };
+    const quote = {
+      id: "quote", jobId: "job", contractorId: "contractor", totalCost: 100,
+      job: { id: "job", title: "Job", homeownerId: "homeowner" },
+      conversation: { id: "conversation", jobId: "job", homeownerId: "homeowner", contractorId: "contractor" },
+    };
+    const prisma = {
+      user: { findUnique: async () => ({ id: "homeowner", role: "homeowner", isActive: true }) },
+      quote: { findUnique: async () => ({ ...quote, status: state.quoteStatus }) },
+      $transaction: async (callback: (tx: unknown) => Promise<unknown>) => {
+        const draft = { ...state };
+        const tx = {
+          lead: { updateMany: async () => { draft.leadStatus = "in_progress"; return { count: 1 }; } },
+          quote: {
+            updateMany: async ({ data }: { data: { status: string } }) => {
+              if (draft.quoteStatus !== "sent") return { count: 0 };
+              draft.quoteStatus = data.status;
+              return { count: 1 };
+            },
+            findUniqueOrThrow: async () => ({ ...quote, status: draft.quoteStatus }),
+          },
+          notification: { create: async () => { if (failure === "notification") throw new Error("notification failed"); draft.notifications++; } },
+          conversationMessage: { create: async () => { if (failure === "message") throw new Error("message failed"); draft.messages++; } },
+          conversation: { update: async () => ({}) },
+        };
+        const result = await callback(tx);
+        state = draft;
+        return result;
+      },
+    };
+    const context = vm.createContext({
+      prisma, resolveAuthUser: async () => ({ user: { dbUserId: "homeowner" } }),
+      NextResponse: { json: (body: unknown, options?: { status: number }) => ({ body, status: options?.status ?? 200 }) },
+      QuoteAcceptanceConflictError: class extends Error {},
+      console: { error: () => {} },
+    });
+    context.acceptQuoteForHomeowner = vm.runInContext(compileFunction(lifecycleSource, "acceptQuoteForHomeowner"), context);
+    const post = vm.runInContext(compileFunction(homeownerActionRoute, "POST"), context) as (
+      request: { json: () => Promise<{ action: string }> },
+      params: { params: Promise<{ id: string }> },
+    ) => Promise<{ status: number }>;
+    const response = await post({ json: async () => ({ action }) }, { params: Promise.resolve({ id: "quote" }) });
+    return { status: response.status, state };
+  };
+  const unchanged = { quoteStatus: "sent", leadStatus: "open", notifications: 0, messages: 0 };
+  assert.deepEqual(await run("accept", "notification"), { status: 500, state: unchanged });
+  assert.deepEqual(await run("accept", "message"), { status: 500, state: unchanged });
+  assert.deepEqual(await run("reject", "notification"), { status: 500, state: unchanged });
+  assert.deepEqual(await run("accept"), { status: 200, state: { quoteStatus: "accepted", leadStatus: "in_progress", notifications: 1, messages: 1 } });
+  assert.deepEqual(await run("reject"), { status: 200, state: { quoteStatus: "rejected", leadStatus: "open", notifications: 1, messages: 0 } });
+});
 
 console.log("quote-notifications tests passed");

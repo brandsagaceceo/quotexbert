@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 
 export const HOMEOWNER_VISIBLE_QUOTE_STATUSES = [
   "sent",
@@ -25,12 +26,14 @@ export async function acceptQuoteForHomeowner({
   conversationId,
   homeownerId,
   contractorId,
+  afterAcceptance,
 }: {
   quoteId: string;
   jobId: string;
   conversationId: string;
   homeownerId: string;
   contractorId: string;
+  afterAcceptance?: (tx: Prisma.TransactionClient) => Promise<void>;
 }) {
   try {
     return await prisma.$transaction(async (tx) => {
@@ -76,7 +79,9 @@ export async function acceptQuoteForHomeowner({
         throw new QuoteAcceptanceConflictError();
       }
 
-      return tx.quote.findUnique({ where: { id: quoteId } });
+      const updatedQuote = await tx.quote.findUniqueOrThrow({ where: { id: quoteId } });
+      if (afterAcceptance) await afterAcceptance(tx);
+      return updatedQuote;
     });
   } catch (error) {
     if (error instanceof QuoteAcceptanceConflictError) {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { acceptQuoteForHomeowner } from "@/lib/quote-lifecycle";
+import type { Prisma } from "@prisma/client";
 
 export async function POST(
   request: NextRequest,
@@ -53,6 +54,28 @@ export async function POST(
       return NextResponse.json({ error: "Only a sent quote can be actioned" }, { status: 409 });
     }
 
+    const notifyContractor = async (tx: Prisma.TransactionClient) => {
+      await tx.notification.create({
+        data: {
+          userId: quote.contractorId,
+          type: action === "accept" ? "quote_accepted" : "quote_rejected",
+          title: action === "accept" ? "Quote Accepted!" : "Quote Rejected",
+          message:
+            action === "accept"
+              ? `Great news! Your quote for "${quote.job.title}" has been accepted by the homeowner.`
+              : `Your quote for "${quote.job.title}" has been rejected by the homeowner.`,
+          relatedId: quoteId,
+          relatedType: "quote",
+          payload: {
+            quoteId,
+            conversationId: quote.conversation.id,
+            leadId: quote.job.id,
+            contractorId: quote.contractorId,
+          },
+        },
+      });
+    };
+
     let updatedQuote;
     if (action === "accept") {
       updatedQuote = await acceptQuoteForHomeowner({
@@ -61,68 +84,48 @@ export async function POST(
         conversationId: quote.conversation.id,
         homeownerId: homeowner.id,
         contractorId: quote.conversation.contractorId,
+        afterAcceptance: async (tx) => {
+          await notifyContractor(tx);
+          await tx.conversationMessage.create({
+            data: {
+              conversationId: quote.conversation.id,
+              senderId: homeowner.id,
+              senderRole: "homeowner",
+              receiverId: quote.contractorId,
+              receiverRole: "contractor",
+              content: `Great! I've accepted your quote for $${quote.totalCost.toLocaleString()}. Looking forward to working with you!`,
+              type: "text",
+            },
+          });
+          await tx.conversation.update({
+            where: { id: quote.conversation.id },
+            data: { lastMessageAt: new Date() },
+          });
+        },
       });
       if (!updatedQuote) {
         return NextResponse.json({ error: "This quote or project has already been updated" }, { status: 409 });
       }
     } else {
-      const transition = await prisma.quote.updateMany({
-        where: {
-          id: quoteId,
-          jobId: quote.jobId,
-          contractorId: quote.conversation.contractorId,
-          conversationId: quote.conversation.id,
-          status: "sent",
-        },
-        data: { status: "rejected", rejectedAt: new Date() },
+      updatedQuote = await prisma.$transaction(async (tx) => {
+        const transition = await tx.quote.updateMany({
+          where: {
+            id: quoteId,
+            jobId: quote.jobId,
+            contractorId: quote.conversation.contractorId,
+            conversationId: quote.conversation.id,
+            status: "sent",
+          },
+          data: { status: "rejected", rejectedAt: new Date() },
+        });
+        if (transition.count !== 1) return null;
+        const rejectedQuote = await tx.quote.findUniqueOrThrow({ where: { id: quoteId } });
+        await notifyContractor(tx);
+        return rejectedQuote;
       });
-      if (transition.count !== 1) {
+      if (!updatedQuote) {
         return NextResponse.json({ error: "This quote has already been updated" }, { status: 409 });
       }
-      updatedQuote = await prisma.quote.findUnique({ where: { id: quoteId } });
-      if (!updatedQuote) {
-        return NextResponse.json({ error: "Quote not found" }, { status: 404 });
-      }
-    }
-
-    await prisma.notification.create({
-      data: {
-        userId: quote.contractorId,
-        type: action === "accept" ? "quote_accepted" : "quote_rejected",
-        title: action === "accept" ? "Quote Accepted!" : "Quote Rejected",
-        message:
-          action === "accept"
-            ? `Great news! Your quote for "${quote.job.title}" has been accepted by the homeowner.`
-            : `Your quote for "${quote.job.title}" has been rejected by the homeowner.`,
-        relatedId: quoteId,
-        relatedType: "quote",
-        payload: {
-          quoteId,
-          conversationId: quote.conversation.id,
-          leadId: quote.job.id,
-          contractorId: quote.contractorId,
-        },
-      },
-    });
-
-    if (action === "accept") {
-      await prisma.$transaction(async (tx) => {
-        await tx.conversationMessage.create({
-          data: {
-            conversationId: quote.conversation.id,
-            senderId: homeowner.id,
-            senderRole: "homeowner",
-            receiverId: quote.contractorId,
-            receiverRole: "contractor",
-            content: `Great! I've accepted your quote for $${quote.totalCost.toLocaleString()}. Looking forward to working with you!`,
-            type: "text",
-          },
-        });
-        await tx.conversation.update({
-          where: { id: quote.conversation.id },
-          data: { lastMessageAt: new Date() },
-        });
-      });
     }
 
     return NextResponse.json({
