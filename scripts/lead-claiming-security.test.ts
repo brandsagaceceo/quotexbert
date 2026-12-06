@@ -66,6 +66,26 @@ assert.match(
   "an included-category lead is not charged if subscription access becomes active",
 );
 assert.match(
+  creditLedger,
+  /source: ledgerSource/,
+  "new credit entries retain their source attribution",
+);
+assert.match(
+  creditLedger,
+  /ledgerSource = originalUnlock\.source/,
+  "lead refunds restore the original credit source",
+);
+assert.match(
+  creditLedger,
+  /ledgerSource = existingUsageEntry\.source/,
+  "AI refunds restore the original credit source",
+);
+assert.match(
+  creditLedger,
+  /AI_USAGE_ID_REUSED/,
+  "AI usage IDs cannot be replayed with a different charged amount or source",
+);
+assert.match(
   contractorAccept,
   /prisma\.\$transaction\(async \(tx\)/,
   "acceptance state is changed transactionally",

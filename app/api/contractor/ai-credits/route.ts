@@ -41,6 +41,7 @@ export async function GET() {
         select: {
           id: true,
           kind: true,
+          source: true,
           creditsDelta: true,
           usageId: true,
           provider: true,

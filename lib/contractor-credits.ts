@@ -11,10 +11,16 @@ import {
 
 type LeadCreditKind = "purchase" | "lead_unlock" | "refund" | "adjustment";
 type AiCreditKind = "purchase" | "usage" | "refund" | "adjustment";
+export type CreditLedgerSource =
+  | "legacy"
+  | "subscription"
+  | "trial"
+  | "administrative";
 
 interface CreditEntryBase {
   contractorId: string;
   kind: LeadCreditKind | AiCreditKind;
+  source?: CreditLedgerSource;
   creditsDelta: number;
   idempotencyKey: string;
   note?: string;
@@ -48,6 +54,14 @@ export type CreditEntryResult =
 function validateCreditEntry(input: CreditEntryBase): void {
   if (!input.contractorId.trim()) throw new Error("CONTRACTOR_ID_REQUIRED");
   if (
+    input.source !== undefined &&
+    !["legacy", "subscription", "trial", "administrative"].includes(
+      input.source,
+    )
+  ) {
+    throw new Error("CREDIT_SOURCE_INVALID");
+  }
+  if (
     !Number.isSafeInteger(input.creditsDelta) ||
     input.creditsDelta === 0 ||
     Math.abs(input.creditsDelta) > 2_147_483_647
@@ -62,6 +76,7 @@ export async function postLeadCreditEntry(
 ): Promise<CreditEntryResult> {
   if (!isLeadCreditsEnabled()) throw new Error("LEAD_CREDITS_DISABLED");
   validateCreditEntry(input);
+  let ledgerSource: string = input.source ?? "legacy";
   if (input.kind === "lead_unlock") {
     if (!input.leadId || input.creditsDelta >= 0) {
       throw new Error("LEAD_UNLOCK_ENTRY_INVALID");
@@ -133,7 +148,11 @@ export async function postLeadCreditEntry(
           existing.walletId !== wallet.id ||
           existing.kind !== input.kind ||
           existing.creditsDelta !== input.creditsDelta ||
-          existing.leadId !== (input.leadId ?? null)
+          existing.leadId !== (input.leadId ?? null) ||
+          (input.kind !== "refund" && existing.source !== ledgerSource) ||
+          (input.kind === "refund" &&
+            input.source !== undefined &&
+            existing.source !== input.source)
         ) {
           throw new Error("IDEMPOTENCY_KEY_REUSED");
         }
@@ -240,7 +259,7 @@ export async function postLeadCreditEntry(
             kind: "lead_unlock",
           },
           orderBy: { createdAt: "desc" },
-          select: { id: true, creditsDelta: true },
+          select: { id: true, creditsDelta: true, source: true },
         });
         if (!existingUnlocks.length) {
           throw new Error("LEAD_REFUND_WITHOUT_UNLOCK");
@@ -271,7 +290,14 @@ export async function postLeadCreditEntry(
         if (input.creditsDelta !== -originalUnlock.creditsDelta) {
           throw new Error("LEAD_REFUND_AMOUNT_MISMATCH");
         }
+        if (
+          input.source !== undefined &&
+          input.source !== originalUnlock.source
+        ) {
+          throw new Error("LEAD_REFUND_SOURCE_MISMATCH");
+        }
         refundOfTransactionId = originalUnlock.id;
+        ledgerSource = originalUnlock.source;
       }
 
       const update = await tx.leadCreditWallet.updateMany({
@@ -297,6 +323,7 @@ export async function postLeadCreditEntry(
         data: {
           walletId: wallet.id,
           kind: input.kind,
+          source: ledgerSource,
           creditsDelta: input.creditsDelta,
           idempotencyKey: input.idempotencyKey,
           ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
@@ -326,6 +353,7 @@ export async function postAiCreditEntry(
   if (!isAiPrepaidCreditsEnabled())
     throw new Error("AI_PREPAID_CREDITS_DISABLED");
   validateCreditEntry(input);
+  let ledgerSource: string = input.source ?? "legacy";
   if (input.kind === "usage" && (!input.usageId || input.creditsDelta >= 0)) {
     throw new Error("AI_USAGE_ENTRY_INVALID");
   }
@@ -368,7 +396,11 @@ export async function postAiCreditEntry(
           existing.walletId !== wallet.id ||
           existing.kind !== input.kind ||
           existing.creditsDelta !== input.creditsDelta ||
-          existing.usageId !== (input.usageId ?? null)
+          existing.usageId !== (input.usageId ?? null) ||
+          (input.kind !== "refund" && existing.source !== ledgerSource) ||
+          (input.kind === "refund" &&
+            input.source !== undefined &&
+            existing.source !== input.source)
         ) {
           throw new Error("IDEMPOTENCY_KEY_REUSED");
         }
@@ -395,6 +427,15 @@ export async function postAiCreditEntry(
         if (input.kind === "refund" && !existingUsageEntry) {
           throw new Error("AI_REFUND_WITHOUT_USAGE");
         }
+        if (input.kind === "refund" && existingUsageEntry) {
+          if (
+            input.source !== undefined &&
+            input.source !== existingUsageEntry.source
+          ) {
+            throw new Error("AI_REFUND_SOURCE_MISMATCH");
+          }
+          ledgerSource = existingUsageEntry.source;
+        }
         if (
           input.kind === "refund" &&
           existingUsageEntry &&
@@ -404,6 +445,13 @@ export async function postAiCreditEntry(
         }
         if (existingUsageEntry) {
           if (input.kind === "usage") {
+            if (
+              existingUsageEntry.creditsDelta !== input.creditsDelta ||
+              (input.source !== undefined &&
+                existingUsageEntry.source !== input.source)
+            ) {
+              throw new Error("AI_USAGE_ID_REUSED");
+            }
             return {
               status: "already_applied",
               balanceCredits: wallet.balanceCredits,
@@ -450,6 +498,7 @@ export async function postAiCreditEntry(
         data: {
           walletId: wallet.id,
           kind: input.kind,
+          source: ledgerSource,
           creditsDelta: input.creditsDelta,
           idempotencyKey: input.idempotencyKey,
           ...(input.usageId !== undefined ? { usageId: input.usageId } : {}),

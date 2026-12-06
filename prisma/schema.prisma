@@ -493,6 +493,7 @@ model LeadCreditTransaction {
   walletId       String
   wallet         LeadCreditWallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
   kind           String
+  source         String           @default("legacy")
   creditsDelta   Int
   leadId         String?
   refundOfTransactionId String?         @unique
@@ -502,6 +503,7 @@ model LeadCreditTransaction {
   createdAt      DateTime         @default(now())
 
   @@index([walletId, createdAt])
+  @@index([walletId, source, createdAt])
   @@index([walletId, leadId, kind])
   @@index([leadId])
   @@map("lead_credit_transactions")
@@ -524,6 +526,7 @@ model AiCreditTransaction {
   walletId         String
   wallet           AiCreditWallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
   kind             String
+  source           String         @default("legacy")
   creditsDelta     Int
   usageId          String?
   idempotencyKey   String         @unique
@@ -538,6 +541,7 @@ model AiCreditTransaction {
 
   @@unique([walletId, usageId, kind])
   @@index([walletId, createdAt])
+  @@index([walletId, source, createdAt])
   @@index([usageId])
   @@map("ai_credit_transactions")
 }

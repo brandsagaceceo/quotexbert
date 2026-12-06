@@ -54,6 +54,7 @@ interface CreditWalletSummary {
   transactions: {
     id: string;
     kind: string;
+    source: string;
     creditsDelta: number;
     note: string | null;
     createdAt: string;
@@ -483,6 +484,11 @@ export default function SubscriptionsPage() {
                       <span className="block font-semibold text-gray-800">
                         {transaction.note || transaction.kind.replace(/_/g, ' ')}
                       </span>
+                      {transaction.source !== 'legacy' && (
+                        <span className="block text-xs capitalize text-gray-500">
+                          {transaction.source.replace(/_/g, ' ')} source
+                        </span>
+                      )}
                       <time className="text-xs text-gray-500" dateTime={transaction.createdAt}>
                         {new Date(transaction.createdAt).toLocaleDateString()}
                       </time>
