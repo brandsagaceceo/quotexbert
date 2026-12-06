@@ -38,6 +38,7 @@ import {
   isUniversalAiCreditFallbackEnabled,
 } from "@/lib/credit-flags";
 import { areJobAppointmentsEnabled } from "@/lib/job-appointments/flags";
+import { canRequestJobAppointment } from "@/lib/job-appointments/policy";
 import { prisma } from "@/lib/prisma";
 
 const AUTOPILOT_MAX_OUTPUT_TOKENS = 900;
@@ -187,6 +188,9 @@ export async function processContractorAutoPilotMessage(input: {
               city: true,
               province: true,
               homeownerId: true,
+              contractorId: true,
+              acceptedById: true,
+              status: true,
               isSeeded: true,
             },
           },
@@ -203,7 +207,9 @@ export async function processContractorAutoPilotMessage(input: {
     inbound.receiverId !== inbound.conversation.contractorId ||
     inbound.conversation.status !== "active" ||
     inbound.conversation.homeownerId !== inbound.conversation.job.homeownerId ||
-    inbound.conversation.job.isSeeded
+    inbound.conversation.job.isSeeded ||
+    inbound.conversation.job.status === "completed" ||
+    inbound.conversation.job.status === "closed"
   ) {
     return;
   }
@@ -390,7 +396,12 @@ export async function processContractorAutoPilotMessage(input: {
       settings.hourlyRateCents !== null &&
       settings.hourlyRateCents > 0;
     const allowConsultationOffer =
-      settings.consultationOffersEnabled && areJobAppointmentsEnabled();
+      settings.consultationOffersEnabled &&
+      areJobAppointmentsEnabled() &&
+      canRequestJobAppointment(inbound.conversation.job) &&
+      (inbound.conversation.job.acceptedById ??
+        inbound.conversation.job.contractorId) ===
+        inbound.conversation.contractorId;
     const systemPrompt = buildAssistantSystemPrompt("contractor", "autopilot");
     const referenceData = {
       contractorProfile: allowProfileAnswers
@@ -660,9 +671,18 @@ export async function processContractorAutoPilotMessage(input: {
           tx.conversation.findUnique({
             where: { id: inbound.conversationId },
             select: {
-              status: true,
               homeownerId: true,
+              status: true,
               contractorId: true,
+              job: {
+                select: {
+                  homeownerId: true,
+                  status: true,
+                  contractorId: true,
+                  acceptedById: true,
+                  isSeeded: true,
+                },
+              },
             },
           }),
           tx.conversationMessage.findFirst({
@@ -675,6 +695,8 @@ export async function processContractorAutoPilotMessage(input: {
             select: {
               enabled: true,
               autoReplyEnabled: true,
+              timeZone: true,
+              businessHours: true,
               qualificationQuestionsEnabled: true,
               profileAnswersEnabled: true,
               consultationOffersEnabled: true,
@@ -712,13 +734,24 @@ export async function processContractorAutoPilotMessage(input: {
             select: { role: true, isActive: true },
           }),
         ]);
+        const currentSchedule = currentSettings
+          ? parseAutoPilotSchedule(currentSettings.businessHours)
+          : null;
         if (
           !currentConversation ||
           currentConversation.status !== "active" ||
+          currentConversation.job.isSeeded ||
+          currentConversation.job.status === "completed" ||
+          currentConversation.job.status === "closed" ||
           currentConversation.homeownerId !==
             inbound.conversation.homeownerId ||
           currentConversation.contractorId !==
             inbound.conversation.contractorId ||
+          (allowConsultationOffer &&
+            (!canRequestJobAppointment(currentConversation.job) ||
+              (currentConversation.job.acceptedById ??
+                currentConversation.job.contractorId) !==
+                inbound.conversation.contractorId)) ||
           !currentContractor ||
           currentContractor.role !== "contractor" ||
           !currentContractor.isActive ||
@@ -732,6 +765,12 @@ export async function processContractorAutoPilotMessage(input: {
           latestMessage?.id !== inbound.id ||
           !currentSettings?.enabled ||
           !currentSettings.autoReplyEnabled ||
+          !currentSchedule ||
+          !isWithinAutoPilotBusinessHours(
+            new Date(),
+            currentSchedule,
+            currentSettings.timeZone,
+          ) ||
           currentSettings.qualificationQuestionsEnabled !==
             settings.qualificationQuestionsEnabled ||
           currentSettings.profileAnswersEnabled !==
