@@ -63,8 +63,13 @@ assert.equal(
 );
 assert.equal(
   isSubscriptionPaymentVerified("no_payment_required", "trialing"),
-  true,
-  "valid Stripe trial subscriptions preserve their trial access",
+  false,
+  "new Stripe trial subscriptions must not activate",
+);
+assert.equal(
+  isSubscriptionPaymentVerified("paid", "trialing"),
+  false,
+  "trialing status does not grant new subscription entitlements",
 );
 assert.equal(
   isSubscriptionPaymentVerified("unpaid", "active"),
@@ -121,7 +126,7 @@ assert.match(
 assert.match(
   activate,
   /isSubscriptionPaymentVerified\(/,
-  "activation accepts paid sessions or verified Stripe trials only",
+  "activation accepts paid active subscriptions only",
 );
 assert.match(
   activate,

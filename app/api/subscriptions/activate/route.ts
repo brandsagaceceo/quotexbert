@@ -133,7 +133,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!["active", "trialing"].includes(stripeSubscription.status)) {
+    if (stripeSubscription.status !== "active") {
       return NextResponse.json(
         { success: false, error: "Stripe subscription is not active" },
         { status: 409 }

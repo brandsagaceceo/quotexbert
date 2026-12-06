@@ -14,11 +14,10 @@ export function isSubscriptionPaymentVerified(
   paymentStatus: unknown,
   subscriptionStatus: unknown,
 ): boolean {
-  if (subscriptionStatus === "active") return paymentStatus === "paid";
-  return (
-    subscriptionStatus === "trialing" &&
-    (paymentStatus === "paid" || paymentStatus === "no_payment_required")
-  );
+  // New contractor subscriptions must be paid and active. "trialing" records
+  // remain supported for existing contractual entitlements elsewhere, but no
+  // new checkout may activate a trial.
+  return subscriptionStatus === "active" && paymentStatus === "paid";
 }
 
 export function getSubscriptionEntitlements(

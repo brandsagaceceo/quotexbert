@@ -13392,7 +13392,7 @@ export default function BlogPostPage() {
           <h2>What Makes a Good Lead in Durham Region?</h2>
           <p>QuoteXbert pre-screens homeowners using AI estimates — so when you receive a lead through our platform, the homeowner already has a realistic budget expectation. This reduces quote friction significantly.</p>
           <div style="margin-top:24px; padding:20px; background:#fff7f5; border-left:4px solid #e11d48; border-radius:8px;">
-            <strong>Join QuoteXbert:</strong> Set up your contractor profile and start receiving Durham Region renovation leads today. Plans start with a free trial.
+            <strong>Join QuoteXbert:</strong> Set up a free contractor profile and start receiving Durham Region renovation leads today. Choose a paid category plan when you are ready to unlock lead access.
           </div>
         </div>`,
       author: "QuoteXbert Team",
