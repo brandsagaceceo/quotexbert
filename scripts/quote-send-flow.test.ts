@@ -149,6 +149,8 @@ assert.equal(getNotificationActionUrl({ type: "QUOTE_REJECTED", relatedId: "quot
 assert.equal(getNotificationActionUrl({ type: "quote_revision_requested", relatedId: "quote-3", payload: { leadId: "lead" } }), "/contractor/quotes?quoteId=quote-3");
 assert.equal(getNotificationActionUrl({ type: "LEAD_MATCHED", relatedType: "job", relatedId: "job-4" }), "/contractor/jobs?highlight=job-4");
 assert.equal(getNotificationActionUrl({ type: "NEW_MESSAGE", payload: { conversationId: "conv", contractorId: "contractor" } }), "/messages?conversationId=conv&contractorId=contractor");
+assert.equal(getNotificationActionUrl({ type: "JOB_MARKED_COMPLETE", relatedType: "job", relatedId: "job /1", payload: { leadId: "job /1", contractorId: "contractor 2" } }), "/messages?leadId=job%20%2F1&contractorId=contractor%202");
+assert.equal(getNotificationActionUrl({ type: "JOB_COMPLETION_CONFIRMED", relatedType: "job", relatedId: "job /1" }), "/messages?leadId=job%20%2F1");
 assert.match(
   notificationLinks,
   /normalizedType === "quote_received"[\s\S]*`\/homeowner\/quotes\?quoteId=\$\{encodeURIComponent\(notification\.relatedId\)\}`/,

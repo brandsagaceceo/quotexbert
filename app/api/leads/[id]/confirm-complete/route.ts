@@ -118,6 +118,7 @@ export async function POST(
           message: `"${lead.title}" has been confirmed complete. You can now share a private rating of your experience.`,
           relatedId: lead.id,
           relatedType: "job",
+          payload: { leadId: lead.id, contractorId: lead.contractorId },
         },
       }).catch((err) => console.error("Failed to create confirmation notification:", err));
     }

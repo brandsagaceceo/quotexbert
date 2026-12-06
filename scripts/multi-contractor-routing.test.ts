@@ -280,6 +280,7 @@ test("concurrent job-completion requests transition and notify only once", async
     let transitions = 0;
     let notifications = 0;
     let increments = 0;
+    let notificationPayload: { leadId: string; contractorId: string } | null = null;
     const leadModel = {
       findUnique: async () => ({ ...lead }),
       updateMany: async ({ where, data }: { where: { status: string }; data: { status: string } }) => {
@@ -292,7 +293,10 @@ test("concurrent job-completion requests transition and notify only once", async
     const prisma = {
       lead: leadModel,
       contractorProfile: { updateMany: async () => { increments++; } },
-      notification: { create: async () => { notifications++; } },
+      notification: { create: async ({ data }: { data: { payload: { leadId: string; contractorId: string } } }) => {
+        notifications++;
+        notificationPayload = { ...data.payload };
+      } },
       $transaction: async (callback: (tx: unknown) => Promise<unknown>) =>
         callback({ lead: leadModel, contractorProfile: prisma.contractorProfile }),
     };
@@ -310,6 +314,7 @@ test("concurrent job-completion requests transition and notify only once", async
     assert.deepEqual(results.map((result) => result.status), [200, 200]);
     assert.equal(transitions, 1);
     assert.equal(notifications, 1);
+    assert.deepEqual(notificationPayload, { leadId: "job", contractorId: "contractor" });
     assert.equal(increments, confirmation ? 1 : 0);
     assert.equal(lead.status, confirmation ? "completed" : "pending_completion");
   };

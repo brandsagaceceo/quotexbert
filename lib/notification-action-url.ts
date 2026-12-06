@@ -43,6 +43,14 @@ export function getNotificationActionUrl(notification: NotificationLink) {
     return `/messages?leadId=${encodeURIComponent(payload.leadId)}${contractorSuffix}`;
   }
 
+  if (
+    ["job_marked_complete", "job_completion_confirmed"].includes(normalizedType) &&
+    notification.relatedType === "job" &&
+    notification.relatedId
+  ) {
+    return `/messages?leadId=${encodeURIComponent(notification.relatedId)}${contractorSuffix}`;
+  }
+
   if (payload.jobId) return "/messages";
 
   if (notification.relatedType === "conversation" && notification.relatedId) {

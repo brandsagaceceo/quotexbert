@@ -103,6 +103,7 @@ export async function POST(
           message: `Your contractor marked "${lead.title}" as complete. Please confirm to close out the project.`,
           relatedId: lead.id,
           relatedType: "job",
+          payload: { leadId: lead.id, contractorId },
         },
       }).catch((err) => console.error("Failed to create completion notification:", err));
     }
