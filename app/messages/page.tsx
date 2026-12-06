@@ -98,6 +98,7 @@ export default function MessagesPage() {
   // webhook-created accounts.  The threads API resolves and returns it.
   const [selfUserId, setSelfUserId] = useState<string>("");
   const [threadsError, setThreadsError] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
   // Which contractor a deep link (notification/quote alert) is actually about,
   // for leads where multiple contractors share one Thread. Null = show the
   // thread's default/primary contractor (unchanged existing behavior).
@@ -160,6 +161,7 @@ export default function MessagesPage() {
       });
     }
     setSelectedThread(thread);
+    setLinkError(null);
     setDeepLinkContractorId(focusContractorId ?? null);
     if ((thread.unreadCount ?? 0) > 0) {
       setThreads(prev => prev.map(t => t.id === thread.id ? { ...t, unreadCount: 0 } : t));
@@ -210,50 +212,37 @@ export default function MessagesPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
-  // Auto-select the conversation referenced by a notification/email deep link.
-  // Accepts ?threadId=, ?leadId=, or ?conversationId=. Some legacy emails put a
-  // Conversation.id in the threadId slot, so any id that doesn't match a Thread
-  // directly is resolved through the Conversation → jobId → Thread bridge.
-  // No `selectedThread` guard: clicking a second notification always switches.
   useEffect(() => {
-    if (threads.length === 0) return;
+    if (!user || loading || threadsError || !selfUserId) return;
 
-    const threadId = searchParams.get('threadId');
-    const leadId = searchParams.get('leadId');
-    const conversationId = searchParams.get('conversationId');
-    // Present on NEW_MESSAGE/quote notifications so multi-contractor leads open
-    // the correct contractor's identity instead of the thread's primary one.
-    const contractorId = searchParams.get('contractorId') || undefined;
+    const url = new URL(window.location.href);
+    const threadId = url.searchParams.get('threadId');
+    const leadId = url.searchParams.get('leadId');
+    const conversationId = url.searchParams.get('conversationId');
+    const contractorId = url.searchParams.get('contractorId') || undefined;
+    const directId = conversationId || threadId;
+    if (!directId && !leadId) return;
 
-    if (threadId) {
-      const direct = threads.find(thread => thread.id === threadId);
-      if (direct) { selectThread(direct, contractorId); return; }
-    }
-    if (leadId) {
-      const byLead = threads.find(thread =>
+    const direct = directId ? threads.find(thread => thread.id === directId) : undefined;
+    const leadMatches = !directId && leadId
+      ? threads.filter(thread =>
         thread.lead.id === leadId &&
         (!contractorId || thread.lead.contractor?.id === contractorId)
-      );
-      if (byLead) { selectThread(byLead, contractorId); return; }
+      ) : [];
+    const match = direct ?? (leadMatches.length === 1 ? leadMatches[0] : undefined);
+    if (match) {
+      selectThread(match, contractorId);
+    } else {
+      setSelectedThread(null);
+      setLinkError("This conversation could not be found or is ambiguous. Select a conversation below.");
     }
 
-    // Resolve an explicit conversationId, or a threadId that was actually a
-    // Conversation.id, to its Thread via the bridge lookup.
-    const idToResolve = conversationId || threadId;
-    if (!idToResolve) return;
-
-    let cancelled = false;
-    fetch(`/api/conversations/${encodeURIComponent(idToResolve)}`)
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (cancelled || !data?.jobId) return;
-        const match = threads.find(t => t.lead.id === data.jobId);
-        if (match) selectThread(match, contractorId ?? data.contractorId ?? undefined);
-      })
-      .catch(() => { /* non-critical — user lands on /messages without auto-select */ });
-    return () => { cancelled = true; };
+    for (const param of ['threadId', 'conversationId', 'leadId', 'contractorId']) {
+      url.searchParams.delete(param);
+    }
+    window.history.replaceState(window.history.state, '', url);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threads, searchParams]);
+  }, [threads, searchParams, user, loading, threadsError, selfUserId]);
 
   // Body-scroll lock: while a thread is open, only the message list inside Chat
   // should scroll — the page behind it must stay locked so it can't be scrolled
@@ -651,6 +640,11 @@ export default function MessagesPage() {
               </div>
               
               {/* Conversations List with Enhanced Scroll */}
+              {linkError && (
+                <div role="alert" className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                  {linkError}
+                </div>
+              )}
               <div className="flex-1 overflow-y-auto bg-white chat-scroll min-h-0 overscroll-contain">
                 <style jsx>{`
                   .chat-scroll {

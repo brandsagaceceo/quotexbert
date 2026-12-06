@@ -4,6 +4,9 @@
 // contractor. Source-assertion style (matches scripts/job-fairness.test.ts).
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
 
 const notificationBell = fs.readFileSync("components/NotificationBell.tsx", "utf8");
 const notificationsPage = fs.readFileSync("app/notifications/page.tsx", "utf8");
@@ -30,9 +33,8 @@ assert.match(sentBlock, /contractorId: updatedQuote\.contractorId/, "quote_recei
 assert.match(acceptRoute, /type: "JOB_ACCEPTED"[\s\S]{0,400}contractorId: dbContractorId/, "JOB_ACCEPTED notification payload identifies the accepting contractor");
 
 // 4. Messages page reads ?contractorId= and threads it through thread selection to Chat.
-assert.match(messagesPage, /searchParams\.get\('contractorId'\)/, "messages page reads the contractorId deep-link param");
-assert.match(messagesPage, /selectThread\(direct, contractorId\)/, "threadId deep link passes the resolved contractorId through");
-assert.match(messagesPage, /selectThread\(byLead, contractorId\)/, "leadId deep link passes the resolved contractorId through");
+assert.match(messagesPage, /url\.searchParams\.get\('contractorId'\)/, "messages page reads the contractorId deep-link param");
+assert.match(messagesPage, /selectThread\(match, contractorId\)/, "deep links pass the resolved contractorId through");
 assert.match(messagesPage, /focusContractorId: deepLinkContractorId/, "Chat receives the focus contractor id from the deep link");
 
 // 5. Chat resolves the displayed contractor from focusContractorId — for the
@@ -78,12 +80,63 @@ assert.match(acceptRoute, /id: dbContractorId,\s*\n\s*name: contractor\.name \|\
 // prisma.user lookups or auth resolution, not from ContractorProfile or Clerk ids).
 
 // Protected: normal message creation, mark-as-read, and unread logic are untouched.
-assert.match(messagesSendRoute, /prisma\.message\.create/, "message creation is unchanged");
+assert.match(messagesSendRoute, /tx\.message\.create/, "message creation remains transactional");
 assert.match(threadsRoute, /toUserId: \{ in: dbUserIds \},\s*\n\s*readAt: null,/, "unread counting rule is unchanged");
 
 // Manual thread-list clicks resolve the row's own contractor context (only set
 // when it differs from the default primary contractor) — no stale/unrelated
 // focus contractor leaks in from a previous notification-driven selection.
 assert.match(messagesPage, /onClick=\{\(\) => selectThread\(thread, rowFocusContractorId\)\}/, "clicking a thread row passes the row's own resolved contractor context, not a leftover deep-link value");
+
+test("deep links select the exact conversation once and never an unrelated contractor", () => {
+  const ast = ts.createSourceFile("page.tsx", messagesPage, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let effect: ts.ArrowFunction | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && node.expression.getText(ast) === "useEffect" &&
+        node.arguments[0] && ts.isArrowFunction(node.arguments[0]) &&
+        node.arguments[0].getText(ast).includes("const conversationId = url.searchParams")) {
+      effect = node.arguments[0];
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  assert.ok(effect);
+  const code = ts.transpileModule(`(${effect.getText(ast)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const threads = [
+    { id: "conv-a", lead: { id: "job", contractor: { id: "a" } } },
+    { id: "conv-b", lead: { id: "job", contractor: { id: "b" } } },
+  ];
+  const run = (query: string) => {
+    const location = { href: `https://example.test/messages?${query}` };
+    const selections: string[] = [];
+    let error: string | null = null;
+    let cleared = false;
+    const execute = vm.runInNewContext(code, {
+      user: { id: "homeowner" }, loading: false, threadsError: null, selfUserId: "homeowner",
+      threads, URL, window: { location, history: { state: null, replaceState: (_state: unknown, _title: string, url: URL) => { location.href = url.toString(); } } },
+      selectThread: (thread: { id: string }) => { selections.push(thread.id); },
+      setSelectedThread: () => { cleared = true; },
+      setLinkError: (value: string) => { error = value; },
+    }) as () => void;
+    execute();
+    return { execute, selections, location, get error() { return error; }, get cleared() { return cleared; } };
+  };
+  const exact = run("conversationId=conv-b&other=keep");
+  assert.deepEqual(exact.selections, ["conv-b"]);
+  assert.equal(new URL(exact.location.href).searchParams.get("other"), "keep");
+  exact.execute();
+  assert.deepEqual(exact.selections, ["conv-b"], "polling does not reselect the link");
+  const missing = run("conversationId=missing&leadId=job");
+  assert.deepEqual(missing.selections, []);
+  assert.equal(missing.cleared, true);
+  assert.match(missing.error ?? "", /could not be found/);
+  const ambiguous = run("leadId=job");
+  assert.deepEqual(ambiguous.selections, []);
+  assert.match(ambiguous.error ?? "", /ambiguous/);
+  const specificLead = run("leadId=job&contractorId=b");
+  assert.deepEqual(specificLead.selections, ["conv-b"]);
+});
 
 console.log("multi-contractor-routing tests passed");

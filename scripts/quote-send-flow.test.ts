@@ -132,7 +132,7 @@ assert.match(
 );
 assert.match(
   messagesPage,
-  /const conversationId = searchParams\.get\('conversationId'\)/,
+  /const conversationId = url\.searchParams\.get\('conversationId'\)/,
   "the messages page must resolve the quote conversation deep link",
 );
 assert.match(
