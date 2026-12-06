@@ -100,6 +100,9 @@ export default function HomeownerJobDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [requestingMoreQuotes, setRequestingMoreQuotes] = useState(false);
+  const [confirmingCompletion, setConfirmingCompletion] = useState(false);
+  const [completionError, setCompletionError] = useState("");
+  const [completionSuccess, setCompletionSuccess] = useState("");
 
   useEffect(() => {
     if (user && jobId) {
@@ -144,6 +147,43 @@ export default function HomeownerJobDetailPage() {
       setError('Failed to request more quotes. Please try again.');
     } finally {
       setRequestingMoreQuotes(false);
+    }
+  };
+
+  const confirmJobCompletion = async () => {
+    if (!job || job.status !== "pending_completion" || job.readOnly) return;
+
+    setConfirmingCompletion(true);
+    setCompletionError("");
+    setCompletionSuccess("");
+    try {
+      const response = await fetch(
+        `/api/leads/${encodeURIComponent(job.id)}/confirm-complete`,
+        { method: "POST" },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.status !== "completed") {
+        setCompletionError(
+          typeof data.error === "string"
+            ? data.error
+            : "Could not confirm completion. Please try again.",
+        );
+        return;
+      }
+
+      setJob((current) =>
+        current ? { ...current, status: "completed" } : current,
+      );
+      setCompletionSuccess(
+        typeof data.message === "string"
+          ? data.message
+          : "Job completion confirmed.",
+      );
+    } catch (error) {
+      console.error("Error confirming homeowner job completion:", error);
+      setCompletionError("Could not confirm completion. Check your connection and try again.");
+    } finally {
+      setConfirmingCompletion(false);
     }
   };
 
@@ -255,6 +295,34 @@ export default function HomeownerJobDetailPage() {
           <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-3">Project Photos</h3>
           <JobPhotoGallery photos={job.photos} title={job.title} />
         </div>
+
+        {completionError && (
+          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            {completionError}
+          </div>
+        )}
+        {completionSuccess && (
+          <div role="status" className="rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+            {completionSuccess}
+          </div>
+        )}
+        {job.status === "pending_completion" && !job.readOnly && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+            <h3 className="font-bold text-amber-950">Confirm the work is complete</h3>
+            <p className="mt-1 text-sm text-amber-900">
+              Your contractor marked this project complete. Confirm only after you have reviewed the work.
+            </p>
+            <button
+              type="button"
+              onClick={confirmJobCompletion}
+              disabled={confirmingCompletion}
+              className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-amber-700 px-5 py-3 font-semibold text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {confirmingCompletion ? "Confirming..." : "Confirm Job Completion"}
+            </button>
+          </div>
+        )}
 
         {/* Applications summary */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">

@@ -87,9 +87,13 @@ This is the single development checklist for the existing QuoteXbert platform.
   - Existing code: `app/visualizer/page.tsx`, `app/api/visualizer/generate/route.ts`, `app/api/visualizer/usage/route.ts`, `lib/ai-usage-budget.ts`.
   - Status: PARTIAL
   - Code complete: Visualizer generation resolves database ownership, enforces stored monthly limits and the shared AI request budget, validates descriptions and image uploads, and cleans failed private uploads. Homeowners can save before/after concepts into the existing private Saved Projects system, where both images are shown.
-  - Deployment: The quota work is included in `9fd1615` (Production succeeded). Visualizer save-and-view improvements pass focused checks and a local production build; they are held locally while the `051dfae` Vercel deployment is pending.
+  - Deployment: The quota work is included in `9fd1615` (Production succeeded). Visualizer save-and-view improvements are committed locally as `a85bf77` and pass focused checks and a production build; `051dfae` Production is Ready (Preview remains pending).
   - Remaining work: Reserve comprehensive browser acceptance testing for the final phase. Keep unapproved pricing and Stripe checkout changes out of scope.
 - Batch E: Scheduling, appointments, calendar, job progress, rewards, private CRM, receipts, expense tracking and profitability.
+  - Status: PARTIAL
+  - Code complete: Homeowners can now confirm a contractor-marked completion from the existing job-detail page using the existing owner-authorized confirmation API; no schema or status workflow was replaced.
+  - Deployment: Completion confirmation UI and the visualizer project integration are locally validated and ready for the next safe push.
+  - Blocker: Focused searches found no existing appointment/calendar API or Prisma model to extend; define the existing intended workflow and persistence before adding any new scheduling system. Continue with other roadmap batches meanwhile.
 - Batch F: Blog AI Studio, SEO, local content, DIY guides, affiliate infrastructure, homepage navigation and mobile improvements.
 - Batch G: AI HQ integration points, opt-in AutoPilot, AI receptionist preparation, optional payment groundwork, iOS readiness, analytics and remaining launch requirements.
 - Final phase: Comprehensive homeowner/contractor browser acceptance testing and launch readiness.
