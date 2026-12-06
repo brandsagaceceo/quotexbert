@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Clock, MapPin, DollarSign, MessageCircle, AlertCircle, Phone } from 'lucide-react';
+import { JobAppointments } from '@/components/JobAppointments';
 
 interface AcceptedJob {
   id: string;
@@ -22,7 +23,13 @@ interface AcceptedJob {
 
 const ACTIVE_JOB_STATUSES = new Set(['accepted', 'quoted', 'selected', 'in_progress']);
 
-export default function AcceptedJobsList({ contractorId }: { contractorId: string }) {
+export default function AcceptedJobsList({
+  contractorId,
+  highlightJobId,
+}: {
+  contractorId: string;
+  highlightJobId?: string | null;
+}) {
   const [jobs, setJobs] = useState<AcceptedJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -31,6 +38,19 @@ export default function AcceptedJobsList({ contractorId }: { contractorId: strin
   useEffect(() => {
     fetchAcceptedJobs();
   }, [contractorId]);
+
+  useEffect(() => {
+    if (!highlightJobId || loading) return;
+    const element = document.getElementById(`accepted-job-${highlightJobId}`);
+    if (!element) return;
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    element.classList.add('ring-4', 'ring-rose-500', 'ring-offset-2');
+    const timeout = window.setTimeout(
+      () => element.classList.remove('ring-4', 'ring-rose-500', 'ring-offset-2'),
+      4000,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [highlightJobId, jobs, loading]);
 
   const fetchAcceptedJobs = async () => {
     setLoading(true);
@@ -162,7 +182,7 @@ export default function AcceptedJobsList({ contractorId }: { contractorId: strin
       ) : (
         <div className="space-y-4">
           {filteredJobs.map((job) => (
-            <div key={job.id} className="bg-white border-2 border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all hover:border-rose-300">
+            <div id={`accepted-job-${job.id}`} key={job.id} className="bg-white border-2 border-gray-200 rounded-xl p-6 hover:shadow-lg transition-all hover:border-rose-300">
               <div className="flex justify-between items-start mb-4">
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
@@ -243,6 +263,8 @@ export default function AcceptedJobsList({ contractorId }: { contractorId: strin
                   </Link>
                 </div>
               </div>
+
+              {ACTIVE_JOB_STATUSES.has(job.status) && <JobAppointments jobId={job.id} />}
             </div>
           ))}
         </div>

@@ -1311,7 +1311,10 @@ export default function UnifiedProfilePage() {
                   <p className="text-sm md:text-base text-slate-600">Jobs you've accepted and are currently working on or have completed.</p>
                 </div>
 
-                <AcceptedJobsList contractorId={authUser?.id || ''} />
+                <AcceptedJobsList
+                  contractorId={authUser?.id || ''}
+                  highlightJobId={searchParams.get('appointmentJobId')}
+                />
               </div>
             )}
 

@@ -9,6 +9,17 @@ export function getNotificationActionUrl(notification: NotificationLink) {
   const payload = notification.payload || {};
   const normalizedType = notification.type.toLowerCase();
 
+  if (
+    normalizedType.startsWith("job_appointment_") &&
+    notification.relatedType === "job" &&
+    notification.relatedId
+  ) {
+    const jobId = encodeURIComponent(notification.relatedId);
+    return payload.recipientRole === "contractor"
+      ? `/profile?tab=accepted-jobs&appointmentJobId=${jobId}`
+      : `/homeowner/jobs/${jobId}`;
+  }
+
   if (notification.type === "LEAD_MATCHED") {
     const highlightId = payload.leadId || payload.jobId ||
       (notification.relatedType === "job" ? notification.relatedId : null);

@@ -88,6 +88,8 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         const currentLead = await tx.lead.findUnique({
           where: { id: jobId },
           select: {
+            id: true,
+            title: true,
             homeownerId: true,
             contractorId: true,
             acceptedById: true,
@@ -127,7 +129,37 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
           where: { id: appointment.id, status: appointment.status },
           data: { status: nextStatus },
         });
-        return result.count === 1;
+        if (result.count !== 1) return false;
+
+        const recipientId =
+          actor.id === appointment.homeownerId ? appointment.contractorId : appointment.homeownerId;
+        const recipientRole = actor.id === appointment.homeownerId ? "contractor" : "homeowner";
+        const recipient = await tx.user.findUnique({
+          where: { id: recipientId },
+          select: { notifyJobInApp: true },
+        });
+        if (recipient?.notifyJobInApp !== false) {
+          const actionLabel =
+            nextStatus === "confirmed" ? "confirmed" :
+              nextStatus === "declined" ? "declined" : "cancelled";
+          await tx.notification.create({
+            data: {
+              userId: recipientId,
+              type: `JOB_APPOINTMENT_${nextStatus.toUpperCase()}`,
+              title: `Appointment ${actionLabel}`,
+              message: `The appointment for "${currentLead.title}" was ${actionLabel}.`,
+              relatedId: currentLead.id,
+              relatedType: "job",
+              payload: {
+                jobId: currentLead.id,
+                appointmentId: appointment.id,
+                jobTitle: currentLead.title,
+                recipientRole,
+              },
+            },
+          });
+        }
+        return true;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );

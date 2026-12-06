@@ -166,6 +166,11 @@ export default function NotificationBell() {
     switch (type.toLowerCase().startsWith("quote_") ? type.toLowerCase() : type) {
       case "JOB_CLAIMED":
         return "🎉";
+      case "JOB_APPOINTMENT_REQUESTED":
+      case "JOB_APPOINTMENT_CONFIRMED":
+      case "JOB_APPOINTMENT_DECLINED":
+      case "JOB_APPOINTMENT_CANCELLED":
+        return "📅";
       case "NEW_MESSAGE":
         return "💬";
       case "SUBSCRIPTION_PAYMENT_RECEIPT":
@@ -202,6 +207,14 @@ export default function NotificationBell() {
     switch (type.toLowerCase().startsWith("quote_") ? type.toLowerCase() : type) {
       case "JOB_CLAIMED":
         return `Job Claimed: ${payload?.title || "Your Project"}`;
+      case "JOB_APPOINTMENT_REQUESTED":
+        return `Appointment request: ${payload?.jobTitle || "Your Job"}`;
+      case "JOB_APPOINTMENT_CONFIRMED":
+        return `Appointment confirmed: ${payload?.jobTitle || "Your Job"}`;
+      case "JOB_APPOINTMENT_DECLINED":
+        return `Appointment declined: ${payload?.jobTitle || "Your Job"}`;
+      case "JOB_APPOINTMENT_CANCELLED":
+        return `Appointment cancelled: ${payload?.jobTitle || "Your Job"}`;
       case "NEW_MESSAGE":
         return `New Message from ${payload?.senderName || "User"}`;
       case "SUBSCRIPTION_PAYMENT_RECEIPT":
@@ -230,6 +243,14 @@ export default function NotificationBell() {
     switch (type.toLowerCase().startsWith("quote_") ? type.toLowerCase() : type) {
       case "JOB_CLAIMED":
         return `${payload?.contractorName || "A contractor"} has claimed your job.`;
+      case "JOB_APPOINTMENT_REQUESTED":
+        return "A participant requested an appointment for this job.";
+      case "JOB_APPOINTMENT_CONFIRMED":
+        return "The other participant confirmed the appointment.";
+      case "JOB_APPOINTMENT_DECLINED":
+        return "The other participant declined the appointment.";
+      case "JOB_APPOINTMENT_CANCELLED":
+        return "The other participant cancelled the appointment.";
       case "NEW_MESSAGE":
         return payload?.message || "You have a new message.";
       case "SUBSCRIPTION_PAYMENT_RECEIPT":

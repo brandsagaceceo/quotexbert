@@ -37,6 +37,7 @@ async function getAuthorizedJob(jobId: string, userId: string, role: string | nu
     where: { id: jobId },
     select: {
       id: true,
+      title: true,
       status: true,
       homeownerId: true,
       contractorId: true,
@@ -87,6 +88,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext) {
     });
 
     return NextResponse.json({
+      jobTitle: lead.title,
       appointments: appointments.map(({ requestedById, ...appointment }) => ({
         ...appointment,
         requestedByMe: requestedById === actor.id,
@@ -138,6 +140,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           where: { id: lead.id },
           select: {
             id: true,
+            title: true,
             status: true,
             homeownerId: true,
             contractorId: true,
@@ -155,6 +158,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
         }
         const currentContractorId = currentLead.acceptedById ?? currentLead.contractorId;
         if (!currentContractorId) return null;
+        const recipientId =
+          actor.id === currentLead.homeownerId ? currentContractorId : currentLead.homeownerId;
+        const recipientRole = actor.id === currentLead.homeownerId ? "contractor" : "homeowner";
+        const recipient = await tx.user.findUnique({
+          where: { id: recipientId },
+          select: { notifyJobInApp: true },
+        });
         const rangeStart = new Date(parsed.value.startsAt.getTime() - 4 * 60 * 60 * 1000);
         const rangeEnd = new Date(
           parsed.value.startsAt.getTime() + parsed.value.durationMinutes * 60 * 1000,
@@ -168,7 +178,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           select: { startsAt: true, durationMinutes: true },
         });
         if (hasAppointmentConflict(parsed.value, possibleConflicts)) return null;
-        return tx.jobAppointment.create({
+        const appointment = await tx.jobAppointment.create({
           data: {
             jobId: currentLead.id,
             homeownerId: currentLead.homeownerId,
@@ -181,6 +191,25 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           },
           select: { id: true, status: true },
         });
+        if (recipient?.notifyJobInApp !== false) {
+          await tx.notification.create({
+            data: {
+              userId: recipientId,
+              type: "JOB_APPOINTMENT_REQUESTED",
+              title: "New appointment request",
+              message: `An appointment was requested for "${currentLead.title}".`,
+              relatedId: currentLead.id,
+              relatedType: "job",
+              payload: {
+                jobId: currentLead.id,
+                appointmentId: appointment.id,
+                jobTitle: currentLead.title,
+                recipientRole,
+              },
+            },
+          });
+        }
+        return appointment;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );

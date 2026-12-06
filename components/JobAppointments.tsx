@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createAppointmentIcs } from "@/lib/job-appointments/ical";
 
 interface Appointment {
   id: string;
@@ -15,6 +16,7 @@ interface Appointment {
 }
 
 interface AppointmentResponse {
+  jobTitle: string;
   appointments: Appointment[];
   canRequest: boolean;
 }
@@ -23,6 +25,7 @@ export function JobAppointments({ jobId }: { jobId: string }) {
   const [available, setAvailable] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [jobTitle, setJobTitle] = useState("");
   const [canRequest, setCanRequest] = useState(false);
   const [startsAt, setStartsAt] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(60);
@@ -44,9 +47,14 @@ export function JobAppointments({ jobId }: { jobId: string }) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Failed to load appointments");
     const result = data as AppointmentResponse;
-    if (!Array.isArray(result.appointments) || typeof result.canRequest !== "boolean") {
+    if (
+      typeof result.jobTitle !== "string" ||
+      !Array.isArray(result.appointments) ||
+      typeof result.canRequest !== "boolean"
+    ) {
       throw new Error("The appointments response was invalid");
     }
+    setJobTitle(result.jobTitle);
     setAppointments(result.appointments);
     setCanRequest(result.canRequest);
     setAvailable(true);
@@ -119,6 +127,24 @@ export function JobAppointments({ jobId }: { jobId: string }) {
     }
   };
 
+  const downloadCalendarEvent = (appointment: Appointment) => {
+    const file = createAppointmentIcs({
+      id: appointment.id,
+      title: `QuoteXbert: ${jobTitle}`,
+      startsAt: new Date(appointment.startsAt),
+      durationMinutes: appointment.durationMinutes,
+      note: appointment.note,
+    });
+    const url = URL.createObjectURL(new Blob([file], { type: "text/calendar;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `quotexbert-appointment-${appointment.id}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
+
   if (!loaded || !available) return null;
 
   return (
@@ -168,6 +194,15 @@ export function JobAppointments({ jobId }: { jobId: string }) {
                   {appointment.canCancel && (
                     <button type="button" onClick={() => void respond(appointment.id, "cancel")} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                       Cancel
+                    </button>
+                  )}
+                  {appointment.status === "confirmed" && (
+                    <button
+                      type="button"
+                      onClick={() => downloadCalendarEvent(appointment)}
+                      className="rounded-lg border border-brand px-3 py-2 text-sm font-medium text-brand hover:bg-slate-50"
+                    >
+                      Add to calendar
                     </button>
                   )}
                 </div>
