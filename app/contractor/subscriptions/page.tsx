@@ -51,10 +51,13 @@ interface Transaction {
 
 interface CreditWalletSummary {
   balanceCredits: number;
+  leadBalanceCredits?: number;
+  aiBalanceCredits?: number;
   transactions: {
     id: string;
     kind: string;
     source: string;
+    purpose?: string | null;
     creditsDelta: number;
     note: string | null;
     createdAt: string;
@@ -493,6 +496,23 @@ export default function SubscriptionsPage() {
             <p className="mt-3 text-3xl font-black text-brand">
               {wallet.balanceCredits} <span className="text-base font-semibold">credits</span>
             </p>
+            {(wallet.leadBalanceCredits !== undefined ||
+              wallet.aiBalanceCredits !== undefined) && (
+              <dl className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-sm">
+                <div>
+                  <dt className="text-gray-500">Lead allocation</dt>
+                  <dd className="font-bold text-gray-900">
+                    {wallet.leadBalanceCredits ?? 0} credits
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-gray-500">AI allocation</dt>
+                  <dd className="font-bold text-gray-900">
+                    {wallet.aiBalanceCredits ?? 0} credits
+                  </dd>
+                </div>
+              </dl>
+            )}
             <h4 className="mt-5 text-sm font-bold text-gray-800">Recent transactions</h4>
             {wallet.transactions.length ? (
               <ul className="mt-2 divide-y divide-gray-100">
@@ -505,6 +525,11 @@ export default function SubscriptionsPage() {
                       {transaction.source !== 'legacy' && (
                         <span className="block text-xs capitalize text-gray-500">
                           {transaction.source.replace(/_/g, ' ')} source
+                        </span>
+                      )}
+                      {transaction.purpose && (
+                        <span className="block text-xs capitalize text-gray-500">
+                          {transaction.purpose} allocation
                         </span>
                       )}
                       <time className="text-xs text-gray-500" dateTime={transaction.createdAt}>
@@ -1215,7 +1240,7 @@ export default function SubscriptionsPage() {
                   </p>
                 )}
                 <p className="mt-3 text-sm text-gray-700">
-                  Lead and AI allocations remain restricted to their eligible use. Universal purchased credits can cover either eligible lead unlocks or approved AI usage once enabled.
+                  Lead and AI credit allocations remain separate. Purchased credits are assigned to a lead or AI allocation and can only be spent for that purpose.
                   Subscribed-category leads remain included and are not charged again. Purchases and paid access are not active.
                 </p>
               </article>

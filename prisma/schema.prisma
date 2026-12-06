@@ -551,7 +551,8 @@ model UniversalCreditWallet {
   id             String                      @id @default(cuid())
   contractorId   String?                     @unique
   contractor     User?                       @relation(fields: [contractorId], references: [id], onDelete: SetNull)
-  balanceCredits Int                         @default(0)
+  leadBalanceCredits Int                     @default(0)
+  aiBalanceCredits   Int                     @default(0)
   entries        UniversalCreditTransaction[]
   createdAt      DateTime                    @default(now())
   updatedAt      DateTime                    @updatedAt
@@ -566,7 +567,7 @@ model UniversalCreditTransaction {
   kind                  String
   source                String                  @default("purchased")
   creditsDelta          Int
-  purpose               String?
+  purpose               String
   leadId                String?
   usageId               String?
   purchaseId            String?                 @unique

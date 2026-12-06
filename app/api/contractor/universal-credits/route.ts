@@ -34,7 +34,8 @@ export async function GET() {
   const wallet = await prisma.universalCreditWallet.findUnique({
     where: { contractorId: authResult.user.dbUserId },
     select: {
-      balanceCredits: true,
+      leadBalanceCredits: true,
+      aiBalanceCredits: true,
       entries: {
         orderBy: { createdAt: "desc" },
         take: 50,
@@ -54,7 +55,10 @@ export async function GET() {
   });
 
   return NextResponse.json({
-    balanceCredits: wallet?.balanceCredits ?? 0,
+    balanceCredits:
+      (wallet?.leadBalanceCredits ?? 0) + (wallet?.aiBalanceCredits ?? 0),
+    leadBalanceCredits: wallet?.leadBalanceCredits ?? 0,
+    aiBalanceCredits: wallet?.aiBalanceCredits ?? 0,
     transactions: wallet?.entries ?? [],
   });
 }

@@ -9,6 +9,11 @@ import {
   isLeadCreditsEnabled,
   isUniversalCreditsEnabled,
 } from "@/lib/credit-flags";
+import {
+  getUniversalCreditBalanceUpdate,
+  getUniversalCreditRefundPurpose,
+  type UniversalCreditPurpose,
+} from "@/lib/universal-credit-allocation";
 
 type LeadCreditKind = "purchase" | "lead_unlock" | "refund" | "adjustment";
 type AiCreditKind = "purchase" | "usage" | "refund" | "adjustment";
@@ -49,6 +54,7 @@ interface UniversalCreditEntryInput {
   kind: UniversalCreditKind;
   creditsDelta: number;
   idempotencyKey: string;
+  purpose?: UniversalCreditPurpose;
   purchaseId?: string;
   leadId?: string;
   usageId?: string;
@@ -562,6 +568,7 @@ export async function postUniversalCreditEntry(
   if (
     input.kind === "purchase" &&
     (input.creditsDelta <= 0 ||
+      !input.purpose ||
       !input.purchaseId?.trim() ||
       input.leadId !== undefined ||
       input.usageId !== undefined ||
@@ -575,7 +582,8 @@ export async function postUniversalCreditEntry(
       input.creditsDelta >= 0 ||
       input.usageId !== undefined ||
       input.refundOfTransactionId !== undefined ||
-      input.purchaseId !== undefined)
+      input.purchaseId !== undefined ||
+      (input.purpose !== undefined && input.purpose !== "lead"))
   ) {
     throw new Error("UNIVERSAL_LEAD_UNLOCK_ENTRY_INVALID");
   }
@@ -585,7 +593,8 @@ export async function postUniversalCreditEntry(
       input.creditsDelta >= 0 ||
       input.leadId !== undefined ||
       input.refundOfTransactionId !== undefined ||
-      input.purchaseId !== undefined)
+      input.purchaseId !== undefined ||
+      (input.purpose !== undefined && input.purpose !== "ai"))
   ) {
     throw new Error("UNIVERSAL_AI_USAGE_ENTRY_INVALID");
   }
@@ -595,7 +604,8 @@ export async function postUniversalCreditEntry(
       !input.refundOfTransactionId ||
       input.leadId !== undefined ||
       input.usageId !== undefined ||
-      input.purchaseId !== undefined)
+      input.purchaseId !== undefined ||
+      input.purpose !== undefined)
   ) {
     throw new Error("UNIVERSAL_REFUND_ENTRY_INVALID");
   }
@@ -619,12 +629,14 @@ export async function postUniversalCreditEntry(
         create: { contractorId: input.contractorId },
         update: {},
       });
-      const purpose =
-        input.kind === "lead_unlock"
-          ? "lead"
-          : input.kind === "ai_usage"
-            ? "ai"
-            : null;
+      let ledgerPurpose: UniversalCreditPurpose | null =
+        input.kind === "purchase"
+          ? input.purpose ?? null
+          : input.kind === "lead_unlock"
+            ? "lead"
+            : input.kind === "ai_usage"
+              ? "ai"
+              : null;
       const existing = await tx.universalCreditTransaction.findUnique({
         where: { idempotencyKey: input.idempotencyKey },
       });
@@ -634,7 +646,7 @@ export async function postUniversalCreditEntry(
           existing.kind !== input.kind ||
           existing.creditsDelta !== input.creditsDelta ||
           (input.kind !== "refund" &&
-            (existing.purpose !== purpose ||
+            (existing.purpose !== ledgerPurpose ||
               existing.leadId !== (input.leadId ?? null) ||
               existing.usageId !== (input.usageId ?? null))) ||
           existing.refundOfTransactionId !==
@@ -650,27 +662,35 @@ export async function postUniversalCreditEntry(
               : input.kind === "lead_unlock"
                 ? "already_unlocked"
                 : "already_applied",
-          balanceCredits: wallet.balanceCredits,
+          balanceCredits:
+            wallet.leadBalanceCredits + wallet.aiBalanceCredits,
         };
       }
       if (input.kind === "purchase" && input.purchaseId) {
         const existingPurchase = await tx.universalCreditTransaction.findUnique(
           {
             where: { purchaseId: input.purchaseId },
-            select: { walletId: true, kind: true, creditsDelta: true },
+            select: {
+              walletId: true,
+              kind: true,
+              creditsDelta: true,
+              purpose: true,
+            },
           },
         );
         if (existingPurchase) {
           if (
             existingPurchase.walletId !== wallet.id ||
             existingPurchase.kind !== "purchase" ||
-            existingPurchase.creditsDelta !== input.creditsDelta
+            existingPurchase.creditsDelta !== input.creditsDelta ||
+            existingPurchase.purpose !== ledgerPurpose
           ) {
             throw new Error("UNIVERSAL_PURCHASE_ID_REUSED");
           }
           return {
             status: "already_applied",
-            balanceCredits: wallet.balanceCredits,
+            balanceCredits:
+              wallet.leadBalanceCredits + wallet.aiBalanceCredits,
           };
         }
       }
@@ -708,7 +728,8 @@ export async function postUniversalCreditEntry(
         if (hasClaimableCategoryEntitlement(subscriptions, lead.category)) {
           return {
             status: "included",
-            balanceCredits: wallet.balanceCredits,
+            balanceCredits:
+              wallet.leadBalanceCredits + wallet.aiBalanceCredits,
           };
         }
 
@@ -736,7 +757,8 @@ export async function postUniversalCreditEntry(
           if (unlocks.some((entry) => !refundedIds.has(entry.id))) {
             return {
               status: "already_unlocked",
-              balanceCredits: wallet.balanceCredits,
+              balanceCredits:
+                wallet.leadBalanceCredits + wallet.aiBalanceCredits,
             };
           }
         }
@@ -748,7 +770,7 @@ export async function postUniversalCreditEntry(
             walletId: string;
             kind: string;
             creditsDelta: number;
-            purpose: string | null;
+            purpose: string;
             leadId: string | null;
             usageId: string | null;
             source: string;
@@ -772,7 +794,8 @@ export async function postUniversalCreditEntry(
         if (
           !refundOfTransaction ||
           refundOfTransaction.walletId !== wallet.id ||
-          !["lead_unlock", "ai_usage"].includes(refundOfTransaction.kind) ||
+          (refundOfTransaction.kind !== "lead_unlock" &&
+            refundOfTransaction.kind !== "ai_usage") ||
           refundOfTransaction.creditsDelta >= 0
         ) {
           throw new Error("UNIVERSAL_REFUND_WITHOUT_USAGE");
@@ -780,6 +803,10 @@ export async function postUniversalCreditEntry(
         if (input.creditsDelta !== -refundOfTransaction.creditsDelta) {
           throw new Error("UNIVERSAL_REFUND_AMOUNT_MISMATCH");
         }
+        ledgerPurpose = getUniversalCreditRefundPurpose(
+          refundOfTransaction.kind,
+          refundOfTransaction.purpose,
+        );
         const existingRefund = await tx.universalCreditTransaction.findUnique({
           where: { refundOfTransactionId: refundOfTransaction.id },
           select: { id: true },
@@ -787,7 +814,8 @@ export async function postUniversalCreditEntry(
         if (existingRefund) {
           return {
             status: "already_refunded",
-            balanceCredits: wallet.balanceCredits,
+            balanceCredits:
+              wallet.leadBalanceCredits + wallet.aiBalanceCredits,
           };
         }
       }
@@ -808,27 +836,32 @@ export async function postUniversalCreditEntry(
           }
           return {
             status: "already_applied",
-            balanceCredits: wallet.balanceCredits,
+            balanceCredits:
+              wallet.leadBalanceCredits + wallet.aiBalanceCredits,
           };
         }
       }
 
+      if (!ledgerPurpose) throw new Error("UNIVERSAL_CREDIT_PURPOSE_REQUIRED");
+      const balanceUpdate = getUniversalCreditBalanceUpdate(
+        ledgerPurpose,
+        input.creditsDelta,
+      );
       const update = await tx.universalCreditWallet.updateMany({
         where: {
           id: wallet.id,
-          ...(input.creditsDelta < 0
-            ? { balanceCredits: { gte: -input.creditsDelta } }
-            : {}),
+          ...balanceUpdate.where,
         },
         data: {
-          balanceCredits: { increment: input.creditsDelta },
+          ...balanceUpdate.data,
           updatedAt: new Date(),
         },
       });
       if (update.count !== 1) {
         return {
           status: "insufficient_balance",
-          balanceCredits: wallet.balanceCredits,
+          balanceCredits:
+            wallet.leadBalanceCredits + wallet.aiBalanceCredits,
         };
       }
 
@@ -838,7 +871,7 @@ export async function postUniversalCreditEntry(
           kind: input.kind,
           source: refundOfTransaction?.source ?? "purchased",
           creditsDelta: input.creditsDelta,
-          ...(purpose !== null ? { purpose } : {}),
+          purpose: ledgerPurpose,
           ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
           ...(input.usageId !== undefined ? { usageId: input.usageId } : {}),
           ...(input.purchaseId !== undefined
@@ -859,11 +892,12 @@ export async function postUniversalCreditEntry(
       });
       const updatedWallet = await tx.universalCreditWallet.findUniqueOrThrow({
         where: { id: wallet.id },
-        select: { balanceCredits: true },
+        select: { leadBalanceCredits: true, aiBalanceCredits: true },
       });
       return {
         status: "applied",
-        balanceCredits: updatedWallet.balanceCredits,
+        balanceCredits:
+          updatedWallet.leadBalanceCredits + updatedWallet.aiBalanceCredits,
       };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
