@@ -11,6 +11,7 @@ import { ContractorMetricsCard } from "@/components/ContractorMetricsCard";
 import { ContractorOnboardingChecklist } from "@/components/ContractorOnboardingChecklist";
 import { formatDistanceToNow } from "date-fns";
 import { calculateUrgency } from "@/lib/urgency";
+import { countUnreadMessages } from "@/lib/homeowner-dashboard";
 import { 
   Bell, 
   Briefcase, 
@@ -31,16 +32,18 @@ const TRUST_MESSAGES = [
 ];
 
 export default function ContractorDashboard() {
-  const { authUser, isSignedIn } = useAuth();
+  const { authUser, isSignedIn, authLoading } = useAuth();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [contractorProfile, setContractorProfile] = useState<any>(null);
   const [recentJobs, setRecentJobs] = useState<any[]>([]);
-  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState<number | null>(null);
+  const [unreadError, setUnreadError] = useState("");
   const [pendingQuotes, setPendingQuotes] = useState(0);
   const [bannerIndex, setBannerIndex] = useState(0);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!isSignedIn) {
       router.push("/sign-in");
       return;
@@ -52,7 +55,8 @@ export default function ContractorDashboard() {
     }
 
     fetchDashboardData();
-  }, [authUser, isSignedIn]);
+    if (authUser) void fetchUnreadMessages(authUser.id);
+  }, [authUser, isSignedIn, authLoading]);
 
   // Rotate trust banner every 4 seconds
   useEffect(() => {
@@ -80,20 +84,10 @@ export default function ContractorDashboard() {
         setRecentJobs(jobsData.jobs.slice(0, 5));
       }
 
-      // Fetch real unread message count
-      const notifRes = await fetch(`/api/notifications?userId=${authUser?.id}`);
-      const notifData = await notifRes.json();
-      const unreadMsgCount = (notifData.notifications || []).filter(
-        (n: any) => !n.read && n.type === 'NEW_MESSAGE'
-      ).length;
-      setUnreadMessages(unreadMsgCount);
       setPendingQuotes(0);
 
       // Auto-mark onboarding checklist items from fetched data
       if (typeof window !== 'undefined') {
-        if (unreadMsgCount > 0) {
-          localStorage.setItem('checklist_sent_message', '1');
-        }
         const hasAccepted = (jobsData.jobs || []).some(
           (j: any) => j.status === 'claimed' || j.status === 'completed'
         );
@@ -106,6 +100,23 @@ export default function ContractorDashboard() {
       console.error("Error fetching dashboard data:", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchUnreadMessages = async (userId: string) => {
+    setUnreadError("");
+    try {
+      const response = await fetch(`/api/threads?userId=${encodeURIComponent(userId)}`);
+      if (!response.ok) throw new Error("Could not load unread messages.");
+      const data = await response.json();
+      if (!Array.isArray(data.threads)) throw new Error("Invalid inbox response.");
+      const count = countUnreadMessages(data.threads);
+      setUnreadMessages(count);
+      if (count > 0) localStorage.setItem('checklist_sent_message', '1');
+    } catch (error) {
+      console.error("Error fetching unread messages:", error);
+      setUnreadMessages(null);
+      setUnreadError("Could not load unread messages. Please try again.");
     }
   };
 
@@ -148,7 +159,7 @@ export default function ContractorDashboard() {
       icon: MessageSquare,
       color: "bg-slate-700 hover:bg-slate-800",
       description: "Chat with homeowners",
-      badge: unreadMessages > 0 ? unreadMessages : undefined,
+      badge: unreadMessages !== null && unreadMessages > 0 ? unreadMessages : undefined,
     },
     {
       label: "My Performance",
@@ -178,6 +189,17 @@ export default function ContractorDashboard() {
             Here's your performance overview and quick actions
           </p>
         </div>
+
+        {unreadError && (
+          <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            {unreadError}{" "}
+            <button type="button" className="font-semibold underline" onClick={() => {
+              if (authUser) void fetchUnreadMessages(authUser.id);
+            }}>
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Trust / Motivation Banner */}
           <div className="mb-5 bg-gradient-to-r from-rose-50 to-orange-50 border border-rose-100 rounded-xl px-4 py-2.5 text-center select-none">
