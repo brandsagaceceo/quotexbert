@@ -458,9 +458,13 @@ export default function MessagesPage() {
       const response = await fetch(`/api/threads?userId=${user.id}`);
       if (response.ok) {
         const data = await response.json();
-        setThreads(data.threads || []);
+        if (!Array.isArray(data.threads) || typeof data.selfUserId !== "string" || !data.selfUserId) {
+          throw new Error("Invalid conversations response");
+        }
+        const loadedThreads: Thread[] = data.threads;
+        setThreads(loadedThreads);
         setSelectedThread((current) =>
-          current ? (data.threads || []).find((thread: Thread) => thread.id === current.id) ?? current : null,
+          current ? loadedThreads.find((thread) => thread.id === current.id) ?? current : null,
         );
         // Store the resolved DB user ID for accurate conversation-partner detection.
         // This handles accounts where User.id (UUID) differs from Clerk ID.
@@ -469,7 +473,7 @@ export default function MessagesPage() {
         }
         // ── TEMP DEBUG: full thread fetch trace ──
         if (process.env.NODE_ENV === 'development') {
-          const threadIds = (data.threads || []).map((t: Thread) => t.id);
+          const threadIds = loadedThreads.map((t) => t.id);
           console.debug('[Messages][fetchThreads]', {
             clerkUserId: user.id,
             dbSelfUserId: data.selfUserId,
@@ -484,7 +488,7 @@ export default function MessagesPage() {
       }
     } catch (error) {
       console.error('Error fetching threads:', error);
-      if (!silent) setThreadsError("Network error — please check your connection.");
+      if (!silent) setThreadsError("Could not load conversations. Please try again.");
     } finally {
       if (!silent) setLoading(false);
     }
