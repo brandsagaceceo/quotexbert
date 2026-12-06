@@ -252,4 +252,45 @@ test("invalid homeowner quote responses preserve the notification link for retry
   assert.equal(replacements, 1);
 });
 
+test("contractor quote loading failures remain visible and retry the linked quote", async () => {
+  const ast = ts.createSourceFile("page.tsx", contractorQuotesPage, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let loader: ts.Expression | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "fetchQuotes") loader = node.initializer;
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  assert.ok(loader);
+  const code = ts.transpileModule(`(${loader.getText(ast)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  let result: { ok: boolean; data: unknown } = { ok: false, data: { error: "Unavailable" } };
+  let error = "";
+  let selected: unknown = null;
+  let replacements = 0;
+  const load = vm.runInNewContext(code, {
+    authUser: { id: "contractor" }, URL,
+    window: { location: { href: "https://example.test/contractor/quotes?quoteId=quote-2" },
+      history: { state: null, replaceState: () => { replacements++; } } },
+    fetch: async () => ({ ok: result.ok, json: async () => result.data }),
+    setLoadError: (value: string) => { error = value; }, setLoading: () => {},
+    setQuotes: () => {}, setSelectedQuote: (value: unknown) => { selected = value; },
+    setActionError: () => {}, console: { error: () => {} },
+  }) as () => Promise<void>;
+  await load();
+  assert.equal(error, "Unavailable");
+  assert.equal(replacements, 0);
+  result = { ok: true, data: { quotes: null } };
+  await load();
+  assert.match(error, /Could not load your quotes/);
+  assert.equal(replacements, 0);
+  result = { ok: true, data: { quotes: [{ id: "quote-2" }] } };
+  await load();
+  assert.equal(error, "");
+  assert.deepEqual(selected, { id: "quote-2" });
+  assert.equal(replacements, 1);
+  assert.match(contractorQuotesPage, /loadError && \([\s\S]*?role="alert"[\s\S]*?onClick=\{\(\) => void fetchQuotes\(\)\}/);
+  assert.match(contractorQuotesPage, /quotes\.length === 0 && !loadError/);
+});
+
 console.log("quote-send-flow tests passed");

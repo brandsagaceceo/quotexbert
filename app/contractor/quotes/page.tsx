@@ -62,6 +62,7 @@ export default function QuoteManagementPage() {
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
   const [revisionQuote, setRevisionQuote] = useState<Quote | null>(null);
   const detailsRef = useRef<HTMLDivElement>(null);
@@ -80,11 +81,13 @@ export default function QuoteManagementPage() {
   }, [authUser, isSignedIn, authLoading, router]);
 
   const fetchQuotes = async () => {
+    setLoadError('');
     try {
       const response = await fetch(`/api/quotes?contractorId=${authUser?.id}`);
       if (response.ok) {
         const data = await response.json();
-        const loadedQuotes: Quote[] = data.quotes || [];
+        if (!Array.isArray(data.quotes)) throw new Error('Invalid quotes response.');
+        const loadedQuotes: Quote[] = data.quotes;
         setQuotes(loadedQuotes);
         const url = new URL(window.location.href);
         const linkedQuoteId = url.searchParams.get('quoteId');
@@ -107,13 +110,13 @@ export default function QuoteManagementPage() {
         }
       } else {
         const data = await response.json().catch(() => ({}));
-        setActionError(
+        setLoadError(
           typeof data.error === 'string' ? data.error : 'Could not load your quotes.',
         );
       }
     } catch (error) {
       console.error('Error fetching quotes:', error);
-      setActionError('Could not load your quotes. Check your connection and try again.');
+      setLoadError('Could not load your quotes. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -289,6 +292,14 @@ export default function QuoteManagementPage() {
             {actionError}
           </div>
         )}
+        {loadError && (
+          <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            {loadError}{" "}
+            <button type="button" className="font-semibold underline" onClick={() => void fetchQuotes()}>
+              Retry
+            </button>
+          </div>
+        )}
         {actionNotice && (
           <div
             role="status"
@@ -298,7 +309,7 @@ export default function QuoteManagementPage() {
           </div>
         )}
 
-        {quotes.length === 0 ? (
+        {quotes.length === 0 && !loadError ? (
           <div className="bg-white rounded-lg shadow p-8 text-center">
             <h2 className="text-xl font-semibold text-gray-900 mb-2">No quotes yet</h2>
             <p className="text-gray-600 mb-4">
@@ -311,7 +322,7 @@ export default function QuoteManagementPage() {
               Go to Messages
             </button>
           </div>
-        ) : (
+        ) : quotes.length > 0 ? (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Quotes List */}
             <div className="lg:col-span-1">
@@ -666,7 +677,7 @@ export default function QuoteManagementPage() {
               )}
             </div>
           </div>
-        )}
+        ) : null}
       </div>
       {revisionQuote && authUser && (
         <LiveQuoteBuilder
