@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
 import { reconcileQuoteItems } from "../lib/contractor-quote-items";
 import { getNotificationActionUrl } from "../lib/notification-action-url";
 
@@ -208,8 +211,45 @@ assert.match(contractorQuotesPage, /option value="permits"/);
 assert.match(contractorQuotesPage, /option value="other"/);
 assert.match(homeownerQuotesPage, /if \(!response\.ok\)[\s\S]*setLoadError/);
 assert.match(homeownerQuotesPage, /role="alert"[\s\S]*onClick=\{fetchQuotes\}/);
+assert.match(homeownerQuotesPage, /if \(authLoading \|\|[\s\S]*Loading quotes[\s\S]*if \(!isSignedIn/, "wait for authentication before denying access");
+assert.match(homeownerQuotesPage, /if \(!Array\.isArray\(data\)\) throw new Error[\s\S]*setQuotes\(data\)/, "invalid quote responses must not be rendered as a list");
 assert.match(builderSource, /if \(!response\.ok\)[\s\S]*Could not discard the draft/);
 assert.match(builderSource, /catch \(err\) \{\s*setError\(err instanceof Error \? err\.message/);
 assert.match(builderSource, /disabled=\{saving \|\| sending \|\| discarding\}/);
+
+test("invalid homeowner quote responses preserve the notification link for retry", async () => {
+  const ast = ts.createSourceFile("page.tsx", homeownerQuotesPage, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let loader: ts.Expression | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "fetchQuotes") loader = node.initializer;
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  assert.ok(loader);
+  const code = ts.transpileModule(`(${loader.getText(ast)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  let payload: unknown = { error: "unexpected" };
+  let error = "";
+  let selected: unknown = null;
+  let replacements = 0;
+  const url = "https://example.test/homeowner/quotes?quoteId=quote-1";
+  const load = vm.runInNewContext(code, {
+    authUser: { id: "homeowner" }, URL, Error,
+    window: { location: { href: url }, history: { state: null, replaceState: () => { replacements++; } } },
+    fetch: async () => ({ ok: true, json: async () => payload }),
+    setLoading: () => {}, setLoadError: (value: string) => { error = value; },
+    setQuotes: () => {}, setSelectedQuote: (value: unknown) => { selected = value; },
+    setLinkError: () => {}, console: { error: () => {} },
+  }) as () => Promise<void>;
+  await load();
+  assert.match(error, /Invalid quotes response/);
+  assert.equal(replacements, 0);
+  payload = [{ id: "quote-1" }];
+  await load();
+  assert.equal(error, "");
+  assert.deepEqual(selected, { id: "quote-1" });
+  assert.equal(replacements, 1);
+});
 
 console.log("quote-send-flow tests passed");

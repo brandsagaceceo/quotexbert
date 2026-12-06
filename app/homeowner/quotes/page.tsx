@@ -57,7 +57,7 @@ interface QuoteItem {
 }
 
 export default function HomeownerQuotesPage() {
-  const { authUser, isSignedIn } = useAuth();
+  const { authUser, isSignedIn, authLoading } = useAuth();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,10 +66,10 @@ export default function HomeownerQuotesPage() {
   const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
-    if (authUser && isSignedIn && authUser.role === 'homeowner') {
+    if (!authLoading && authUser && isSignedIn && authUser.role === 'homeowner') {
       fetchQuotes();
     }
-  }, [authUser, isSignedIn]);
+  }, [authUser, isSignedIn, authLoading]);
 
   const fetchQuotes = async () => {
     setLoading(true);
@@ -81,6 +81,7 @@ export default function HomeownerQuotesPage() {
         throw new Error(typeof data.error === 'string' ? data.error : 'Could not load your quotes.');
       }
       const data: Quote[] = await response.json();
+      if (!Array.isArray(data)) throw new Error('Invalid quotes response. Please try again.');
       setQuotes(data);
       const url = new URL(window.location.href);
       const linkedQuoteId = url.searchParams.get('quoteId');
@@ -161,6 +162,17 @@ export default function HomeownerQuotesPage() {
     });
   };
 
+  if (authLoading || (isSignedIn && authUser?.role === 'homeowner' && loading)) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-700 mx-auto mb-4"></div>
+          <div>Loading quotes...</div>
+        </div>
+      </div>
+    );
+  }
+
   if (!isSignedIn || authUser?.role !== 'homeowner') {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
@@ -170,17 +182,6 @@ export default function HomeownerQuotesPage() {
           <Link href="/sign-in" className="bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-dark">
             Sign In
           </Link>
-        </div>
-      </div>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-700 mx-auto mb-4"></div>
-          <div>Loading quotes...</div>
         </div>
       </div>
     );
