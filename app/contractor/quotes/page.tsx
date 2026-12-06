@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/hooks/useAuth';
 import { useRouter } from 'next/navigation';
 import { formatBudgetDisplay } from '@/lib/currency';
 import { reconcileQuoteItems } from '@/lib/contractor-quote-items';
+import LiveQuoteBuilder from '@/components/LiveQuoteBuilder';
 
 interface Quote {
   id: string;
@@ -28,6 +29,7 @@ interface Quote {
   updatedAt: string;
   job: {
     id: string;
+    isSeeded: boolean;
     title: string;
     description: string;
     budget: number;
@@ -35,6 +37,7 @@ interface Quote {
   };
   conversation: {
     id: string;
+    homeownerId: string;
   };
   items: QuoteItem[];
 }
@@ -50,7 +53,7 @@ interface QuoteItem {
 }
 
 export default function QuoteManagementPage() {
-  const { authUser, isSignedIn } = useAuth();
+  const { authUser, isSignedIn, authLoading } = useAuth();
   const router = useRouter();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
@@ -60,8 +63,10 @@ export default function QuoteManagementPage() {
   const [sending, setSending] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
+  const [revisionQuote, setRevisionQuote] = useState<Quote | null>(null);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!isSignedIn) {
       router.push('/sign-in');
       return;
@@ -71,7 +76,7 @@ export default function QuoteManagementPage() {
       return;
     }
     fetchQuotes();
-  }, [authUser, isSignedIn, router]);
+  }, [authUser, isSignedIn, authLoading, router]);
 
   const fetchQuotes = async () => {
     try {
@@ -81,7 +86,12 @@ export default function QuoteManagementPage() {
         const loadedQuotes: Quote[] = data.quotes || [];
         setQuotes(loadedQuotes);
         if (loadedQuotes.length > 0) {
-          const linkedQuoteId = new URLSearchParams(window.location.search).get('quoteId');
+          const url = new URL(window.location.href);
+          const linkedQuoteId = url.searchParams.get('quoteId');
+          if (linkedQuoteId) {
+            url.searchParams.delete('quoteId');
+            window.history.replaceState(window.history.state, '', url);
+          }
           setSelectedQuote((current) =>
             (linkedQuoteId
               ? loadedQuotes.find((quote) => quote.id === linkedQuoteId)
@@ -384,6 +394,14 @@ export default function QuoteManagementPage() {
                             Edit Quote
                           </button>
                         )}
+                        {!editing && selectedQuote.status.toLowerCase() === 'revision_requested' && (
+                          <button
+                            onClick={() => setRevisionQuote(selectedQuote)}
+                            className="bg-rose-700 text-white px-4 py-2 rounded-md hover:bg-rose-800"
+                          >
+                            Revise Quote
+                          </button>
+                        )}
                         {editing && (
                           <>
                             <button
@@ -641,6 +659,25 @@ export default function QuoteManagementPage() {
           </div>
         )}
       </div>
+      {revisionQuote && authUser && (
+        <LiveQuoteBuilder
+          conversationId={revisionQuote.conversation.id}
+          contractorId={authUser.id}
+          jobTitle={revisionQuote.job.title}
+          jobId={revisionQuote.job.id}
+          homeownerId={revisionQuote.conversation.homeownerId}
+          isMarketplaceTestJob={revisionQuote.job.isSeeded}
+          reviseQuoteId={revisionQuote.id}
+          onClose={() => {
+            setRevisionQuote(null);
+            void fetchQuotes();
+          }}
+          onQuoteSent={() => {
+            setRevisionQuote(null);
+            void fetchQuotes();
+          }}
+        />
+      )}
     </div>
   );
 }

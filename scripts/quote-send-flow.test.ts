@@ -151,9 +151,13 @@ assert.match(
 assert.match(notificationBell, /import \{ getNotificationActionUrl \} from "@\/lib\/notification-action-url"/);
 assert.match(
   contractorQuotesPage,
-  /new URLSearchParams\(window\.location\.search\)\.get\('quoteId'\)/,
+  /url\.searchParams\.get\('quoteId'\)/,
   "the contractor quotes page must select the quote referenced by a notification",
 );
+assert.match(contractorQuotesPage, /url\.searchParams\.delete\('quoteId'\)/, "the notification selection must not override later selections when quotes refresh");
+assert.match(contractorQuotesPage, /useEffect\(\(\) => \{\s*if \(authLoading\) return;[\s\S]*if \(!isSignedIn\)/, "quote deep links must wait for authentication before redirecting");
+assert.match(contractorQuotesPage, /selectedQuote\.status\.toLowerCase\(\) === 'revision_requested'[\s\S]*setRevisionQuote\(selectedQuote\)/, "contractors can start a requested revision from its notification");
+assert.match(contractorQuotesPage, /<LiveQuoteBuilder[\s\S]*reviseQuoteId=\{revisionQuote\.id\}/, "requested revisions use the existing quote builder");
 assert.match(
   sendRouteSource,
   /type: 'quote_received',[\s\S]*relatedType: 'quote',[\s\S]*quoteId,[\s\S]*conversationId: quote\.conversation\.id,[\s\S]*contractorId: dbContractorId/,
