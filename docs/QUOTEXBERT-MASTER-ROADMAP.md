@@ -9,11 +9,11 @@ This is the single development checklist for the existing QuoteXbert platform.
 ### 30-day contractor free trial removal
 - Feature/task: Remove automatic 30-day trial access for new contractor signups and subscriptions.
 - Existing code: `app/api/subscriptions/create-checkout/route.ts`, `app/api/subscriptions/activate/route.ts`, `lib/subscription-entitlements.ts`, `app/api/webhooks/stripe/route.ts`, `lib/subscription-access.ts`.
-- Status: PARTIAL
-- Remaining work: Confirm Stripe Dashboard and live price configuration do not create trial periods; remove or replace remaining legacy marketing copy.
+- Status: DONE
+- Remaining work: Confirm Stripe Dashboard live subscription defaults do not create trial periods. This external setting is not verifiable from repository code and must not be assumed completed.
 - Dependencies: Stripe Dashboard review and owner confirmation of external trial settings.
 - Approval requirements: Stripe subscription/trial settings changes require owner authorization. Production database changes are not required.
-- Deployment commit: Not yet deployed.
+- Deployment commit: `01765ea`
 - Acceptance criteria:
   - New checkout sessions require a paid `active` subscription.
   - No code-generated Checkout Session uses `trial_period_days` or Stripe free-trial data.
@@ -24,26 +24,26 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Feature/task: Subscription tiers, category entitlements, checkout and webhook handling.
 - Existing code: `app/contractor/subscriptions/page.tsx`, `app/api/subscriptions/create-checkout/route.ts`, `app/api/subscriptions/activate/route.ts`, `lib/subscription-plans.ts`, `lib/categories.ts`.
 - Status: PARTIAL
-- Remaining work: Resolve final category/tier taxonomy and validate live Stripe product/price IDs without changing approved prices.
+- Remaining work: Reconcile the existing tier plan and detailed category groups. Do not move existing subscriptions or activate proposed premium group pricing until approved.
 - Dependencies: Final business approval for category grouping and pricing.
 - Approval requirements: Monthly prices, category reassignment and promotional economics require owner approval.
 - Acceptance criteria: Existing paid subscribers keep access; category grants are server-verified; excluded categories do not unlock leads.
 
 ### Lead-credit ledger
 - Feature/task: Separate lead-credit balance, purchases, transaction history, unlock deductions and refunds.
-- Existing code: Search the existing implementation before changes; keep one authoritative wallet and ledger.
-- Status: NOT STARTED (pending repository inventory)
-- Remaining work: Inventory models, APIs and UI; complete only missing supported capabilities.
-- Dependencies: Stripe lead-credit values and charge approval.
-- Approval requirements: Conversion values, charges and refunds require owner approval.
-- Acceptance criteria: Atomic deduction, duplicate prevention, failed transaction recovery and administrative audit trail.
+- Existing code: `lib/billing.ts`, `lib/subscription-access.ts`, `app/api/claim-lead/route.ts`, `app/api/jobs/[id]/accept/route.ts`, `app/api/admin/lead-pricing/route.ts`, `components/ClaimLeadButton.tsx`, `prisma/schema.prisma`.
+- Status: PARTIAL
+- Remaining work: The direct-charge claim path is intentionally disabled and ordinary leads use category-subscription entitlement checks. A dedicated credit balance/ledger, purchase flow, atomic unlock, refund restoration and duplicate-unlock prevention are not present and must not be invented from legacy pricing UI.
+- Dependencies: Final lead-credit conversion values and approved charge/refund model.
+- Approval requirements: Live credits, charge values and refund behavior require owner approval.
+- Acceptance criteria: One authoritative ledger, ordinary subscribed-category leads are never charged twice, duplicate unlock is idempotent, failed and refunded transactions restore credits correctly.
 
 ### Prepaid AI credits
 - Feature/task: Contractor-specific prepaid AI wallet and usage ledger.
-- Existing code: Search existing AI usage and wallet implementations before changes.
-- Status: NOT STARTED (pending repository inventory)
-- Remaining work: Inventory provider routing and accounting; complete balance and usage surfaces without live charging.
-- Dependencies: Existing AI provider routing and usage records.
+- Existing code: `lib/ai-usage-budget.ts`, `app/api/seo-drafts` and existing analytics-based SEO budget records.
+- Status: PARTIAL
+- Remaining work: A global/SEO usage-budget implementation exists, but there is no contractor-specific prepaid AI wallet or top-up ledger. Keep it separate from lead credits and do not create a parallel wallet.
+- Dependencies: Existing AI provider routing and approved model-cost accounting.
 - Approval requirements: Top-up prices and live provider spending require owner approval.
 - Acceptance criteria: AI credits remain separate from lead credits and usage deductions are auditable.
 
@@ -62,6 +62,11 @@ Inventory and reconcile each feature before implementation. Existing code locati
 
 - Batch B: Core homeowner/contractor marketplace lifecycle and scheduling.
 - Batch C: Inspiration Feed implementation and release blockers.
+  - Existing code: `app/feed/page.tsx`, `components/InspirationFeed.tsx`, `app/api/inspiration/posts/route.ts`, `app/api/admin/inspiration`, `lib/inspiration`, `prisma/schema.prisma`.
+  - Status: PARTIAL / BLOCKED
+  - Remaining work: Complete only existing Feed code and UI. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
+  - Existing safe UI/API: one prominent-image feed, categories, likes, saves, follows, comments, reports, blocks, submissions, moderation and image normalization.
+  - Release blockers: approved exact migration, actual Production database/recovery verification, isolated real Blob verification, and owner approval to enable both feature flags.
 - Batch D: Unified AI assistant, saved projects and visualizer.
 - Batch E: Blog AI Studio, SEO and affiliates.
 - Batch F: Contractor AutoPilot, CRM, receipts and profitability.

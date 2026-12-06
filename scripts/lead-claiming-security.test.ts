@@ -204,6 +204,21 @@ assert.equal(
   false,
   "a different category remains unavailable",
 );
+assert.equal(
+  hasClaimableCategoryEntitlement(
+    [
+      {
+        category: "Painting",
+        status: "trialing",
+        canClaimLeads: true,
+        currentPeriodEnd: future,
+      },
+    ],
+    "Painting",
+  ),
+  true,
+  "existing contractual trial entitlements remain preserved and active",
+);
 
 async function verifyLegacyClaimEndpointIsGone() {
   const response = await postLegacyClaim(
