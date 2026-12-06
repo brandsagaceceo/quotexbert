@@ -81,19 +81,23 @@ This is the single development checklist for the existing QuoteXbert platform.
   - Existing code: `components/AIAssistantPopup.tsx`, `app/api/ai/assistant/route.ts`, `lib/ai-assistant.ts`, `app/homeowner/saved-projects`, `app/homeowner/estimates`, `app/ai-quote`.
   - Status: PARTIAL
   - Code complete: The existing assistant routes navigation requests to estimates, Saved Projects, contractor profile, jobs and contractor quote tools; it supports authenticated, read-only estimate/quote explanations, Saved Project planning, contractor profile advice, and drafting help for contractor-owned editable quotes without changing or sending them.
-  - Deployment: The Production deployment from `85656ad` succeeded (Preview remains pending). Saved Project planning (`77b9696`), contractor profile advice (`7bd3ff2`), and the contractor quote-drafting extension are locally validated and ready for one push.
+  - Deployment: Estimate/quote explanations, Saved Project planning, contractor profile advice, and contractor quote-drafting help are pushed through `051dfae`; its Production deployment succeeded (Preview remains pending).
   - Remaining work: Keep the assistant behind its existing feature flag and paid-model controls; reserve full homeowner/contractor browser acceptance for the final phase.
 - Batch D: Existing photo visualizer and saved-project integration.
   - Existing code: `app/visualizer/page.tsx`, `app/api/visualizer/generate/route.ts`, `app/api/visualizer/usage/route.ts`, `lib/ai-usage-budget.ts`.
   - Status: PARTIAL
   - Code complete: Visualizer generation resolves database ownership, enforces stored monthly limits and the shared AI request budget, validates descriptions and image uploads, and cleans failed private uploads. Homeowners can save before/after concepts into the existing private Saved Projects system, where both images are shown.
-  - Deployment: The quota work is included in `9fd1615` (Production succeeded). Visualizer save-and-view improvements are committed locally as `a85bf77` and pass focused checks and a production build; `051dfae` Production is Ready (Preview remains pending).
+  - Deployment: The quota work is included in `9fd1615` (Production succeeded). Visualizer save-and-view improvements are included in `6e82eec`; its Production and Preview checks were pending at the latest status check.
   - Remaining work: Reserve comprehensive browser acceptance testing for the final phase. Keep unapproved pricing and Stripe checkout changes out of scope.
 - Batch E: Scheduling, appointments, calendar, job progress, rewards, private CRM, receipts, expense tracking and profitability.
   - Status: PARTIAL
   - Code complete: Homeowners can now confirm a contractor-marked completion from the existing job-detail page using the existing owner-authorized confirmation API; no schema or status workflow was replaced.
-  - Deployment: Completion confirmation UI and the visualizer project integration are locally validated and ready for the next safe push.
+  - Deployment: Completion confirmation UI and visualizer project integration are included in `6e82eec`; its Production and Preview checks were pending at the latest status check.
   - Blocker: Focused searches found no existing appointment/calendar API or Prisma model to extend; define the existing intended workflow and persistence before adding any new scheduling system. Continue with other roadmap batches meanwhile.
 - Batch F: Blog AI Studio, SEO, local content, DIY guides, affiliate infrastructure, homepage navigation and mobile improvements.
+  - Status: PARTIAL
+  - Code complete: The existing blog detail metadata already provides canonical, Open Graph and Twitter fields. Database-backed published SEO articles now receive the same existing public fallback image as their page content for social previews. Existing product recommendations already display an affiliate disclosure and use sponsored/nofollow links; no content was published.
+  - Deployment: SEO preview metadata change is locally validated and awaits the next safe push.
+  - Remaining work: Continue improvements to the existing Blog AI Studio, technical SEO, approved affiliate links, homepage navigation and mobile UX without publishing unapproved content.
 - Batch G: AI HQ integration points, opt-in AutoPilot, AI receptionist preparation, optional payment groundwork, iOS readiness, analytics and remaining launch requirements.
 - Final phase: Comprehensive homeowner/contractor browser acceptance testing and launch readiness.

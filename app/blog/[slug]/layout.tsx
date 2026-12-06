@@ -8,6 +8,9 @@ import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
+const SEO_ARTICLE_PREVIEW_IMAGE =
+  "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=1200&h=630&fit=crop&q=80";
+
 interface Props {
   params: { slug: string };
   children: React.ReactNode;
@@ -37,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const meta = staticMeta ?? (generated ? {
     title: generated.seoTitle,
     description: generated.seoDescription,
-    imageUrl: "",
+    imageUrl: SEO_ARTICLE_PREVIEW_IMAGE,
     author: generated.author,
     publishedAt: generated.publishedAt?.toISOString() ?? "",
     category: generated.category,
