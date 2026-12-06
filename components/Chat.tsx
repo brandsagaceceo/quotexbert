@@ -121,6 +121,7 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [shouldScrollToBottom, setShouldScrollToBottom] = useState(true);
@@ -154,12 +155,14 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
   const [instantSendError, setInstantSendError] = useState<string | null>(null);
   const lastAutoDraftVersionRef = useRef<string>('');
   const isSendingRef = useRef(false); // blocks interval fetchMessages during optimistic send
+  const fetchingMessagesRef = useRef(false);
+  const messageFetchVersionRef = useRef(0);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const lastMessageIdRef = useRef<string | null>(null);
-  const hasMarkedReadRef = useRef(false);
+  const markingReadRef = useRef(false);
   const isFirstRenderRef = useRef(true);
   // Tracks the composer's last measured pixel height so the re-anchor effect below
   // only fires when typing actually changes the composer's height (line wrap/unwrap),
@@ -221,53 +224,81 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
   const canLeaveReview = isHomeowner && effectiveLeadStatus === "completed" && !hasSubmittedReview;
   const canRateHomeowner = isHiredContractor && effectiveLeadStatus === "completed" && !hasSubmittedHomeownerRating;
 
-  const fetchMessages = useCallback(async () => {
-    if (isSendingRef.current) return; // skip during optimistic send window
+  const markMessagesRead = useCallback(async () => {
+    if (!currentUserId || markingReadRef.current) return;
+    markingReadRef.current = true;
     try {
-      const response = await fetch(`/api/threads/${thread.id}/messages`);
-      if (response.ok) {
-        const data = await response.json();
-        const latestMessage = data.messages[data.messages.length - 1];
-        if (
-          currentUserId &&
-          data.messages.some(
-            (message: Message) =>
-              message.toUser.id === currentUserId && !message.readAt,
-          )
-        ) {
-          hasMarkedReadRef.current = false;
-        }
-        if (latestMessage && lastMessageIdRef.current && latestMessage.id !== lastMessageIdRef.current && latestMessage.fromUser.id !== currentUserId) {
-          notifyNewMessageRef.current(getDisplayName(latestMessage.fromUser), latestMessage.body.substring(0, 120), thread.id);
-        }
-        if (latestMessage) lastMessageIdRef.current = latestMessage.id;
-        // ── TEMP DEBUG: trace every message's ownership ──
-        if (process.env.NODE_ENV === 'development') {
-          console.debug('[Chat][fetchMessages]', {
-            threadId: thread.id,
-            currentUserId,
-            messageCount: data.messages.length,
-            messages: data.messages.map((m: Message) => ({
-              id: m.id,
-              fromUserId: m.fromUser.id,
-              toUserId: m.toUser.id,
-              isMine: m.fromUser.id === currentUserId,
-              bodySnippet: m.body.substring(0, 40),
-            })),
-          });
-        }
-        // Only update state if messages actually changed (avoid unnecessary re-renders)
-        setMessages((prev) => {
-          if (prev.length === data.messages.length && prev[prev.length - 1]?.id === latestMessage?.id) return prev;
-          return data.messages;
-        });
-      }
+      const res = await fetch(`/api/threads/${thread.id}/messages`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ viewerUserId: currentUserId }),
+      });
+      if (!res.ok) throw new Error(`Marking messages read failed (HTTP ${res.status})`);
+      window.dispatchEvent(new CustomEvent('messages:read', { detail: { threadId: thread.id } }));
     } catch (error) {
-      console.error("Error fetching messages:", error);
+      console.error("Error marking messages as read:", error);
     } finally {
-      setLoading(false);
+      markingReadRef.current = false;
     }
   }, [thread.id, currentUserId]);
+
+  const fetchMessages = useCallback(async () => {
+    if (isSendingRef.current || fetchingMessagesRef.current) return;
+    fetchingMessagesRef.current = true;
+    const fetchVersion = messageFetchVersionRef.current;
+    try {
+      const response = await fetch(`/api/threads/${thread.id}/messages`);
+      if (!response.ok) throw new Error(`Loading messages failed (HTTP ${response.status})`);
+      const data = await response.json();
+      if (!Array.isArray(data.messages)) throw new Error("Invalid messages response");
+      if (isSendingRef.current || fetchVersion !== messageFetchVersionRef.current) return;
+      const latestMessage = data.messages[data.messages.length - 1];
+      if (
+        currentUserId &&
+        data.messages.some(
+          (message: Message) =>
+            message.toUser.id === currentUserId && !message.readAt,
+        )
+      ) {
+        void markMessagesRead();
+      }
+      if (latestMessage && lastMessageIdRef.current && latestMessage.id !== lastMessageIdRef.current && latestMessage.fromUser.id !== currentUserId) {
+        notifyNewMessageRef.current(getDisplayName(latestMessage.fromUser), latestMessage.body.substring(0, 120), thread.id);
+      }
+      if (latestMessage) lastMessageIdRef.current = latestMessage.id;
+      // ── TEMP DEBUG: trace every message's ownership ──
+      if (process.env.NODE_ENV === 'development') {
+        console.debug('[Chat][fetchMessages]', {
+          threadId: thread.id,
+          currentUserId,
+          messageCount: data.messages.length,
+          messages: data.messages.map((m: Message) => ({
+            id: m.id,
+            fromUserId: m.fromUser.id,
+            toUserId: m.toUser.id,
+            isMine: m.fromUser.id === currentUserId,
+            bodySnippet: m.body.substring(0, 40),
+          })),
+        });
+      }
+      // Only update state if messages actually changed (avoid unnecessary re-renders)
+      setMessages((prev) => {
+        if (prev.length === data.messages.length && prev.every((message, index) =>
+          message.id === data.messages[index].id &&
+          message.body === data.messages[index].body &&
+          message.readAt === data.messages[index].readAt
+        )) return prev;
+        return data.messages;
+      });
+      setLoadError(null);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      setLoadError("Could not load messages. Please try again.");
+    } finally {
+      fetchingMessagesRef.current = false;
+      setLoading(false);
+    }
+  }, [thread.id, currentUserId, markMessagesRead]);
 
   const checkTyping = useCallback(async () => {
     try {
@@ -310,34 +341,6 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
     }
   }, []);
 
-  // Mark unread messages as read whenever the active conversation receives new messages.
-  const markMessagesRead = useCallback(async () => {
-    if (!currentUserId || hasMarkedReadRef.current) return;
-    if (process.env.NODE_ENV === 'development') {
-      console.debug('[Chat][mark-read]', { threadId: thread.id, viewerUserId: currentUserId });
-    }
-    try {
-      const res = await fetch(`/api/threads/${thread.id}/messages`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ viewerUserId: currentUserId }),
-      });
-      if (process.env.NODE_ENV === 'development') {
-        const readResult = await res.clone().json().catch(() => ({}));
-        console.debug('[Chat][mark-read-result]', { threadId: thread.id, status: res.status, ok: res.ok, result: readResult });
-      }
-      if (res.ok) {
-        hasMarkedReadRef.current = true;
-        // Let global badges (bottom nav) refresh promptly instead of waiting for the 30s poll.
-        window.dispatchEvent(new CustomEvent('messages:read', { detail: { threadId: thread.id } }));
-      }
-    } catch (err) {
-      if (process.env.NODE_ENV === 'development') {
-        console.debug('[Chat][mark-read-error]', { threadId: thread.id, error: err });
-      }
-    }
-  }, [thread.id, currentUserId]);
-
   const handleDeleteThread = async () => {
     if (deleting) return;
     setDeleting(true);
@@ -359,13 +362,6 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
   };
 
   useEffect(() => { fetchMessages(); setShouldScrollToBottom(true); }, [fetchMessages]);
-  // Reset mark-read tracker when thread changes so new threads get marked read
-  useEffect(() => { hasMarkedReadRef.current = false; }, [thread.id]);
-  useEffect(() => {
-    if (messages.some((message) => message.toUser.id === currentUserId && !message.readAt)) {
-      void markMessagesRead();
-    }
-  }, [messages, currentUserId, markMessagesRead]);
   useEffect(() => {
     if (shouldScrollToBottom) {
       const behavior: ScrollBehavior = isFirstRenderRef.current ? "instant" : "smooth";
@@ -383,7 +379,7 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
       sendTyping("stop");
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     };
-  }, [fetchMessages, checkTyping, markMessagesRead]);
+  }, [fetchMessages, checkTyping, sendTyping]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setNewMessage(e.target.value);
@@ -444,6 +440,7 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
     setShouldScrollToBottom(true);
     setSending(true);
     setSendError(null);
+    messageFetchVersionRef.current++;
     isSendingRef.current = true; // prevent interval fetch from removing optimistic
     sendTyping("stop");
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
@@ -462,11 +459,8 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
             storedTo: sendResult.message?.toUser?.id,
           });
         }
-        // Replace optimistic with confirmed server data.
-        // Keep isSendingRef = true until fetchMessages completes to prevent
-        // the polling interval from racing and causing a duplicate flash.
-        await fetchMessages();
         isSendingRef.current = false;
+        await fetchMessages();
       } else {
         isSendingRef.current = false;
         const errData = await response.json().catch(() => ({}));
@@ -811,6 +805,14 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
       )}
 
       {/* Messages — single primary scroll container */}
+      {loadError && (
+        <div role="alert" className="flex-shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {loadError}{" "}
+          <button type="button" className="font-semibold underline" onClick={() => void fetchMessages()}>
+            Retry
+          </button>
+        </div>
+      )}
       <div
         ref={messagesContainerRef}
         className="flex-1 overflow-y-auto px-3 sm:px-4 pt-3 min-h-0 overscroll-contain"
@@ -825,7 +827,7 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
           setShouldScrollToBottom(el.scrollHeight - el.scrollTop <= el.clientHeight + 80);
         }}
       >
-        {items.length === 0 ? (
+        {items.length === 0 && !loadError ? (
           <div className="flex flex-col items-center justify-center h-full text-center py-16">
             <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center mb-4">
               <svg className="w-8 h-8 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -940,6 +940,7 @@ export default function MessagesPage() {
 
                 {user?.id && selfUserId ? (
                   <Chat
+                    key={selectedThread.id}
                     thread={selectedThread}
                     currentUserId={selfUserId}
                     {...(deepLinkContractorId ? { focusContractorId: deepLinkContractorId } : {})}

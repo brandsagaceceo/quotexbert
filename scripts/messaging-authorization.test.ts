@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
 import {
   isConversationMessagePair,
   isConversationParticipant,
@@ -161,22 +164,123 @@ assert.match(
   /OR: \[\{ id: clerkId \}, \{ clerkUserId: clerkId \}\]/,
 );
 
-const chat = source("components/Chat.tsx");
-assert.match(
-  chat,
-  /data\.messages\.some\([\s\S]*?message\.toUser\.id === currentUserId && !message\.readAt,[\s\S]*?\)\s*\)\s*\{\s*hasMarkedReadRef\.current = false;/,
-  "new unread messages in an open conversation must re-arm mark-read",
-);
-assert.match(
-  chat,
-  /useEffect\(\(\) => \{\s*if \(messages\.some\(\(message\) => message\.toUser\.id === currentUserId && !message\.readAt\)\) \{\s*void markMessagesRead\(\);\s*\}\s*\}, \[messages, currentUserId, markMessagesRead\]\);/,
-  "unread messages loaded while the conversation is open must be marked read",
-);
-
 const threadMessages = source("app/api/threads/[threadId]/messages/route.ts");
 assert.match(threadMessages, /notifyMessageEmail: true, notifyMessageInApp: true/);
 assert.match(threadMessages, /prisma\.\$transaction\(async \(tx\) => \{[\s\S]*tx\.conversationMessage\.create[\s\S]*tx\.conversation\.update[\s\S]*toUser\.notifyMessageInApp !== false[\s\S]*tx\.notification\.create[\s\S]*return savedMessage/);
 assert.match(threadMessages, /prisma\.\$transaction\(async \(tx\) => \{[\s\S]*tx\.message\.create[\s\S]*toUser\.notifyMessageInApp !== false[\s\S]*tx\.notification\.create[\s\S]*return savedMessage/);
 assert.match(threadMessages, /try \{\s*await logEventServer\("message_sent"[\s\S]*catch \(analyticsError\)/);
+
+const chat = source("components/Chat.tsx");
+const chatAst = ts.createSourceFile("Chat.tsx", chat, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const callbacks = new Map<string, string>();
+function visitChat(node: ts.Node) {
+  if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) &&
+      node.initializer && ts.isCallExpression(node.initializer) &&
+      node.initializer.expression.getText(chatAst) === "useCallback" &&
+      node.initializer.arguments[0]) {
+    callbacks.set(node.name.text, node.initializer.arguments[0].getText(chatAst));
+  }
+  ts.forEachChild(node, visitChat);
+}
+visitChat(chatAst);
+assert.ok(callbacks.has("fetchMessages") && callbacks.has("markMessagesRead"));
+const compileCallback = (name: string) => ts.transpileModule(`(${callbacks.get(name)})`, {
+  compilerOptions: { target: ts.ScriptTarget.ES2020 },
+}).outputText;
+
+test("open conversations retry failed read receipts and update seen status", async () => {
+  type TestMessage = { id: string; body: string; readAt: string | null; fromUser: { id: string }; toUser: { id: string } };
+  const incoming: TestMessage = { id: "in", body: "hello", readAt: null, fromUser: { id: "other" }, toUser: { id: homeowner } };
+  const outgoing: TestMessage = { id: "out", body: "reply", readAt: null, fromUser: { id: homeowner }, toUser: { id: "other" } };
+  let payload = [incoming, outgoing];
+  let messages: typeof payload = [];
+  let patches = 0;
+  let events = 0;
+  let loadError: string | null = null;
+  const context = vm.createContext({
+    thread: { id: "thread-1" }, currentUserId: homeowner,
+    isSendingRef: { current: false }, fetchingMessagesRef: { current: false }, messageFetchVersionRef: { current: 0 },
+    markingReadRef: { current: false }, lastMessageIdRef: { current: null },
+    notifyNewMessageRef: { current: () => {} }, getDisplayName: () => "Other",
+    setMessages: (update: (previous: typeof payload) => typeof payload) => { messages = update(messages); },
+    setLoadError: (value: string | null) => { loadError = value; }, setLoading: () => {},
+    fetch: async (_url: string, options?: { method: string }) => {
+      if (options?.method === "PATCH") {
+        patches++;
+        return { ok: patches > 1, status: patches > 1 ? 200 : 503 };
+      }
+      return { ok: true, json: async () => ({ messages: payload }) };
+    },
+    window: { dispatchEvent: () => { events++; } },
+    CustomEvent: class { constructor(_name: string, _options: unknown) {} },
+    process: { env: { NODE_ENV: "test" } }, console: { error: () => {} },
+  });
+  context.markMessagesRead = vm.runInContext(compileCallback("markMessagesRead"), context);
+  const load = vm.runInContext(compileCallback("fetchMessages"), context) as () => Promise<void>;
+  await load();
+  await new Promise(setImmediate);
+  assert.equal(patches, 1);
+  assert.equal(events, 0);
+  await load();
+  await new Promise(setImmediate);
+  assert.equal(patches, 2, "unchanged unread results retry the failed receipt");
+  assert.equal(events, 1);
+  payload = [{ ...incoming, readAt: "read" }, { ...outgoing, readAt: "read" }];
+  await load();
+  assert.equal(messages[1]?.readAt, "read", "a receipt update is rendered without a new message");
+  assert.equal(loadError, null);
+});
+
+test("conversation loading errors are visible and recover on retry", async () => {
+  let fail = true;
+  let error: string | null = null;
+  const context = vm.createContext({
+    thread: { id: "thread-1" }, currentUserId: homeowner,
+    isSendingRef: { current: false }, fetchingMessagesRef: { current: false }, messageFetchVersionRef: { current: 0 },
+    lastMessageIdRef: { current: null }, notifyNewMessageRef: { current: () => {} },
+    markMessagesRead: () => {}, setMessages: () => {}, setLoading: () => {},
+    setLoadError: (value: string | null) => { error = value; },
+    fetch: async () => fail ? { ok: false, status: 503 } : { ok: true, json: async () => ({ messages: [] }) },
+    process: { env: { NODE_ENV: "test" } }, console: { error: () => {} },
+  });
+  const load = vm.runInContext(compileCallback("fetchMessages"), context) as () => Promise<void>;
+  await load();
+  assert.match(error ?? "", /Could not load messages/);
+  fail = false;
+  await load();
+  assert.equal(error, null);
+  assert.match(chat, /loadError && \([\s\S]*?role="alert"[\s\S]*?onClick=\{\(\) => void fetchMessages\(\)\}/);
+  assert.match(chat, /items\.length === 0 && !loadError/);
+  assert.match(source("app/messages/page.tsx"), /<Chat\s+key=\{selectedThread\.id\}/);
+});
+
+test("a poll started before sending cannot overwrite the confirmed conversation", async () => {
+  let resolveFirst: (value: unknown) => void = () => { throw new Error("Missing resolver"); };
+  const first = new Promise((resolve) => { resolveFirst = resolve; });
+  let calls = 0;
+  let updates = 0;
+  const version = { current: 0 };
+  const context = vm.createContext({
+    thread: { id: "thread-1" }, currentUserId: homeowner,
+    isSendingRef: { current: false }, fetchingMessagesRef: { current: false }, messageFetchVersionRef: version,
+    lastMessageIdRef: { current: null }, notifyNewMessageRef: { current: () => {} },
+    markMessagesRead: () => {}, setMessages: () => { updates++; }, setLoading: () => {}, setLoadError: () => {},
+    fetch: async () => {
+      calls++;
+      return calls === 1 ? first : { ok: true, json: async () => ({ messages: [] }) };
+    },
+    process: { env: { NODE_ENV: "test" } }, console: { error: () => {} },
+  });
+  const load = vm.runInContext(compileCallback("fetchMessages"), context) as () => Promise<void>;
+  const oldPoll = load();
+  await load();
+  assert.equal(calls, 1, "overlapping polls are suppressed");
+  version.current++;
+  resolveFirst({ ok: true, json: async () => ({ messages: [] }) });
+  await oldPoll;
+  assert.equal(updates, 0, "the older snapshot is discarded");
+  await load();
+  assert.equal(updates, 1);
+});
 
 console.log("messaging-authorization tests passed");
