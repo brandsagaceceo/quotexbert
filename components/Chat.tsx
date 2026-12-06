@@ -228,6 +228,15 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
       if (response.ok) {
         const data = await response.json();
         const latestMessage = data.messages[data.messages.length - 1];
+        if (
+          currentUserId &&
+          data.messages.some(
+            (message: Message) =>
+              message.toUser.id === currentUserId && !message.readAt,
+          )
+        ) {
+          hasMarkedReadRef.current = false;
+        }
         if (latestMessage && lastMessageIdRef.current && latestMessage.id !== lastMessageIdRef.current && latestMessage.fromUser.id !== currentUserId) {
           notifyNewMessageRef.current(getDisplayName(latestMessage.fromUser), latestMessage.body.substring(0, 120), thread.id);
         }
@@ -301,7 +310,7 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
     }
   }, []);
 
-  // Mark messages as read when user opens/views this thread (once per mount)
+  // Mark unread messages as read whenever the active conversation receives new messages.
   const markMessagesRead = useCallback(async () => {
     if (!currentUserId || hasMarkedReadRef.current) return;
     if (process.env.NODE_ENV === 'development') {
@@ -353,6 +362,11 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
   // Reset mark-read tracker when thread changes so new threads get marked read
   useEffect(() => { hasMarkedReadRef.current = false; }, [thread.id]);
   useEffect(() => {
+    if (messages.some((message) => message.toUser.id === currentUserId && !message.readAt)) {
+      void markMessagesRead();
+    }
+  }, [messages, currentUserId, markMessagesRead]);
+  useEffect(() => {
     if (shouldScrollToBottom) {
       const behavior: ScrollBehavior = isFirstRenderRef.current ? "instant" : "smooth";
       isFirstRenderRef.current = false;
@@ -360,7 +374,6 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
     }
   }, [messages, shouldScrollToBottom, scrollToBottom]);
   useEffect(() => {
-    markMessagesRead();
     const msgInterval = setInterval(fetchMessages, 3000);
     const typingInterval = setInterval(checkTyping, 2000);
     return () => {

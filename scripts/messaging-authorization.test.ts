@@ -161,6 +161,18 @@ assert.match(
   /OR: \[\{ id: clerkId \}, \{ clerkUserId: clerkId \}\]/,
 );
 
+const chat = source("components/Chat.tsx");
+assert.match(
+  chat,
+  /data\.messages\.some\([\s\S]*?message\.toUser\.id === currentUserId && !message\.readAt,[\s\S]*?\)\s*\)\s*\{\s*hasMarkedReadRef\.current = false;/,
+  "new unread messages in an open conversation must re-arm mark-read",
+);
+assert.match(
+  chat,
+  /useEffect\(\(\) => \{\s*if \(messages\.some\(\(message\) => message\.toUser\.id === currentUserId && !message\.readAt\)\) \{\s*void markMessagesRead\(\);\s*\}\s*\}, \[messages, currentUserId, markMessagesRead\]\);/,
+  "unread messages loaded while the conversation is open must be marked read",
+);
+
 const threadMessages = source("app/api/threads/[threadId]/messages/route.ts");
 assert.match(threadMessages, /notifyMessageEmail: true, notifyMessageInApp: true/);
 assert.match(threadMessages, /prisma\.\$transaction\(async \(tx\) => \{[\s\S]*tx\.conversationMessage\.create[\s\S]*tx\.conversation\.update[\s\S]*toUser\.notifyMessageInApp !== false[\s\S]*tx\.notification\.create[\s\S]*return savedMessage/);
