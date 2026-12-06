@@ -83,6 +83,12 @@ export async function POST(
         { status: 409 }
       );
     }
+    if (!Number.isFinite(quote.totalCost) || quote.totalCost <= 0) {
+      return NextResponse.json(
+        { error: 'Enter your quote amount before sending.' },
+        { status: 400 }
+      );
+    }
 
     // Revisions of an already-active quote retain their existing slot.
     const alreadyActive = quote.status === 'revision_requested';

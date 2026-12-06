@@ -51,6 +51,7 @@ assert.match(
 );
 assert.doesNotMatch(sendRouteSource, /status:\s*'SENT',/, "send route must not use uppercase 'SENT'");
 assert.match(sendRouteSource, /Only draft or revision-requested quotes can be sent/, "accepted and already-sent quotes cannot be resent");
+assert.match(sendRouteSource, /!Number\.isFinite\(quote\.totalCost\) \|\| quote\.totalCost <= 0[\s\S]*Enter your quote amount before sending/, "the legacy send route must reject a missing or invalid quote amount");
 
 // ── 3. PUT/DELETE /api/quotes/[id] — ownership + price validation ──────────
 const quoteByIdSource = fs.readFileSync("app/api/quotes/[id]/route.ts", "utf8");
