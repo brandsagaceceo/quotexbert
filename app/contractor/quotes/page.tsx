@@ -404,6 +404,19 @@ export default function QuoteManagementPage() {
                         >
                           Message homeowner
                         </Link>
+                        {!editing && ['draft', 'revision_requested'].includes(selectedQuote.status.toLowerCase()) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              router.push(
+                                `/contractor/quotes?assistantContractorQuote=${encodeURIComponent(selectedQuote.id)}`,
+                              )
+                            }
+                            className="mt-2 inline-flex items-center gap-2 rounded-lg border border-brand/20 bg-brand/5 px-3 py-2 text-sm font-medium text-brand hover:bg-brand/10"
+                          >
+                            Ask AI for quote drafting help
+                          </button>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {!editing && selectedQuote.status.toLowerCase() === 'draft' && (

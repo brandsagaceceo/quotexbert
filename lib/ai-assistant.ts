@@ -12,6 +12,7 @@ export interface AssistantChatInput {
   quoteId: string | null;
   projectId: string | null;
   profileContext: "contractor" | null;
+  contractorQuoteId: string | null;
 }
 
 export interface AssistantJobDraft {
@@ -66,7 +67,12 @@ export function parseAssistantChatInput(
     (body.profileContext !== undefined &&
       body.profileContext !== null &&
       body.profileContext !== "contractor") ||
-    [body.estimateId, body.quoteId, body.projectId].filter(
+    (body.contractorQuoteId !== undefined &&
+      body.contractorQuoteId !== null &&
+      (typeof body.contractorQuoteId !== "string" ||
+        body.contractorQuoteId.trim().length === 0 ||
+        body.contractorQuoteId.length > 128)) ||
+    [body.estimateId, body.quoteId, body.projectId, body.contractorQuoteId].filter(
       (id) => typeof id === "string",
     ).length +
       (body.profileContext === "contractor" ? 1 : 0) >
@@ -112,6 +118,10 @@ export function parseAssistantChatInput(
     projectId: typeof body.projectId === "string" ? body.projectId.trim() : null,
     profileContext:
       body.profileContext === "contractor" ? "contractor" : null,
+    contractorQuoteId:
+      typeof body.contractorQuoteId === "string"
+        ? body.contractorQuoteId.trim()
+        : null,
   };
 }
 
@@ -188,12 +198,12 @@ export function parseAssistantResponse(
 export function buildAssistantSystemPrompt(role: "homeowner" | "contractor") {
   const shared = `You are QuoteXbert's guided renovation assistant for Ontario homeowners and contractors.
 Give practical help about renovation scope, photos, materials, budget planning, timelines, estimates, and QuoteXbert workflows. A photo is visual context, not a measured survey. Never claim hidden conditions or exact dimensions are known. Clearly qualify estimates and recommend licensed professionals for safety-critical work. Use only pricing ranges supplied in the conversation; do not invent market rates, permits, or savings. Discuss a homeowner's supplied estimate, but do not generate or alter a numeric estimate; direct them to QuoteXbert's existing Quick Estimator for a new estimate.
-For site navigation, use only these existing destinations: homeowners can review estimates at /homeowner/estimates, manage saved project drafts at /homeowner/saved-projects, and prepare a project at /create-lead; contractors can edit their profile at /profile, manage service categories at /profile?tab=categories, browse jobs at /contractor/jobs, and draft quotes at /ai-quote. Never claim to inspect an account, saved project, estimate, or quote unless its details were supplied in the conversation; direct users to the appropriate page to view private records.
+For site navigation, use only these existing destinations: homeowners can review estimates at /homeowner/estimates, manage saved project drafts at /homeowner/saved-projects, and prepare a project at /create-lead; contractors can edit their profile at /profile, manage service categories at /profile?tab=categories, browse jobs at /contractor/jobs, and manage contractor quotes at /contractor/quotes. Never claim to inspect an account, saved project, estimate, or quote unless its details were supplied in the conversation; direct users to the appropriate page to view private records.
 Return only JSON matching the required response schema. Never publish a job, contact a contractor, send a message, or make a payment.`;
 
   if (role === "contractor") {
     return `${shared}
-Help contractors draft clearer estimates and inquiries, organize scope, and navigate QuoteXbert. Contractor assistance is advisory only; do not send or save a quote. Always set jobDraft to null.`;
+Help contractors draft clearer quote scopes and inquiries using only information and amounts they provide. Do not invent prices, send or save a quote. Contractor assistance is advisory only. Always set jobDraft to null.`;
   }
 
   return `${shared}

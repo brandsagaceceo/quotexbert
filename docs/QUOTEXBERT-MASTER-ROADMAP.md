@@ -80,9 +80,9 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Batch C: Unified AI assistant and existing Saved Projects.
   - Existing code: `components/AIAssistantPopup.tsx`, `app/api/ai/assistant/route.ts`, `lib/ai-assistant.ts`, `app/homeowner/saved-projects`, `app/homeowner/estimates`, `app/ai-quote`.
   - Status: PARTIAL
-  - Code complete: The existing assistant routes navigation requests to estimates, Saved Projects, contractor profile, jobs and quote-drafting pages; estimate and quote explanations, Saved Project planning and contractor profile setup advice use authenticated, read-only context.
-  - Deployment: Estimate/quote explanation changes are in the Production deployment started from `85656ad`; its checks are pending. Saved Project planning is committed locally as `77b9696`; contractor profile advice passes focused tests and the local production build. Both are held until the current deployment completes.
-  - Remaining work: Connect the assistant to the existing contractor quote-drafting workflow. Preserve paid-model usage controls and the rule against generating numeric estimates.
+  - Code complete: The existing assistant routes navigation requests to estimates, Saved Projects, contractor profile, jobs and contractor quote tools; it supports authenticated, read-only estimate/quote explanations, Saved Project planning, contractor profile advice, and drafting help for contractor-owned editable quotes without changing or sending them.
+  - Deployment: The Production deployment from `85656ad` succeeded (Preview remains pending). Saved Project planning (`77b9696`), contractor profile advice (`7bd3ff2`), and the contractor quote-drafting extension are locally validated and ready for one push.
+  - Remaining work: Keep the assistant behind its existing feature flag and paid-model controls; reserve full homeowner/contractor browser acceptance for the final phase.
 - Batch D: Existing photo visualizer and saved-project integration.
   - Existing code: `app/visualizer/page.tsx`, `app/api/visualizer/generate/route.ts`, `app/api/visualizer/usage/route.ts`, `lib/ai-usage-budget.ts`.
   - Status: PARTIAL

@@ -40,6 +40,7 @@ assert.deepEqual(
     quoteId: null,
     projectId: null,
     profileContext: null,
+    contractorQuoteId: null,
   },
 );
 assert.equal(
@@ -80,6 +81,14 @@ assert.equal(
     profileContext: "contractor",
   })?.profileContext,
   "contractor",
+);
+assert.equal(
+  parseAssistantChatInput({
+    messages: [{ role: "user", content: "Help clarify this draft quote." }],
+    photos: [],
+    contractorQuoteId: "my-draft-quote",
+  })?.contractorQuoteId,
+  "my-draft-quote",
 );
 assert.equal(
   parseAssistantChatInput({
@@ -201,6 +210,19 @@ assert.match(
   assistantRoute,
   /role !== "contractor"[\s\S]*Only contractors can request profile setup advice[\s\S]*contractorProfile\.findUnique\(\{\s*where: \{ userId: identity\.user\.dbUserId \}/,
   "contractor profile context must be fetched only for the signed-in contractor",
+);
+assert.match(
+  assistantRoute,
+  /id: chat\.contractorQuoteId,[\s\S]*contractorId: identity\.user\.dbUserId,[\s\S]*status: \{ in: \["draft", "revision_requested"\] \},[\s\S]*conversation: \{ contractorId: identity\.user\.dbUserId \}/,
+  "quote drafting context must be limited to the contractor's own editable quote",
+);
+assert.match(
+  buildAssistantSystemPrompt("contractor"),
+  /contractor quotes at \/contractor\/quotes/i,
+);
+assert.match(
+  buildAssistantSystemPrompt("contractor"),
+  /do not invent prices, send or save a quote/i,
 );
 
 console.log("AI assistant validation tests passed");
