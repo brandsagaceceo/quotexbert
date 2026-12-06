@@ -15,6 +15,7 @@ import { prisma } from '@/lib/prisma';
 import { emitQuoteSignal } from '@/lib/quote-signals';
 import { resolveAuthUser } from '@/lib/server-auth';
 import { acceptQuoteForHomeowner } from '@/lib/quote-lifecycle';
+import type { Prisma } from '@prisma/client';
 import {
   canUseMarketplaceTestConversation,
   suppressExternalMarketplaceNotifications,
@@ -59,7 +60,7 @@ export async function POST(
 
     const homeowner = await prisma.user.findUnique({
       where: { id: authResult.user.dbUserId },
-      select: { id: true, role: true, isActive: true },
+      select: { id: true, role: true, isActive: true, name: true, homeownerProfile: { select: { name: true } } },
     });
     if (!homeowner || homeowner.role !== "homeowner" || !homeowner.isActive) {
       return NextResponse.json({ error: 'Active homeowner access required' }, { status: 403 });
@@ -113,6 +114,25 @@ export async function POST(
       return NextResponse.json({ error: "Only a sent quote can be actioned." }, { status: 409 });
     }
 
+    const homeownerName = homeowner.homeownerProfile?.name || homeowner.name || 'Homeowner';
+    const writeConversationMessage = async (tx: Prisma.TransactionClient, content: string) => {
+      await tx.conversationMessage.create({
+        data: {
+          conversationId: quote.conversation.id,
+          senderId: homeowner.id,
+          senderRole: "homeowner",
+          receiverId: quote.conversation.contractorId,
+          receiverRole: "contractor",
+          content,
+          type: "text",
+        },
+      });
+      await tx.conversation.update({
+        where: { id: quote.conversation.id },
+        data: { lastMessageAt: new Date() },
+      });
+    };
+
     if (action === 'accept') {
       const updated = await acceptQuoteForHomeowner({
         quoteId,
@@ -120,6 +140,20 @@ export async function POST(
         conversationId: quote.conversation.id,
         homeownerId: homeowner.id,
         contractorId: quote.conversation.contractorId,
+        afterAcceptance: async (tx) => {
+          await tx.notification.create({
+            data: {
+              userId: quote.conversation.contractorId,
+              type: 'quote_accepted',
+              title: 'Quote Accepted!',
+              message: `Your quote for "${quote.conversation.job.title}" was accepted.`,
+              relatedId: quoteId,
+              relatedType: 'quote',
+              payload: { leadId: quote.conversation.job.id },
+            },
+          });
+          await writeConversationMessage(tx, `✅ Quote accepted: $${quote.totalCost.toLocaleString()}`);
+        },
       });
       if (!updated) {
         return NextResponse.json(
@@ -128,19 +162,6 @@ export async function POST(
         );
       }
 
-      // Notify the contractor
-      await prisma.notification.create({
-        data: {
-          userId: quote.conversation.contractorId,
-          type: 'quote_accepted',
-          title: 'Quote Accepted!',
-          message: `Your quote for "${quote.conversation.job.title}" was accepted.`,
-          relatedId: quoteId,
-          relatedType: 'quote',
-          payload: { leadId: quote.conversation.job.id },
-        },
-      }).catch((e: unknown) => console.error('[quote action] notification failed', e));
-
       // Email the contractor — mirrors the request_changes email leg below.
       // Previously missing entirely, so acceptance only ever reached the in-app bell.
       if (
@@ -148,11 +169,6 @@ export async function POST(
         !suppressExternalMarketplaceNotifications(quote.conversation.job)
       ) {
         try {
-          const homeownerUser = await prisma.user.findUnique({
-            where: { id: homeowner.id },
-            select: { name: true, homeownerProfile: { select: { name: true } } },
-          });
-          const homeownerName = homeownerUser?.homeownerProfile?.name || homeownerUser?.name || 'The homeowner';
           const { sendQuoteAcceptedEmail } = await import('@/lib/email');
           await sendQuoteAcceptedEmail({
             contractor: { id: quote.contractor.id, email: quote.contractor.email, name: quote.contractor.name },
@@ -166,27 +182,6 @@ export async function POST(
         }
       }
 
-      // Post a Thread message so this shows up in the chat list's activity
-      // ordering/unread state, same pattern as request_changes below — non-fatal.
-      try {
-        const thread = await prisma.thread.findUnique({
-          where: { leadId: quote.conversation.job.id },
-          select: { id: true },
-        });
-        if (thread) {
-          await prisma.message.create({
-            data: {
-              threadId: thread.id,
-              fromUserId: homeowner.id,
-              toUserId: quote.conversation.contractorId,
-              body: `✅ Quote accepted: $${quote.totalCost.toLocaleString()}`,
-            },
-          });
-        }
-      } catch (e) {
-        console.error('[quote action] accepted thread message failed', e);
-      }
-
       // Phase 6: learning signal
       void emitQuoteSignal({
         event: 'quote_accepted',
@@ -195,7 +190,7 @@ export async function POST(
         outcome: 'accepted',
         createdByRole: 'homeowner',
         isAcceptedVersion: true,
-      }).catch(() => {});
+      }).catch((error: unknown) => console.error('[quote action] accepted signal failed', error));
 
       return NextResponse.json({ success: true, quote: updated });
     }
@@ -203,75 +198,51 @@ export async function POST(
     // action === 'request_changes'
     // Store the homeowner's note on the quote (revisionNote) so the contractor
     // can read it when the LiveQuoteBuilder opens in revision mode.
-    const transition = await prisma.quote.updateMany({
-      where: {
-        id: quoteId,
-        jobId: quote.jobId,
-        contractorId: quote.conversation.contractorId,
-        conversationId: quote.conversation.id,
-        status: "sent",
-      },
-      data: {
-        status: 'revision_requested',
-        revisionNote: note.trim(),
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const transition = await tx.quote.updateMany({
+        where: {
+          id: quoteId,
+          jobId: quote.jobId,
+          contractorId: quote.conversation.contractorId,
+          conversationId: quote.conversation.id,
+          status: "sent",
+        },
+        data: {
+          status: 'revision_requested',
+          revisionNote: note.trim(),
+        },
+      });
+      if (transition.count !== 1) return null;
+      const revisedQuote = await tx.quote.findUniqueOrThrow({ where: { id: quoteId } });
+      await writeConversationMessage(tx, `📝 Quote change request for "${quote.title}":\n\n"${note.trim()}"\n\nPlease revise the quote and resubmit.`);
+      await tx.notification.create({
+        data: {
+          userId: quote.conversation.contractorId,
+          type: 'quote_revision_requested',
+          title: 'Quote Changes Requested',
+          message: `${homeownerName} requested changes on your quote for "${quote.conversation.job.title}": ${note.trim().substring(0, 120)}`,
+          relatedId: quoteId,
+          relatedType: 'quote',
+          payload: { leadId: quote.conversation.job.id, quoteTitle: quote.title, note: note.trim().substring(0, 200) },
+        },
+      });
+      return revisedQuote;
     });
-    if (transition.count !== 1) {
+    if (!updated) {
       return NextResponse.json(
         { error: "This quote has already been updated." },
         { status: 409 }
       );
     }
-    const updated = await prisma.quote.findUnique({ where: { id: quoteId } });
-    if (!updated) {
-      return NextResponse.json({ error: "Quote not found" }, { status: 404 });
-    }
-
-    // Look up homeowner details for the thread message body
-    const homeownerUser = await prisma.user.findUnique({
-      where: { id: homeowner.id },
-      select: {
-        name: true,
-        homeownerProfile: { select: { name: true } },
-      },
-    }).catch(() => null);
-    const homeownerName = homeownerUser?.homeownerProfile?.name || homeownerUser?.name || 'Homeowner';
-
-    // Post a visible message in the Thread so the contractor sees it in the messaging tab
-    const thread = await prisma.thread.findUnique({
-      where: { leadId: quote.conversation.job.id },
-      select: { id: true },
-    }).catch(() => null);
-
-    if (thread) {
-      await prisma.message.create({
-        data: {
-          threadId: thread.id,
-          fromUserId: homeowner.id,
-          toUserId: quote.conversation.contractorId,
-          body: `📝 Quote change request for "${quote.title}":\n\n"${note.trim()}"\n\nPlease revise the quote and resubmit.`,
-        },
-      }).catch((e: unknown) => console.error('[quote action] thread message failed', e));
-    }
-
-    // In-app notification for contractor
-    await prisma.notification.create({
-      data: {
-        userId: quote.conversation.contractorId,
-        type: 'quote_revision_requested',
-        title: 'Quote Changes Requested',
-        message: `${homeownerName} requested changes on your quote for "${quote.conversation.job.title}": ${note.trim().substring(0, 120)}`,
-        relatedId: quoteId,
-        relatedType: 'quote',
-        payload: { leadId: quote.conversation.job.id, quoteTitle: quote.title, note: note.trim().substring(0, 200) },
-      },
-    }).catch((e: unknown) => console.error('[quote action] notification failed', e));
 
     // Email notification to contractor
     const contractorUser = await prisma.user.findUnique({
       where: { id: quote.conversation.contractorId },
       select: { email: true, name: true, contractorProfile: { select: { companyName: true } } },
-    }).catch(() => null);
+    }).catch((error: unknown) => {
+      console.error('[quote action] contractor email lookup failed', error);
+      return null;
+    });
     if (
       contractorUser?.email &&
       !suppressExternalMarketplaceNotifications(quote.conversation.job)
@@ -297,7 +268,7 @@ export async function POST(
       conversationId: quote.conversation.id,
       outcome: 'revision_requested',
       createdByRole: 'homeowner',
-    }).catch(() => {});
+    }).catch((error: unknown) => console.error('[quote action] revision signal failed', error));
 
     return NextResponse.json({ success: true, quote: updated });
   } catch (error) {

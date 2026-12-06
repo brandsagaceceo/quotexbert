@@ -48,9 +48,9 @@ assert.match(
 
 // No duplicates: exactly one notification.create per action branch in action/route.ts.
 const acceptBranch = actionRoute.slice(actionRoute.indexOf("if (action === 'accept')"), actionRoute.indexOf("// action === 'request_changes'"));
-assert.equal((acceptBranch.match(/prisma\.notification\.create/g) || []).length, 1, "accept branch creates exactly one notification");
+assert.equal((acceptBranch.match(/tx\.notification\.create/g) || []).length, 1, "accept branch creates exactly one notification");
 const requestChangesBranch = actionRoute.slice(actionRoute.indexOf("// action === 'request_changes'"));
-assert.equal((requestChangesBranch.match(/prisma\.notification\.create/g) || []).length, 1, "request_changes branch creates exactly one notification");
+assert.equal((requestChangesBranch.match(/tx\.notification\.create/g) || []).length, 1, "request_changes branch creates exactly one notification");
 
 // Quote notifications must NOT be routed through the plain-message send endpoint.
 assert.doesNotMatch(putRoute, /api\/threads\/.*\/messages/, "PUT quote route does not call the plain-message send API");
@@ -120,6 +120,85 @@ test("homeowner quote decisions roll back if their in-app follow-up fails", asyn
   assert.deepEqual(await run("reject", "notification"), { status: 500, state: unchanged });
   assert.deepEqual(await run("accept"), { status: 200, state: { quoteStatus: "accepted", leadStatus: "in_progress", notifications: 1, messages: 1 } });
   assert.deepEqual(await run("reject"), { status: 200, state: { quoteStatus: "rejected", leadStatus: "open", notifications: 1, messages: 0 } });
+});
+
+test("quote actions deliver to the contractor conversation atomically", async () => {
+  const lifecycleSource = fs.readFileSync("lib/quote-lifecycle.ts", "utf8");
+  const compileFunction = (source: string, name: string) => {
+    const ast = ts.createSourceFile("route.ts", source, ts.ScriptTarget.Latest, true);
+    const node = ast.statements.find((statement): statement is ts.FunctionDeclaration =>
+      ts.isFunctionDeclaration(statement) && statement.name?.text === name,
+    );
+    assert.ok(node);
+    return ts.transpileModule(`(${node.getText(ast).replace(/^export\s+/, "")})`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2020 },
+    }).outputText;
+  };
+  type State = { quoteStatus: string; leadStatus: string; notifications: number; messages: Array<{ conversationId: string; receiverId: string; content: string }> };
+  const run = async (action: "accept" | "request_changes", failure?: "notification" | "message") => {
+    let state: State = { quoteStatus: "sent", leadStatus: "open", notifications: 0, messages: [] };
+    const quote = {
+      id: "quote", title: "Estimate", jobId: "job", contractorId: "contractor", totalCost: 100,
+      contractor: { id: "contractor", email: null },
+      conversation: { id: "conversation", homeownerId: "homeowner", contractorId: "contractor",
+        job: { id: "job", title: "Job", homeownerId: "homeowner", isSeeded: false } },
+    };
+    const prisma = {
+      user: { findUnique: async ({ where }: { where: { id: string } }) =>
+        where.id === "homeowner" ? { id: "homeowner", role: "homeowner", isActive: true, name: "Homeowner", homeownerProfile: null } : null },
+      quote: { findUnique: async () => ({ ...quote, status: state.quoteStatus }) },
+      $transaction: async (callback: (tx: unknown) => Promise<unknown>) => {
+        const draft: State = { ...state, messages: [...state.messages] };
+        const tx = {
+          lead: { updateMany: async () => { draft.leadStatus = "in_progress"; return { count: 1 }; } },
+          quote: {
+            updateMany: async ({ data }: { data: { status: string } }) => { draft.quoteStatus = data.status; return { count: 1 }; },
+            findUniqueOrThrow: async () => ({ ...quote, status: draft.quoteStatus }),
+          },
+          notification: { create: async () => { if (failure === "notification") throw new Error("notification failed"); draft.notifications++; } },
+          conversationMessage: { create: async ({ data }: { data: State["messages"][number] }) => {
+            if (failure === "message") throw new Error("message failed");
+            draft.messages.push(data);
+          } },
+          conversation: { update: async () => ({}) },
+        };
+        const result = await callback(tx);
+        state = draft;
+        return result;
+      },
+    };
+    const context = vm.createContext({
+      prisma, resolveAuthUser: async () => ({ user: { dbUserId: "homeowner" } }),
+      NextResponse: { json: (body: unknown, options?: { status: number }) => ({ body, status: options?.status ?? 200 }) },
+      QuoteAcceptanceConflictError: class extends Error {},
+      canUseMarketplaceTestConversation: () => true, suppressExternalMarketplaceNotifications: () => true,
+      emitQuoteSignal: async () => {}, console: { error: () => {} },
+    });
+    context.acceptQuoteForHomeowner = vm.runInContext(compileFunction(lifecycleSource, "acceptQuoteForHomeowner"), context);
+    const post = vm.runInContext(compileFunction(actionRoute, "POST"), context) as (
+      request: { json: () => Promise<{ action: string; note: string }> },
+      params: { params: Promise<{ id: string }> },
+    ) => Promise<{ status: number }>;
+    const response = await post({ json: async () => ({ action, note: "Please revise" }) }, { params: Promise.resolve({ id: "quote" }) });
+    return { status: response.status, state };
+  };
+  for (const action of ["accept", "request_changes"] as const) {
+    for (const failure of ["message", "notification"] as const) {
+      const result = await run(action, failure);
+      assert.equal(result.status, 500);
+      assert.equal(result.state.quoteStatus, "sent");
+      assert.equal(result.state.notifications, 0);
+      assert.equal(result.state.messages.length, 0);
+    }
+    const result = await run(action);
+    assert.equal(result.status, 200);
+    assert.equal(result.state.quoteStatus, action === "accept" ? "accepted" : "revision_requested");
+    assert.equal(result.state.notifications, 1);
+    assert.equal(result.state.messages.length, 1);
+    assert.equal(result.state.messages[0]?.conversationId, "conversation");
+    assert.equal(result.state.messages[0]?.receiverId, "contractor");
+    if (action === "request_changes") assert.match(result.state.messages[0]?.content ?? "", /Please revise/);
+  }
 });
 
 console.log("quote-notifications tests passed");
