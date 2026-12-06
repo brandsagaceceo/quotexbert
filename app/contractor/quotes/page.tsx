@@ -86,22 +86,23 @@ export default function QuoteManagementPage() {
         const data = await response.json();
         const loadedQuotes: Quote[] = data.quotes || [];
         setQuotes(loadedQuotes);
-        if (loadedQuotes.length > 0) {
-          const url = new URL(window.location.href);
-          const linkedQuoteId = url.searchParams.get('quoteId');
-          if (linkedQuoteId) {
-            url.searchParams.delete('quoteId');
-            window.history.replaceState(window.history.state, '', url);
+        const url = new URL(window.location.href);
+        const linkedQuoteId = url.searchParams.get('quoteId');
+        if (linkedQuoteId) {
+          url.searchParams.delete('quoteId');
+          window.history.replaceState(window.history.state, '', url);
+          const linkedQuote = loadedQuotes.find((quote) => quote.id === linkedQuoteId);
+          if (!linkedQuote) {
+            setActionError('This quote is no longer available. Select another quote from the list.');
           }
+          setSelectedQuote(linkedQuote ?? null);
+        } else {
           setSelectedQuote((current) =>
-            (linkedQuoteId
-              ? loadedQuotes.find((quote) => quote.id === linkedQuoteId)
-              : null) ??
             (current
               ? loadedQuotes.find(
                   (quote: Quote) => quote.id === current.id,
-                ) ?? current
-              : loadedQuotes[0] ?? null),
+                )
+              : null) ?? loadedQuotes[0] ?? null,
           );
         }
       } else {
@@ -327,6 +328,7 @@ export default function QuoteManagementPage() {
                         key={quote.id}
                         onClick={() => {
                           setSelectedQuote(quote);
+                          setActionError('');
                           if (window.innerWidth < 1024) {
                             detailsRef.current?.scrollIntoView({ block: 'start' });
                           }

@@ -133,9 +133,10 @@ assert.match(
 );
 assert.match(
   homeownerQuotesPage,
-  /new URLSearchParams\(window\.location\.search\)\.get\('quoteId'\)/,
+  /url\.searchParams\.get\('quoteId'\)/,
   "the homeowner quotes page must open the quote referenced by a notification",
 );
+assert.match(homeownerQuotesPage, /setLinkError\('This quote is no longer available/, "homeowners are informed when a notification quote is unavailable");
 
 const notificationBell = fs.readFileSync("components/NotificationBell.tsx", "utf8");
 const notificationLinks = fs.readFileSync("lib/notification-action-url.ts", "utf8");
@@ -161,6 +162,7 @@ assert.match(
   "the contractor quotes page must select the quote referenced by a notification",
 );
 assert.match(contractorQuotesPage, /url\.searchParams\.delete\('quoteId'\)/, "the notification selection must not override later selections when quotes refresh");
+assert.match(contractorQuotesPage, /setSelectedQuote\(linkedQuote \?\? null\)/, "an unavailable quote link must not silently select a different quote");
 assert.match(contractorQuotesPage, /useEffect\(\(\) => \{\s*if \(authLoading\) return;[\s\S]*if \(!isSignedIn\)/, "quote deep links must wait for authentication before redirecting");
 assert.match(contractorQuotesPage, /selectedQuote\.status\.toLowerCase\(\) === 'revision_requested'[\s\S]*setRevisionQuote\(selectedQuote\)/, "contractors can start a requested revision from its notification");
 assert.match(contractorQuotesPage, /<LiveQuoteBuilder[\s\S]*reviseQuoteId=\{revisionQuote\.id\}/, "requested revisions use the existing quote builder");

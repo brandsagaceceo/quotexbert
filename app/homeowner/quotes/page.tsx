@@ -62,6 +62,7 @@ export default function HomeownerQuotesPage() {
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [linkError, setLinkError] = useState('');
   const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
@@ -79,12 +80,19 @@ export default function HomeownerQuotesPage() {
         const data = await response.json().catch(() => ({}));
         throw new Error(typeof data.error === 'string' ? data.error : 'Could not load your quotes.');
       }
-      const data = await response.json();
+      const data: Quote[] = await response.json();
       setQuotes(data);
-      const linkedQuoteId = new URLSearchParams(window.location.search).get('quoteId');
+      const url = new URL(window.location.href);
+      const linkedQuoteId = url.searchParams.get('quoteId');
       if (linkedQuoteId) {
-        const linkedQuote = data.find((quote: Quote) => quote.id === linkedQuoteId);
-        if (linkedQuote) setSelectedQuote(linkedQuote);
+        url.searchParams.delete('quoteId');
+        window.history.replaceState(window.history.state, '', url);
+        const linkedQuote = data.find((quote) => quote.id === linkedQuoteId);
+        if (linkedQuote) {
+          setSelectedQuote(linkedQuote);
+        } else {
+          setLinkError('This quote is no longer available. Review your other quotes below.');
+        }
       }
     } catch (error) {
       console.error('Error fetching quotes:', error);
@@ -188,6 +196,12 @@ export default function HomeownerQuotesPage() {
           </p>
         </div>
 
+        {linkError && (
+          <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            {linkError}
+          </div>
+        )}
+
         {loadError ? (
           <div role="alert" className="bg-white rounded-lg shadow p-8 text-center">
             <p className="text-red-700 mb-4">{loadError}</p>
@@ -262,7 +276,10 @@ export default function HomeownerQuotesPage() {
 
                     <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:justify-between sm:items-center">
                       <button
-                        onClick={() => setSelectedQuote(quote)}
+                        onClick={() => {
+                          setLinkError('');
+                          setSelectedQuote(quote);
+                        }}
                         className="text-rose-700 hover:text-rose-900 font-medium"
                       >
                         View Details
