@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import {
   isAiPrepaidCreditsEnabled,
   isLeadCreditsEnabled,
+  isUniversalCreditsEnabled,
 } from "@/lib/credit-flags";
 import {
   postAiCreditEntry,
   postLeadCreditEntry,
+  postUniversalCreditEntry,
 } from "@/lib/contractor-credits";
 
 const flagNames = [
@@ -13,6 +15,8 @@ const flagNames = [
   "LEAD_CREDITS_DATABASE_READY",
   "AI_PREPAID_CREDITS_ENABLED",
   "AI_PREPAID_CREDITS_DATABASE_READY",
+  "UNIVERSAL_CREDITS_ENABLED",
+  "UNIVERSAL_CREDITS_DATABASE_READY",
 ] as const;
 const originalValues = new Map(
   flagNames.map((name) => [name, process.env[name]]),
@@ -23,6 +27,7 @@ async function main() {
     for (const name of flagNames) delete process.env[name];
     assert.equal(isLeadCreditsEnabled(), false);
     assert.equal(isAiPrepaidCreditsEnabled(), false);
+    assert.equal(isUniversalCreditsEnabled(), false);
 
     process.env.LEAD_CREDITS_ENABLED = "true";
     assert.equal(isLeadCreditsEnabled(), false);
@@ -34,6 +39,19 @@ async function main() {
     assert.equal(isAiPrepaidCreditsEnabled(), false);
     process.env.AI_PREPAID_CREDITS_DATABASE_READY = "true";
     assert.equal(isAiPrepaidCreditsEnabled(), true);
+    process.env.UNIVERSAL_CREDITS_ENABLED = "true";
+    assert.equal(isUniversalCreditsEnabled(), false);
+    process.env.UNIVERSAL_CREDITS_DATABASE_READY = "true";
+    assert.equal(isUniversalCreditsEnabled(), true);
+    await assert.rejects(
+      postUniversalCreditEntry({
+        contractorId: "test-contractor",
+        kind: "purchase",
+        creditsDelta: 1,
+        idempotencyKey: "universal-purchase-without-reference",
+      }),
+      /UNIVERSAL_PURCHASE_ENTRY_INVALID/,
+    );
 
     delete process.env.LEAD_CREDITS_ENABLED;
     await assert.rejects(
@@ -54,6 +72,16 @@ async function main() {
         idempotencyKey: "test-ai-credit",
       }),
       /AI_PREPAID_CREDITS_DISABLED/,
+    );
+    delete process.env.UNIVERSAL_CREDITS_ENABLED;
+    await assert.rejects(
+      postUniversalCreditEntry({
+        contractorId: "test-contractor",
+        kind: "purchase",
+        creditsDelta: 1,
+        idempotencyKey: "test-universal-credit",
+      }),
+      /UNIVERSAL_CREDITS_DISABLED/,
     );
 
     process.env.LEAD_CREDITS_ENABLED = "true";

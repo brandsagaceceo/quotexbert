@@ -11,3 +11,10 @@ export function isAiPrepaidCreditsEnabled(): boolean {
     process.env.AI_PREPAID_CREDITS_DATABASE_READY === "true"
   );
 }
+
+export function isUniversalCreditsEnabled(): boolean {
+  return (
+    process.env.UNIVERSAL_CREDITS_ENABLED === "true" &&
+    process.env.UNIVERSAL_CREDITS_DATABASE_READY === "true"
+  );
+}

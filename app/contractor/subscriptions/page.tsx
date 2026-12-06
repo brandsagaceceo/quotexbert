@@ -80,12 +80,18 @@ export default function SubscriptionsPage() {
   const [creditWallets, setCreditWallets] = useState<{
     lead: CreditWalletSummary | null;
     ai: CreditWalletSummary | null;
-  }>({ lead: null, ai: null });
+    universal: CreditWalletSummary | null;
+  }>({ lead: null, ai: null, universal: null });
   const unifiedCreditBalance = getUnifiedCreditBalance({
     lead: creditWallets.lead?.balanceCredits ?? null,
     ai: creditWallets.ai?.balanceCredits ?? null,
+    universal: creditWallets.universal?.balanceCredits ?? null,
   });
-  const [creditErrors, setCreditErrors] = useState<{ lead: string | null; ai: string | null }>({ lead: null, ai: null });
+  const [creditErrors, setCreditErrors] = useState<{
+    lead: string | null;
+    ai: string | null;
+    universal: string | null;
+  }>({ lead: null, ai: null, universal: null });
   const [creditLoading, setCreditLoading] = useState(false);
   
   // Filter states
@@ -238,13 +244,17 @@ export default function SubscriptionsPage() {
 
   const fetchCreditWallets = async () => {
     setCreditLoading(true);
-    setCreditErrors({ lead: null, ai: null });
-    const [leadResult, aiResult] = await Promise.allSettled([
+    setCreditErrors({ lead: null, ai: null, universal: null });
+    const [leadResult, aiResult, universalResult] = await Promise.allSettled([
       fetch('/api/contractor/lead-credits').then(async (response) => ({
         response,
         data: await response.json(),
       })),
       fetch('/api/contractor/ai-credits').then(async (response) => ({
+        response,
+        data: await response.json(),
+      })),
+      fetch('/api/contractor/universal-credits').then(async (response) => ({
         response,
         data: await response.json(),
       })),
@@ -257,6 +267,9 @@ export default function SubscriptionsPage() {
       ai: aiResult.status === 'fulfilled' && aiResult.value.response.ok
         ? aiResult.value.data
         : current.ai,
+      universal: universalResult.status === 'fulfilled' && universalResult.value.response.ok
+        ? universalResult.value.data
+        : current.universal,
     }));
     setCreditErrors({
       lead: leadResult.status === 'fulfilled'
@@ -269,6 +282,11 @@ export default function SubscriptionsPage() {
           ? null
           : aiResult.value.data.error || 'AI credit balance is unavailable.'
         : 'Unable to load AI credits.',
+      universal: universalResult.status === 'fulfilled'
+        ? universalResult.value.response.ok
+          ? null
+          : universalResult.value.data.error || 'Universal credit balance is unavailable.'
+        : 'Unable to load universal credits.',
     });
     setCreditLoading(false);
   };
@@ -1176,7 +1194,7 @@ export default function SubscriptionsPage() {
                   QuoteXbert Credits
                 </h2>
                 <p className="mt-2 text-sm text-gray-600">
-                  One balance summary with separate lead and AI ledgers. Credits remain restricted to their eligible use.
+                  One balance summary across lead, AI and universal credits, with separate source ledgers.
                 </p>
               </div>
               {creditLoading && (
@@ -1193,17 +1211,18 @@ export default function SubscriptionsPage() {
                   </p>
                 ) : (
                   <p role="status" className="mt-2 text-sm text-gray-700">
-                    The total is unavailable until both credit balances can be read.
+                    The total is unavailable until all three credit balances can be read.
                   </p>
                 )}
                 <p className="mt-3 text-sm text-gray-700">
-                  Lead credits can unlock eligible leads; AI credits are reserved for approved AI usage. The source balances are not transferable.
+                  Lead and AI allocations remain restricted to their eligible use. Universal purchased credits can cover either eligible lead unlocks or approved AI usage once enabled.
                   Subscribed-category leads remain included and are not charged again. Purchases and paid access are not active.
                 </p>
               </article>
-              <div className="grid gap-5 md:grid-cols-2">
+              <div className="grid gap-5 md:grid-cols-3">
                 <CreditWalletCard title="Lead credits" wallet={creditWallets.lead} error={creditErrors.lead} />
                 <CreditWalletCard title="AI credits" wallet={creditWallets.ai} error={creditErrors.ai} />
+                <CreditWalletCard title="Universal credits" wallet={creditWallets.universal} error={creditErrors.universal} />
               </div>
             </section>
           )}

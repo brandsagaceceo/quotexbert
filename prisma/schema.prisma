@@ -64,6 +64,7 @@ model User {
   billing             ContractorBilling?
   leadCreditWallet    LeadCreditWallet?
   aiCreditWallet      AiCreditWallet?
+  universalCreditWallet UniversalCreditWallet?
   leads               Lead[]            @relation("HomeownerLeads")
   claimedLeads        Lead[]            @relation("ContractorLeads")
   acceptedLeads       Lead[]            @relation("AcceptedLeads")
@@ -544,6 +545,46 @@ model AiCreditTransaction {
   @@index([walletId, source, createdAt])
   @@index([usageId])
   @@map("ai_credit_transactions")
+}
+
+model UniversalCreditWallet {
+  id             String                      @id @default(cuid())
+  contractorId   String?                     @unique
+  contractor     User?                       @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  balanceCredits Int                         @default(0)
+  entries        UniversalCreditTransaction[]
+  createdAt      DateTime                    @default(now())
+  updatedAt      DateTime                    @updatedAt
+
+  @@map("universal_credit_wallets")
+}
+
+model UniversalCreditTransaction {
+  id                    String                  @id @default(cuid())
+  walletId              String
+  wallet                UniversalCreditWallet   @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  kind                  String
+  source                String                  @default("purchased")
+  creditsDelta          Int
+  purpose               String?
+  leadId                String?
+  usageId               String?
+  purchaseId            String?                 @unique
+  refundOfTransactionId String?                 @unique
+  refundedTransaction   UniversalCreditTransaction?  @relation("UniversalCreditRefund", fields: [refundOfTransactionId], references: [id], onDelete: Restrict)
+  refunds               UniversalCreditTransaction[] @relation("UniversalCreditRefund")
+  idempotencyKey        String                  @unique
+  note                  String?
+  metadata              Json?
+  createdAt             DateTime                @default(now())
+
+  @@index([walletId, createdAt])
+  @@index([walletId, source, createdAt])
+  @@index([walletId, purpose, createdAt])
+  @@index([leadId])
+  @@index([usageId])
+  @@unique([walletId, usageId, kind])
+  @@map("universal_credit_transactions")
 }
 
 model Contract {

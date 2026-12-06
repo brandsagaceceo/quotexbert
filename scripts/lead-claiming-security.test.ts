@@ -14,6 +14,7 @@ const deprecatedPaymentClaim = source("app/api/payments/claim-lead/route.ts");
 const payout = source("app/api/contractor/payout/route.ts");
 const billingToggle = source("app/api/billing/toggle/route.ts");
 const creditLedger = source("lib/contractor-credits.ts");
+const universalCreditsApi = source("app/api/contractor/universal-credits/route.ts");
 
 assert.match(
   contractorAccept,
@@ -219,6 +220,21 @@ assert.match(
   billingToggle,
   /contractor\.role !== "contractor"[\s\S]*!contractor\.isActive/,
   "only active contractors can toggle their billing pause state",
+);
+assert.match(
+  universalCreditsApi,
+  /resolveAuthUser\(\)/,
+  "universal credit balances require an authenticated session",
+);
+assert.match(
+  universalCreditsApi,
+  /contractor\.role !== "contractor" \|\| !contractor\.isActive/,
+  "universal credit balances are limited to active contractors",
+);
+assert.match(
+  universalCreditsApi,
+  /isUniversalCreditsEnabled\(\)/,
+  "universal credit balances remain database- and feature-gated",
 );
 assert.doesNotMatch(
   billingToggle,
