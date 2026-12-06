@@ -1,0 +1,319 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+
+type AutoPilotDashboardState = {
+  featureReady: boolean;
+  settings: {
+    enabled: boolean;
+    autoReplyEnabled: boolean;
+  };
+  creditStatus: {
+    availableCredits: number;
+    dailyRemainingCredits: number;
+    monthlyRemainingCredits: number;
+    canEnable: boolean;
+    reason: string | null;
+  } | null;
+  recentActivity: Array<{
+    id: string;
+    conversationId: string;
+    status: string;
+  }>;
+  usage: {
+    dailySpentCredits: number | null;
+    monthlySpentCredits: number | null;
+    lifetimeSpentCredits: number;
+    purchasedAiBalanceCredits: number;
+    universalAiFallbackEnabled: boolean;
+    autoPilotUsage: {
+      responses: number;
+      qualificationConversations: number;
+      estimatesPrepared: number;
+    } | null;
+  } | null;
+};
+
+export default function AutoPilotDashboardControl() {
+  const [state, setState] = useState<AutoPilotDashboardState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadState = async (): Promise<AutoPilotDashboardState> => {
+    const [response, usageResponse] = await Promise.all([
+      fetch("/api/contractor/autopilot"),
+      fetch("/api/contractor/ai-credits"),
+    ]);
+    const [data, usageData] = await Promise.all([
+      response.json(),
+      usageResponse.json(),
+    ]);
+    if (!response.ok) {
+      throw new Error(data.error || "AutoPilot status is unavailable.");
+    }
+    return {
+      featureReady: data.enabled === true,
+      settings: data.settings,
+      creditStatus: data.creditStatus,
+      recentActivity: data.recentActivity ?? [],
+      usage: usageResponse.ok
+        ? {
+            dailySpentCredits: usageData.dailySpentCredits ?? null,
+            monthlySpentCredits: usageData.monthlySpentCredits ?? null,
+            lifetimeSpentCredits: usageData.lifetimeSpentCredits ?? 0,
+            purchasedAiBalanceCredits: usageData.purchasedAiBalanceCredits ?? 0,
+            universalAiFallbackEnabled:
+              usageData.universalAiFallbackEnabled === true,
+            autoPilotUsage: usageData.autoPilotUsage ?? null,
+          }
+        : null,
+    };
+  };
+
+  const refresh = async () => {
+    setState(await loadState());
+  };
+
+  useEffect(() => {
+    let active = true;
+    loadState()
+      .then((loadedState) => {
+        if (!active) return;
+        setState(loadedState);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "AutoPilot status is unavailable.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const setEnabled = async (enabled: boolean) => {
+    if (!state || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/contractor/autopilot", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Could not update AutoPilot.");
+      }
+      setState((current) =>
+        current
+          ? {
+              ...current,
+              settings: {
+                ...current.settings,
+                enabled: data.settings.enabled,
+                autoReplyEnabled: data.settings.autoReplyEnabled,
+              },
+            }
+          : current,
+      );
+      await refresh();
+    } catch (saveError: unknown) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Could not update AutoPilot.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const inProgressCount =
+    state?.recentActivity.filter((item) => item.status === "processing")
+      .length ?? 0;
+  const operational = state?.featureReady === true;
+  const active = operational && state?.settings.enabled === true;
+  const canEnable = operational && state?.creditStatus?.canEnable === true;
+
+  return (
+    <section className="mb-6 rounded-xl border border-rose-100 bg-white p-4 shadow-sm sm:p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-lg font-bold text-gray-900">My QuoteXbert AI</h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Setup and settings are free. AI replies use eligible credits only
+            when an approved operation runs.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <span
+            className={`text-sm font-semibold ${
+              active ? "text-emerald-700" : "text-slate-600"
+            }`}
+            aria-live="polite"
+          >
+            {loading
+              ? "Loading status"
+              : !operational
+                ? "Unavailable"
+                : active
+                  ? "On"
+                  : "Off"}
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-label="AutoPilot"
+            aria-checked={active}
+            disabled={
+              loading ||
+              saving ||
+              !state ||
+              (!state.settings.enabled && !canEnable)
+            }
+            onClick={() => void setEnabled(!state?.settings.enabled)}
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              active ? "bg-emerald-600" : "bg-slate-300"
+            }`}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
+                active ? "translate-x-6" : "translate-x-1"
+              }`}
+            />
+          </button>
+        </div>
+      </div>
+
+      {state?.creditStatus && (
+        <div className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
+          <p className="rounded-lg bg-slate-50 p-3">
+            <span className="block text-slate-600">Eligible AI credits</span>
+            <strong className="mt-1 block text-slate-900">
+              {state.creditStatus.availableCredits.toLocaleString()}
+            </strong>
+          </p>
+          <p className="rounded-lg bg-slate-50 p-3">
+            <span className="block text-slate-600">Daily budget remaining</span>
+            <strong className="mt-1 block text-slate-900">
+              {state.creditStatus.dailyRemainingCredits.toLocaleString()}
+            </strong>
+          </p>
+          <p className="rounded-lg bg-slate-50 p-3">
+            <span className="block text-slate-600">
+              Monthly budget remaining
+            </span>
+            <strong className="mt-1 block text-slate-900">
+              {state.creditStatus.monthlyRemainingCredits.toLocaleString()}
+            </strong>
+          </p>
+        </div>
+      )}
+      {state?.usage && (
+        <div className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
+          <p className="rounded-lg bg-rose-50 p-3">
+            <span className="block text-slate-600">AI credits spent today</span>
+            <strong className="mt-1 block text-slate-900">
+              {state.usage.dailySpentCredits?.toLocaleString() ?? "—"}
+            </strong>
+          </p>
+          <p className="rounded-lg bg-rose-50 p-3">
+            <span className="block text-slate-600">
+              AI credits spent this month
+            </span>
+            <strong className="mt-1 block text-slate-900">
+              {state.usage.monthlySpentCredits?.toLocaleString() ?? "—"}
+            </strong>
+          </p>
+          <p className="rounded-lg bg-rose-50 p-3">
+            <span className="block text-slate-600">
+              Lifetime AI credits spent
+            </span>
+            <strong className="mt-1 block text-slate-900">
+              {state.usage.lifetimeSpentCredits.toLocaleString()}
+            </strong>
+          </p>
+          {state.usage.autoPilotUsage && (
+            <>
+              <p className="rounded-lg bg-slate-50 p-3">
+                AutoPilot replies:{" "}
+                <strong>
+                  {state.usage.autoPilotUsage.responses.toLocaleString()}
+                </strong>
+              </p>
+              <p className="rounded-lg bg-slate-50 p-3">
+                Qualification conversations:{" "}
+                <strong>
+                  {state.usage.autoPilotUsage.qualificationConversations.toLocaleString()}
+                </strong>
+              </p>
+              <p className="rounded-lg bg-slate-50 p-3">
+                Estimates prepared:{" "}
+                <strong>
+                  {state.usage.autoPilotUsage.estimatesPrepared.toLocaleString()}
+                </strong>
+              </p>
+            </>
+          )}
+          {state.usage.purchasedAiBalanceCredits > 0 &&
+            !state.usage.universalAiFallbackEnabled && (
+              <p className="sm:col-span-3 text-xs text-slate-600">
+                Purchased AI credits are available in your separate wallet but
+                cannot fund AI operations until fallback is enabled and
+                authorized.
+              </p>
+            )}
+        </div>
+      )}
+
+      {state?.settings.enabled && !state?.creditStatus?.canEnable && (
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          {state.creditStatus?.reason ??
+            "AutoPilot cannot currently authorize paid AI operations."}{" "}
+          Manual replies remain available.
+        </p>
+      )}
+      {inProgressCount > 0 && (
+        <p className="mt-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
+          {inProgressCount} operation{inProgressCount === 1 ? "" : "s"}{" "}
+          {inProgressCount === 1 ? "is" : "are"} in progress. Changes to
+          AutoPilot settings prevent an unfinished response from being sent.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <Link
+          href="/contractor/settings"
+          className="font-semibold text-rose-700 underline"
+        >
+          Configure AI settings
+        </Link>
+        <Link
+          href="/contractor/subscriptions"
+          className="font-semibold text-rose-700 underline"
+        >
+          View AI credits and history
+        </Link>
+      </div>
+      {saving && (
+        <p className="mt-2 text-xs text-slate-500" aria-live="polite">
+          Saving AutoPilot status…
+        </p>
+      )}
+    </section>
+  );
+}

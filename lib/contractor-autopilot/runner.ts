@@ -488,6 +488,7 @@ export async function processContractorAutoPilotMessage(input: {
     const reservationResult = await reserveContractorAiCredits({
       contractorId: inbound.conversation.contractorId,
       requestId: run.requestId,
+      operationType: "autopilot",
       model: OPENAI_MODELS.homeownerAssistant,
       estimatedInputTokens,
       maxOutputTokens: AUTOPILOT_MAX_OUTPUT_TOKENS,
@@ -695,6 +696,7 @@ export async function processContractorAutoPilotMessage(input: {
             select: {
               enabled: true,
               autoReplyEnabled: true,
+              settingsRevision: true,
               timeZone: true,
               businessHours: true,
               qualificationQuestionsEnabled: true,
@@ -765,6 +767,7 @@ export async function processContractorAutoPilotMessage(input: {
           latestMessage?.id !== inbound.id ||
           !currentSettings?.enabled ||
           !currentSettings.autoReplyEnabled ||
+          currentSettings.settingsRevision !== settings.settingsRevision ||
           !currentSchedule ||
           !isWithinAutoPilotBusinessHours(
             new Date(),
@@ -844,6 +847,7 @@ export async function processContractorAutoPilotMessage(input: {
             status: "replied",
             replyMessageId: replyMessage.id,
             creditsCharged: actualCredits!,
+            qualificationQuestionsCount: parsed.qualificationQuestions.length,
             quoteId: quote?.id ?? null,
           },
         });

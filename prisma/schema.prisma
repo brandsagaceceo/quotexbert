@@ -886,6 +886,7 @@ model ContractorAutoPilotSettings {
   allowUniversalCreditFallback    Boolean  @default(false)
   hourlyRateCents                 Int?
   minimumCalloutFeeCents          Int?
+  settingsRevision               Int      @default(0)
   createdAt                       DateTime @default(now())
   updatedAt                       DateTime @updatedAt
 
@@ -906,6 +907,7 @@ model ContractorAutoPilotRun {
   status           String             @default("processing")
   handoffReason    String?
   creditsCharged   Int                @default(0)
+  qualificationQuestionsCount Int     @default(0)
   quoteId          String?
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt

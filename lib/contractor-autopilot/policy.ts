@@ -32,6 +32,27 @@ export interface AutoPilotResponse {
   quoteDraft: AutoPilotQuoteDraft | null;
 }
 
+export function getAutoPilotBudgetBlockReason(input: {
+  availableCredits: number;
+  dailyRemainingCredits: number;
+  monthlyRemainingCredits: number;
+}): "credits" | "daily_limit" | "monthly_limit" | null {
+  if (
+    !Number.isSafeInteger(input.availableCredits) ||
+    !Number.isSafeInteger(input.dailyRemainingCredits) ||
+    !Number.isSafeInteger(input.monthlyRemainingCredits) ||
+    input.availableCredits < 0 ||
+    input.dailyRemainingCredits < 0 ||
+    input.monthlyRemainingCredits < 0 ||
+    input.availableCredits === 0
+  ) {
+    return "credits";
+  }
+  if (input.dailyRemainingCredits === 0) return "daily_limit";
+  if (input.monthlyRemainingCredits === 0) return "monthly_limit";
+  return null;
+}
+
 const DEFAULT_WEEKDAY_HOURS: AutoPilotBusinessHours = {
   enabled: true,
   start: "09:00",

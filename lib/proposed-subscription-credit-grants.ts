@@ -14,6 +14,7 @@ export function resolvePaidSubscriptionCreditGrant(
     status: unknown;
     amountPaidCents: unknown;
     currency: unknown;
+    billingReason: unknown;
   },
   subscriptionMetadata: Record<string, string | undefined>,
 ): PaidSubscriptionCreditGrant | null {
@@ -25,7 +26,9 @@ export function resolvePaidSubscriptionCreditGrant(
     !Number.isSafeInteger(invoice.amountPaidCents) ||
     invoice.amountPaidCents <= 0 ||
     typeof invoice.currency !== "string" ||
-    invoice.currency.toLowerCase() !== "cad"
+    invoice.currency.toLowerCase() !== "cad" ||
+    (invoice.billingReason !== "subscription_create" &&
+      invoice.billingReason !== "subscription_cycle")
   ) {
     return null;
   }
@@ -37,10 +40,7 @@ export function resolvePaidSubscriptionCreditGrant(
   const plan = PROPOSED_CONTRACTOR_PLANS.find(
     (candidate) => candidate.id === planId,
   );
-  if (
-    !plan ||
-    invoice.amountPaidCents < plan.monthlyPriceCad * 100
-  ) {
+  if (!plan || invoice.amountPaidCents < plan.monthlyPriceCad * 100) {
     return null;
   }
 

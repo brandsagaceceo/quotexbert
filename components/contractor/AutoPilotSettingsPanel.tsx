@@ -514,7 +514,11 @@ export default function AutoPilotSettingsPanel() {
                 <p className="mt-1 text-sm text-slate-600">
                   {item.status === "replied"
                     ? "Reply sent"
-                    : "Human review requested"}
+                    : item.status === "processing"
+                      ? "Response in progress; settings are checked again before sending"
+                      : item.status === "handoff"
+                        ? "Human review requested"
+                        : "Operation stopped"}
                   {item.creditsCharged > 0
                     ? ` · ${item.creditsCharged.toLocaleString()} AI credits`
                     : ""}

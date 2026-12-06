@@ -3,6 +3,9 @@ import { Prisma } from "@prisma/client";
 import { OPENAI_MODELS } from "@/lib/openai-client";
 import {
   DEFAULT_AUTO_PILOT_SETTINGS,
+  getAutoPilotBudgetBlockReason,
+  isValidAutoPilotTimeZone,
+  parseAutoPilotSchedule,
   parseContractorCategories,
   parseAutoPilotSettingsPatch,
   type AutoPilotSchedule,
@@ -11,13 +14,103 @@ import {
   isContractorAutoPilotDatabaseReady,
   isContractorAutoPilotEnabled,
 } from "@/lib/contractor-autopilot/flags";
-import { getAiCreditMeterConfig } from "@/lib/ai-credit-meter";
+import {
+  getAiCreditMeterConfig,
+  getContractorAiCreditSummary,
+} from "@/lib/ai-credit-meter";
+import { isUniversalAiCreditFallbackEnabled } from "@/lib/credit-flags";
 import { areJobAppointmentsEnabled } from "@/lib/job-appointments/flags";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+type AutoPilotCreditStatus = {
+  availableCredits: number;
+  dailyRemainingCredits: number;
+  monthlyRemainingCredits: number;
+  canEnable: boolean;
+  reason: string | null;
+};
+
+async function getAutoPilotCreditStatus(input: {
+  contractorId: string;
+  settings: {
+    autoReplyEnabled: boolean;
+    allowUniversalCreditFallback: boolean;
+    dailyCreditLimit: number | null;
+    monthlyCreditLimit: number | null;
+  };
+  profile: { companyName: string; categories: string | null } | null;
+  meterConfig: ReturnType<typeof getAiCreditMeterConfig>;
+}): Promise<AutoPilotCreditStatus | null> {
+  if (!input.meterConfig) return null;
+
+  const fallbackEnabled =
+    input.settings.allowUniversalCreditFallback &&
+    isUniversalAiCreditFallbackEnabled();
+  const [aiWallet, universalWallet, summary] = await Promise.all([
+    prisma.aiCreditWallet.findUnique({
+      where: { contractorId: input.contractorId },
+      select: { balanceCredits: true },
+    }),
+    fallbackEnabled
+      ? prisma.universalCreditWallet.findUnique({
+          where: { contractorId: input.contractorId },
+          select: { aiBalanceCredits: true },
+        })
+      : null,
+    getContractorAiCreditSummary(input.contractorId, {
+      ...input.meterConfig,
+      dailyCreditLimit: Math.min(
+        input.meterConfig.dailyCreditLimit,
+        input.settings.dailyCreditLimit ?? input.meterConfig.dailyCreditLimit,
+      ),
+      monthlyCreditLimit: Math.min(
+        input.meterConfig.monthlyCreditLimit,
+        input.settings.monthlyCreditLimit ??
+          input.meterConfig.monthlyCreditLimit,
+      ),
+    }),
+  ]);
+  const availableCredits =
+    (aiWallet?.balanceCredits ?? 0) + (universalWallet?.aiBalanceCredits ?? 0);
+  const dailyRemainingCredits = Math.max(
+    0,
+    summary.dailyCreditLimit - summary.dailySpentCredits,
+  );
+  const monthlyRemainingCredits = Math.max(
+    0,
+    summary.monthlyCreditLimit - summary.monthlySpentCredits,
+  );
+  const hasProfile =
+    Boolean(input.profile?.companyName.trim()) &&
+    typeof input.profile?.categories === "string" &&
+    parseContractorCategories(input.profile.categories).length > 0;
+  const budgetBlockReason = getAutoPilotBudgetBlockReason({
+    availableCredits,
+    dailyRemainingCredits,
+    monthlyRemainingCredits,
+  });
+  const reason = !input.settings.autoReplyEnabled
+    ? "Enable automatic replies in AutoPilot settings first."
+    : !hasProfile
+      ? "Complete your company profile and select at least one service category."
+      : budgetBlockReason === "credits"
+        ? "AutoPilot needs eligible AI credits before it can be enabled."
+        : budgetBlockReason
+          ? "Your AI spending limit has been reached for this period."
+          : null;
+
+  return {
+    availableCredits,
+    dailyRemainingCredits,
+    monthlyRemainingCredits,
+    canEnable: reason === null,
+    reason,
+  };
+}
 
 function scheduleToJson(schedule: AutoPilotSchedule): Prisma.InputJsonObject {
   return {
@@ -131,8 +224,22 @@ export async function GET() {
     const meterConfig = getAiCreditMeterConfig(
       OPENAI_MODELS.homeownerAssistant,
     );
+    const effectiveSettings = {
+      ...DEFAULT_AUTO_PILOT_SETTINGS,
+      ...settings,
+    };
+    const creditStatus =
+      isContractorAutoPilotEnabled() && meterConfig
+        ? await getAutoPilotCreditStatus({
+            contractorId: actorResult.contractor.id,
+            settings: effectiveSettings,
+            profile,
+            meterConfig,
+          })
+        : null;
     return NextResponse.json({
       enabled: isContractorAutoPilotEnabled() && meterConfig !== null,
+      creditStatus,
       consultationOffersAvailable: areJobAppointmentsEnabled(),
       meteringConfigured: meterConfig !== null,
       maximumDailyCreditLimit: meterConfig?.dailyCreditLimit ?? null,
@@ -226,15 +333,23 @@ export async function PATCH(request: NextRequest) {
           autoReplyEnabled: true,
           businessHours: true,
           timeZone: true,
+          dailyCreditLimit: true,
+          monthlyCreditLimit: true,
+          allowUniversalCreditFallback: true,
         },
       });
       const profile = await prisma.contractorProfile.findUnique({
         where: { userId: actorResult.contractor.id },
         select: { companyName: true, categories: true },
       });
+      const effectiveBusinessHours =
+        parsed.data.businessHours ?? current?.businessHours;
+      const effectiveTimeZone =
+        parsed.data.timeZone ?? current?.timeZone ?? "America/Toronto";
       if (
         !(parsed.data.autoReplyEnabled ?? current?.autoReplyEnabled ?? false) ||
-        !(parsed.data.businessHours ?? current?.businessHours) ||
+        !parseAutoPilotSchedule(effectiveBusinessHours) ||
+        !isValidAutoPilotTimeZone(effectiveTimeZone) ||
         !profile?.companyName.trim() ||
         parseContractorCategories(profile.categories).length === 0
       ) {
@@ -244,6 +359,37 @@ export async function PATCH(request: NextRequest) {
               "Add business hours, a company name and at least one service category, then enable automatic replies before turning on AutoPilot.",
           },
           { status: 400 },
+        );
+      }
+      const creditStatus = await getAutoPilotCreditStatus({
+        contractorId: actorResult.contractor.id,
+        settings: {
+          autoReplyEnabled:
+            parsed.data.autoReplyEnabled ?? current?.autoReplyEnabled ?? false,
+          allowUniversalCreditFallback:
+            parsed.data.allowUniversalCreditFallback ??
+            current?.allowUniversalCreditFallback ??
+            false,
+          dailyCreditLimit:
+            "dailyCreditLimit" in parsed.data
+              ? (parsed.data.dailyCreditLimit ?? null)
+              : (current?.dailyCreditLimit ?? null),
+          monthlyCreditLimit:
+            "monthlyCreditLimit" in parsed.data
+              ? (parsed.data.monthlyCreditLimit ?? null)
+              : (current?.monthlyCreditLimit ?? null),
+        },
+        profile,
+        meterConfig,
+      });
+      if (!creditStatus?.canEnable) {
+        return NextResponse.json(
+          {
+            error:
+              creditStatus?.reason ??
+              "AutoPilot requires a configured AI credit meter.",
+          },
+          { status: 409 },
         );
       }
     }
@@ -261,7 +407,10 @@ export async function PATCH(request: NextRequest) {
         contractorId: actorResult.contractor.id,
         ...data,
       },
-      update: data,
+      update: {
+        ...data,
+        settingsRevision: { increment: 1 },
+      },
     });
     return NextResponse.json({
       settings: {

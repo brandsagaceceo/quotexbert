@@ -9,20 +9,21 @@ import Link from "next/link";
 import LoadingState from "@/components/ui/LoadingState";
 import { ContractorMetricsCard } from "@/components/ContractorMetricsCard";
 import { ContractorOnboardingChecklist } from "@/components/ContractorOnboardingChecklist";
+import AutoPilotDashboardControl from "@/components/contractor/AutoPilotDashboardControl";
 import { formatDistanceToNow } from "date-fns";
 import { calculateUrgency } from "@/lib/urgency";
 import { countUnreadMessages } from "@/lib/homeowner-dashboard";
-import { 
-  Bell, 
-  Briefcase, 
-  MapPin, 
-  FileText, 
-  CreditCard, 
+import {
+  Bell,
+  Briefcase,
+  MapPin,
+  FileText,
+  CreditCard,
   Settings,
   TrendingUp,
   MessageSquare,
   Calendar,
-  CheckCircle
+  CheckCircle,
 } from "lucide-react";
 
 const TRUST_MESSAGES = [
@@ -71,7 +72,7 @@ export default function ContractorDashboard() {
       // Fetch contractor profile
       const profileRes = await fetch(`/api/contractors/${authUser?.id}`);
       const profileData = await profileRes.json();
-      
+
       if (profileData.success) {
         setContractorProfile(profileData.contractor);
       }
@@ -79,7 +80,7 @@ export default function ContractorDashboard() {
       // Fetch recent jobs (last 5)
       const jobsRes = await fetch(`/api/jobs?contractorId=${authUser?.id}`);
       const jobsData = await jobsRes.json();
-      
+
       if (jobsRes.ok) {
         setRecentJobs(jobsData.jobs.slice(0, 5));
       }
@@ -87,15 +88,14 @@ export default function ContractorDashboard() {
       setPendingQuotes(0);
 
       // Auto-mark onboarding checklist items from fetched data
-      if (typeof window !== 'undefined') {
+      if (typeof window !== "undefined") {
         const hasAccepted = (jobsData.jobs || []).some(
-          (j: any) => j.status === 'claimed' || j.status === 'completed'
+          (j: any) => j.status === "claimed" || j.status === "completed",
         );
         if (hasAccepted) {
-          localStorage.setItem('checklist_accepted_job', '1');
+          localStorage.setItem("checklist_accepted_job", "1");
         }
       }
-
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
     } finally {
@@ -106,13 +106,16 @@ export default function ContractorDashboard() {
   const fetchUnreadMessages = async (userId: string) => {
     setUnreadError("");
     try {
-      const response = await fetch(`/api/threads?userId=${encodeURIComponent(userId)}`);
+      const response = await fetch(
+        `/api/threads?userId=${encodeURIComponent(userId)}`,
+      );
       if (!response.ok) throw new Error("Could not load unread messages.");
       const data = await response.json();
-      if (!Array.isArray(data.threads)) throw new Error("Invalid inbox response.");
+      if (!Array.isArray(data.threads))
+        throw new Error("Invalid inbox response.");
       const count = countUnreadMessages(data.threads);
       setUnreadMessages(count);
-      if (count > 0) localStorage.setItem('checklist_sent_message', '1');
+      if (count > 0) localStorage.setItem("checklist_sent_message", "1");
     } catch (error) {
       console.error("Error fetching unread messages:", error);
       setUnreadMessages(null);
@@ -159,7 +162,10 @@ export default function ContractorDashboard() {
       icon: MessageSquare,
       color: "bg-slate-700 hover:bg-slate-800",
       description: "Chat with homeowners",
-      badge: unreadMessages !== null && unreadMessages > 0 ? unreadMessages : undefined,
+      badge:
+        unreadMessages !== null && unreadMessages > 0
+          ? unreadMessages
+          : undefined,
     },
     {
       label: "My Performance",
@@ -183,26 +189,37 @@ export default function ContractorDashboard() {
         {/* Header */}
         <div className="mb-5">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
-            Welcome back, {contractorProfile?.companyName || authUser?.name || "Contractor"}! 👋
+            Welcome back,{" "}
+            {contractorProfile?.companyName || authUser?.name || "Contractor"}!
+            👋
           </h1>
           <p className="mt-1 text-sm sm:text-base text-gray-600">
             Here's your performance overview and quick actions
           </p>
         </div>
 
+        <AutoPilotDashboardControl />
+
         {unreadError && (
-          <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"
+          >
             {unreadError}{" "}
-            <button type="button" className="font-semibold underline" onClick={() => {
-              if (authUser) void fetchUnreadMessages(authUser.id);
-            }}>
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={() => {
+                if (authUser) void fetchUnreadMessages(authUser.id);
+              }}
+            >
               Retry
             </button>
           </div>
         )}
 
         {/* Trust / Motivation Banner */}
-          <div className="mb-5 bg-gradient-to-r from-rose-50 to-orange-50 border border-rose-100 rounded-xl px-4 py-2.5 text-center select-none">
+        <div className="mb-5 bg-gradient-to-r from-rose-50 to-orange-50 border border-rose-100 rounded-xl px-4 py-2.5 text-center select-none">
           <p className="text-sm font-medium text-rose-800">
             {TRUST_MESSAGES[bannerIndex]}
           </p>
@@ -213,8 +230,16 @@ export default function ContractorDashboard() {
           <div className="mb-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
             <div className="flex items-start">
               <div className="flex-shrink-0">
-                <svg className="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                <svg
+                  className="h-5 w-5 text-yellow-400"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                    clipRule="evenodd"
+                  />
                 </svg>
               </div>
               <div className="ml-3">
@@ -222,7 +247,8 @@ export default function ContractorDashboard() {
                   Verification Pending
                 </h3>
                 <p className="mt-1 text-sm text-yellow-700">
-                  Complete your profile and submit for verification to access more features and build trust with clients.
+                  Complete your profile and submit for verification to access
+                  more features and build trust with clients.
                 </p>
               </div>
             </div>
@@ -241,7 +267,9 @@ export default function ContractorDashboard() {
 
         {/* Quick Actions */}
         <div className="mb-6">
-          <h2 className="text-lg font-bold text-gray-900 mb-3">Quick Actions</h2>
+          <h2 className="text-lg font-bold text-gray-900 mb-3">
+            Quick Actions
+          </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {quickActions.map((action, index) => {
               const Icon = action.icon;
@@ -253,7 +281,9 @@ export default function ContractorDashboard() {
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <h3 className="text-base font-semibold mb-1">{action.label}</h3>
+                      <h3 className="text-base font-semibold mb-1">
+                        {action.label}
+                      </h3>
                       <p className="text-sm opacity-90">{action.description}</p>
                     </div>
                     <Icon className="h-6 w-6 opacity-80" />
@@ -274,8 +304,8 @@ export default function ContractorDashboard() {
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sm:p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-gray-900">Recent Jobs</h2>
-              <Link 
-                href="/contractor/jobs" 
+              <Link
+                href="/contractor/jobs"
                 className="text-rose-700 hover:text-rose-800 text-sm font-medium"
               >
                 View All →
@@ -285,8 +315,12 @@ export default function ContractorDashboard() {
               {recentJobs.map((job) => (
                 <Link
                   key={job.id}
-                  href={job.hasAccess ? `/contractor/jobs?highlight=${job.id}` : "/contractor/subscriptions"}
-                  className={`block p-4 border rounded-lg transition-colors ${job.hasAccess ? 'border-gray-200 hover:border-rose-400 hover:bg-rose-50' : 'border-gray-200 bg-gray-50 hover:border-rose-300'}`}
+                  href={
+                    job.hasAccess
+                      ? `/contractor/jobs?highlight=${job.id}`
+                      : "/contractor/subscriptions"
+                  }
+                  className={`block p-4 border rounded-lg transition-colors ${job.hasAccess ? "border-gray-200 hover:border-rose-400 hover:bg-rose-50" : "border-gray-200 bg-gray-50 hover:border-rose-300"}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
@@ -296,7 +330,9 @@ export default function ContractorDashboard() {
                             NEW
                           </span>
                         )}
-                        <h3 className="font-semibold text-gray-900 truncate">{job.title}</h3>
+                        <h3 className="font-semibold text-gray-900 truncate">
+                          {job.title}
+                        </h3>
                         {!job.hasAccess && (
                           <span className="bg-gray-900 text-white text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0">
                             LOCKED
@@ -304,19 +340,33 @@ export default function ContractorDashboard() {
                         )}
                       </div>
                       <div className="flex items-center gap-3 mt-1 text-sm text-gray-500 flex-wrap">
-                        <span>📍 {job.city || job.location || "Location not specified"}</span>
+                        <span>
+                          📍{" "}
+                          {job.city || job.location || "Location not specified"}
+                        </span>
                         {job.budget && <span>💰 {job.budget}</span>}
-                        {job.simpleCategory && <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded text-xs">{job.simpleCategory}</span>}
+                        {job.simpleCategory && (
+                          <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded text-xs">
+                            {job.simpleCategory}
+                          </span>
+                        )}
                       </div>
                       {!job.hasAccess && (
-                        <p className="mt-2 text-xs text-gray-500">Upgrade this category to unlock full details and claim the lead.</p>
+                        <p className="mt-2 text-xs text-gray-500">
+                          Upgrade this category to unlock full details and claim
+                          the lead.
+                        </p>
                       )}
                     </div>
                     <div className="text-right flex-shrink-0">
                       <span className="text-xs text-gray-400 block">
-                        {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}
+                        {formatDistanceToNow(new Date(job.createdAt), {
+                          addSuffix: true,
+                        })}
                       </span>
-                      <span className="text-xs text-rose-600 font-medium mt-1 block">{job.hasAccess ? 'View Job →' : 'Upgrade →'}</span>
+                      <span className="text-xs text-rose-600 font-medium mt-1 block">
+                        {job.hasAccess ? "View Job →" : "Upgrade →"}
+                      </span>
                     </div>
                   </div>
                 </Link>
@@ -331,11 +381,15 @@ export default function ContractorDashboard() {
             <div className="w-16 h-16 bg-rose-50 rounded-full flex items-center justify-center mx-auto mb-4">
               <Briefcase className="h-8 w-8 text-rose-400" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">No jobs yet in your area</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">
+              No jobs yet in your area
+            </h3>
             <p className="text-gray-500 mb-2">
               We&apos;ll notify you as soon as new jobs are posted nearby.
             </p>
-            <p className="text-sm text-gray-400 mb-6">New homeowner projects are added daily.</p>
+            <p className="text-sm text-gray-400 mb-6">
+              New homeowner projects are added daily.
+            </p>
             <Link
               href="/contractor/jobs"
               className="inline-flex items-center px-6 py-3 bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors font-semibold"

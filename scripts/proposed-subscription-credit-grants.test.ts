@@ -6,6 +6,7 @@ const invoice = {
   status: "paid",
   amountPaidCents: 7_900,
   currency: "cad",
+  billingReason: "subscription_cycle",
 };
 const metadata = {
   contractorId: "contractor_test",
@@ -24,10 +25,7 @@ assert.deepEqual(
   "paid CAD invoices grant only the allowances attached to the signed Stripe subscription metadata",
 );
 assert.equal(
-  resolvePaidSubscriptionCreditGrant(
-    { ...invoice, status: "open" },
-    metadata,
-  ),
+  resolvePaidSubscriptionCreditGrant({ ...invoice, status: "open" }, metadata),
   null,
   "unpaid invoices do not grant subscription credits",
 );
@@ -48,18 +46,31 @@ assert.equal(
   "a partial invoice payment below the proposed monthly plan price does not grant monthly credits",
 );
 assert.equal(
-  resolvePaidSubscriptionCreditGrant(
-    { ...invoice, currency: "usd" },
-    metadata,
-  ),
+  resolvePaidSubscriptionCreditGrant({ ...invoice, currency: "usd" }, metadata),
   null,
   "non-CAD invoices do not grant these CAD subscription allowances",
 );
 assert.equal(
   resolvePaidSubscriptionCreditGrant(
-    invoice,
-    { ...metadata, qxbProposedPlanId: "legacy" },
+    { ...invoice, billingReason: "subscription_update" },
+    metadata,
   ),
+  null,
+  "subscription update and proration invoices do not grant recurring allowances",
+);
+assert.deepEqual(
+  resolvePaidSubscriptionCreditGrant(
+    { ...invoice, billingReason: "subscription_create" },
+    metadata,
+  ),
+  resolvePaidSubscriptionCreditGrant(invoice, metadata),
+  "the first paid subscription invoice can grant its included allowances",
+);
+assert.equal(
+  resolvePaidSubscriptionCreditGrant(invoice, {
+    ...metadata,
+    qxbProposedPlanId: "legacy",
+  }),
   null,
   "legacy subscription metadata does not receive proposed-plan grants",
 );

@@ -80,7 +80,9 @@ function readPositiveInteger(name: string): number | null {
   return Number.isSafeInteger(value) ? value : null;
 }
 
-export function getAiCreditMeterConfig(model: string): AiCreditMeterConfig | null {
+export function getAiCreditMeterConfig(
+  model: string,
+): AiCreditMeterConfig | null {
   if (process.env.AI_PREPAID_METER_MODEL !== model) return null;
   const inputCreditsPerMillion = readPositiveInteger(
     "AI_PREPAID_INPUT_CREDITS_PER_MILLION",
@@ -100,9 +102,7 @@ export function getAiCreditMeterConfig(model: string): AiCreditMeterConfig | nul
   const outputCostUsdMicrosPerMillion = readPositiveInteger(
     "AI_PREPAID_OUTPUT_COST_USD_MICROS_PER_MILLION",
   );
-  const dailyCreditLimit = readPositiveInteger(
-    "AI_PREPAID_DAILY_CREDIT_LIMIT",
-  );
+  const dailyCreditLimit = readPositiveInteger("AI_PREPAID_DAILY_CREDIT_LIMIT");
   const monthlyCreditLimit = readPositiveInteger(
     "AI_PREPAID_MONTHLY_CREDIT_LIMIT",
   );
@@ -117,7 +117,8 @@ export function getAiCreditMeterConfig(model: string): AiCreditMeterConfig | nul
     dailyCreditLimit === null ||
     monthlyCreditLimit === null ||
     maxInputTokens === null
-  ) return null;
+  )
+    return null;
 
   const rawLowBalance = process.env.AI_PREPAID_LOW_BALANCE_THRESHOLD;
   let lowBalanceThreshold: number | null = null;
@@ -174,7 +175,7 @@ export function calculateReservedAiCredits(
   const credits =
     (BigInt(estimatedInputTokens) * BigInt(inputRate) +
       BigInt(maxOutputTokens) * BigInt(config.outputCreditsPerMillion) +
-    BigInt(CREDITS_PER_MILLION - 1)) /
+      BigInt(CREDITS_PER_MILLION - 1)) /
     BigInt(CREDITS_PER_MILLION);
   if (
     credits <= BigInt(0) ||
@@ -208,8 +209,7 @@ export function calculateActualAiCredits(
       BigInt(config.cachedInputCreditsPerMillion) +
     BigInt(usage.outputTokens) * BigInt(config.outputCreditsPerMillion);
   const credits =
-    (numerator + BigInt(CREDITS_PER_MILLION - 1)) /
-    BigInt(CREDITS_PER_MILLION);
+    (numerator + BigInt(CREDITS_PER_MILLION - 1)) / BigInt(CREDITS_PER_MILLION);
   return credits <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(credits) : null;
 }
 
@@ -230,16 +230,12 @@ export function calculateProviderCostUsdMicros(
   }
   const uncachedInputTokens = usage.inputTokens - usage.cachedInputTokens;
   const numerator =
-    BigInt(uncachedInputTokens) *
-      BigInt(config.inputCostUsdMicrosPerMillion) +
+    BigInt(uncachedInputTokens) * BigInt(config.inputCostUsdMicrosPerMillion) +
     BigInt(usage.cachedInputTokens) *
       BigInt(config.cachedInputCostUsdMicrosPerMillion) +
-    BigInt(usage.outputTokens) *
-      BigInt(config.outputCostUsdMicrosPerMillion);
-  const cost = (
-    (numerator + BigInt(CREDITS_PER_MILLION - 1)) /
-    BigInt(CREDITS_PER_MILLION)
-  );
+    BigInt(usage.outputTokens) * BigInt(config.outputCostUsdMicrosPerMillion);
+  const cost =
+    (numerator + BigInt(CREDITS_PER_MILLION - 1)) / BigInt(CREDITS_PER_MILLION);
   return cost <= BigInt("9223372036854775807") ? cost : null;
 }
 
@@ -249,7 +245,8 @@ export function allocateAiCreditSources(
   universalAiBalance: number,
   allowUniversalFallback: boolean,
 ): Array<{ source: CreditLedgerSource | "purchased"; credits: number }> | null {
-  if (!Number.isSafeInteger(requiredCredits) || requiredCredits <= 0) return null;
+  if (!Number.isSafeInteger(requiredCredits) || requiredCredits <= 0)
+    return null;
   let remaining = requiredCredits;
   const allocations: Array<{
     source: CreditLedgerSource | "purchased";
@@ -277,7 +274,11 @@ export function allocateAiCreditSources(
 export function allocateAiCreditSettlement(
   reservations: AiCreditReservationItem[],
   actualCredits: number,
-): Array<{ item: AiCreditReservationItem; chargedCredits: number; releasedCredits: number }> | null {
+): Array<{
+  item: AiCreditReservationItem;
+  chargedCredits: number;
+  releasedCredits: number;
+}> | null {
   const reservedCredits = reservations.reduce(
     (total, item) => total + item.credits,
     0,
@@ -313,16 +314,10 @@ export function getAiCreditSpendLimitViolation(
   requestedCredits: number,
   config: AiCreditMeterConfig,
 ): "daily_limit" | "monthly_limit" | null {
-  if (
-    dailySpentCredits + requestedCredits >
-    config.dailyCreditLimit
-  ) {
+  if (dailySpentCredits + requestedCredits > config.dailyCreditLimit) {
     return "daily_limit";
   }
-  if (
-    monthlySpentCredits + requestedCredits >
-    config.monthlyCreditLimit
-  ) {
+  if (monthlySpentCredits + requestedCredits > config.monthlyCreditLimit) {
     return "monthly_limit";
   }
   return null;
@@ -369,9 +364,7 @@ export function calculateAiCreditSpendFromEntries(
   return Math.max(0, -netDelta);
 }
 
-function metadataRecord(
-  value: Prisma.JsonValue | null,
-): Prisma.JsonObject {
+function metadataRecord(value: Prisma.JsonValue | null): Prisma.JsonObject {
   return value && typeof value === "object" && !Array.isArray(value)
     ? value
     : {};
@@ -453,6 +446,53 @@ export async function getContractorAiCreditSummary(
   });
 }
 
+export async function getContractorAiLifetimeSpentCredits(
+  contractorId: string,
+): Promise<number> {
+  return prisma.$transaction(async (tx) => {
+    const [aiWallet, universalWallet] = await Promise.all([
+      tx.aiCreditWallet.findUnique({
+        where: { contractorId },
+        select: { id: true },
+      }),
+      isUniversalAiCreditFallbackDatabaseReady()
+        ? tx.universalCreditWallet.findUnique({
+            where: { contractorId },
+            select: { id: true },
+          })
+        : null,
+    ]);
+    const [aiEntries, universalEntries] = await Promise.all([
+      aiWallet
+        ? tx.aiCreditTransaction.aggregate({
+            where: {
+              walletId: aiWallet.id,
+              kind: { in: ["usage", "refund", "adjustment"] },
+            },
+            _sum: { creditsDelta: true },
+          })
+        : null,
+      universalWallet
+        ? tx.universalCreditTransaction.aggregate({
+            where: {
+              walletId: universalWallet.id,
+              purpose: "ai",
+              kind: { in: ["ai_usage", "refund", "adjustment"] },
+            },
+            _sum: { creditsDelta: true },
+          })
+        : null,
+    ]);
+    const netDelta =
+      (aiEntries?._sum.creditsDelta ?? 0) +
+      (universalEntries?._sum.creditsDelta ?? 0);
+    if (!Number.isSafeInteger(netDelta)) {
+      throw new Error("AI_CREDIT_LIFETIME_SUM_INVALID");
+    }
+    return Math.max(0, -netDelta);
+  });
+}
+
 type ReservationResult =
   | { status: "reserved"; reservation: AiCreditReservation }
   | { status: "insufficient_balance"; availableCredits: number }
@@ -466,6 +506,7 @@ function operationKey(contractorId: string, requestId: string): string {
 export async function reserveContractorAiCredits(input: {
   contractorId: string;
   requestId: string;
+  operationType: "assistant" | "autopilot";
   model: string;
   estimatedInputTokens: number;
   maxOutputTokens: number;
@@ -496,7 +537,11 @@ export async function reserveContractorAiCredits(input: {
   const allowUniversalDatabaseReads =
     isUniversalAiCreditFallbackDatabaseReady();
   const outcome = await prisma.$transaction(
-    async (tx): Promise<ReservationResult | { status: "stale"; reservation: AiCreditReservation }> => {
+    async (
+      tx,
+    ): Promise<
+      ReservationResult | { status: "stale"; reservation: AiCreditReservation }
+    > => {
       const contractor = await tx.user.findUnique({
         where: { id: input.contractorId },
         select: { role: true, isActive: true },
@@ -646,7 +691,7 @@ export async function reserveContractorAiCredits(input: {
           AI_SOURCES.reduce(
             (total, source) => total + (sourceBalances[source] ?? 0),
             0,
-          ) + (allowUniversal ? universalWallet?.aiBalanceCredits ?? 0 : 0);
+          ) + (allowUniversal ? (universalWallet?.aiBalanceCredits ?? 0) : 0);
         return { status: "insufficient_balance", availableCredits };
       }
 
@@ -659,6 +704,7 @@ export async function reserveContractorAiCredits(input: {
           meteringVersion: 1,
           meteringStatus: "reserved",
           requestId: input.requestId,
+          operationType: input.operationType,
           reservedCredits: allocation.credits,
           estimatedInputTokens: input.estimatedInputTokens,
           maxOutputTokens: input.maxOutputTokens,
@@ -760,7 +806,10 @@ export async function releaseContractorAiCredits(
               creditsDelta: item.credits,
               idempotencyKey: `contractor-ai-refund:${reservation.operationId}:${item.source}`,
               note: "Unused contractor AI reservation returned",
-              metadata: { meteringVersion: 1, requestId: reservation.operationId },
+              metadata: {
+                meteringVersion: 1,
+                requestId: reservation.operationId,
+              },
             },
             tx,
           );
@@ -796,7 +845,10 @@ export async function releaseContractorAiCredits(
               creditsDelta: item.credits,
               idempotencyKey: `contractor-ai-refund:${reservation.operationId}:${item.source}`,
               note: "Unused contractor AI reservation returned",
-              metadata: { meteringVersion: 1, requestId: reservation.operationId },
+              metadata: {
+                meteringVersion: 1,
+                requestId: reservation.operationId,
+              },
             },
             tx,
           );
@@ -837,157 +889,156 @@ export async function settleContractorAiCredits(
   );
   if (!allocations) throw new Error("AI_CREDIT_SETTLEMENT_EXCEEDS_RESERVATION");
   const settle = async (tx: Prisma.TransactionClient) => {
-      for (const [index, allocation] of allocations.entries()) {
-        const item = allocation.item;
-        const metadataPatch = {
-          meteringStatus: "settled",
-          reservedCredits: item.credits,
-          settledCredits: allocation.chargedCredits,
-          actualCredits: input.actualCredits,
-          actualInputTokens: input.usage.inputTokens,
-          cachedInputTokens: input.usage.cachedInputTokens,
-          actualOutputTokens: input.usage.outputTokens,
-          actualProviderCostUsdMicros:
-            input.providerCostUsdMicros.toString(),
-          providerCostCurrency: "USD",
-        };
-        if (item.wallet === "ai") {
-          const entry = await tx.aiCreditTransaction.findUnique({
-            where: { idempotencyKey: item.idempotencyKey },
-            select: { id: true, metadata: true },
-          });
-          if (!entry) throw new Error("AI_CREDIT_RESERVATION_NOT_FOUND");
-          const metadata = metadataRecord(entry.metadata);
-          if (metadata.meteringStatus !== "reserved") {
-            throw new Error("AI_CREDIT_RESERVATION_NOT_PENDING");
+    for (const [index, allocation] of allocations.entries()) {
+      const item = allocation.item;
+      const metadataPatch = {
+        meteringStatus: "settled",
+        reservedCredits: item.credits,
+        settledCredits: allocation.chargedCredits,
+        actualCredits: input.actualCredits,
+        actualInputTokens: input.usage.inputTokens,
+        cachedInputTokens: input.usage.cachedInputTokens,
+        actualOutputTokens: input.usage.outputTokens,
+        actualProviderCostUsdMicros: input.providerCostUsdMicros.toString(),
+        providerCostCurrency: "USD",
+      };
+      if (item.wallet === "ai") {
+        const entry = await tx.aiCreditTransaction.findUnique({
+          where: { idempotencyKey: item.idempotencyKey },
+          select: { id: true, metadata: true },
+        });
+        if (!entry) throw new Error("AI_CREDIT_RESERVATION_NOT_FOUND");
+        const metadata = metadataRecord(entry.metadata);
+        if (metadata.meteringStatus !== "reserved") {
+          throw new Error("AI_CREDIT_RESERVATION_NOT_PENDING");
+        }
+        await tx.aiCreditTransaction.update({
+          where: { id: entry.id },
+          data: {
+            ...(index === 0
+              ? {
+                  inputTokens: input.usage.inputTokens,
+                  outputTokens: input.usage.outputTokens,
+                  actualCostMicros: input.providerCostUsdMicros,
+                }
+              : {}),
+            metadata: {
+              ...metadata,
+              ...metadataPatch,
+            } as Prisma.InputJsonValue,
+          },
+        });
+        if (allocation.releasedCredits > 0) {
+          const adjustment =
+            allocation.releasedCredits === item.credits
+              ? await postAiCreditEntry(
+                  {
+                    contractorId: input.reservation.contractorId,
+                    kind: "refund",
+                    source: item.source as CreditLedgerSource,
+                    usageId: item.usageId,
+                    creditsDelta: item.credits,
+                    idempotencyKey: `contractor-ai-settle:${input.reservation.operationId}:${item.source}`,
+                    note: "Unused contractor AI reservation returned",
+                    metadata: metadataPatch,
+                  },
+                  tx,
+                )
+              : await postAiCreditEntry(
+                  {
+                    contractorId: input.reservation.contractorId,
+                    kind: "adjustment",
+                    source: item.source as CreditLedgerSource,
+                    usageId: item.usageId,
+                    creditsDelta: allocation.releasedCredits,
+                    idempotencyKey: `contractor-ai-settle:${input.reservation.operationId}:${item.source}`,
+                    note: "Unused contractor AI reservation returned",
+                    metadata: metadataPatch,
+                  },
+                  tx,
+                );
+          if (
+            adjustment.status !== "applied" &&
+            adjustment.status !== "already_refunded" &&
+            adjustment.status !== "already_applied"
+          ) {
+            throw new Error("AI_CREDIT_SETTLEMENT_ADJUSTMENT_FAILED");
           }
-          await tx.aiCreditTransaction.update({
-            where: { id: entry.id },
-            data: {
-              ...(index === 0
-                ? {
-                    inputTokens: input.usage.inputTokens,
-                    outputTokens: input.usage.outputTokens,
-                    actualCostMicros: input.providerCostUsdMicros,
-                  }
-                : {}),
-              metadata: {
-                ...metadata,
-                ...metadataPatch,
-              } as Prisma.InputJsonValue,
-            },
-          });
-          if (allocation.releasedCredits > 0) {
-            const adjustment =
-              allocation.releasedCredits === item.credits
-                ? await postAiCreditEntry(
-                    {
-                      contractorId: input.reservation.contractorId,
-                      kind: "refund",
-                      source: item.source as CreditLedgerSource,
-                      usageId: item.usageId,
-                      creditsDelta: item.credits,
-                      idempotencyKey: `contractor-ai-settle:${input.reservation.operationId}:${item.source}`,
-                      note: "Unused contractor AI reservation returned",
-                      metadata: metadataPatch,
-                    },
-                    tx,
-                  )
-                : await postAiCreditEntry(
-                    {
-                      contractorId: input.reservation.contractorId,
-                      kind: "adjustment",
-                      source: item.source as CreditLedgerSource,
-                      usageId: item.usageId,
-                      creditsDelta: allocation.releasedCredits,
-                      idempotencyKey: `contractor-ai-settle:${input.reservation.operationId}:${item.source}`,
-                      note: "Unused contractor AI reservation returned",
-                      metadata: metadataPatch,
-                    },
-                    tx,
-                  );
-            if (
-              adjustment.status !== "applied" &&
-              adjustment.status !== "already_refunded" &&
-              adjustment.status !== "already_applied"
-            ) {
-              throw new Error("AI_CREDIT_SETTLEMENT_ADJUSTMENT_FAILED");
-            }
-          }
-        } else {
-          const entry = await tx.universalCreditTransaction.findUnique({
-            where: { idempotencyKey: item.idempotencyKey },
-            select: { id: true, metadata: true },
-          });
-          if (!entry) throw new Error("UNIVERSAL_AI_RESERVATION_NOT_FOUND");
-          const metadata = metadataRecord(entry.metadata);
-          if (metadata.meteringStatus !== "reserved") {
-            throw new Error("UNIVERSAL_AI_RESERVATION_NOT_PENDING");
-          }
-          await tx.universalCreditTransaction.update({
-            where: { id: entry.id },
-            data: {
-              metadata: {
-                ...metadata,
-                ...metadataPatch,
-              } as Prisma.InputJsonValue,
-            },
-          });
-          if (allocation.releasedCredits > 0) {
-            const adjustment =
-              allocation.releasedCredits === item.credits
-                ? await postUniversalCreditEntry(
-                    {
-                      contractorId: input.reservation.contractorId,
-                      kind: "refund",
-                      refundOfTransactionId: entry.id,
-                      creditsDelta: item.credits,
-                      idempotencyKey: `contractor-ai-settle:${input.reservation.operationId}:${item.source}`,
-                      note: "Unused contractor AI reservation returned",
-                      metadata: metadataPatch,
-                    },
-                    tx,
-                  )
-                : await postUniversalCreditEntry(
-                    {
-                      contractorId: input.reservation.contractorId,
-                      kind: "adjustment",
-                      purpose: "ai",
-                      usageId: item.usageId,
-                      creditsDelta: allocation.releasedCredits,
-                      idempotencyKey: `contractor-ai-settle:${input.reservation.operationId}:${item.source}`,
-                      note: "Unused contractor AI reservation returned",
-                      metadata: metadataPatch,
-                    },
-                    tx,
-                  );
-            if (
-              adjustment.status !== "applied" &&
-              adjustment.status !== "already_refunded" &&
-              adjustment.status !== "already_applied"
-            ) {
-              throw new Error("UNIVERSAL_AI_SETTLEMENT_ADJUSTMENT_FAILED");
-            }
+        }
+      } else {
+        const entry = await tx.universalCreditTransaction.findUnique({
+          where: { idempotencyKey: item.idempotencyKey },
+          select: { id: true, metadata: true },
+        });
+        if (!entry) throw new Error("UNIVERSAL_AI_RESERVATION_NOT_FOUND");
+        const metadata = metadataRecord(entry.metadata);
+        if (metadata.meteringStatus !== "reserved") {
+          throw new Error("UNIVERSAL_AI_RESERVATION_NOT_PENDING");
+        }
+        await tx.universalCreditTransaction.update({
+          where: { id: entry.id },
+          data: {
+            metadata: {
+              ...metadata,
+              ...metadataPatch,
+            } as Prisma.InputJsonValue,
+          },
+        });
+        if (allocation.releasedCredits > 0) {
+          const adjustment =
+            allocation.releasedCredits === item.credits
+              ? await postUniversalCreditEntry(
+                  {
+                    contractorId: input.reservation.contractorId,
+                    kind: "refund",
+                    refundOfTransactionId: entry.id,
+                    creditsDelta: item.credits,
+                    idempotencyKey: `contractor-ai-settle:${input.reservation.operationId}:${item.source}`,
+                    note: "Unused contractor AI reservation returned",
+                    metadata: metadataPatch,
+                  },
+                  tx,
+                )
+              : await postUniversalCreditEntry(
+                  {
+                    contractorId: input.reservation.contractorId,
+                    kind: "adjustment",
+                    purpose: "ai",
+                    usageId: item.usageId,
+                    creditsDelta: allocation.releasedCredits,
+                    idempotencyKey: `contractor-ai-settle:${input.reservation.operationId}:${item.source}`,
+                    note: "Unused contractor AI reservation returned",
+                    metadata: metadataPatch,
+                  },
+                  tx,
+                );
+          if (
+            adjustment.status !== "applied" &&
+            adjustment.status !== "already_refunded" &&
+            adjustment.status !== "already_applied"
+          ) {
+            throw new Error("UNIVERSAL_AI_SETTLEMENT_ADJUSTMENT_FAILED");
           }
         }
       }
+    }
 
-      const [aiWallet, universalWallet] = await Promise.all([
-        tx.aiCreditWallet.findUnique({
-          where: { contractorId: input.reservation.contractorId },
-          select: { balanceCredits: true },
-        }),
-        isUniversalAiCreditFallbackDatabaseReady()
-          ? tx.universalCreditWallet.findUnique({
-              where: { contractorId: input.reservation.contractorId },
-              select: { aiBalanceCredits: true },
-            })
-          : null,
-      ]);
-      return {
-        balanceCredits: aiWallet?.balanceCredits ?? 0,
-        universalBalanceCredits: universalWallet?.aiBalanceCredits ?? 0,
-      };
+    const [aiWallet, universalWallet] = await Promise.all([
+      tx.aiCreditWallet.findUnique({
+        where: { contractorId: input.reservation.contractorId },
+        select: { balanceCredits: true },
+      }),
+      isUniversalAiCreditFallbackDatabaseReady()
+        ? tx.universalCreditWallet.findUnique({
+            where: { contractorId: input.reservation.contractorId },
+            select: { aiBalanceCredits: true },
+          })
+        : null,
+    ]);
+    return {
+      balanceCredits: aiWallet?.balanceCredits ?? 0,
+      universalBalanceCredits: universalWallet?.aiBalanceCredits ?? 0,
+    };
   };
   if (transaction) return settle(transaction);
   return prisma.$transaction(settle, {

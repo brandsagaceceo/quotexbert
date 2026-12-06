@@ -3,6 +3,7 @@ import {
   DEFAULT_AUTO_PILOT_SETTINGS,
   DEFAULT_AUTO_PILOT_SCHEDULE,
   calculatePreliminaryLaborCostCents,
+  getAutoPilotBudgetBlockReason,
   isAutoPilotCategoryEligible,
   isAutoPilotReplySafe,
   isValidAutoPilotTimeZone,
@@ -16,6 +17,38 @@ import { isContractorAutoPilotEnabled } from "@/lib/contractor-autopilot/flags";
 
 assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.enabled, false);
 assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.allowUniversalCreditFallback, false);
+assert.equal(
+  getAutoPilotBudgetBlockReason({
+    availableCredits: 1,
+    dailyRemainingCredits: 1,
+    monthlyRemainingCredits: 1,
+  }),
+  null,
+);
+assert.equal(
+  getAutoPilotBudgetBlockReason({
+    availableCredits: 0,
+    dailyRemainingCredits: 1,
+    monthlyRemainingCredits: 1,
+  }),
+  "credits",
+);
+assert.equal(
+  getAutoPilotBudgetBlockReason({
+    availableCredits: 1,
+    dailyRemainingCredits: 0,
+    monthlyRemainingCredits: 1,
+  }),
+  "daily_limit",
+);
+assert.equal(
+  getAutoPilotBudgetBlockReason({
+    availableCredits: 1,
+    dailyRemainingCredits: 1,
+    monthlyRemainingCredits: 0,
+  }),
+  "monthly_limit",
+);
 assert.equal(
   isWithinAutoPilotBusinessHours(
     new Date("2026-01-05T15:00:00.000Z"),
