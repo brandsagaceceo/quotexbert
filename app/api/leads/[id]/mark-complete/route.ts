@@ -70,13 +70,28 @@ export async function POST(
       );
     }
 
-    const updated = await prisma.lead.update({
-      where: { id },
+    const updated = await prisma.lead.updateMany({
+      where: { id, contractorId, status: lead.status, isSeeded: false },
       data: {
         status: "pending_completion",
         contractorCompletedAt: new Date(),
       },
     });
+    if (updated.count !== 1) {
+      const current = await prisma.lead.findUnique({
+        where: { id },
+        select: { status: true, contractorId: true, isSeeded: true },
+      });
+      if (current && !current.isSeeded && current.contractorId === contractorId &&
+          (current.status === "pending_completion" || current.status === "completed")) {
+        return NextResponse.json({
+          success: true,
+          message: "Job already marked as complete",
+          status: current.status,
+        });
+      }
+      return NextResponse.json({ error: "Job changed while marking it complete" }, { status: 409 });
+    }
 
     // Notify homeowner — one in-app notification, no duplicate email/in-app pair needed here
     if (!lead.isSeeded) {
@@ -95,7 +110,7 @@ export async function POST(
     return NextResponse.json({
       success: true,
       message: "Job marked as complete. Waiting for homeowner confirmation.",
-      status: updated.status,
+      status: "pending_completion",
     });
   } catch (error) {
     console.error("Error marking job complete:", error);

@@ -246,7 +246,7 @@ test("accepted-quote jobs can enter completion without allowing other contractor
       prisma: {
         lead: {
           findUnique: async () => ({ id: "job", title: "Job", status, contractorId: "a", homeownerId: "homeowner", isSeeded: false }),
-          update: async () => { updateCount++; return { status: "pending_completion" }; },
+          updateMany: async () => { updateCount++; return { count: 1 }; },
         },
         notification: { create: async () => ({}) },
       },
@@ -261,6 +261,88 @@ test("accepted-quote jobs can enter completion without allowing other contractor
   assert.deepEqual(await run("in_progress", "b"), { status: 403, updateCount: 0 });
   assert.deepEqual(await run("open", "a"), { status: 400, updateCount: 0 });
   assert.deepEqual(await run("completed", "a"), { status: 200, updateCount: 0 });
+});
+
+test("concurrent job-completion requests transition and notify only once", async () => {
+  const compilePost = (path: string) => {
+    const ast = ts.createSourceFile("route.ts", fs.readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+    const handler = ast.statements.find((node): node is ts.FunctionDeclaration =>
+      ts.isFunctionDeclaration(node) && node.name?.text === "POST",
+    );
+    assert.ok(handler);
+    return ts.transpileModule(`(${handler.getText(ast).replace(/^export\s+/, "")})`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2020 },
+    }).outputText;
+  };
+  const run = async (confirmation: boolean) => {
+    const lead = { id: "job", title: "Job", status: confirmation ? "pending_completion" : "in_progress",
+      contractorId: "contractor", homeownerId: "homeowner", isSeeded: false };
+    let transitions = 0;
+    let notifications = 0;
+    let increments = 0;
+    const leadModel = {
+      findUnique: async () => ({ ...lead }),
+      updateMany: async ({ where, data }: { where: { status: string }; data: { status: string } }) => {
+        if (lead.status !== where.status) return { count: 0 };
+        lead.status = data.status;
+        transitions++;
+        return { count: 1 };
+      },
+    };
+    const prisma = {
+      lead: leadModel,
+      contractorProfile: { updateMany: async () => { increments++; } },
+      notification: { create: async () => { notifications++; } },
+      $transaction: async (callback: (tx: unknown) => Promise<unknown>) =>
+        callback({ lead: leadModel, contractorProfile: prisma.contractorProfile }),
+    };
+    const code = compilePost(confirmation
+      ? "app/api/leads/[id]/confirm-complete/route.ts"
+      : "app/api/leads/[id]/mark-complete/route.ts");
+    const post = vm.runInNewContext(code, {
+      prisma,
+      resolveAuthUser: async () => ({ user: { dbUserId: confirmation ? "homeowner" : "contractor" } }),
+      NextResponse: { json: (body: { status?: string }, options?: { status: number }) => ({ body, status: options?.status ?? 200 }) },
+      console: { error: () => {} },
+    }) as (_request: unknown, params: { params: Promise<{ id: string }> }) => Promise<{ status: number; body: { status?: string } }>;
+    const params = { params: Promise.resolve({ id: "job" }) };
+    const results = await Promise.all([post({}, params), post({}, params)]);
+    assert.deepEqual(results.map((result) => result.status), [200, 200]);
+    assert.equal(transitions, 1);
+    assert.equal(notifications, 1);
+    assert.equal(increments, confirmation ? 1 : 0);
+    assert.equal(lead.status, confirmation ? "completed" : "pending_completion");
+  };
+  await run(false);
+  await run(true);
+});
+
+test("chat reflects the status returned by an already-completed job", async () => {
+  const ast = ts.createSourceFile("Chat.tsx", chat, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let handler: ts.Expression | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "markJobComplete") handler = node.initializer;
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  assert.ok(handler);
+  const code = ts.transpileModule(`(${handler.getText(ast)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  let responseStatus = "completed";
+  let localStatus: string | null = null;
+  let error: string | null = null;
+  const mark = vm.runInNewContext(code, {
+    thread: { lead: { id: "job" } }, setMarkingComplete: () => {},
+    setLocalLeadStatus: (value: string) => { localStatus = value; },
+    setCompletionActionError: (value: string | null) => { error = value; },
+    fetch: async () => ({ ok: true, json: async () => ({ status: responseStatus }) }),
+  }) as () => Promise<void>;
+  await mark();
+  assert.equal(localStatus, "completed");
+  responseStatus = "unknown";
+  await mark();
+  assert.match(error ?? "", /Could not confirm the job status/);
 });
 
 console.log("multi-contractor-routing tests passed");

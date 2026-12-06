@@ -74,14 +74,15 @@ export async function POST(
 
     const now = new Date();
     const updated = await prisma.$transaction(async (tx) => {
-      const updatedLead = await tx.lead.update({
-        where: { id },
+      const updatedLead = await tx.lead.updateMany({
+        where: { id, homeownerId, contractorId: lead.contractorId, status: "pending_completion", isSeeded: false },
         data: {
           status: "completed",
           completedAt: now,
           homeownerConfirmedAt: now,
         },
       });
+      if (updatedLead.count !== 1) return false;
 
       if (lead.contractorId) {
         await tx.contractorProfile.updateMany({
@@ -90,8 +91,22 @@ export async function POST(
         });
       }
 
-      return updatedLead;
+      return true;
     });
+    if (!updated) {
+      const current = await prisma.lead.findUnique({
+        where: { id },
+        select: { status: true, homeownerId: true, isSeeded: true },
+      });
+      if (current && !current.isSeeded && current.homeownerId === homeownerId && current.status === "completed") {
+        return NextResponse.json({
+          success: true,
+          message: "Job already confirmed as complete",
+          status: "completed",
+        });
+      }
+      return NextResponse.json({ error: "Job changed while confirming completion" }, { status: 409 });
+    }
 
     // Notify contractor — job is confirmed complete, prompt them to rate the homeowner
     if (!lead.isSeeded && lead.contractorId) {
@@ -110,7 +125,7 @@ export async function POST(
     return NextResponse.json({
       success: true,
       message: "Job confirmed complete. You can now leave a review.",
-      status: updated.status,
+      status: "completed",
     });
   } catch (error) {
     console.error("Error confirming job completion:", error);

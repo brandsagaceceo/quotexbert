@@ -529,7 +529,11 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
       });
       const data = await response.json().catch(() => ({}));
       if (response.ok) {
-        setLocalLeadStatus("pending_completion");
+        if (data.status === "pending_completion" || data.status === "completed") {
+          setLocalLeadStatus(data.status);
+        } else {
+          setCompletionActionError("Could not confirm the job status. Please refresh.");
+        }
       } else {
         setCompletionActionError(data.error || "Failed to mark job complete. Please try again.");
       }
