@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { reconcileQuoteItems } from "../lib/contractor-quote-items";
 
 // Deterministic regression tests for the Generate/Send Quote hotfix.
 // Follows the same source-assertion style as scripts/job-fairness.test.ts —
@@ -84,7 +85,7 @@ for (const messagingFile of [
 const builderSource = fs.readFileSync("components/LiveQuoteBuilder.tsx", "utf8");
 assert.match(
   builderSource,
-  /disabled=\{saving \|\| sending \|\| !quote\.title\.trim\(\) \|\| !quote\.scope\.trim\(\) \|\| !\(quote\.totalCost > 0\)\}/,
+  /disabled=\{saving \|\| sending \|\| discarding \|\| !quote\.title\.trim\(\) \|\| !quote\.scope\.trim\(\) \|\| !\(quote\.totalCost > 0\)\}/,
   "Send Quote button must stay disabled while sending and require a positive amount"
 );
 
@@ -135,5 +136,31 @@ assert.match(
   /href=\{`\/messages\?conversationId=\$\{encodeURIComponent\(\s*selectedQuote\.conversation\.id,?\s*\)\}`\}/,
   "contractors must be able to open the homeowner conversation for the selected quote",
 );
+
+const items = [
+  { id: "labor", category: "labor", quantity: 2, unitPrice: 40, totalPrice: 1 },
+  { id: "material", category: "material", quantity: 3, unitPrice: 10, totalPrice: 0 },
+  { id: "permit", category: "permits", quantity: 1, unitPrice: 15, totalPrice: 0 },
+];
+const reconciled = reconcileQuoteItems(items, "");
+assert.deepEqual(reconciled.items.map(item => [item.id, item.category, item.totalPrice]), [
+  ["labor", "labor", 80], ["material", "materials", 30], ["permit", "permits", 15],
+]);
+assert.deepEqual([reconciled.laborCost, reconciled.materialCost, reconciled.totalCost], [80, 30, 125]);
+const updated = reconcileQuoteItems([{ ...items[0]!, unitPrice: 50 }, ...items.slice(1)], "");
+assert.equal(updated.totalCost, 145);
+const removed = reconcileQuoteItems(updated.items.filter(item => item.id !== "material"), "");
+assert.deepEqual([removed.laborCost, removed.materialCost, removed.totalCost], [100, 0, 115]);
+const empty = reconcileQuoteItems([], "");
+assert.deepEqual([empty.laborCost, empty.materialCost, empty.totalCost], [0, 0, 0]);
+assert.match(contractorQuotesPage, /reconcileQuoteItems\(updatedItems, selectedQuote\.scope\)/);
+assert.match(contractorQuotesPage, /\$\{item\.totalPrice\.toFixed\(2\)\}/);
+assert.match(contractorQuotesPage, /option value="permits"/);
+assert.match(contractorQuotesPage, /option value="other"/);
+assert.match(homeownerQuotesPage, /if \(!response\.ok\)[\s\S]*setLoadError/);
+assert.match(homeownerQuotesPage, /role="alert"[\s\S]*onClick=\{fetchQuotes\}/);
+assert.match(builderSource, /if \(!response\.ok\)[\s\S]*Could not discard the draft/);
+assert.match(builderSource, /catch \(err\) \{\s*setError\(err instanceof Error \? err\.message/);
+assert.match(builderSource, /disabled=\{saving \|\| sending \|\| discarding\}/);
 
 console.log("quote-send-flow tests passed");

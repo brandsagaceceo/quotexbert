@@ -161,4 +161,10 @@ assert.match(
   /OR: \[\{ id: clerkId \}, \{ clerkUserId: clerkId \}\]/,
 );
 
+const threadMessages = source("app/api/threads/[threadId]/messages/route.ts");
+assert.match(threadMessages, /notifyMessageEmail: true, notifyMessageInApp: true/);
+assert.match(threadMessages, /prisma\.\$transaction\(async \(tx\) => \{[\s\S]*tx\.conversationMessage\.create[\s\S]*tx\.conversation\.update[\s\S]*toUser\.notifyMessageInApp !== false[\s\S]*tx\.notification\.create[\s\S]*return savedMessage/);
+assert.match(threadMessages, /prisma\.\$transaction\(async \(tx\) => \{[\s\S]*tx\.message\.create[\s\S]*toUser\.notifyMessageInApp !== false[\s\S]*tx\.notification\.create[\s\S]*return savedMessage/);
+assert.match(threadMessages, /try \{\s*await logEventServer\("message_sent"[\s\S]*catch \(analyticsError\)/);
+
 console.log("messaging-authorization tests passed");

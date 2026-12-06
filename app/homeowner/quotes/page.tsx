@@ -61,6 +61,7 @@ export default function HomeownerQuotesPage() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
@@ -70,14 +71,19 @@ export default function HomeownerQuotesPage() {
   }, [authUser, isSignedIn]);
 
   const fetchQuotes = async () => {
+    setLoading(true);
+    setLoadError('');
     try {
       const response = await fetch(`/api/homeowner/quotes?homeownerId=${authUser?.id}`);
-      if (response.ok) {
-        const data = await response.json();
-        setQuotes(data);
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(typeof data.error === 'string' ? data.error : 'Could not load your quotes.');
       }
+      const data = await response.json();
+      setQuotes(data);
     } catch (error) {
       console.error('Error fetching quotes:', error);
+      setLoadError(error instanceof Error ? error.message : 'Could not load your quotes. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -120,12 +126,13 @@ export default function HomeownerQuotesPage() {
       sent: 'bg-rose-100 text-rose-900',
       accepted: 'bg-green-100 text-green-800',
       rejected: 'bg-red-100 text-red-800',
-      expired: 'bg-yellow-100 text-yellow-800'
+      expired: 'bg-yellow-100 text-yellow-800',
+      revision_requested: 'bg-amber-100 text-amber-800'
     };
 
     return (
       <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${styles[status as keyof typeof styles] || styles.draft}`}>
-        {status.toUpperCase()}
+        {status.replace(/_/g, ' ').toUpperCase()}
       </span>
     );
   };
@@ -176,7 +183,14 @@ export default function HomeownerQuotesPage() {
           </p>
         </div>
 
-        {quotes.length === 0 ? (
+        {loadError ? (
+          <div role="alert" className="bg-white rounded-lg shadow p-8 text-center">
+            <p className="text-red-700 mb-4">{loadError}</p>
+            <button onClick={fetchQuotes} className="bg-brand text-white px-6 py-2 rounded-lg hover:bg-brand-dark">
+              Retry
+            </button>
+          </div>
+        ) : quotes.length === 0 ? (
           <div className="bg-white rounded-lg shadow p-8 text-center">
             <h2 className="text-xl font-semibold text-gray-900 mb-2">No quotes yet</h2>
             <p className="text-gray-600 mb-4">
@@ -193,9 +207,9 @@ export default function HomeownerQuotesPage() {
           <div className="grid gap-6">
             {quotes.map((quote) => (
               <div key={quote.id} className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-4">
-                    <div className="flex-1">
+                <div className="p-4 sm:p-6">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start mb-4">
+                    <div className="flex-1 min-w-0">
                       <h3 className="text-xl font-semibold text-gray-900 mb-2">
                         {quote.title}
                       </h3>
@@ -207,7 +221,7 @@ export default function HomeownerQuotesPage() {
                         ({quote.contractor.contractorProfile?.city})
                       </p>
                     </div>
-                    <div className="text-right">
+                    <div className="sm:text-right">
                       {getStatusBadge(quote.status)}
                       <div className="mt-2">
                         <span className="text-2xl font-bold text-gray-900">
@@ -241,7 +255,7 @@ export default function HomeownerQuotesPage() {
                       )}
                     </div>
 
-                    <div className="flex justify-between items-center">
+                    <div className="flex flex-col items-start gap-4 sm:flex-row sm:flex-wrap sm:justify-between sm:items-center">
                       <button
                         onClick={() => setSelectedQuote(quote)}
                         className="text-rose-700 hover:text-rose-900 font-medium"
@@ -258,18 +272,18 @@ export default function HomeownerQuotesPage() {
                       </Link>
                       
                       {quote.status === 'sent' && (
-                        <div className="space-x-3">
+                        <div className="flex w-full gap-3 sm:w-auto">
                           <button
                             onClick={() => handleQuoteAction(quote.id, 'reject')}
                             disabled={processing}
-                            className="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50"
+                            className="flex-1 sm:flex-none bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50"
                           >
                             Reject
                           </button>
                           <button
                             onClick={() => handleQuoteAction(quote.id, 'accept')}
                             disabled={processing}
-                            className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                            className="flex-1 sm:flex-none bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-50"
                           >
                             Accept Quote
                           </button>
@@ -424,7 +438,7 @@ export default function HomeownerQuotesPage() {
                 )}
 
                 {selectedQuote.status === 'sent' && (
-                  <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+                  <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end pt-4 border-t border-gray-200">
                     <button
                       onClick={() => handleQuoteAction(selectedQuote.id, 'reject')}
                       disabled={processing}

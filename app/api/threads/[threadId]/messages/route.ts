@@ -217,7 +217,7 @@ export async function POST(
       }),
       prisma.user.findFirst({
         where: { OR: [{ id: toUserId }, { clerkUserId: toUserId }] },
-        select: { id: true, name: true, email: true, notifyMessageEmail: true },
+        select: { id: true, name: true, email: true, notifyMessageEmail: true, notifyMessageInApp: true },
       }),
     ]);
 
@@ -248,41 +248,44 @@ export async function POST(
         return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
       }
 
-      const newConversationMessage = await prisma.conversationMessage.create({
-        data: {
-          conversationId: conversation.id,
-          senderId: dbFromUserId,
-          senderRole: dbFromUserId === conversation.homeownerId ? "homeowner" : "contractor",
-          receiverId: dbToUserId,
-          receiverRole: dbToUserId === conversation.homeownerId ? "homeowner" : "contractor",
-          content: message,
-          type: "text",
-        },
-        include: {
-          sender: { include: conversationUserInclude },
-          receiver: { include: conversationUserInclude },
-        },
-      });
-
-      await prisma.conversation.update({
-        where: { id: conversation.id },
-        data: { lastMessageAt: new Date() },
-      });
-
-      await prisma.notification.create({
-        data: {
-          userId: dbToUserId,
-          type: "NEW_MESSAGE",
-          title: `New message from ${fromUser.contractorProfile?.companyName || fromUser.homeownerProfile?.name || fromUser.name || fromUser.email}`,
-          message: message.substring(0, 100) + (message.length > 100 ? "..." : ""),
-          payload: {
-            messageId: newConversationMessage.id,
+      const newConversationMessage = await prisma.$transaction(async (tx) => {
+        const savedMessage = await tx.conversationMessage.create({
+          data: {
             conversationId: conversation.id,
-            fromUserId: dbFromUserId,
-            contractorId: conversation.contractorId,
+            senderId: dbFromUserId,
+            senderRole: dbFromUserId === conversation.homeownerId ? "homeowner" : "contractor",
+            receiverId: dbToUserId,
+            receiverRole: dbToUserId === conversation.homeownerId ? "homeowner" : "contractor",
+            content: message,
+            type: "text",
           },
-          read: false,
-        },
+          include: {
+            sender: { include: conversationUserInclude },
+            receiver: { include: conversationUserInclude },
+          },
+        });
+
+        await tx.conversation.update({
+          where: { id: conversation.id },
+          data: { lastMessageAt: new Date() },
+        });
+
+        if (toUser.notifyMessageInApp !== false) await tx.notification.create({
+          data: {
+            userId: dbToUserId,
+            type: "NEW_MESSAGE",
+            title: `New message from ${fromUser.contractorProfile?.companyName || fromUser.homeownerProfile?.name || fromUser.name || fromUser.email}`,
+            message: message.substring(0, 100) + (message.length > 100 ? "..." : ""),
+            payload: {
+              messageId: savedMessage.id,
+              conversationId: conversation.id,
+              fromUserId: dbFromUserId,
+              contractorId: conversation.contractorId,
+            },
+            read: false,
+          },
+        });
+        return savedMessage;
       });
 
       if (
@@ -369,58 +372,59 @@ export async function POST(
       return NextResponse.json({ error: "Cannot send message to yourself" }, { status: 400 });
     }
 
-    // Create the message
-    const newMessage = await prisma.message.create({
-      data: {
-        threadId,
-        fromUserId: dbFromUserId,
-        toUserId: dbToUserId,
-        body: message,
-      },
-      include: {
-        fromUser: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            contractorProfile: { select: { companyName: true, profilePhoto: true } },
-            homeownerProfile: { select: { name: true, profilePhoto: true } },
-          },
-        },
-        toUser: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            contractorProfile: { select: { companyName: true, profilePhoto: true } },
-            homeownerProfile: { select: { name: true, profilePhoto: true } },
-          },
-        },
-      },
-    });
-
-    // Get sender name for notification
     const senderName = fromUser.contractorProfile?.companyName ||
                       fromUser.homeownerProfile?.name ||
                       fromUser.name ||
                       fromUser.email;
 
-    // Create in-app notification for the recipient — never notify the sender
-    await prisma.notification.create({
-      data: {
-        userId: dbToUserId,
-        type: "NEW_MESSAGE",
-        title: `New message from ${senderName}`,
-        message: message.substring(0, 100) + (message.length > 100 ? '...' : ''),
-        payload: {
-          messageId: newMessage.id,
+    const newMessage = await prisma.$transaction(async (tx) => {
+      const savedMessage = await tx.message.create({
+        data: {
           threadId,
           fromUserId: dbFromUserId,
-          senderName,
-          preview: message.substring(0, 100),
+          toUserId: dbToUserId,
+          body: message,
         },
-        read: false
-      }
+        include: {
+          fromUser: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              contractorProfile: { select: { companyName: true, profilePhoto: true } },
+              homeownerProfile: { select: { name: true, profilePhoto: true } },
+            },
+          },
+          toUser: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              contractorProfile: { select: { companyName: true, profilePhoto: true } },
+              homeownerProfile: { select: { name: true, profilePhoto: true } },
+            },
+          },
+        },
+      });
+
+      // Create in-app notification for the recipient — never notify the sender
+      if (toUser.notifyMessageInApp !== false) await tx.notification.create({
+        data: {
+          userId: dbToUserId,
+          type: "NEW_MESSAGE",
+          title: `New message from ${senderName}`,
+          message: message.substring(0, 100) + (message.length > 100 ? '...' : ''),
+          payload: {
+            messageId: savedMessage.id,
+            threadId,
+            fromUserId: dbFromUserId,
+            senderName,
+            preview: message.substring(0, 100),
+          },
+          read: false
+        }
+      });
+      return savedMessage;
     });
 
     // Send email notification to recipient (skipped if they opted out)
@@ -449,11 +453,15 @@ export async function POST(
     }
 
     // Track analytics — always log resolved DB IDs
-    await logEventServer("message_sent", dbFromUserId, {
-      threadId,
-      messageId: newMessage.id,
-      recipientId: dbToUserId,
-    });
+    try {
+      await logEventServer("message_sent", dbFromUserId, {
+        threadId,
+        messageId: newMessage.id,
+        recipientId: dbToUserId,
+      });
+    } catch (analyticsError) {
+      console.error("Failed to track message analytics:", analyticsError);
+    }
 
     return NextResponse.json({ message: newMessage });
   } catch (error) {

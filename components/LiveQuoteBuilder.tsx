@@ -134,6 +134,7 @@ export default function LiveQuoteBuilder({
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Homeowner's change request text — displayed as context while editing a revision
   const [revisionContext, setRevisionContext] = useState<string | null>(null);
@@ -417,12 +418,22 @@ export default function LiveQuoteBuilder({
 
   // Discard a draft quote — deletes from DB and closes the builder
   const discardQuote = async () => {
-    if (!quote || !window.confirm('Discard this draft quote? This cannot be undone.')) return;
+    if (!quote || discarding || !window.confirm('Discard this draft quote? This cannot be undone.')) return;
+    setDiscarding(true);
+    setError(null);
     try {
-      await fetch(`/api/quotes/${quote.id}`, { method: 'DELETE' });
-    } catch { /* best-effort */ }
-    setQuote(null);
-    onClose();
+      const response = await fetch(`/api/quotes/${quote.id}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(typeof data.error === 'string' ? data.error : 'Could not discard the draft.');
+      }
+      setQuote(null);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not discard the draft. Please try again.');
+    } finally {
+      setDiscarding(false);
+    }
   };
 
   // ─── Render ───────────────────────────────────────────────────────────────
@@ -430,7 +441,7 @@ export default function LiveQuoteBuilder({
   return (
     <div className="fixed inset-0 z-[60] flex justify-end">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/40" onClick={discarding ? undefined : onClose} />
 
       {/* Panel */}
       <div className="relative w-full max-w-lg bg-white shadow-2xl flex flex-col h-full overflow-hidden animate-slideInRight">
@@ -447,6 +458,7 @@ export default function LiveQuoteBuilder({
           </div>
           <button
             onClick={onClose}
+            disabled={discarding}
             className="p-1.5 text-white/80 hover:text-white hover:bg-white/20 rounded-lg transition-colors"
           >
             <XMarkIcon className="w-5 h-5" />
@@ -457,7 +469,7 @@ export default function LiveQuoteBuilder({
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Error banner */}
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-3 flex items-start gap-2">
+            <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-3 flex items-start gap-2">
               <span className="text-sm text-red-700 flex-1">{error}</span>
               <button onClick={() => setError(null)} className="text-red-400 hover:text-red-600">
                 <XMarkIcon className="w-4 h-4" />
@@ -782,7 +794,7 @@ export default function LiveQuoteBuilder({
               <button
                 type="button"
                 onClick={() => saveQuote('draft')}
-                disabled={saving || sending}
+                disabled={saving || sending || discarding}
                 className="flex-1 border border-gray-300 text-gray-700 px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 {saving ? 'Saving…' : 'Save Draft'}
@@ -790,7 +802,7 @@ export default function LiveQuoteBuilder({
               <button
                 type="button"
                 onClick={() => saveQuote('sent')}
-                disabled={saving || sending || !quote.title.trim() || !quote.scope.trim() || !(quote.totalCost > 0)}
+                disabled={saving || sending || discarding || !quote.title.trim() || !quote.scope.trim() || !(quote.totalCost > 0)}
                 className="flex-1 flex items-center justify-center gap-2 bg-brand hover:bg-brand-dark text-white px-4 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-md hover:shadow-lg"
               >
                 {sending ? (
@@ -810,10 +822,10 @@ export default function LiveQuoteBuilder({
             <button
               type="button"
               onClick={discardQuote}
-              disabled={saving || sending}
+              disabled={saving || sending || discarding}
               className="w-full text-xs text-red-500 hover:text-red-700 font-medium py-1 disabled:opacity-40 transition-colors"
             >
-              Discard Draft
+              {discarding ? 'Discarding…' : 'Discard Draft'}
             </button>
           </div>
         )}

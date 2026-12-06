@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useRouter } from 'next/navigation';
 import { formatBudgetDisplay } from '@/lib/currency';
+import { reconcileQuoteItems } from '@/lib/contractor-quote-items';
 
 interface Quote {
   id: string;
@@ -43,8 +44,9 @@ interface QuoteItem {
   description: string;
   quantity: number;
   unitPrice: number;
-  total: number;
+  totalPrice: number;
   category: string;
+  notes?: string;
 }
 
 export default function QuoteManagementPage() {
@@ -112,7 +114,12 @@ export default function QuoteManagementPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(updatedQuote),
+        body: JSON.stringify({
+          ...updatedQuote,
+          ...(updatedQuote.items?.length
+            ? reconcileQuoteItems(updatedQuote.items, updatedQuote.scope ?? '')
+            : {}),
+        }),
       });
 
       if (response.ok) {
@@ -200,13 +207,13 @@ export default function QuoteManagementPage() {
       description: 'New Item',
       quantity: 1,
       unitPrice: 0,
-      total: 0,
+      totalPrice: 0,
       category: 'labor'
     };
 
     setSelectedQuote({
       ...selectedQuote,
-      items: [...selectedQuote.items, newItem]
+      ...reconcileQuoteItems([...selectedQuote.items, newItem], selectedQuote.scope),
     });
   };
 
@@ -215,27 +222,14 @@ export default function QuoteManagementPage() {
 
     const updatedItems = selectedQuote.items.map(item => {
       if (item.id === itemId) {
-        const updated = { ...item, ...updates };
-        updated.total = updated.quantity * updated.unitPrice;
-        return updated;
+        return { ...item, ...updates };
       }
       return item;
     });
 
-    const laborCost = updatedItems
-      .filter(item => item.category === 'labor')
-      .reduce((sum, item) => sum + item.total, 0);
-    
-    const materialCost = updatedItems
-      .filter(item => item.category === 'material')
-      .reduce((sum, item) => sum + item.total, 0);
-
     setSelectedQuote({
       ...selectedQuote,
-      items: updatedItems,
-      laborCost,
-      materialCost,
-      totalCost: laborCost + materialCost
+      ...reconcileQuoteItems(updatedItems, selectedQuote.scope),
     });
   };
 
@@ -245,7 +239,7 @@ export default function QuoteManagementPage() {
     const updatedItems = selectedQuote.items.filter(item => item.id !== itemId);
     setSelectedQuote({
       ...selectedQuote,
-      items: updatedItems
+      ...reconcileQuoteItems(updatedItems, selectedQuote.scope),
     });
   };
 
@@ -260,7 +254,7 @@ export default function QuoteManagementPage() {
   return (
     <div className="min-h-screen bg-gray-50" style={{ paddingBottom: 'calc(var(--bottom-nav-height, 64px) + env(safe-area-inset-bottom, 0px))' }}>
       <div className="max-w-7xl mx-auto py-6 px-4">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-6">
           <h1 className="text-3xl font-bold text-gray-900">Quote Management</h1>
           <button
             onClick={() => router.push('/messages')}
@@ -314,8 +308,10 @@ export default function QuoteManagementPage() {
                     return (
                       <div
                         key={quote.id}
-                        onClick={() => setSelectedQuote(quote)}
-                        className={`p-4 cursor-pointer hover:bg-gray-50 ${
+                        onClick={() => {
+                          if (!editing) setSelectedQuote(quote);
+                        }}
+                        className={`p-4 ${editing ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-gray-50'} ${
                           selectedQuote?.id === quote.id ? 'bg-rose-50' : ''
                         }`}
                       >
@@ -358,7 +354,7 @@ export default function QuoteManagementPage() {
               {selectedQuote ? (
                 <div className="bg-white rounded-lg shadow">
                   <div className="p-6 border-b border-gray-200">
-                    <div className="flex justify-between items-start">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-start">
                       <div>
                         <h2 className="text-2xl font-bold text-gray-900">{selectedQuote.job.title}</h2>
                         <p className="text-gray-600 mt-1">{selectedQuote.job.description}</p>
@@ -374,7 +370,7 @@ export default function QuoteManagementPage() {
                           Message homeowner
                         </Link>
                       </div>
-                      <div className="flex space-x-2">
+                      <div className="flex flex-wrap gap-2">
                         {!editing && selectedQuote.status.toLowerCase() === 'draft' && (
                           <button
                             onClick={() => setEditing(true)}
@@ -386,7 +382,11 @@ export default function QuoteManagementPage() {
                         {editing && (
                           <>
                             <button
-                              onClick={() => setEditing(false)}
+                              onClick={() => {
+                                setSelectedQuote(quotes.find(quote => quote.id === selectedQuote.id) ?? selectedQuote);
+                                setEditing(false);
+                              }}
+                              disabled={saving}
                               className="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700"
                             >
                               Cancel
@@ -417,7 +417,7 @@ export default function QuoteManagementPage() {
                     {/* Quote Summary */}
                     <div>
                       <h3 className="text-lg font-semibold text-gray-900 mb-3">Quote Summary</h3>
-                      <div className="grid grid-cols-3 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div className="bg-rose-50 p-4 rounded-lg">
                           <p className="text-sm text-rose-700 font-medium">Labor Cost</p>
                           <p className="text-2xl font-bold text-rose-950">
@@ -487,8 +487,8 @@ export default function QuoteManagementPage() {
                         )}
                       </div>
                       <div className="overflow-x-auto">
-                        <table className="min-w-full divide-y divide-gray-200">
-                          <thead className="bg-gray-50">
+                        <table className="w-full block sm:table sm:min-w-full sm:divide-y sm:divide-gray-200">
+                          <thead className="hidden sm:table-header-group bg-gray-50">
                             <tr>
                               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                 Description
@@ -512,10 +512,11 @@ export default function QuoteManagementPage() {
                               )}
                             </tr>
                           </thead>
-                          <tbody className="bg-white divide-y divide-gray-200">
+                          <tbody className="block sm:table-row-group bg-white">
                             {selectedQuote.items.map((item) => (
-                              <tr key={item.id}>
-                                <td className="px-6 py-4 whitespace-nowrap">
+                              <tr key={item.id} className="block mb-3 rounded-lg border p-3 sm:table-row sm:mb-0 sm:rounded-none sm:border-0 sm:border-b sm:p-0">
+                                <td className="block py-2 sm:table-cell sm:px-6 sm:py-4">
+                                  <span className="block text-xs text-gray-500 sm:hidden">Description</span>
                                   {editing ? (
                                     <input
                                       type="text"
@@ -527,15 +528,18 @@ export default function QuoteManagementPage() {
                                     <span className="text-sm text-gray-900">{item.description}</span>
                                   )}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap">
+                                <td className="block py-2 sm:table-cell sm:px-6 sm:py-4">
+                                  <span className="block text-xs text-gray-500 sm:hidden">Category</span>
                                   {editing ? (
                                     <select
-                                      value={item.category}
+                                      value={item.category === 'material' ? 'materials' : item.category}
                                       onChange={(e) => updateItem(item.id, { category: e.target.value })}
                                       className="p-2 border border-gray-300 rounded-md"
                                     >
                                       <option value="labor">Labor</option>
-                                      <option value="material">Material</option>
+                                      <option value="materials">Materials</option>
+                                      <option value="permits">Permits</option>
+                                      <option value="other">Other</option>
                                     </select>
                                   ) : (
                                     <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
@@ -545,7 +549,8 @@ export default function QuoteManagementPage() {
                                     </span>
                                   )}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap">
+                                <td className="block py-2 sm:table-cell sm:px-6 sm:py-4">
+                                  <span className="block text-xs text-gray-500 sm:hidden">Quantity</span>
                                   {editing ? (
                                     <input
                                       type="number"
@@ -558,7 +563,8 @@ export default function QuoteManagementPage() {
                                     <span className="text-sm text-gray-900">{item.quantity}</span>
                                   )}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap">
+                                <td className="block py-2 sm:table-cell sm:px-6 sm:py-4">
+                                  <span className="block text-xs text-gray-500 sm:hidden">Unit Price</span>
                                   {editing ? (
                                     <input
                                       type="number"
@@ -572,13 +578,14 @@ export default function QuoteManagementPage() {
                                     <span className="text-sm text-gray-900">${item.unitPrice.toFixed(2)}</span>
                                   )}
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap">
+                                <td className="block py-2 sm:table-cell sm:px-6 sm:py-4">
+                                  <span className="block text-xs text-gray-500 sm:hidden">Total</span>
                                   <span className="text-sm font-medium text-gray-900">
-                                    ${item.total.toFixed(2)}
+                                    ${item.totalPrice.toFixed(2)}
                                   </span>
                                 </td>
                                 {editing && (
-                                  <td className="px-6 py-4 whitespace-nowrap">
+                                  <td className="block py-2 sm:table-cell sm:px-6 sm:py-4">
                                     <button
                                       onClick={() => removeItem(item.id)}
                                       className="text-red-600 hover:text-red-900 text-sm"
