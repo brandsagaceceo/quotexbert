@@ -15,7 +15,9 @@ function mock(name: string, exports: object) {
 
 let role = "homeowner";
 let contractorProfileActive = true;
-let created: { contentType: string; status: string } | undefined;
+let created:
+  | { contentType: string; status: string; beforeAfter: boolean }
+  | undefined;
 let uploadCount = 0;
 let uploadError: Error | null = null;
 let portfolioQueryCount = 0;
@@ -58,7 +60,11 @@ mock("@/lib/prisma", {
           create: async ({
             data,
           }: {
-            data: { contentType: string; status: string };
+            data: {
+              contentType: string;
+              status: string;
+              beforeAfter: boolean;
+            };
           }) => {
             created = data;
             return { id: "post", slug: "test", status: data.status };
@@ -72,14 +78,18 @@ const {
   GET: portfolioOptions,
 } = require("../app/api/inspiration/portfolio-options/route");
 
-function request(fileSize = 1, mimeType = "image/webp") {
+function request(
+  fileSize = 1,
+  mimeType = "image/webp",
+  contentType = "diy",
+) {
   const data = new FormData();
   for (const [key, value] of Object.entries({
     title: "Oak shelves",
     caption: "A useful storage idea.",
     imageAlt: "Oak shelves",
     category: "diy",
-    contentType: "diy",
+    contentType,
     ownershipConfirmed: "true",
     publicationPermissionConfirmed: "true",
     clientPermissionConfirmed: "true",
@@ -125,11 +135,15 @@ async function main() {
   assert.equal(created?.contentType, "diy");
   assert.equal(created?.status, "pending");
 
+  const beforeAfter = await POST(request(1, "image/webp", "before_after"));
+  assert.equal(beforeAfter.status, 201);
+  assert.equal(created?.beforeAfter, true);
+
   role = "contractor";
   contractorProfileActive = false;
   const inactiveContractor = await POST(request());
   assert.equal(inactiveContractor.status, 403);
-  assert.equal(uploadCount, 1);
+  assert.equal(uploadCount, 2);
   const inactiveOptions = await portfolioOptions();
   assert.deepEqual(await inactiveOptions.json(), { items: [] });
   assert.equal(portfolioQueryCount, 0);

@@ -187,8 +187,13 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
             fill
             priority
             sizes="(max-width: 768px) 100vw, 58vw"
-            className="object-cover"
+            className={post.beforeAfter ? "object-contain" : "object-cover"}
           />
+          {post.beforeAfter && (
+            <span className="absolute bottom-4 left-4 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
+              Before &amp; after
+            </span>
+          )}
           {post.aiGenerated && (
             <span className="absolute left-4 top-4 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
               <Sparkles size={14} className="mr-1 inline" />

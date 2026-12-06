@@ -1298,12 +1298,17 @@ function PostReviewCard({
         <img
           src={post.previewUrl}
           alt={post.imageAlt}
-          className="h-full w-full object-cover"
+          className={
+            post.beforeAfter
+              ? "h-full w-full object-contain"
+              : "h-full w-full object-cover"
+          }
         />
       </div>
       <div className="min-w-0">
         <p className="text-xs font-bold uppercase tracking-wide text-brand">
           {post.status} · {post.creatorName} · {post.imageRightsSource}
+          {post.beforeAfter ? " · Before & after" : ""}
         </p>
         <label className="mt-3 block text-xs font-bold text-slate-600">
           Title

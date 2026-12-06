@@ -330,7 +330,11 @@ export default function InspirationFeed({
                 fill
                 sizes="(max-width: 672px) 100vw, 672px"
                 loading="lazy"
-                className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                className={
+                  post.beforeAfter
+                    ? "object-contain"
+                    : "object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                }
               />
               <span className="absolute left-4 top-4 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
                 {post.aiGenerated

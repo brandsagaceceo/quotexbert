@@ -219,6 +219,9 @@ export default function SubmitInspirationPage() {
               className={inputClass}
               placeholder="A white oak vanity with brass handles and a walk-in shower"
             />
+            <span className="mt-1 block text-xs font-normal text-slate-500">
+              For before-and-after posts, describe both stages.
+            </span>
           </Field>
           <Field label="Post type">
             <select
@@ -248,6 +251,10 @@ export default function SubmitInspirationPage() {
               ))}
             </select>
           </Field>
+          <p className="text-xs leading-5 text-slate-500">
+            Before-and-after posts use one composite image with both stages
+            visible; separate image uploads are not supported.
+          </p>
 
           {authUser?.role === "contractor" && portfolio.length > 0 && (
             <Field label="Reuse an existing public portfolio photo (no re-upload needed)">

@@ -71,7 +71,8 @@ those production facts.
   six-hour history-retention window; a usable recovery point for the actual
   Production database is unverified. Match the exact connection and verify
   schema/recovery read-only before requesting approval for exact migrations.
-- Current verified Production release: `8bff225`. Branding commit `c725199`
+- Current verified Production release: `ffbf744` (Ready). Feed baseline
+  verification commit `8bff225` remains in its history. Branding commit `c725199`
   remains the recorded logo/favicon/homepage release within its history.
 - Local PostgreSQL rehearsals and mocked storage tests do not prove Production
   readiness. Complete isolated real Blob upload/display, mobile workflow,
