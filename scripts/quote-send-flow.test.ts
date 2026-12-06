@@ -143,6 +143,16 @@ assert.match(
   "quote-received notifications must open the exact homeowner quote",
 );
 assert.match(
+  notificationBell,
+  /\['quote_accepted', 'quote_rejected', 'quote_revision_requested'\]\.includes\(normalizedType\)[\s\S]*`\/contractor\/quotes\?quoteId=\$\{encodeURIComponent\(notification\.relatedId\)\}`/,
+  "contractor quote notifications must open the exact affected quote",
+);
+assert.match(
+  contractorQuotesPage,
+  /new URLSearchParams\(window\.location\.search\)\.get\('quoteId'\)/,
+  "the contractor quotes page must select the quote referenced by a notification",
+);
+assert.match(
   sendRouteSource,
   /type: 'quote_received',[\s\S]*relatedType: 'quote',[\s\S]*quoteId,[\s\S]*conversationId: quote\.conversation\.id,[\s\S]*contractorId: dbContractorId/,
   "the legacy quote-send path must create a routable quote notification",

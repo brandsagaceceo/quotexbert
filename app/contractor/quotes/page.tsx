@@ -78,14 +78,19 @@ export default function QuoteManagementPage() {
       const response = await fetch(`/api/quotes?contractorId=${authUser?.id}`);
       if (response.ok) {
         const data = await response.json();
-        setQuotes(data.quotes || []);
-        if (data.quotes?.length > 0) {
+        const loadedQuotes: Quote[] = data.quotes || [];
+        setQuotes(loadedQuotes);
+        if (loadedQuotes.length > 0) {
+          const linkedQuoteId = new URLSearchParams(window.location.search).get('quoteId');
           setSelectedQuote((current) =>
-            current
-              ? data.quotes.find(
+            (linkedQuoteId
+              ? loadedQuotes.find((quote) => quote.id === linkedQuoteId)
+              : null) ??
+            (current
+              ? loadedQuotes.find(
                   (quote: Quote) => quote.id === current.id,
                 ) ?? current
-              : data.quotes[0],
+              : loadedQuotes[0] ?? null),
           );
         }
       } else {

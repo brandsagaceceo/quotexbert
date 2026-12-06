@@ -88,7 +88,7 @@ export async function POST(
     await prisma.notification.create({
       data: {
         userId: quote.contractorId,
-        type: action === "accept" ? "QUOTE_ACCEPTED" : "QUOTE_REJECTED",
+        type: action === "accept" ? "quote_accepted" : "quote_rejected",
         title: action === "accept" ? "Quote Accepted!" : "Quote Rejected",
         message:
           action === "accept"
@@ -96,20 +96,32 @@ export async function POST(
             : `Your quote for "${quote.job.title}" has been rejected by the homeowner.`,
         relatedId: quoteId,
         relatedType: "quote",
+        payload: {
+          quoteId,
+          conversationId: quote.conversation.id,
+          leadId: quote.job.id,
+          contractorId: quote.contractorId,
+        },
       },
     });
 
     if (action === "accept") {
-      await prisma.conversationMessage.create({
-        data: {
-          conversationId: quote.conversation.id,
-          senderId: homeowner.id,
-          senderRole: "homeowner",
-          receiverId: quote.contractorId,
-          receiverRole: "contractor",
-          content: `Great! I've accepted your quote for $${quote.totalCost.toLocaleString()}. Looking forward to working with you!`,
-          type: "text",
-        },
+      await prisma.$transaction(async (tx) => {
+        await tx.conversationMessage.create({
+          data: {
+            conversationId: quote.conversation.id,
+            senderId: homeowner.id,
+            senderRole: "homeowner",
+            receiverId: quote.contractorId,
+            receiverRole: "contractor",
+            content: `Great! I've accepted your quote for $${quote.totalCost.toLocaleString()}. Looking forward to working with you!`,
+            type: "text",
+          },
+        });
+        await tx.conversation.update({
+          where: { id: quote.conversation.id },
+          data: { lastMessageAt: new Date() },
+        });
       });
     }
 

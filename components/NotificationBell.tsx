@@ -189,6 +189,8 @@ export default function NotificationBell() {
         return "📋";
       case "quote_accepted":
         return "✅";
+      case "quote_rejected":
+        return "❌";
       default:
         return "📢";
     }
@@ -215,6 +217,8 @@ export default function NotificationBell() {
         return `New Quote: ${payload?.quoteTitle || "Review Your Quote"}`;
       case "quote_accepted":
         return `Quote Accepted: ${payload?.quoteTitle || "Your Quote"}`;
+      case "quote_rejected":
+        return `Quote Rejected: ${payload?.quoteTitle || "Your Quote"}`;
       default:
         return "Notification";
     }
@@ -251,6 +255,8 @@ export default function NotificationBell() {
         return "A new quote has been sent to you — tap to review and accept.";
       case "quote_accepted":
         return "Your quote was accepted by the homeowner.";
+      case "quote_rejected":
+        return "Your quote was not selected by the homeowner.";
       default:
         return "You have a new notification.";
     }
@@ -270,6 +276,12 @@ export default function NotificationBell() {
 
     if (normalizedType === 'quote_received' && notification.relatedId) {
       return `/homeowner/quotes?quoteId=${encodeURIComponent(notification.relatedId)}`;
+    }
+    if (
+      ['quote_accepted', 'quote_rejected', 'quote_revision_requested'].includes(normalizedType) &&
+      notification.relatedId
+    ) {
+      return `/contractor/quotes?quoteId=${encodeURIComponent(notification.relatedId)}`;
     }
 
     // A lead can have multiple contractors sharing one Thread — leadId/threadId

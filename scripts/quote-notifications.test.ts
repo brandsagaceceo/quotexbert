@@ -7,6 +7,7 @@ import fs from "node:fs";
 
 const putRoute = fs.readFileSync("app/api/quotes/[id]/route.ts", "utf8");
 const actionRoute = fs.readFileSync("app/api/quotes/[id]/action/route.ts", "utf8");
+const homeownerActionRoute = fs.readFileSync("app/api/homeowner/quotes/[id]/route.ts", "utf8");
 const emailLib = fs.readFileSync("lib/email.ts", "utf8");
 
 // 1. New quote AND revised quote both transition through the same single PUT
@@ -26,6 +27,21 @@ assert.match(actionRoute, /sendQuoteChangeRequestEmail/, "request_changes emails
 assert.match(actionRoute, /type: 'quote_accepted'/, "accept notifies the contractor in-app");
 assert.match(actionRoute, /sendQuoteAcceptedEmail/, "accept now also emails the contractor (previously missing)");
 assert.match(emailLib, /export async function sendQuoteAcceptedEmail/, "sendQuoteAcceptedEmail exists in lib/email.ts");
+assert.match(
+  homeownerActionRoute,
+  /type: action === "accept" \? "quote_accepted" : "quote_rejected"/,
+  "homeowner quote decisions use the notification types rendered by the contractor bell",
+);
+assert.match(
+  homeownerActionRoute,
+  /relatedType: "quote",[\s\S]*quoteId,[\s\S]*conversationId: quote\.conversation\.id/,
+  "homeowner quote decisions include enough metadata to open the affected contractor quote",
+);
+assert.match(
+  homeownerActionRoute,
+  /tx\.conversationMessage\.create[\s\S]*tx\.conversation\.update[\s\S]*lastMessageAt: new Date\(\)/,
+  "accepting a quote must move its new conversation message to the top of the inbox",
+);
 
 // No duplicates: exactly one notification.create per action branch in action/route.ts.
 const acceptBranch = actionRoute.slice(actionRoute.indexOf("if (action === 'accept')"), actionRoute.indexOf("// action === 'request_changes'"));
