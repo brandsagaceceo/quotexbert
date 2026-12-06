@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   isAiPrepaidCreditsEnabled,
   isContractorTrialsEnabled,
+  isContractorAiCreditSpendingEnabled,
   isLeadCreditRefundsEnabled,
   isLeadCreditsEnabled,
   isLeadCreditUnlocksEnabled,
@@ -9,6 +10,8 @@ import {
   isSubscriptionCreditGrantsEnabled,
   isUniversalCreditPurchasesEnabled,
   isUniversalCreditsEnabled,
+  isUniversalAiCreditFallbackDatabaseReady,
+  isUniversalAiCreditFallbackEnabled,
   isUniversalLeadCreditRefundsDatabaseReady,
   isUniversalLeadCreditRefundsEnabled,
 } from "@/lib/credit-flags";
@@ -27,6 +30,10 @@ const flagNames = [
   "LEAD_CREDIT_REFUNDS_DATABASE_READY",
   "AI_PREPAID_CREDITS_ENABLED",
   "AI_PREPAID_CREDITS_DATABASE_READY",
+  "CONTRACTOR_AI_CREDIT_SPENDING_ENABLED",
+  "CONTRACTOR_AI_CREDIT_SPENDING_DATABASE_READY",
+  "UNIVERSAL_AI_CREDIT_FALLBACK_ENABLED",
+  "UNIVERSAL_AI_CREDIT_FALLBACK_DATABASE_READY",
   "UNIVERSAL_CREDITS_ENABLED",
   "UNIVERSAL_CREDITS_DATABASE_READY",
   "UNIVERSAL_LEAD_CREDIT_REFUNDS_ENABLED",
@@ -51,6 +58,9 @@ async function main() {
     assert.equal(isLeadCreditRefundsEnabled(), false);
     assert.equal(isLeadCreditUnlocksEnabled(), false);
     assert.equal(isAiPrepaidCreditsEnabled(), false);
+    assert.equal(isContractorAiCreditSpendingEnabled(), false);
+    assert.equal(isUniversalAiCreditFallbackDatabaseReady(), false);
+    assert.equal(isUniversalAiCreditFallbackEnabled(), false);
     assert.equal(isUniversalCreditsEnabled(), false);
     assert.equal(isUniversalLeadCreditRefundsDatabaseReady(), false);
     assert.equal(isUniversalLeadCreditRefundsEnabled(), false);
@@ -113,10 +123,19 @@ async function main() {
     assert.equal(isAiPrepaidCreditsEnabled(), false);
     process.env.AI_PREPAID_CREDITS_DATABASE_READY = "true";
     assert.equal(isAiPrepaidCreditsEnabled(), true);
+    process.env.CONTRACTOR_AI_CREDIT_SPENDING_ENABLED = "true";
+    assert.equal(isContractorAiCreditSpendingEnabled(), false);
+    process.env.CONTRACTOR_AI_CREDIT_SPENDING_DATABASE_READY = "true";
+    assert.equal(isContractorAiCreditSpendingEnabled(), true);
     process.env.UNIVERSAL_CREDITS_ENABLED = "true";
     assert.equal(isUniversalCreditsEnabled(), false);
     process.env.UNIVERSAL_CREDITS_DATABASE_READY = "true";
     assert.equal(isUniversalCreditsEnabled(), true);
+    process.env.UNIVERSAL_AI_CREDIT_FALLBACK_ENABLED = "true";
+    assert.equal(isUniversalAiCreditFallbackEnabled(), false);
+    process.env.UNIVERSAL_AI_CREDIT_FALLBACK_DATABASE_READY = "true";
+    assert.equal(isUniversalAiCreditFallbackDatabaseReady(), true);
+    assert.equal(isUniversalAiCreditFallbackEnabled(), true);
     assert.equal(isUniversalLeadCreditRefundsEnabled(), false);
     process.env.UNIVERSAL_LEAD_CREDIT_REFUNDS_ENABLED = "true";
     assert.equal(isUniversalLeadCreditRefundsEnabled(), false);
@@ -143,6 +162,16 @@ async function main() {
         idempotencyKey: "universal-purchase-without-reference",
       }),
       /UNIVERSAL_PURCHASE_ENTRY_INVALID/,
+    );
+    await assert.rejects(
+      postUniversalCreditEntry({
+        contractorId: "test-contractor",
+        kind: "adjustment",
+        usageId: "ai-usage-without-purpose",
+        creditsDelta: 1,
+        idempotencyKey: "universal-ai-adjustment-without-purpose",
+      }),
+      /UNIVERSAL_AI_ADJUSTMENT_ENTRY_INVALID/,
     );
 
     delete process.env.LEAD_CREDITS_ENABLED;

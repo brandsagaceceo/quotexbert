@@ -17,7 +17,12 @@ import {
 
 type LeadCreditKind = "purchase" | "lead_unlock" | "refund" | "adjustment";
 type AiCreditKind = "purchase" | "usage" | "refund" | "adjustment";
-type UniversalCreditKind = "purchase" | "lead_unlock" | "ai_usage" | "refund";
+type UniversalCreditKind =
+  | "purchase"
+  | "lead_unlock"
+  | "ai_usage"
+  | "refund"
+  | "adjustment";
 export type CreditLedgerSource =
   | "legacy"
   | "subscription"
@@ -528,6 +533,22 @@ export async function postAiCreditEntry(
         }
       }
 
+      if (
+        input.creditsDelta < 0 &&
+        (input.kind === "usage" || input.kind === "adjustment")
+      ) {
+        const sourceBalance = await tx.aiCreditTransaction.aggregate({
+          where: { walletId: wallet.id, source: ledgerSource },
+          _sum: { creditsDelta: true },
+        });
+        if ((sourceBalance._sum.creditsDelta ?? 0) < -input.creditsDelta) {
+          return {
+            status: "insufficient_balance",
+            balanceCredits: wallet.balanceCredits,
+          };
+        }
+      }
+
       const update = await tx.aiCreditWallet.updateMany({
         where: {
           id: wallet.id,
@@ -727,6 +748,16 @@ export async function postUniversalCreditEntry(
   ) {
     throw new Error("UNIVERSAL_REFUND_ENTRY_INVALID");
   }
+  if (
+    input.kind === "adjustment" &&
+    (!input.usageId ||
+      input.purpose !== "ai" ||
+      input.leadId !== undefined ||
+      input.purchaseId !== undefined ||
+      input.refundOfTransactionId !== undefined)
+  ) {
+    throw new Error("UNIVERSAL_AI_ADJUSTMENT_ENTRY_INVALID");
+  }
 
   const applyEntry = async (
     tx: Prisma.TransactionClient,
@@ -755,7 +786,9 @@ export async function postUniversalCreditEntry(
             ? "lead"
             : input.kind === "ai_usage"
               ? "ai"
-              : null;
+              : input.kind === "adjustment"
+                ? input.purpose ?? null
+                : null;
       const existing = await tx.universalCreditTransaction.findUnique({
         where: { idempotencyKey: input.idempotencyKey },
       });
@@ -952,6 +985,44 @@ export async function postUniversalCreditEntry(
         if (existingUsage) {
           if (existingUsage.creditsDelta !== input.creditsDelta) {
             throw new Error("UNIVERSAL_AI_USAGE_ID_REUSED");
+          }
+          return {
+            status: "already_applied",
+            balanceCredits:
+              wallet.leadBalanceCredits + wallet.aiBalanceCredits,
+          };
+        }
+      }
+
+      if (input.kind === "adjustment" && input.usageId) {
+        const existingUsage = await tx.universalCreditTransaction.findUnique({
+          where: {
+            walletId_usageId_kind: {
+              walletId: wallet.id,
+              usageId: input.usageId,
+              kind: "ai_usage",
+            },
+          },
+        });
+        if (!existingUsage || existingUsage.purpose !== "ai") {
+          throw new Error("UNIVERSAL_AI_ADJUSTMENT_WITHOUT_USAGE");
+        }
+        const existingAdjustment =
+          await tx.universalCreditTransaction.findUnique({
+            where: {
+              walletId_usageId_kind: {
+                walletId: wallet.id,
+                usageId: input.usageId,
+                kind: "adjustment",
+              },
+            },
+          });
+        if (existingAdjustment) {
+          if (
+            existingAdjustment.creditsDelta !== input.creditsDelta ||
+            existingAdjustment.purpose !== "ai"
+          ) {
+            throw new Error("UNIVERSAL_AI_ADJUSTMENT_ID_REUSED");
           }
           return {
             status: "already_applied",

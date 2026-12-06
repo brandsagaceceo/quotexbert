@@ -42,6 +42,30 @@ export function isAiPrepaidCreditsEnabled(): boolean {
   );
 }
 
+export function isContractorAiCreditSpendingEnabled(): boolean {
+  return (
+    process.env.CONTRACTOR_AI_CREDIT_SPENDING_ENABLED === "true" &&
+    process.env.CONTRACTOR_AI_CREDIT_SPENDING_DATABASE_READY === "true" &&
+    isAiPrepaidCreditsEnabled()
+  );
+}
+
+export function isUniversalAiCreditFallbackDatabaseReady(): boolean {
+  return (
+    process.env.UNIVERSAL_AI_CREDIT_FALLBACK_DATABASE_READY === "true" &&
+    process.env.UNIVERSAL_CREDITS_DATABASE_READY === "true"
+  );
+}
+
+export function isUniversalAiCreditFallbackEnabled(): boolean {
+  return (
+    process.env.UNIVERSAL_AI_CREDIT_FALLBACK_ENABLED === "true" &&
+    isUniversalAiCreditFallbackDatabaseReady() &&
+    isContractorAiCreditSpendingEnabled() &&
+    isUniversalCreditsEnabled()
+  );
+}
+
 export function isUniversalCreditsEnabled(): boolean {
   return (
     process.env.UNIVERSAL_CREDITS_ENABLED === "true" &&

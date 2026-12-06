@@ -494,6 +494,7 @@ export default function AIAssistantPopup() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            requestId: crypto.randomUUID(),
             messages: history,
             photos: assistantPhotos,
             ...(assistantEstimateId ? { estimateId: assistantEstimateId } : {}),
@@ -506,18 +507,44 @@ export default function AIAssistantPopup() {
         });
         const result = await response.json();
         if (!response.ok || typeof result.reply !== 'string') {
-          throw new Error('Assistant request failed');
+          const error = new Error(
+            typeof result.error === 'string'
+              ? result.error
+              : 'Assistant request failed',
+          );
+          Object.assign(error, { code: result.code });
+          throw error;
         }
 
         const responseMessage: Message = {
           role: 'assistant',
-          content: result.reply,
-          ...(Array.isArray(result.followUpQuestions) && result.followUpQuestions.length
-            ? { actions: result.followUpQuestions.map((question: string) => ({
-                label: question,
-                href: `#assistant-question:${encodeURIComponent(question)}`,
-                variant: 'secondary' as const,
-              })) }
+          content: `${result.reply}${
+              Number.isSafeInteger(result.remainingAiCredits)
+                ? `\n\nAI credits remaining: ${new Intl.NumberFormat('en-CA').format(result.remainingAiCredits)}${
+                    result.lowAiCreditBalance === true
+                      ? ' (low balance; review the available credit options below)'
+                      : ''
+                  }`
+                : ''
+          }`,
+          ...((Array.isArray(result.followUpQuestions) && result.followUpQuestions.length) ||
+          result.lowAiCreditBalance === true
+              ? { actions: [
+                  ...(Array.isArray(result.followUpQuestions)
+                    ? result.followUpQuestions.map((question: string) => ({
+                        label: question,
+                        href: `#assistant-question:${encodeURIComponent(question)}`,
+                        variant: 'secondary' as const,
+                      }))
+                    : []),
+                  ...(result.lowAiCreditBalance === true
+                    ? [{
+                        label: 'Review AI credits',
+                        href: '/contractor/subscriptions?tab=credits#credit-wallets',
+                        variant: 'primary' as const,
+                      }]
+                    : []),
+                ] }
             : {}),
         };
         setMessages((prev) => [...prev, responseMessage]);
@@ -525,10 +552,30 @@ export default function AIAssistantPopup() {
           setJobDraft({ ...result.jobDraft, photos: assistantPhotos });
         }
         return;
-      } catch {
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'I could not reach the guided assistant just now.';
+        const code =
+          error instanceof Error && 'code' in error
+            ? error.code
+            : undefined;
         setMessages((prev) => [
           ...prev,
-          { role: 'assistant', content: 'I could not reach the guided assistant just now. Your quick estimator and saved project tools are still available.' },
+          {
+            role: 'assistant',
+            content: message,
+            ...(code === 'AI_CREDITS_INSUFFICIENT'
+              ? {
+                  actions: [{
+                    label: 'Review AI credits',
+                    href: '/contractor/subscriptions?tab=credits#credit-wallets',
+                    variant: 'primary' as const,
+                  }],
+                }
+              : {}),
+          },
         ]);
         return;
       } finally {

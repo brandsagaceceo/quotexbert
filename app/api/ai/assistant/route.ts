@@ -10,6 +10,24 @@ import {
   OPENAI_MODELS,
 } from "@/lib/openai-client";
 import { reserveGlobalAiRequest } from "@/lib/ai-usage-budget";
+import {
+  CONTRACTOR_ASSISTANT_MAX_OUTPUT_TOKENS,
+  calculateActualAiCredits,
+  calculateProviderCostUsdMicros,
+  calculateReservedAiCredits,
+  estimateInputTokenUpperBound,
+  getAiCreditMeterConfig,
+  isValidAiCreditRequestId,
+  releaseContractorAiCredits,
+  reserveContractorAiCredits,
+  settleContractorAiCredits,
+  type AiCreditReservation,
+  type AiUsageMeasurement,
+} from "@/lib/ai-credit-meter";
+import {
+  isContractorAiCreditSpendingEnabled,
+  isUniversalAiCreditFallbackEnabled,
+} from "@/lib/credit-flags";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
 import { getPrivateImage, isPrivatePhotoOwnedBy, privatePhotoPath } from "@/lib/upload";
@@ -82,11 +100,14 @@ export async function POST(request: NextRequest) {
         { clerkUserId: identity.user.clerkUserId },
       ],
     },
-    select: { role: true },
+    select: { role: true, isActive: true },
   });
   const role = user?.role;
   if (role !== "homeowner" && role !== "contractor") {
     return NextResponse.json({ error: "Homeowner or contractor account required" }, { status: 403 });
+  }
+  if (role === "contractor" && !user?.isActive) {
+    return NextResponse.json({ error: "An active contractor account is required" }, { status: 403 });
   }
 
   let homeownerIdentity: Awaited<ReturnType<typeof resolveHomeownerIdentity>> | null = null;
@@ -371,11 +392,41 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "AI service is not configured" }, { status: 503 });
   }
 
+  const contractorCreditSpendingEnabled =
+    role === "contractor" && isContractorAiCreditSpendingEnabled();
+  const meterConfig = contractorCreditSpendingEnabled
+    ? getAiCreditMeterConfig(OPENAI_MODELS.homeownerAssistant)
+    : null;
+  if (contractorCreditSpendingEnabled && !meterConfig) {
+    return NextResponse.json(
+      { error: "Contractor AI credit pricing is not configured for this model." },
+      { status: 503 },
+    );
+  }
+  const bodyRecord =
+    typeof body === "object" && body !== null && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : {};
+  const requestId =
+    typeof bodyRecord.requestId === "string"
+      ? bodyRecord.requestId.trim()
+      : "";
+  if (
+    contractorCreditSpendingEnabled &&
+    !isValidAiCreditRequestId(requestId)
+  ) {
+    return NextResponse.json(
+      { error: "A valid assistant request ID is required for metered usage." },
+      { status: 400 },
+    );
+  }
+
   const withinLimit = await consumeAssistantAllowance(identity.user.dbUserId);
   if (!withinLimit) {
     return NextResponse.json({ error: "Assistant usage limit reached. Try again later." }, { status: 429 });
   }
 
+  let creditReservation: AiCreditReservation | null = null;
   try {
     const imageParts = await Promise.all(
       chat.photos.map(async (photo) => {
@@ -410,7 +461,103 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Message is required" }, { status: 400 });
     }
 
+    if (contractorCreditSpendingEnabled && meterConfig) {
+      const estimatedInputTokens = estimateInputTokenUpperBound({
+        systemPrompt: buildAssistantSystemPrompt(role),
+        history,
+        latestMessage: latestMessage.content,
+        estimateContext,
+        quoteContext,
+        projectContext,
+        jobContext,
+        contractorProfileContext,
+        contractorQuoteContext,
+        responseSchema: assistantResponseSchema,
+      });
+      if (
+        estimatedInputTokens === null ||
+        estimatedInputTokens > meterConfig.maxInputTokens
+      ) {
+        return NextResponse.json(
+          { error: "This assistant request exceeds the configured input limit." },
+          { status: 413 },
+        );
+      }
+      const reservedCredits = calculateReservedAiCredits(
+        estimatedInputTokens,
+        CONTRACTOR_ASSISTANT_MAX_OUTPUT_TOKENS,
+        meterConfig,
+      );
+      if (reservedCredits === null) {
+        return NextResponse.json(
+          { error: "Contractor AI credit pricing could not reserve this request safely." },
+          { status: 503 },
+        );
+      }
+      const reservationResult = await reserveContractorAiCredits({
+        contractorId: identity.user.dbUserId,
+        requestId,
+        model: OPENAI_MODELS.homeownerAssistant,
+        estimatedInputTokens,
+        maxOutputTokens: CONTRACTOR_ASSISTANT_MAX_OUTPUT_TOKENS,
+        requiredCredits: reservedCredits,
+        config: meterConfig,
+      });
+      if (reservationResult.status === "insufficient_balance") {
+        return NextResponse.json(
+          {
+            code: "AI_CREDITS_INSUFFICIENT",
+            error: "Insufficient AI credits. Review your AI balance and available top-up options.",
+            availableCredits: reservationResult.availableCredits,
+            requiredCredits: reservedCredits,
+          },
+          { status: 402 },
+        );
+      }
+      if (
+        reservationResult.status === "daily_limit" ||
+        reservationResult.status === "monthly_limit"
+      ) {
+        return NextResponse.json(
+          {
+            code: "AI_CREDIT_SPENDING_LIMIT",
+            error: `The configured ${reservationResult.status.replace("_", " ")} has been reached.`,
+          },
+          { status: 429 },
+        );
+      }
+      if (reservationResult.status === "duplicate") {
+        return NextResponse.json(
+          {
+            code: "AI_REQUEST_ALREADY_PROCESSED",
+            error: "This assistant request was already reserved or completed.",
+          },
+          { status: 409 },
+        );
+      }
+      if (reservationResult.status === "expired") {
+        return NextResponse.json(
+          {
+            code: "AI_REQUEST_RESERVATION_EXPIRED",
+            error: "The previous reservation expired and was returned. Send the message again.",
+          },
+          { status: 409 },
+        );
+      }
+      if (reservationResult.status !== "reserved") {
+        return NextResponse.json(
+          { error: "AI credit reservation could not be completed." },
+          { status: 503 },
+        );
+      }
+      creditReservation = reservationResult.reservation;
+    }
+
     if (!(await reserveGlobalAiRequest("homeowner_assistant"))) {
+      if (creditReservation) {
+        await releaseContractorAiCredits(creditReservation);
+        creditReservation = null;
+      }
       return NextResponse.json(
         { error: "AI usage budget is unavailable or exhausted" },
         { status: 429 },
@@ -421,7 +568,7 @@ export async function POST(request: NextRequest) {
       {
         model: OPENAI_MODELS.homeownerAssistant,
         reasoning: { effort: "low" },
-        max_output_tokens: 1400,
+        max_output_tokens: CONTRACTOR_ASSISTANT_MAX_OUTPUT_TOKENS,
         store: false,
         input: [
           { role: "system", content: buildAssistantSystemPrompt(role) },
@@ -491,7 +638,9 @@ export async function POST(request: NextRequest) {
           },
         },
       },
-      { timeout: 30_000 },
+      contractorCreditSpendingEnabled
+        ? { timeout: 30_000, maxRetries: 0 }
+        : { timeout: 30_000 },
     );
 
     let parsed: ReturnType<typeof parseAssistantResponse> = null;
@@ -502,7 +651,7 @@ export async function POST(request: NextRequest) {
     }
     if (!parsed) {
       console.error("[AI Assistant] Invalid structured response");
-      return NextResponse.json({ error: "Assistant response could not be validated" }, { status: 502 });
+      throw new Error("AI_ASSISTANT_INVALID_RESPONSE");
     }
 
     if (role === "contractor") parsed.jobDraft = null;
@@ -536,22 +685,94 @@ export async function POST(request: NextRequest) {
       savedProjectId = savedProject.id;
     }
 
+    let remainingAiCredits: number | null = null;
+    let lowAiCreditBalance = false;
+    if (creditReservation && meterConfig) {
+      const responseUsage = response.usage;
+      const usage: AiUsageMeasurement | null =
+        responseUsage &&
+        Number.isSafeInteger(responseUsage.input_tokens) &&
+        Number.isSafeInteger(responseUsage.output_tokens)
+          ? {
+              inputTokens: responseUsage.input_tokens,
+              cachedInputTokens:
+                responseUsage.input_tokens_details?.cached_tokens ?? 0,
+              outputTokens: responseUsage.output_tokens,
+            }
+          : null;
+      const actualCredits = usage
+        ? calculateActualAiCredits(usage, meterConfig)
+        : null;
+      const providerCostUsdMicros = usage
+        ? calculateProviderCostUsdMicros(usage, meterConfig)
+        : null;
+      if (
+        !usage ||
+        actualCredits === null ||
+        providerCostUsdMicros === null ||
+        usage.inputTokens > meterConfig.maxInputTokens ||
+        usage.outputTokens > CONTRACTOR_ASSISTANT_MAX_OUTPUT_TOKENS ||
+        actualCredits > creditReservation.totalCredits
+      ) {
+        throw new Error("AI_USAGE_METERING_INVALID");
+      }
+      const settlement = await settleContractorAiCredits({
+        reservation: creditReservation,
+        usage,
+        actualCredits,
+        providerCostUsdMicros,
+      });
+      creditReservation = null;
+      remainingAiCredits =
+        settlement.balanceCredits +
+        (isUniversalAiCreditFallbackEnabled()
+          ? settlement.universalBalanceCredits
+          : 0);
+      lowAiCreditBalance =
+        meterConfig.lowBalanceThreshold !== null &&
+        remainingAiCredits <= meterConfig.lowBalanceThreshold;
+    }
+
     return NextResponse.json({
       success: true,
       reply: parsed.reply,
       followUpQuestions: parsed.followUpQuestions,
+      ...(remainingAiCredits !== null
+        ? { remainingAiCredits, lowAiCreditBalance }
+        : {}),
       jobDraft: parsed.jobDraft && savedProjectId
         ? { ...parsed.jobDraft, id: savedProjectId }
         : null,
     });
   } catch (error) {
+    if (creditReservation) {
+      try {
+        await releaseContractorAiCredits(creditReservation);
+        creditReservation = null;
+      } catch (refundError) {
+        console.error("[AI Assistant] Failed to release reserved credits", {
+          errorType:
+            refundError instanceof Error ? refundError.name : "UnknownError",
+        });
+      }
+    }
     console.error("[AI Assistant] Request failed", {
       errorType:
         error instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(error.name)
           ? error.name
           : "UnknownError",
     });
-    return NextResponse.json({ error: "AI assistant request failed" }, { status: 503 });
+    const invalidResponse =
+      error instanceof Error &&
+      error.message === "AI_ASSISTANT_INVALID_RESPONSE";
+    return NextResponse.json(
+      {
+        error: invalidResponse
+          ? "Assistant response could not be validated."
+          : "AI assistant request failed",
+      },
+      { status: invalidResponse ? 502 : 503 },
+    );
   }
 }
 

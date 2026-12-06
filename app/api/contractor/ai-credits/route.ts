@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isAiPrepaidCreditsEnabled } from "@/lib/credit-flags";
+import {
+  isAiPrepaidCreditsEnabled,
+  isContractorAiCreditSpendingEnabled,
+  isUniversalAiCreditFallbackEnabled,
+} from "@/lib/credit-flags";
+import {
+  getAiCreditMeterConfig,
+  getContractorAiCreditSummary,
+} from "@/lib/ai-credit-meter";
+import { OPENAI_MODELS } from "@/lib/openai-client";
 import { resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -55,9 +64,35 @@ export async function GET() {
       },
     },
   });
+  const universalWallet =
+    isUniversalAiCreditFallbackEnabled()
+      ? await prisma.universalCreditWallet.findUnique({
+          where: { contractorId: authResult.user.dbUserId },
+          select: { aiBalanceCredits: true },
+        })
+      : null;
+  const meterConfig = isContractorAiCreditSpendingEnabled()
+    ? getAiCreditMeterConfig(OPENAI_MODELS.homeownerAssistant)
+    : null;
+  const meterSummary = meterConfig
+    ? await getContractorAiCreditSummary(
+        authResult.user.dbUserId,
+        meterConfig,
+      )
+    : null;
 
   return NextResponse.json({
     balanceCredits: wallet?.balanceCredits ?? 0,
+    spendableBalanceCredits:
+      (wallet?.balanceCredits ?? 0) +
+      (universalWallet?.aiBalanceCredits ?? 0),
+    universalAiBalanceCredits: universalWallet?.aiBalanceCredits ?? 0,
+    ...(meterSummary
+      ? {
+          ...meterSummary,
+          lowBalanceThresholdCredits: meterSummary.lowBalanceThreshold,
+        }
+      : {}),
     transactions:
       wallet?.entries.map((entry) => ({
         ...entry,

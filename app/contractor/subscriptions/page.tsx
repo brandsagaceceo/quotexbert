@@ -57,15 +57,25 @@ interface Transaction {
 
 interface CreditWalletSummary {
   balanceCredits: number;
+  spendableBalanceCredits?: number;
+  universalAiBalanceCredits?: number;
   leadBalanceCredits?: number;
   aiBalanceCredits?: number;
   refundReportingEnabled?: boolean;
+  dailySpentCredits?: number;
+  monthlySpentCredits?: number;
+  dailyCreditLimit?: number;
+  monthlyCreditLimit?: number;
+  lowBalanceThresholdCredits?: number | null;
   transactions: {
     id: string;
     kind: string;
     source: string;
     purpose?: string | null;
     creditsDelta: number;
+    inputTokens?: number | null;
+    outputTokens?: number | null;
+    actualCostMicros?: string | null;
     note: string | null;
     createdAt: string;
     refunded?: boolean;
@@ -428,6 +438,13 @@ export default function SubscriptionsPage() {
   };
 
   useEffect(() => {
+    if (searchParams.get("tab") !== "credits") return;
+    setActiveTab("credits");
+    if (authUser && !authLoading) void fetchCreditWallets();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authUser, authLoading, searchParams]);
+
+  useEffect(() => {
     if (authUser && !authLoading) {
       fetchSubscriptions();
       fetchBillingHistory();
@@ -621,6 +638,8 @@ export default function SubscriptionsPage() {
     allowLeadRefunds?: boolean;
     allowUniversalLeadRefunds?: boolean;
   }) {
+    const displayedBalance =
+      wallet?.spendableBalanceCredits ?? wallet?.balanceCredits ?? 0;
     return (
       <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
         <h3 className="text-lg font-bold text-gray-900">{title}</h3>
@@ -631,8 +650,30 @@ export default function SubscriptionsPage() {
         ) : wallet ? (
           <>
             <p className="mt-3 text-3xl font-black text-brand">
-              {wallet.balanceCredits} <span className="text-base font-semibold">credits</span>
+              {displayedBalance} <span className="text-base font-semibold">credits</span>
             </p>
+            {wallet.spendableBalanceCredits !== undefined &&
+              wallet.spendableBalanceCredits !== wallet.balanceCredits && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Includes {wallet.universalAiBalanceCredits ?? 0} purchased AI credits.
+                </p>
+              )}
+            {wallet.lowBalanceThresholdCredits !== undefined &&
+              wallet.lowBalanceThresholdCredits !== null &&
+              displayedBalance <= wallet.lowBalanceThresholdCredits && (
+                <p
+                  role="status"
+                  className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+                >
+                  Your AI credit balance is low. Review the available credit options below; purchases are not active.
+                </p>
+              )}
+            {wallet.dailyCreditLimit !== undefined &&
+              wallet.monthlyCreditLimit !== undefined && (
+                <p className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-gray-600">
+                  AI spending limits: {wallet.dailySpentCredits ?? 0} / {wallet.dailyCreditLimit} credits today and {wallet.monthlySpentCredits ?? 0} / {wallet.monthlyCreditLimit} this month.
+                </p>
+              )}
             {(wallet.leadBalanceCredits !== undefined ||
               wallet.aiBalanceCredits !== undefined) && (
               <dl className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-sm">
@@ -669,6 +710,12 @@ export default function SubscriptionsPage() {
                           {transaction.purpose} allocation
                         </span>
                       )}
+                      {typeof transaction.inputTokens === "number" &&
+                        typeof transaction.outputTokens === "number" && (
+                          <span className="block text-xs text-gray-500">
+                            {transaction.inputTokens.toLocaleString()} input / {transaction.outputTokens.toLocaleString()} output tokens
+                          </span>
+                        )}
                       {(allowLeadRefunds || allowUniversalLeadRefunds) &&
                         wallet.refundReportingEnabled &&
                         transaction.kind === "lead_unlock" && (
@@ -1474,7 +1521,7 @@ export default function SubscriptionsPage() {
             </div>
           )}
           {activeTab === 'credits' && (
-            <section className="space-y-6" aria-labelledby="contractor-credits-heading">
+            <section id="credit-wallets" className="space-y-6" aria-labelledby="contractor-credits-heading">
               <div>
                 <h2 id="contractor-credits-heading" className="text-2xl font-bold text-gray-900">
                   QuoteXbert Credits
