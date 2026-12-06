@@ -36,6 +36,8 @@ function ContractorJobsContent() {
   const [message, setMessage] = useState<string>('');
   const [expandedJob, setExpandedJob] = useState<string | null>(null);
   const [accepting, setAccepting] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState<string | null>(null);
+  const [creditUnlockEnabled, setCreditUnlockEnabled] = useState(false);
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
   const [acceptanceModal, setAcceptanceModal] = useState<{jobId: string; title: string} | null>(null);
   const [filters, setFilters] = useState<JobFilters>({});
@@ -273,8 +275,12 @@ function ContractorJobsContent() {
       if (requestId !== jobsRequestId.current) return;
       if (Array.isArray(data)) {
         setJobs(data);
+        setCreditUnlockEnabled(false);
       } else if (data && typeof data === 'object' && 'jobs' in data && Array.isArray(data.jobs)) {
         setJobs(data.jobs);
+        setCreditUnlockEnabled(
+          'creditUnlockEnabled' in data && data.creditUnlockEnabled === true,
+        );
         setMessage('message' in data && typeof data.message === 'string' ? data.message : '');
       } else {
         throw new Error("The job service returned an invalid response. Please try again.");
@@ -292,6 +298,70 @@ function ContractorJobsContent() {
       );
     } finally {
       if (requestId === jobsRequestId.current) setLoading(false);
+    }
+  };
+
+  const unlockLead = async (jobId: string) => {
+    setUnlocking(jobId);
+    try {
+      const quoteResponse = await fetch("/api/contractor/lead-credits/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId: jobId, action: "quote" }),
+      });
+      const quote = await quoteResponse.json();
+      if (!quoteResponse.ok) {
+        throw new Error(quote.error || "Unable to check the lead-credit price.");
+      }
+
+      if (quote.included || quote.alreadyUnlocked) {
+        await fetchJobs();
+        return;
+      }
+      if (!Number.isSafeInteger(quote.requiredCredits) || quote.requiredCredits <= 0) {
+        throw new Error("The lead-credit service returned an invalid price.");
+      }
+
+      const availableCredits = Number.isSafeInteger(quote.usableLeadCredits)
+        ? quote.usableLeadCredits
+        : 0;
+      if (
+        !window.confirm(
+          `Unlock this lead for ${quote.requiredCredits.toLocaleString("en-CA")} credits? ` +
+            `Available lead credits: ${availableCredits.toLocaleString("en-CA")}.`,
+        )
+      ) {
+        return;
+      }
+
+      const response = await fetch("/api/contractor/lead-credits/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leadId: jobId,
+          action: "unlock",
+          quotedCredits: quote.requiredCredits,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Unable to unlock this lead.");
+      }
+
+      await fetchJobs();
+      toast.success(
+        result.creditsCharged
+          ? `Unlocked for ${result.creditsCharged.toLocaleString("en-CA")} credits.`
+          : "This lead is available with your current access.",
+        { title: "Lead unlocked" },
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Unable to unlock this lead.",
+        { title: "Lead unlock failed" },
+      );
+    } finally {
+      setUnlocking(null);
     }
   };
 
@@ -996,12 +1066,15 @@ function ContractorJobsContent() {
                         )
                       ) : (
                         <div className="flex flex-col items-end gap-1">
-                          <button 
-                            disabled
-                            className="bg-gray-400 text-white px-6 py-2 rounded-lg font-semibold opacity-50 cursor-not-allowed"
-                          >
-                            Subscription Required
-                          </button>
+                          {creditUnlockEnabled && (
+                            <button
+                              onClick={() => unlockLead(job.id)}
+                              disabled={unlocking === job.id}
+                              className="bg-brand hover:bg-brand-dark text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 transition-colors"
+                            >
+                              {unlocking === job.id ? "Checking credits..." : "Unlock with credits"}
+                            </button>
+                          )}
                           <Link 
                             href="/contractor/subscriptions"
                             className="text-xs text-rose-600 hover:text-rose-800 underline"

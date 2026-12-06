@@ -4,6 +4,7 @@ import { formatBudgetDisplay } from "@/lib/currency";
 import { normalizeCategory } from "@/lib/categories";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { prisma } from "@/lib/prisma";
+import { isLeadCreditsEnabled } from "@/lib/credit-flags";
 
 type AuthResult = Awaited<ReturnType<typeof resolveAuthUser>>;
 type VisibleLead = Awaited<ReturnType<typeof getVisibleLeads>>[number];
@@ -122,9 +123,12 @@ export function createJobsGetHandler(overrides: Partial<JobsRouteDeps> = {}) {
       return NextResponse.json({
         jobs,
         total: jobs.length,
+        creditUnlockEnabled: isLeadCreditsEnabled(),
         message: jobs.length === 0
           ? 'No jobs are available right now.'
-          : 'Available jobs loaded. Locked jobs require a matching category subscription.'
+          : isLeadCreditsEnabled()
+            ? 'Available jobs loaded. Locked jobs can be unlocked with eligible credits or a category subscription.'
+            : 'Available jobs loaded. Locked jobs require a matching category subscription.'
       });
     } catch (error) {
       console.error('Error:', error);

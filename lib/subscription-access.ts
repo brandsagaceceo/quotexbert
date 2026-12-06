@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ALL_CATEGORIES, getCategoryById, normalizeCategory } from "@/lib/categories";
 import { canAccessLead as canAccessLeadGod, isGodUser } from "@/lib/god-access";
@@ -6,7 +7,10 @@ import {
   canDiscoverMarketplaceTestLead,
   marketplaceTestLeadWhereForContractor,
 } from "@/lib/marketplace-test-isolation";
-import { isLeadCreditsEnabled } from "@/lib/credit-flags";
+import {
+  isLeadCreditsEnabled,
+  isUniversalCreditsEnabled,
+} from "@/lib/credit-flags";
 
 const ACCESS_STATUSES = new Set(["active", "trialing"]);
 
@@ -94,56 +98,110 @@ export async function hasActiveSubscription(contractorId: string, category: stri
 export async function getLeadCreditUnlockedLeadIds(
   contractorId: string,
   leadIds?: string[],
+  transaction?: Prisma.TransactionClient,
 ): Promise<Set<string>> {
-  if (!isLeadCreditsEnabled()) return new Set();
-  const dbContractorId = await resolveContractorDbId(contractorId);
+  const leadLedgerEnabled = isLeadCreditsEnabled();
+  const universalLedgerEnabled = isUniversalCreditsEnabled();
+  if (!leadLedgerEnabled && !universalLedgerEnabled) return new Set();
+  const dbContractorId = transaction
+    ? contractorId
+    : await resolveContractorDbId(contractorId);
   if (!dbContractorId) return new Set();
+  const db = transaction ?? prisma;
+  const unlockedLeadIds = new Set<string>();
 
-  const wallet = await prisma.leadCreditWallet.findUnique({
-    where: { contractorId: dbContractorId },
-    select: { id: true },
-  });
-  if (!wallet) return new Set();
+  if (leadLedgerEnabled) {
+    const wallet = await db.leadCreditWallet.findUnique({
+      where: { contractorId: dbContractorId },
+      select: { id: true },
+    });
+    if (wallet) {
+      const entries = await db.leadCreditTransaction.findMany({
+        where: {
+          walletId: wallet.id,
+          kind: { in: ["lead_unlock", "refund"] },
+          leadId: {
+            not: null,
+            ...(leadIds ? { in: leadIds } : {}),
+          },
+        },
+        select: {
+          id: true,
+          leadId: true,
+          kind: true,
+          refundOfTransactionId: true,
+        },
+      });
+      const refundedTransactionIds = new Set(
+        entries.flatMap((entry) =>
+          entry.kind === "refund" && entry.refundOfTransactionId
+            ? [entry.refundOfTransactionId]
+            : [],
+        ),
+      );
+      entries.forEach((entry) => {
+        if (
+          entry.kind === "lead_unlock" &&
+          entry.leadId &&
+          !refundedTransactionIds.has(entry.id)
+        ) {
+          unlockedLeadIds.add(entry.leadId);
+        }
+      });
+    }
+  }
 
-  const entries = await prisma.leadCreditTransaction.findMany({
-    where: {
-      walletId: wallet.id,
-      kind: { in: ["lead_unlock", "refund"] },
-      leadId: {
-        not: null,
-        ...(leadIds ? { in: leadIds } : {}),
-      },
-    },
-    select: {
-      id: true,
-      leadId: true,
-      kind: true,
-      refundOfTransactionId: true,
-    },
-  });
-  const refundedTransactionIds = new Set(
-    entries.flatMap((entry) =>
-      entry.kind === "refund" && entry.refundOfTransactionId
-        ? [entry.refundOfTransactionId]
-        : [],
-    ),
-  );
-  return new Set(
-    entries.flatMap((entry) =>
-      entry.kind === "lead_unlock" &&
-      entry.leadId &&
-      !refundedTransactionIds.has(entry.id)
-        ? [entry.leadId]
-        : [],
-    ),
-  );
+  if (universalLedgerEnabled) {
+    const wallet = await db.universalCreditWallet.findUnique({
+      where: { contractorId: dbContractorId },
+      select: { id: true },
+    });
+    if (wallet) {
+      const entries = await db.universalCreditTransaction.findMany({
+        where: {
+          walletId: wallet.id,
+          purpose: "lead",
+          kind: { in: ["lead_unlock", "refund"] },
+          leadId: {
+            not: null,
+            ...(leadIds ? { in: leadIds } : {}),
+          },
+        },
+        select: {
+          id: true,
+          leadId: true,
+          kind: true,
+          refundOfTransactionId: true,
+        },
+      });
+      const refundedTransactionIds = new Set(
+        entries.flatMap((entry) =>
+          entry.kind === "refund" && entry.refundOfTransactionId
+            ? [entry.refundOfTransactionId]
+            : [],
+        ),
+      );
+      entries.forEach((entry) => {
+        if (
+          entry.kind === "lead_unlock" &&
+          entry.leadId &&
+          !refundedTransactionIds.has(entry.id)
+        ) {
+          unlockedLeadIds.add(entry.leadId);
+        }
+      });
+    }
+  }
+
+  return unlockedLeadIds;
 }
 
 export async function hasLeadCreditUnlock(
   contractorId: string,
   leadId: string,
+  transaction?: Prisma.TransactionClient,
 ): Promise<boolean> {
-  return (await getLeadCreditUnlockedLeadIds(contractorId, [leadId])).has(
+  return (await getLeadCreditUnlockedLeadIds(contractorId, [leadId], transaction)).has(
     leadId,
   );
 }

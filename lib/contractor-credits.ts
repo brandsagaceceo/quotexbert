@@ -1,9 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import {
-  canAccessLead,
-  hasClaimableCategoryEntitlement,
-} from "@/lib/subscription-access";
+import { hasClaimableCategoryEntitlement } from "@/lib/subscription-access";
 import {
   isLeadCreditRefundsEnabled,
   isAiPrepaidCreditsEnabled,
@@ -144,16 +141,6 @@ export async function postLeadCreditEntry(
       !["open", "claimed", "reviewing"].includes(lead.status)
     ) {
       throw new Error("LEAD_NOT_ELIGIBLE_FOR_UNLOCK");
-    }
-    if (await canAccessLead(input.contractorId, lead.category)) {
-      const existingWallet = await prisma.leadCreditWallet.findUnique({
-        where: { contractorId: input.contractorId },
-        select: { balanceCredits: true },
-      });
-      return {
-        status: "included",
-        balanceCredits: existingWallet?.balanceCredits ?? 0,
-      };
     }
   }
   if (input.kind === "refund" && (!input.leadId || input.creditsDelta <= 0)) {
@@ -345,6 +332,19 @@ export async function postLeadCreditEntry(
       }
       refundOfTransactionId = originalUnlock.id;
       ledgerSource = originalUnlock.source;
+    }
+
+    if (input.kind === "lead_unlock" && input.source !== undefined) {
+      const sourceBalance = await tx.leadCreditTransaction.aggregate({
+        where: { walletId: wallet.id, source: ledgerSource },
+        _sum: { creditsDelta: true },
+      });
+      if ((sourceBalance._sum.creditsDelta ?? 0) < -input.creditsDelta) {
+        return {
+          status: "insufficient_balance",
+          balanceCredits: wallet.balanceCredits,
+        };
+      }
     }
 
     const update = await tx.leadCreditWallet.updateMany({
