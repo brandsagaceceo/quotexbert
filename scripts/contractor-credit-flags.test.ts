@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   isAiPrepaidCreditsEnabled,
+  isLeadCreditRefundsEnabled,
   isLeadCreditsEnabled,
   isUniversalCreditsEnabled,
 } from "@/lib/credit-flags";
@@ -13,6 +14,8 @@ import {
 const flagNames = [
   "LEAD_CREDITS_ENABLED",
   "LEAD_CREDITS_DATABASE_READY",
+  "LEAD_CREDIT_REFUNDS_ENABLED",
+  "LEAD_CREDIT_REFUNDS_DATABASE_READY",
   "AI_PREPAID_CREDITS_ENABLED",
   "AI_PREPAID_CREDITS_DATABASE_READY",
   "UNIVERSAL_CREDITS_ENABLED",
@@ -26,13 +29,36 @@ async function main() {
   try {
     for (const name of flagNames) delete process.env[name];
     assert.equal(isLeadCreditsEnabled(), false);
+    assert.equal(isLeadCreditRefundsEnabled(), false);
     assert.equal(isAiPrepaidCreditsEnabled(), false);
     assert.equal(isUniversalCreditsEnabled(), false);
+
+    process.env.LEAD_CREDIT_REFUNDS_ENABLED = "true";
+    process.env.LEAD_CREDIT_REFUNDS_DATABASE_READY = "true";
+    assert.equal(isLeadCreditRefundsEnabled(), false);
+    delete process.env.LEAD_CREDIT_REFUNDS_ENABLED;
+    delete process.env.LEAD_CREDIT_REFUNDS_DATABASE_READY;
 
     process.env.LEAD_CREDITS_ENABLED = "true";
     assert.equal(isLeadCreditsEnabled(), false);
     process.env.LEAD_CREDITS_DATABASE_READY = "true";
     assert.equal(isLeadCreditsEnabled(), true);
+    process.env.LEAD_CREDIT_REFUNDS_ENABLED = "true";
+    assert.equal(isLeadCreditRefundsEnabled(), false);
+    process.env.LEAD_CREDIT_REFUNDS_DATABASE_READY = "true";
+    assert.equal(isLeadCreditRefundsEnabled(), true);
+    delete process.env.LEAD_CREDITS_ENABLED;
+    assert.equal(isLeadCreditRefundsEnabled(), true);
+    await assert.rejects(
+      postLeadCreditEntry({
+        contractorId: "test-contractor",
+        kind: "refund",
+        creditsDelta: 1,
+        idempotencyKey: "refund-feature-gate-validation",
+      }),
+      /LEAD_REFUND_ENTRY_INVALID/,
+    );
+    process.env.LEAD_CREDITS_ENABLED = "true";
     assert.equal(isAiPrepaidCreditsEnabled(), false);
 
     process.env.AI_PREPAID_CREDITS_ENABLED = "true";

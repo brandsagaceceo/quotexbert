@@ -3,7 +3,7 @@
 // DO NOT confuse with /contractor/subscription (singular) — that is a deprecated redirect.
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useToast } from "@/components/ToastProvider";
 import { useSearchParams } from "next/navigation";
@@ -53,6 +53,7 @@ interface CreditWalletSummary {
   balanceCredits: number;
   leadBalanceCredits?: number;
   aiBalanceCredits?: number;
+  refundReportingEnabled?: boolean;
   transactions: {
     id: string;
     kind: string;
@@ -61,7 +62,125 @@ interface CreditWalletSummary {
     creditsDelta: number;
     note: string | null;
     createdAt: string;
+    refunded?: boolean;
+    refundRequest?: { id: string; status: string } | null;
   }[];
+}
+
+function LeadCreditProblemReport({
+  transactionId,
+  refunded,
+  request,
+}: {
+  transactionId: string;
+  refunded?: boolean;
+  request?: { id: string; status: string } | null;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [reason, setReason] = useState("");
+  const [evidence, setEvidence] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [requestStatus, setRequestStatus] = useState(request?.status ?? null);
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/contractor/lead-credit-refunds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leadCreditTransactionId: transactionId,
+          reason,
+          evidence,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.error || "Unable to submit this report.");
+        return;
+      }
+      setRequestStatus(data.request.status);
+      setExpanded(false);
+    } catch {
+      setError("Unable to submit this report. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (requestStatus) {
+    return (
+      <span className="mt-1 block text-xs font-medium capitalize text-slate-600">
+        Refund review: {requestStatus}
+      </span>
+    );
+  }
+  if (refunded) {
+    return <span className="mt-1 block text-xs text-slate-500">Credits restored</span>;
+  }
+
+  return (
+    <div className="mt-2">
+      {!expanded ? (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="text-xs font-semibold text-brand underline"
+        >
+          Report a problem
+        </button>
+      ) : (
+        <form onSubmit={submit} className="mt-2 space-y-2 rounded-lg bg-slate-50 p-3">
+          <label className="block text-xs font-medium text-slate-700">
+            Reason
+            <input
+              required
+              minLength={3}
+              maxLength={80}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-sm"
+            />
+          </label>
+          <label className="block text-xs font-medium text-slate-700">
+            Evidence details
+            <textarea
+              required
+              minLength={20}
+              maxLength={2000}
+              value={evidence}
+              onChange={(event) => setEvidence(event.target.value)}
+              className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-sm"
+              rows={3}
+            />
+          </label>
+          {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+          <p className="text-xs text-slate-600">
+            An administrator reviews reports. Credits are not automatically refunded.
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              className="rounded border border-slate-300 px-3 py-1 text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded bg-brand px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              {submitting ? "Submitting..." : "Submit for review"}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
 }
 
 export default function SubscriptionsPage() {
@@ -479,10 +598,12 @@ export default function SubscriptionsPage() {
     title,
     wallet,
     error,
+    allowLeadRefunds = false,
   }: {
     title: string;
     wallet: CreditWalletSummary | null;
     error: string | null;
+    allowLeadRefunds?: boolean;
   }) {
     return (
       <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -532,6 +653,15 @@ export default function SubscriptionsPage() {
                           {transaction.purpose} allocation
                         </span>
                       )}
+                      {allowLeadRefunds &&
+                        wallet.refundReportingEnabled &&
+                        transaction.kind === "lead_unlock" && (
+                          <LeadCreditProblemReport
+                            transactionId={transaction.id}
+                            refunded={transaction.refunded ?? false}
+                            request={transaction.refundRequest ?? null}
+                          />
+                        )}
                       <time className="text-xs text-gray-500" dateTime={transaction.createdAt}>
                         {new Date(transaction.createdAt).toLocaleDateString()}
                       </time>
@@ -1245,7 +1375,7 @@ export default function SubscriptionsPage() {
                 </p>
               </article>
               <div className="grid gap-5 md:grid-cols-3">
-                <CreditWalletCard title="Lead credits" wallet={creditWallets.lead} error={creditErrors.lead} />
+                <CreditWalletCard title="Lead credits" wallet={creditWallets.lead} error={creditErrors.lead} allowLeadRefunds />
                 <CreditWalletCard title="AI credits" wallet={creditWallets.ai} error={creditErrors.ai} />
                 <CreditWalletCard title="Universal credits" wallet={creditWallets.universal} error={creditErrors.universal} />
               </div>

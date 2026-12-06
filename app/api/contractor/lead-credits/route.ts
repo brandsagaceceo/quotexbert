@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isLeadCreditsEnabled } from "@/lib/credit-flags";
+import {
+  isLeadCreditRefundsEnabled,
+  isLeadCreditsEnabled,
+} from "@/lib/credit-flags";
 import { resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +34,7 @@ export async function GET() {
     );
   }
 
+  const refundReportingEnabled = isLeadCreditRefundsEnabled();
   const wallet = await prisma.leadCreditWallet.findUnique({
     where: { contractorId: authResult.user.dbUserId },
     select: {
@@ -51,8 +55,46 @@ export async function GET() {
     },
   });
 
+  const unlockIds = (wallet?.entries ?? [])
+    .filter((entry) => entry.kind === "lead_unlock")
+    .map((entry) => entry.id);
+  let refunds: { refundOfTransactionId: string | null }[] = [];
+  let requests: {
+    id: string;
+    leadCreditTransactionId: string;
+    status: string;
+  }[] = [];
+  if (refundReportingEnabled && unlockIds.length) {
+    [refunds, requests] = await Promise.all([
+      prisma.leadCreditTransaction.findMany({
+        where: { refundOfTransactionId: { in: unlockIds } },
+        select: { refundOfTransactionId: true },
+      }),
+      prisma.leadCreditRefundRequest.findMany({
+        where: { leadCreditTransactionId: { in: unlockIds } },
+        select: { id: true, leadCreditTransactionId: true, status: true },
+      }),
+    ]);
+  }
+  const refundedIds = new Set(
+    refunds.flatMap((entry) =>
+      entry.refundOfTransactionId ? [entry.refundOfTransactionId] : [],
+    ),
+  );
+  const requestsByTransaction = new Map(
+    requests.map((entry) => [
+      entry.leadCreditTransactionId,
+      { id: entry.id, status: entry.status },
+    ]),
+  );
+
   return NextResponse.json({
     balanceCredits: wallet?.balanceCredits ?? 0,
-    transactions: wallet?.entries ?? [],
+    refundReportingEnabled,
+    transactions: (wallet?.entries ?? []).map((entry) => ({
+      ...entry,
+      refunded: refundedIds.has(entry.id),
+      refundRequest: requestsByTransaction.get(entry.id) ?? null,
+    })),
   });
 }

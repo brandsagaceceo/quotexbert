@@ -57,6 +57,13 @@ export default function AdminDashboard() {
       color: "from-brand to-brand-light"
     },
     {
+      title: "Lead Credit Refunds",
+      description: "Review contractor reports and approve or reject credit restorations",
+      href: "/admin/lead-credit-refunds",
+      icon: CurrencyDollarIcon,
+      color: "from-amber-500 to-amber-600"
+    },
+    {
       title: "Analytics & Insights",
       description: "View detailed analytics and insights",
       href: "/admin/insights",
