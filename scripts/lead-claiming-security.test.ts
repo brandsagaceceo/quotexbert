@@ -13,6 +13,7 @@ const legacyClaim = source("app/api/claim-lead/route.ts");
 const deprecatedPaymentClaim = source("app/api/payments/claim-lead/route.ts");
 const payout = source("app/api/contractor/payout/route.ts");
 const billingToggle = source("app/api/billing/toggle/route.ts");
+const creditLedger = source("lib/contractor-credits.ts");
 
 assert.match(
   contractorAccept,
@@ -48,6 +49,21 @@ assert.match(
   subscriptionAccess,
   /refundOfTransactionId/,
   "refunded lead unlocks no longer grant lead access",
+);
+assert.match(
+  creditLedger,
+  /tx\.lead\.findUnique/,
+  "lead eligibility is rechecked in the credit transaction",
+);
+assert.match(
+  creditLedger,
+  /tx\.contractorSubscription\.findMany/,
+  "subscription access is rechecked before a credit deduction",
+);
+assert.match(
+  creditLedger,
+  /hasClaimableCategoryEntitlement\(subscriptions, lead\.category\)/,
+  "an included-category lead is not charged if subscription access becomes active",
 );
 assert.match(
   contractorAccept,

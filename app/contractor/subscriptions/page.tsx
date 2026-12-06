@@ -10,6 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements } from "@stripe/react-stripe-js";
 import { CATEGORY_GROUPS, getCategoryById, normalizeCategory, SIMPLE_CATEGORIES } from "@/lib/categories";
+import { getUnifiedCreditBalance } from "@/lib/credit-balance";
 import FoundingContractorSection from "@/components/FoundingContractorSection";
 import { FOUNDING_OFFER_ENABLED } from "@/lib/founding-contractor-config";
 
@@ -79,6 +80,10 @@ export default function SubscriptionsPage() {
     lead: CreditWalletSummary | null;
     ai: CreditWalletSummary | null;
   }>({ lead: null, ai: null });
+  const unifiedCreditBalance = getUnifiedCreditBalance({
+    lead: creditWallets.lead?.balanceCredits ?? null,
+    ai: creditWallets.ai?.balanceCredits ?? null,
+  });
   const [creditErrors, setCreditErrors] = useState<{ lead: string | null; ai: string | null }>({ lead: null, ai: null });
   const [creditLoading, setCreditLoading] = useState(false);
   
@@ -1162,10 +1167,10 @@ export default function SubscriptionsPage() {
             <section className="space-y-6" aria-labelledby="contractor-credits-heading">
               <div>
                 <h2 id="contractor-credits-heading" className="text-2xl font-bold text-gray-900">
-                  Separate credit balances
+                  QuoteXbert Credits
                 </h2>
                 <p className="mt-2 text-sm text-gray-600">
-                  Lead credits and AI credits are separate. Purchases, paid unlocks, and top-ups are not available until their pricing and billing are approved.
+                  One balance summary with separate lead and AI ledgers. Credits remain restricted to their eligible use.
                 </p>
               </div>
               {creditLoading && (
@@ -1173,6 +1178,23 @@ export default function SubscriptionsPage() {
                   Loading credit balances…
                 </p>
               )}
+              <article className="rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm">
+                <h3 className="text-lg font-bold text-gray-900">Total QuoteXbert Credits</h3>
+                {unifiedCreditBalance ? (
+                  <p className="mt-2 text-3xl font-black text-brand">
+                    {unifiedCreditBalance.totalCredits}{" "}
+                    <span className="text-base font-semibold">credits</span>
+                  </p>
+                ) : (
+                  <p role="status" className="mt-2 text-sm text-gray-700">
+                    The total is unavailable until both credit balances can be read.
+                  </p>
+                )}
+                <p className="mt-3 text-sm text-gray-700">
+                  Lead credits can unlock eligible leads; AI credits are reserved for approved AI usage. The source balances are not transferable.
+                  Subscribed-category leads remain included and are not charged again. Purchases and paid access are not active.
+                </p>
+              </article>
               <div className="grid gap-5 md:grid-cols-2">
                 <CreditWalletCard title="Lead credits" wallet={creditWallets.lead} error={creditErrors.lead} />
                 <CreditWalletCard title="AI credits" wallet={creditWallets.ai} error={creditErrors.ai} />

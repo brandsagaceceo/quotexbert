@@ -1,6 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { canAccessLead } from "@/lib/subscription-access";
+import {
+  canAccessLead,
+  hasClaimableCategoryEntitlement,
+} from "@/lib/subscription-access";
 import {
   isAiPrepaidCreditsEnabled,
   isLeadCreditsEnabled,
@@ -143,6 +146,57 @@ export async function postLeadCreditEntry(
                 : "already_applied",
           balanceCredits: wallet.balanceCredits,
         };
+      }
+
+      if (input.kind === "lead_unlock" && input.leadId) {
+        const [contractor, lead] = await Promise.all([
+          tx.user.findUnique({
+            where: { id: input.contractorId },
+            select: { role: true, isActive: true },
+          }),
+          tx.lead.findUnique({
+            where: { id: input.leadId },
+            select: {
+              category: true,
+              homeownerId: true,
+              published: true,
+              status: true,
+              isSeeded: true,
+            },
+          }),
+        ]);
+        if (
+          !contractor ||
+          contractor.role !== "contractor" ||
+          !contractor.isActive
+        ) {
+          throw new Error("ACTIVE_CONTRACTOR_REQUIRED");
+        }
+        if (
+          !lead ||
+          !lead.published ||
+          lead.isSeeded ||
+          lead.homeownerId === input.contractorId ||
+          !["open", "claimed", "reviewing"].includes(lead.status)
+        ) {
+          throw new Error("LEAD_NOT_ELIGIBLE_FOR_UNLOCK");
+        }
+
+        const subscriptions = await tx.contractorSubscription.findMany({
+          where: { contractorId: input.contractorId },
+          select: {
+            category: true,
+            status: true,
+            canClaimLeads: true,
+            currentPeriodEnd: true,
+          },
+        });
+        if (hasClaimableCategoryEntitlement(subscriptions, lead.category)) {
+          return {
+            status: "included",
+            balanceCredits: wallet.balanceCredits,
+          };
+        }
       }
 
       let refundOfTransactionId: string | undefined;
