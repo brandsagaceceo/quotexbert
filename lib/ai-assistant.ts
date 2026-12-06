@@ -8,6 +8,7 @@ export interface AssistantChatMessage {
 export interface AssistantChatInput {
   messages: AssistantChatMessage[];
   photos: string[];
+  estimateId: string | null;
 }
 
 export interface AssistantJobDraft {
@@ -32,7 +33,9 @@ export function isQuoteXbertAiEnabled() {
   return isAiFeatureEnabled("QUOTEXBERT_AI_ENABLED");
 }
 
-export function parseAssistantChatInput(value: unknown): AssistantChatInput | null {
+export function parseAssistantChatInput(
+  value: unknown,
+): AssistantChatInput | null {
   if (!value || typeof value !== "object") return null;
 
   const body = value as Record<string, unknown>;
@@ -41,7 +44,12 @@ export function parseAssistantChatInput(value: unknown): AssistantChatInput | nu
     body.messages.length < 1 ||
     body.messages.length > 8 ||
     !Array.isArray(body.photos) ||
-    body.photos.length > 3
+    body.photos.length > 3 ||
+    (body.estimateId !== undefined &&
+      body.estimateId !== null &&
+      (typeof body.estimateId !== "string" ||
+        body.estimateId.trim().length === 0 ||
+        body.estimateId.length > 128))
   ) {
     return null;
   }
@@ -51,7 +59,9 @@ export function parseAssistantChatInput(value: unknown): AssistantChatInput | nu
     if (
       !item ||
       typeof item !== "object" ||
-      !["user", "assistant"].includes((item as Record<string, unknown>).role as string) ||
+      !["user", "assistant"].includes(
+        (item as Record<string, unknown>).role as string,
+      ) ||
       typeof (item as Record<string, unknown>).content !== "string"
     ) {
       return null;
@@ -72,10 +82,17 @@ export function parseAssistantChatInput(value: unknown): AssistantChatInput | nu
     photos.push(photo);
   }
 
-  return { messages, photos };
+  return {
+    messages,
+    photos,
+    estimateId:
+      typeof body.estimateId === "string" ? body.estimateId.trim() : null,
+  };
 }
 
-export function parseAssistantResponse(value: unknown): AssistantResponse | null {
+export function parseAssistantResponse(
+  value: unknown,
+): AssistantResponse | null {
   if (!value || typeof value !== "object") return null;
 
   const response = value as Record<string, unknown>;
@@ -159,7 +176,9 @@ Help homeowners clarify their renovation plan and ask useful follow-up questions
 }
 
 function isNullableString(value: unknown, maxLength: number): boolean {
-  return value === null || (typeof value === "string" && value.length <= maxLength);
+  return (
+    value === null || (typeof value === "string" && value.length <= maxLength)
+  );
 }
 
 function trimNullable(value: unknown): string | null {

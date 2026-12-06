@@ -342,6 +342,18 @@ export default function EstimateDetailPage() {
             Back to Estimates
           </button>
           <h1 className="text-3xl font-bold text-gray-900">Estimate Details</h1>
+          <button
+            type="button"
+            onClick={() =>
+              router.push(
+                `/homeowner/estimates/${encodeURIComponent(estimate.id)}?assistantEstimate=${encodeURIComponent(estimate.id)}`,
+              )
+            }
+            className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-brand px-5 py-2 font-semibold text-white hover:bg-brand-dark"
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Ask AI to explain this estimate
+          </button>
         </div>
 
         {/* Main Card */}

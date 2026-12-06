@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, type ChangeEvent } from 'react';
 import { X, MessageCircle, Sparkles, Home, Briefcase, Send, Paperclip } from 'lucide-react';
 import { useAuth } from '@/lib/hooks/useAuth';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { getAssistantNavigationIntent } from '@/lib/ai-assistant-navigation';
 
 interface Message {
@@ -31,6 +31,8 @@ export default function AIAssistantPopup() {
   const { authUser, isSignedIn } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const estimateIdFromUrl = searchParams.get('assistantEstimate');
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
@@ -44,6 +46,7 @@ export default function AIAssistantPopup() {
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [photoUploadBusy, setPhotoUploadBusy] = useState(false);
   const [assistantPhotos, setAssistantPhotos] = useState<string[]>([]);
+  const [assistantEstimateId, setAssistantEstimateId] = useState<string | null>(null);
   const [jobDraft, setJobDraft] = useState<GuidedJobDraft | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const chatWindowRef = useRef<HTMLDivElement>(null);
@@ -247,6 +250,18 @@ export default function AIAssistantPopup() {
     setMessages([welcomeMessage]);
   };
 
+  useEffect(() => {
+    if (!estimateIdFromUrl) {
+      setAssistantEstimateId(null);
+      return;
+    }
+    if (!isSignedIn || authUser?.role !== 'homeowner') return;
+
+    setAssistantEstimateId(estimateIdFromUrl);
+    setIsOpen(true);
+    if (messages.length === 0) initializeChat();
+  }, [estimateIdFromUrl, isSignedIn, authUser, messages.length]);
+
   const handleActionClick = (href: string, label: string) => {
     if (href.startsWith('#assistant-question:')) {
       setInputValue(decodeURIComponent(href.slice('#assistant-question:'.length)));
@@ -405,7 +420,11 @@ export default function AIAssistantPopup() {
         const response = await fetch('/api/ai/assistant', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: history, photos: assistantPhotos }),
+          body: JSON.stringify({
+            messages: history,
+            photos: assistantPhotos,
+            ...(assistantEstimateId ? { estimateId: assistantEstimateId } : {}),
+          }),
         });
         const result = await response.json();
         if (!response.ok || typeof result.reply !== 'string') {
@@ -443,6 +462,18 @@ export default function AIAssistantPopup() {
     const navigationIntent = getAssistantNavigationIntent(message);
     try {
       let response: Message;
+
+      if (assistantEstimateId) {
+        response = {
+          role: 'assistant',
+          content: 'Guided AI estimate explanations are not enabled right now. Your estimate details remain available in your homeowner workspace.',
+          actions: [
+            { label: '📊 View My Estimates', href: '/homeowner/estimates', variant: 'primary' },
+          ],
+        };
+        setMessages((prev) => [...prev, response]);
+        return;
+      }
 
       // Gate: logged-out users trying protected actions
       if (!isSignedIn) {
@@ -772,11 +803,15 @@ export default function AIAssistantPopup() {
               <div>
                 <h3 className="font-bold text-lg">QuoteXbert AI</h3>
                 <p className="text-xs text-white/90">Your renovation assistant</p>
+                {assistantEstimateId && (
+                  <p className="text-xs text-white/90">Estimate explanation mode</p>
+                )}
               </div>
             </div>
             <button
               onClick={() => {
                 setIsOpen(false);
+                setAssistantEstimateId(null);
                 localStorage.setItem('aiAssistantLastDismissed', Date.now().toString());
               }}
               className="text-white hover:bg-white/20 p-2 rounded-full transition-all"
