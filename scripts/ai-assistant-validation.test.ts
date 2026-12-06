@@ -39,6 +39,7 @@ assert.deepEqual(
     estimateId: null,
     quoteId: null,
     projectId: null,
+    jobId: null,
     profileContext: null,
     contractorQuoteId: null,
   },
@@ -76,6 +77,14 @@ assert.equal(
 );
 assert.equal(
   parseAssistantChatInput({
+    messages: [{ role: "user", content: "Help clarify this job." }],
+    photos: [],
+    jobId: "owned-job-id",
+  })?.jobId,
+  "owned-job-id",
+);
+assert.equal(
+  parseAssistantChatInput({
     messages: [{ role: "user", content: "Review my contractor profile." }],
     photos: [],
     profileContext: "contractor",
@@ -104,6 +113,15 @@ assert.equal(
     photos: [],
     estimateId: "estimate-id",
     quoteId: "quote-id",
+  }),
+  null,
+);
+assert.equal(
+  parseAssistantChatInput({
+    messages: [{ role: "user", content: "Plan these projects." }],
+    photos: [],
+    projectId: "project-id",
+    jobId: "job-id",
   }),
   null,
 );
@@ -166,7 +184,11 @@ assert.match(
 );
 assert.match(
   buildAssistantSystemPrompt("homeowner"),
-  /never claim to inspect an account, saved project, estimate, or quote/i,
+  /review their posted jobs at \/homeowner\/jobs/i,
+);
+assert.match(
+  buildAssistantSystemPrompt("homeowner"),
+  /never claim to inspect an account, saved project, estimate, job, or quote/i,
 );
 assert.match(
   buildAssistantSystemPrompt("contractor"),
@@ -200,6 +222,16 @@ assert.match(
   assistantRoute,
   /id: chat\.projectId,\s*homeownerId: \{ in: homeownerIdentity\.homeownerIds \}/,
   "saved-project context must be fetched only through a linked homeowner identity",
+);
+assert.match(
+  assistantRoute,
+  /id: chat\.jobId,[\s\S]*homeownerId: homeownerIdentity\.user\.dbUserId,[\s\S]*homeownerLeadVisibilityWhere/,
+  "job context must be restricted to the owning homeowner and visible job records",
+);
+assert.match(
+  assistantRoute,
+  /role !== "homeowner"[\s\S]*Only homeowners can request job description planning/,
+  "contractors cannot request homeowner job-description context",
 );
 assert.match(
   assistantRoute,

@@ -17,6 +17,7 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
+  Sparkles,
 } from 'lucide-react';
 
 interface Application {
@@ -288,6 +289,13 @@ export default function HomeownerJobDetailPage() {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
           <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-3">Project Description</h3>
           <p className="text-slate-800 leading-relaxed whitespace-pre-wrap">{job.description}</p>
+          <Link
+            href={`/homeowner/jobs/${encodeURIComponent(job.id)}?assistantJob=${encodeURIComponent(job.id)}`}
+            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-50 px-4 py-2.5 font-semibold text-brand hover:bg-rose-100"
+          >
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            Plan this job with QuoteXbert AI
+          </Link>
         </div>
 
         {/* Photos */}
