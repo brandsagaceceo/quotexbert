@@ -7,10 +7,12 @@ import {
 } from "@/lib/private-photo-records";
 import {
   publishSavedProject,
+  resolveSavedProjectPostingLocation,
   SavedProjectPublishConflictError,
   SavedProjectPublishValidationError,
 } from "@/lib/saved-project-publishing";
 import { NotificationService } from "@/lib/notifications";
+import { sendJobPostedEmail } from "@/lib/email";
 import {
   hasInvalidMarketplaceTestConfiguration,
   isMarketplaceTestHomeowner,
@@ -56,6 +58,7 @@ export async function POST(request: NextRequest) {
       savedProjectId,
       identity.homeownerIds,
       (project) => {
+        const location = resolveSavedProjectPostingLocation(project);
         const photos = approvedProjectPhotos(project.photos, approvedPhotos);
         if (!photos) {
           throw new SavedProjectPublishValidationError(
@@ -69,8 +72,8 @@ export async function POST(request: NextRequest) {
           title: marketplaceTestJobTitle(project.title, isTestHomeowner),
           description: project.description,
           category: project.category,
-          budget: project.budget || "$5,000 - $10,000",
-          zipCode: project.location || "M5A 1A1",
+          budget: project.budget || null,
+          ...location,
           photos: JSON.stringify(photos),
           homeownerId: isTestHomeowner
             ? identity.user.dbUserId
@@ -127,14 +130,34 @@ export async function POST(request: NextRequest) {
       title: lead.title,
       description: lead.description,
       category: lead.category,
-      city: savedProject.location?.split(",")[0]?.trim() || undefined,
-      province: savedProject.location?.split(",")[1]?.trim() || undefined,
-      budget: null,
+      city: lead.city || undefined,
+      province: lead.province || undefined,
+      budget: lead.budget || null,
       createdAt: lead.createdAt.toISOString(),
       isSeeded: lead.isSeeded,
     }).catch((err) =>
       console.error("[post-to-board] notifyAllContractors error:", err),
     );
+
+    if (!lead.isSeeded) {
+      sendJobPostedEmail({
+        homeowner: {
+          id: identity.user.dbUserId,
+          email: identity.user.email,
+          name: identity.user.name,
+        },
+        job: {
+          id: lead.id,
+          title: lead.title,
+          category: lead.category,
+          city: lead.city || "",
+          province: lead.province || "",
+          ...(lead.zipCode ? { zipCode: lead.zipCode } : {}),
+        },
+      }).catch((err) =>
+        console.error("[post-to-board] sendJobPostedEmail error:", err),
+      );
+    }
 
     return NextResponse.json({
       success: true,

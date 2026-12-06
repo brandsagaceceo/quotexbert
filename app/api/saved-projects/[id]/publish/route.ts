@@ -7,6 +7,7 @@ import {
 } from "@/lib/private-photo-records";
 import {
   publishSavedProject,
+  resolveSavedProjectPostingLocation,
   SavedProjectPublishConflictError,
   SavedProjectPublishValidationError,
 } from "@/lib/saved-project-publishing";
@@ -64,23 +65,7 @@ export async function POST(
       projectId,
       identity.homeownerIds,
       (project) => {
-        const city =
-          project.city?.trim() || project.location?.split(",")[0]?.trim() || "";
-        const province =
-          project.province?.trim() ||
-          project.location?.split(",")[1]?.trim() ||
-          "";
-
-        if (!city) {
-          throw new SavedProjectPublishValidationError(
-            "City is required to post on the job board. Please edit and add your city first.",
-          );
-        }
-        if (!province) {
-          throw new SavedProjectPublishValidationError(
-            "Province is required to post on the job board. Please edit and add your province first.",
-          );
-        }
+        const location = resolveSavedProjectPostingLocation(project);
 
         const photos = approvedProjectPhotos(project.photos, approvedPhotos);
         if (!photos) {
@@ -99,9 +84,7 @@ export async function POST(
           title: marketplaceTestJobTitle(project.title, isTestHomeowner),
           description: project.description,
           category: project.category,
-          city,
-          province,
-          zipCode: project.zipCode || null,
+          ...location,
           budget: project.budget || null,
           photos: JSON.stringify(photos),
           status: "open",

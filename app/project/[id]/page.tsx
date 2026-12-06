@@ -67,6 +67,7 @@ export default function ProjectDetailPage() {
   const [project, setProject] = useState<ProjectData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isPosting, setIsPosting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   useEffect(() => {
@@ -138,32 +139,48 @@ export default function ProjectDetailPage() {
       return;
     }
 
+    const photos = project.photos;
+    if (!Array.isArray(photos) || !photos.every((photo) => typeof photo === "string")) {
+      toast.error("Project photos could not be loaded. Refresh before posting.");
+      return;
+    }
+
+    const photoApproval = photos.length
+      ? `Share all ${photos.length} attached photo(s) with contractors when posting "${project.title}"?`
+      : `Post "${project.title}" to the QuoteXbert Job Board?`;
+    if (!confirm(photoApproval)) return;
+
+    setIsPosting(true);
     try {
-      const response = await fetch("/api/saved-projects/post-to-board", {
+      const response = await fetch(`/api/saved-projects/${encodeURIComponent(project.id)}/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ savedProjectId: project.id }),
+        body: JSON.stringify({ photos }),
       });
+      const data = await response.json();
 
-      if (response.ok) {
-        toast.success("Project posted to job board!");
-        
-        // Track Lead event in Meta Pixel (Requirement 3)
-        try {
-          const { trackLead } = await import("@/lib/metaPixel");
-          trackLead(project.budget || "$5,000", project.category, project.id);
-        } catch (trackErr) {
-          console.error("Meta Pixel Lead tracking failed on publishing from project detail page:", trackErr);
+      if (response.ok && data.success) {
+        if (data.alreadyPublished) {
+          toast.info("This project is already posted to the job board.");
+        } else {
+          toast.success("Project posted to job board!");
+          try {
+            const { trackLead } = await import("@/lib/metaPixel");
+            trackLead(project.budget || "$5,000", project.category, data.lead?.id || project.id);
+          } catch (trackErr) {
+            console.error("Meta Pixel Lead tracking failed on publishing from project detail page:", trackErr);
+          }
         }
 
-        fetchProject(); // Refresh to get updated status
+        await fetchProject();
       } else {
-        const data = await response.json();
         toast.error(data.error || "Failed to post project");
       }
     } catch (error) {
       console.error("Error posting project:", error);
       toast.error("Failed to post project");
+    } finally {
+      setIsPosting(false);
     }
   };
 
@@ -394,10 +411,11 @@ export default function ProjectDetailPage() {
                 {project.status !== "posted" && project.status !== "completed" && (
                   <button
                     onClick={handlePostToBoard}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-brand text-white rounded-lg hover:bg-brand-dark transition-all font-semibold shadow-md hover:shadow-lg"
+                    disabled={isPosting}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-brand text-white rounded-lg hover:bg-brand-dark transition-all font-semibold shadow-md hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Upload className="w-5 h-5" />
-                    Post to Job Board
+                    {isPosting ? "Posting..." : "Post to Job Board"}
                   </button>
                 )}
                 

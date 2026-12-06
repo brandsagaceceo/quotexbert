@@ -15,6 +15,34 @@ export class SavedProjectPublishValidationError extends Error {
   }
 }
 
+export function resolveSavedProjectPostingLocation(project: {
+  city?: string | null;
+  province?: string | null;
+  location?: string | null;
+  zipCode?: string | null;
+}) {
+  const [locationCity, locationProvince] = (project.location || "").split(",");
+  const city = project.city?.trim() || locationCity?.trim() || "";
+  const province = project.province?.trim() || locationProvince?.trim() || "";
+
+  if (!city) {
+    throw new SavedProjectPublishValidationError(
+      "City is required to post on the job board. Please edit and add your city first.",
+    );
+  }
+  if (!province) {
+    throw new SavedProjectPublishValidationError(
+      "Province is required to post on the job board. Please edit and add your province first.",
+    );
+  }
+
+  return {
+    city,
+    province,
+    zipCode: project.zipCode?.trim() || null,
+  };
+}
+
 type PublishingClient = Pick<typeof prisma, "$transaction">;
 
 export async function publishSavedProject(
