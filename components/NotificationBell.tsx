@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { getNotificationActionUrl } from "@/lib/notification-action-url";
 
 interface Notification {
   id: string;
@@ -260,56 +261,6 @@ export default function NotificationBell() {
       default:
         return "You have a new notification.";
     }
-  };
-
-  const getNotificationActionUrl = (notification: Notification) => {
-    const payload = notification.payload || {};
-    const normalizedType = notification.type.toLowerCase();
-
-    // LEAD_MATCHED always routes to the job board with a highlight, regardless of other payload keys
-    if (notification.type === 'LEAD_MATCHED') {
-      const highlightId = payload.leadId || payload.jobId;
-      return highlightId
-        ? `/contractor/jobs?highlight=${highlightId}`
-        : '/contractor/jobs';
-    }
-
-    if (normalizedType === 'quote_received' && notification.relatedId) {
-      return `/homeowner/quotes?quoteId=${encodeURIComponent(notification.relatedId)}`;
-    }
-    if (
-      ['quote_accepted', 'quote_rejected', 'quote_revision_requested'].includes(normalizedType) &&
-      notification.relatedId
-    ) {
-      return `/contractor/quotes?quoteId=${encodeURIComponent(notification.relatedId)}`;
-    }
-
-    // A lead can have multiple contractors sharing one Thread — leadId/threadId
-    // alone doesn't say WHICH contractor this notification is about. Prefer an
-    // explicit payload.contractorId (quote/job-accepted alerts), falling back to
-    // payload.fromUserId (NEW_MESSAGE alerts already carry the sender's id).
-    const contractorSuffix = (payload.contractorId || payload.fromUserId)
-      ? `&contractorId=${payload.contractorId || payload.fromUserId}`
-      : '';
-
-    if (payload.threadId) return `/messages?threadId=${payload.threadId}${contractorSuffix}`;
-    if (payload.conversationId) return `/messages?conversationId=${payload.conversationId}${contractorSuffix}`;
-    if (payload.leadId) return `/messages?leadId=${payload.leadId}${contractorSuffix}`;
-
-    if (payload.jobId) {
-      return `/messages`;
-    }
-
-    if (notification.relatedType === "conversation" && notification.relatedId) {
-      return `/messages?conversationId=${notification.relatedId}`;
-    }
-
-    if (notification.relatedType === "job" && notification.relatedId) {
-      if (notification.type === 'LEAD_MATCHED') return `/contractor/jobs?highlight=${notification.relatedId}`;
-      return `/messages`;
-    }
-
-    return "/notifications";
   };
 
   const getCategory = (notification: Notification): "messages" | "jobs" | "other" => {

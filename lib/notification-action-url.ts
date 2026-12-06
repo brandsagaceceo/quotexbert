@@ -1,0 +1,56 @@
+type NotificationLink = {
+  type: string;
+  payload?: Record<string, any> | null;
+  relatedId?: string | null;
+  relatedType?: string | null;
+};
+
+export function getNotificationActionUrl(notification: NotificationLink) {
+  const payload = notification.payload || {};
+  const normalizedType = notification.type.toLowerCase();
+
+  if (notification.type === "LEAD_MATCHED") {
+    const highlightId = payload.leadId || payload.jobId;
+    return highlightId
+      ? `/contractor/jobs?highlight=${encodeURIComponent(highlightId)}`
+      : "/contractor/jobs";
+  }
+
+  if (normalizedType === "quote_received" && notification.relatedId) {
+    return `/homeowner/quotes?quoteId=${encodeURIComponent(notification.relatedId)}`;
+  }
+
+  if (
+    ["quote_accepted", "quote_rejected", "quote_revision_requested"].includes(normalizedType) &&
+    notification.relatedId
+  ) {
+    return `/contractor/quotes?quoteId=${encodeURIComponent(notification.relatedId)}`;
+  }
+
+  const contractorId = payload.contractorId || payload.fromUserId;
+  const contractorSuffix = contractorId
+    ? `&contractorId=${encodeURIComponent(contractorId)}`
+    : "";
+
+  if (payload.threadId) {
+    return `/messages?threadId=${encodeURIComponent(payload.threadId)}${contractorSuffix}`;
+  }
+  if (payload.conversationId) {
+    return `/messages?conversationId=${encodeURIComponent(payload.conversationId)}${contractorSuffix}`;
+  }
+  if (payload.leadId) {
+    return `/messages?leadId=${encodeURIComponent(payload.leadId)}${contractorSuffix}`;
+  }
+
+  if (payload.jobId) return "/messages";
+
+  if (notification.relatedType === "conversation" && notification.relatedId) {
+    return `/messages?conversationId=${encodeURIComponent(notification.relatedId)}`;
+  }
+
+  if (notification.relatedType === "job" && notification.relatedId) {
+    return "/messages";
+  }
+
+  return "/notifications";
+}

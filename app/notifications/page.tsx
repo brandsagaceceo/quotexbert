@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import Link from "next/link";
+import { getNotificationActionUrl } from "@/lib/notification-action-url";
 
 interface AppNotification {
   id: string;
@@ -231,49 +232,6 @@ export default function NotificationsPage() {
     }
   };
 
-  const getTargetUrl = (notification: AppNotification) => {
-    const payload = notification.payload || {};
-    // A lead can have multiple contractors sharing one Thread — leadId/threadId
-    // alone doesn't say WHICH contractor this notification is about. Prefer an
-    // explicit payload.contractorId (quote/job-accepted alerts), falling back to
-    // payload.fromUserId (NEW_MESSAGE alerts already carry the sender's id).
-    const contractorSuffix = (payload.contractorId || payload.fromUserId)
-      ? `&contractorId=${payload.contractorId || payload.fromUserId}`
-      : '';
-
-    if (payload.threadId) {
-      return `/messages?threadId=${payload.threadId}${contractorSuffix}`;
-    }
-
-    if (payload.conversationId) {
-      return `/messages?conversationId=${payload.conversationId}${contractorSuffix}`;
-    }
-
-    if (payload.leadId) {
-      return `/messages?leadId=${payload.leadId}${contractorSuffix}`;
-    }
-
-    // Contractors: job match notification goes to contractor jobs board
-    // Homeowners: job-related notifications go to messages (where the thread was created)
-    if (payload.jobId) {
-      const isLead = notification.type === 'LEAD_MATCHED';
-      return isLead ? `/contractor/jobs?highlight=${payload.jobId}` : `/messages`;
-    }
-
-    if (notification.relatedType === "conversation" && notification.relatedId) {
-      return `/messages?conversationId=${notification.relatedId}`;
-    }
-
-    // LEAD_MATCHED = contractor job alert → contractor board
-    // JOB_ACCEPTED for homeowner → messages (no thread id in older records)
-    if (notification.relatedType === "job" && notification.relatedId) {
-      if (notification.type === 'LEAD_MATCHED') return `/contractor/jobs?highlight=${notification.relatedId}`;
-      return `/messages`;
-    }
-
-    return "/notifications";
-  };
-
   if (!isSignedIn) {
     return (
       <div className="min-h-[calc(100vh-140px)] flex items-center justify-center px-4">
@@ -384,7 +342,7 @@ export default function NotificationsPage() {
                           className={`rounded-xl border shadow-sm overflow-hidden ${!notification.read ? "border-rose-200 bg-rose-50" : "border-gray-200 bg-white"}`}
                         >
                           <Link
-                            href={getTargetUrl(notification)}
+                            href={getNotificationActionUrl(notification)}
                             onClick={() => {
                               if (!notification.read) {
                                 markOneAsRead(notification.id);

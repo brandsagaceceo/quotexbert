@@ -7,6 +7,7 @@ import fs from "node:fs";
 
 const notificationBell = fs.readFileSync("components/NotificationBell.tsx", "utf8");
 const notificationsPage = fs.readFileSync("app/notifications/page.tsx", "utf8");
+const notificationLinks = fs.readFileSync("lib/notification-action-url.ts", "utf8");
 const messagesPage = fs.readFileSync("app/messages/page.tsx", "utf8");
 const chat = fs.readFileSync("components/Chat.tsx", "utf8");
 const putRoute = fs.readFileSync("app/api/quotes/[id]/route.ts", "utf8");
@@ -15,12 +16,11 @@ const threadsRoute = fs.readFileSync("app/api/threads/route.ts", "utf8");
 const messagesSendRoute = fs.readFileSync("app/api/threads/[threadId]/messages/route.ts", "utf8");
 const emailLib = fs.readFileSync("lib/email.ts", "utf8");
 
-// 1. Both notification UIs append a contractor-identifying suffix, preferring an
-//    explicit contractorId, falling back to the NEW_MESSAGE sender id.
-for (const [name, src] of [["NotificationBell", notificationBell], ["notifications/page", notificationsPage]] as const) {
-  assert.match(src, /payload\.contractorId \|\| payload\.fromUserId/, `${name} prefers payload.contractorId, falls back to fromUserId`);
-  assert.match(src, /contractorSuffix/, `${name} appends the contractor suffix to deep links`);
-}
+// 1. Both notification UIs share one contractor-aware deep-link resolver.
+assert.match(notificationLinks, /payload\.contractorId \|\| payload\.fromUserId/, "notification links prefer payload.contractorId, falling back to fromUserId");
+assert.match(notificationLinks, /contractorSuffix/, "notification links append the contractor suffix to deep links");
+assert.match(notificationBell, /getNotificationActionUrl/, "NotificationBell uses the shared notification link resolver");
+assert.match(notificationsPage, /getNotificationActionUrl/, "notifications/page uses the shared notification link resolver");
 
 // 2. New/revised quote notifications now identify WHICH contractor sent them.
 const sentBlock = putRoute.slice(putRoute.indexOf('if (requestedStatus === "sent")'));

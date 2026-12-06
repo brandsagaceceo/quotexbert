@@ -137,16 +137,18 @@ assert.match(
 );
 
 const notificationBell = fs.readFileSync("components/NotificationBell.tsx", "utf8");
+const notificationLinks = fs.readFileSync("lib/notification-action-url.ts", "utf8");
 assert.match(
-  notificationBell,
-  /normalizedType === 'quote_received'[\s\S]*`\/homeowner\/quotes\?quoteId=\$\{encodeURIComponent\(notification\.relatedId\)\}`/,
+  notificationLinks,
+  /normalizedType === "quote_received"[\s\S]*`\/homeowner\/quotes\?quoteId=\$\{encodeURIComponent\(notification\.relatedId\)\}`/,
   "quote-received notifications must open the exact homeowner quote",
 );
 assert.match(
-  notificationBell,
-  /\['quote_accepted', 'quote_rejected', 'quote_revision_requested'\]\.includes\(normalizedType\)[\s\S]*`\/contractor\/quotes\?quoteId=\$\{encodeURIComponent\(notification\.relatedId\)\}`/,
+  notificationLinks,
+  /\["quote_accepted", "quote_rejected", "quote_revision_requested"\]\.includes\(normalizedType\)[\s\S]*`\/contractor\/quotes\?quoteId=\$\{encodeURIComponent\(notification\.relatedId\)\}`/,
   "contractor quote notifications must open the exact affected quote",
 );
+assert.match(notificationBell, /import \{ getNotificationActionUrl \} from "@\/lib\/notification-action-url"/);
 assert.match(
   contractorQuotesPage,
   /new URLSearchParams\(window\.location\.search\)\.get\('quoteId'\)/,
