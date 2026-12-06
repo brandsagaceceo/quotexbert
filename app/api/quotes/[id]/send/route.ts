@@ -126,8 +126,15 @@ export async function POST(
         userId: quote.job.homeownerId,
         title: 'New Quote Received',
         message: `You received a quote for ${quote.job.title}`,
-        type: 'QUOTE_RECEIVED',
+        type: 'quote_received',
         relatedId: quoteId,
+        relatedType: 'quote',
+        payload: {
+          quoteId,
+          conversationId: quote.conversation.id,
+          leadId: quote.job.id,
+          contractorId: dbContractorId,
+        },
       },
     });
 

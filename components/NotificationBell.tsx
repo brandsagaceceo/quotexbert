@@ -258,6 +258,7 @@ export default function NotificationBell() {
 
   const getNotificationActionUrl = (notification: Notification) => {
     const payload = notification.payload || {};
+    const normalizedType = notification.type.toLowerCase();
 
     // LEAD_MATCHED always routes to the job board with a highlight, regardless of other payload keys
     if (notification.type === 'LEAD_MATCHED') {
@@ -265,6 +266,10 @@ export default function NotificationBell() {
       return highlightId
         ? `/contractor/jobs?highlight=${highlightId}`
         : '/contractor/jobs';
+    }
+
+    if (normalizedType === 'quote_received' && notification.relatedId) {
+      return `/homeowner/quotes?quoteId=${encodeURIComponent(notification.relatedId)}`;
     }
 
     // A lead can have multiple contractors sharing one Thread — leadId/threadId

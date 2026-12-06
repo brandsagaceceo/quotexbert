@@ -130,6 +130,23 @@ assert.match(
   /const conversationId = searchParams\.get\('conversationId'\)/,
   "the messages page must resolve the quote conversation deep link",
 );
+assert.match(
+  homeownerQuotesPage,
+  /new URLSearchParams\(window\.location\.search\)\.get\('quoteId'\)/,
+  "the homeowner quotes page must open the quote referenced by a notification",
+);
+
+const notificationBell = fs.readFileSync("components/NotificationBell.tsx", "utf8");
+assert.match(
+  notificationBell,
+  /normalizedType === 'quote_received'[\s\S]*`\/homeowner\/quotes\?quoteId=\$\{encodeURIComponent\(notification\.relatedId\)\}`/,
+  "quote-received notifications must open the exact homeowner quote",
+);
+assert.match(
+  sendRouteSource,
+  /type: 'quote_received',[\s\S]*relatedType: 'quote',[\s\S]*quoteId,[\s\S]*conversationId: quote\.conversation\.id,[\s\S]*contractorId: dbContractorId/,
+  "the legacy quote-send path must create a routable quote notification",
+);
 
 assert.match(
   contractorQuotesPage,

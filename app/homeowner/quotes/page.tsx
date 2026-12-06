@@ -81,6 +81,11 @@ export default function HomeownerQuotesPage() {
       }
       const data = await response.json();
       setQuotes(data);
+      const linkedQuoteId = new URLSearchParams(window.location.search).get('quoteId');
+      if (linkedQuoteId) {
+        const linkedQuote = data.find((quote: Quote) => quote.id === linkedQuoteId);
+        if (linkedQuote) setSelectedQuote(linkedQuote);
+      }
     } catch (error) {
       console.error('Error fetching quotes:', error);
       setLoadError(error instanceof Error ? error.message : 'Could not load your quotes. Please try again.');
