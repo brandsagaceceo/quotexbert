@@ -85,6 +85,51 @@ test("accepted jobs dashboard link uses the existing profile view and retains ac
   assert.match(acceptedJobs, /if \(loadError\)[\s\S]*role="alert"[\s\S]*onClick=\{fetchAcceptedJobs\}/);
 });
 
+test("accepted jobs load errors are explicit and a retry recovers", async () => {
+  const componentSource = ts.createSourceFile(
+    "AcceptedJobsList.tsx",
+    readFileSync("components/profile/AcceptedJobsList.tsx", "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+  let acceptedLoader: ts.Expression | undefined;
+  const findLoader = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(componentSource) === "fetchAcceptedJobs") {
+      acceptedLoader = node.initializer;
+    }
+    ts.forEachChild(node, findLoader);
+  };
+  findLoader(componentSource);
+  assert.ok(acceptedLoader);
+  const code = compile(`(${acceptedLoader.getText(componentSource)})`);
+  let error = "";
+  let jobs: unknown = null;
+  let succeed = false;
+  let requestedUrl = "";
+  const load = vm.runInNewContext(code, {
+    contractorId: "contractor 1",
+    setLoading: () => {},
+    setLoadError: (value: string) => { error = value; },
+    setJobs: (value: unknown) => { jobs = value; },
+    fetch: async (url: string) => {
+      requestedUrl = url;
+      return succeed
+        ? { ok: true, json: async () => ({ jobs: [{ id: "job-1" }] }) }
+        : { ok: false };
+    },
+    console: { error: () => {} },
+  }) as () => Promise<void>;
+  await load();
+  assert.match(error, /Could not load accepted jobs/);
+  assert.equal(jobs, null);
+  succeed = true;
+  await load();
+  assert.equal(requestedUrl, "/api/contractor/accepted-jobs?contractorId=contractor%201");
+  assert.equal(error, "");
+  assert.deepEqual(jobs, [{ id: "job-1" }]);
+});
+
 function makeLoader(initialFetch: () => Promise<Response>) {
   const state: {
     jobs: unknown[];
