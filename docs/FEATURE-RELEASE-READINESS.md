@@ -39,6 +39,8 @@ those production facts.
   likes, saves, follows, comments, reports, blocking, admin image/content review,
   affiliate disclosures, and links to the estimator, job posting and
   visualizer. Extend these paths; do not rebuild them.
+- Before-and-after posts use one composite image. Keep the full image visible
+  in the Feed, post detail and moderation review so neither stage is cropped.
 - Feed pages and APIs stay hidden unless both
   `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY` are true. Both
   variables were absent from the authenticated Production project environment
