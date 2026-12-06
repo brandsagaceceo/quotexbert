@@ -1,8 +1,15 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isLeadCreditRefundsEnabled } from "@/lib/credit-flags";
-import { postLeadCreditEntry } from "@/lib/contractor-credits";
+import {
+  isLeadCreditRefundsEnabled,
+  isUniversalLeadCreditRefundsDatabaseReady,
+  isUniversalLeadCreditRefundsEnabled,
+} from "@/lib/credit-flags";
+import {
+  postLeadCreditEntry,
+  postUniversalCreditEntry,
+} from "@/lib/contractor-credits";
 import { resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +51,8 @@ export async function GET() {
     );
   }
 
+  const universalRefundsDatabaseReady =
+    isUniversalLeadCreditRefundsDatabaseReady();
   const requests = await prisma.leadCreditRefundRequest.findMany({
     where: { status: "pending" },
     orderBy: [{ status: "asc" }, { createdAt: "asc" }],
@@ -64,6 +73,19 @@ export async function GET() {
           source: true,
         },
       },
+      ...(universalRefundsDatabaseReady
+        ? {
+            universalCreditTransaction: {
+              select: {
+                id: true,
+                leadId: true,
+                creditsDelta: true,
+                source: true,
+                purpose: true,
+              },
+            },
+          }
+        : {}),
     },
   });
   return NextResponse.json({ requests });
@@ -118,11 +140,40 @@ export async function POST(request: Request) {
     );
   }
 
+  const universalRefundsDatabaseReady =
+    isUniversalLeadCreditRefundsDatabaseReady();
   const outcome = await prisma.$transaction(
     async (tx) => {
       const refundRequest = await tx.leadCreditRefundRequest.findUnique({
         where: { id: requestId },
-        include: { leadCreditTransaction: true },
+        select: {
+          id: true,
+          contractorId: true,
+          leadCreditTransactionId: true,
+          status: true,
+          leadCreditTransaction: {
+            select: {
+              id: true,
+              kind: true,
+              leadId: true,
+              creditsDelta: true,
+            },
+          },
+          ...(universalRefundsDatabaseReady
+            ? {
+                universalCreditTransactionId: true,
+                universalCreditTransaction: {
+                  select: {
+                    id: true,
+                    kind: true,
+                    purpose: true,
+                    leadId: true,
+                    creditsDelta: true,
+                  },
+                },
+              }
+            : {}),
+        },
       });
       if (!refundRequest)
         return { error: "Refund request not found", status: 404 };
@@ -137,34 +188,78 @@ export async function POST(request: Request) {
       }
 
       if (decision === "approve") {
-        const original = refundRequest.leadCreditTransaction;
+        const leadTransaction = refundRequest.leadCreditTransaction;
+        const universalTransaction =
+          "universalCreditTransaction" in refundRequest
+            ? refundRequest.universalCreditTransaction
+            : null;
+        if (Boolean(leadTransaction) === Boolean(universalTransaction)) {
+          return {
+            error: "The refund request must reference exactly one lead unlock",
+            status: 409,
+          };
+        }
         if (
-          !original.leadId ||
-          original.kind !== "lead_unlock" ||
-          original.creditsDelta >= 0
+          (leadTransaction &&
+            (leadTransaction.kind !== "lead_unlock" ||
+              leadTransaction.creditsDelta >= 0 ||
+              !leadTransaction.leadId)) ||
+          (universalTransaction &&
+            (universalTransaction.kind !== "lead_unlock" ||
+              universalTransaction.purpose !== "lead" ||
+              universalTransaction.creditsDelta >= 0 ||
+              !universalTransaction.leadId))
         ) {
           return {
-            error: "The original lead unlock is not refundable",
+            error: "The refund request does not reference an eligible lead unlock",
             status: 409,
           };
         }
 
-        const creditResult = await postLeadCreditEntry(
-          {
-            contractorId: refundRequest.contractorId,
-            kind: "refund",
-            leadId: original.leadId,
-            refundOfTransactionId: original.id,
-            creditsDelta: -original.creditsDelta,
-            idempotencyKey: `lead-credit-refund-review:${refundRequest.id}`,
-            note: "Admin-approved lead-credit refund",
-            metadata: {
-              refundRequestId: refundRequest.id,
-              reviewedByAdminId: admin.id,
-            },
-          },
-          tx,
-        );
+        const creditResult = leadTransaction
+          ? await postLeadCreditEntry(
+              {
+                contractorId: refundRequest.contractorId,
+                kind: "refund",
+                ...(leadTransaction.leadId
+                  ? { leadId: leadTransaction.leadId }
+                  : {}),
+                refundOfTransactionId: leadTransaction.id,
+                creditsDelta: -leadTransaction.creditsDelta,
+                idempotencyKey: `lead-credit-refund-review:${refundRequest.id}`,
+                note: "Admin-approved lead-credit refund",
+                metadata: {
+                  refundRequestId: refundRequest.id,
+                  reviewedByAdminId: admin.id,
+                },
+              },
+              tx,
+            )
+          : universalTransaction
+            ? isUniversalLeadCreditRefundsEnabled()
+              ? await postUniversalCreditEntry(
+                  {
+                    contractorId: refundRequest.contractorId,
+                    kind: "refund",
+                    refundOfTransactionId: universalTransaction.id,
+                    creditsDelta: -universalTransaction.creditsDelta,
+                    idempotencyKey: `universal-lead-credit-refund-review:${refundRequest.id}`,
+                    note: "Admin-approved universal lead-credit refund",
+                    metadata: {
+                      refundRequestId: refundRequest.id,
+                      reviewedByAdminId: admin.id,
+                    },
+                  },
+                  tx,
+                )
+              : null
+            : null;
+        if (!creditResult) {
+          return {
+            error: "Universal lead-credit refunds are not enabled.",
+            status: 503,
+          };
+        }
         if (
           creditResult.status !== "applied" &&
           creditResult.status !== "already_refunded"

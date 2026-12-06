@@ -75,10 +75,12 @@ interface CreditWalletSummary {
 
 function LeadCreditProblemReport({
   transactionId,
+  walletType,
   refunded,
   request,
 }: {
   transactionId: string;
+  walletType: "lead" | "universal";
   refunded?: boolean;
   request?: { id: string; status: string } | null;
 }) {
@@ -98,7 +100,9 @@ function LeadCreditProblemReport({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          leadCreditTransactionId: transactionId,
+          ...(walletType === "lead"
+            ? { leadCreditTransactionId: transactionId }
+            : { universalCreditTransactionId: transactionId }),
           reason,
           evidence,
         }),
@@ -609,11 +613,13 @@ export default function SubscriptionsPage() {
     wallet,
     error,
     allowLeadRefunds = false,
+    allowUniversalLeadRefunds = false,
   }: {
     title: string;
     wallet: CreditWalletSummary | null;
     error: string | null;
     allowLeadRefunds?: boolean;
+    allowUniversalLeadRefunds?: boolean;
   }) {
     return (
       <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -663,11 +669,14 @@ export default function SubscriptionsPage() {
                           {transaction.purpose} allocation
                         </span>
                       )}
-                      {allowLeadRefunds &&
+                      {(allowLeadRefunds || allowUniversalLeadRefunds) &&
                         wallet.refundReportingEnabled &&
                         transaction.kind === "lead_unlock" && (
                           <LeadCreditProblemReport
                             transactionId={transaction.id}
+                            walletType={
+                              allowUniversalLeadRefunds ? "universal" : "lead"
+                            }
                             refunded={transaction.refunded ?? false}
                             request={transaction.refundRequest ?? null}
                           />
@@ -1499,7 +1508,12 @@ export default function SubscriptionsPage() {
               <div className="grid gap-5 md:grid-cols-3">
                 <CreditWalletCard title="Lead credits" wallet={creditWallets.lead} error={creditErrors.lead} allowLeadRefunds />
                 <CreditWalletCard title="AI credits" wallet={creditWallets.ai} error={creditErrors.ai} />
-                <CreditWalletCard title="Universal credits" wallet={creditWallets.universal} error={creditErrors.universal} />
+                <CreditWalletCard
+                  title="Universal credits"
+                  wallet={creditWallets.universal}
+                  error={creditErrors.universal}
+                  allowUniversalLeadRefunds
+                />
               </div>
             </section>
           )}

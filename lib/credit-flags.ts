@@ -13,6 +13,28 @@ export function isLeadCreditRefundsEnabled(): boolean {
   );
 }
 
+export function isLeadCreditUnlocksEnabled(): boolean {
+  return isLeadCreditsEnabled() && isLeadCreditRefundsEnabled();
+}
+
+export function isUniversalLeadCreditRefundsDatabaseReady(): boolean {
+  return (
+    process.env.LEAD_CREDITS_DATABASE_READY === "true" &&
+    process.env.LEAD_CREDIT_REFUNDS_DATABASE_READY === "true" &&
+    process.env.UNIVERSAL_CREDITS_DATABASE_READY === "true" &&
+    process.env.UNIVERSAL_LEAD_CREDIT_REFUNDS_DATABASE_READY === "true"
+  );
+}
+
+export function isUniversalLeadCreditRefundsEnabled(): boolean {
+  return (
+    isLeadCreditRefundsEnabled() &&
+    isUniversalCreditsEnabled() &&
+    process.env.UNIVERSAL_LEAD_CREDIT_REFUNDS_ENABLED === "true" &&
+    isUniversalLeadCreditRefundsDatabaseReady()
+  );
+}
+
 export function isAiPrepaidCreditsEnabled(): boolean {
   return (
     process.env.AI_PREPAID_CREDITS_ENABLED === "true" &&

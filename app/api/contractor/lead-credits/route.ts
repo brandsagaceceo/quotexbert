@@ -61,7 +61,7 @@ export async function GET() {
   let refunds: { refundOfTransactionId: string | null }[] = [];
   let requests: {
     id: string;
-    leadCreditTransactionId: string;
+    leadCreditTransactionId: string | null;
     status: string;
   }[] = [];
   if (refundReportingEnabled && unlockIds.length) {
@@ -82,10 +82,16 @@ export async function GET() {
     ),
   );
   const requestsByTransaction = new Map(
-    requests.map((entry) => [
-      entry.leadCreditTransactionId,
-      { id: entry.id, status: entry.status },
-    ]),
+    requests.flatMap((entry) =>
+      entry.leadCreditTransactionId
+        ? [
+            [
+              entry.leadCreditTransactionId,
+              { id: entry.id, status: entry.status },
+            ] as const,
+          ]
+        : [],
+    ),
   );
 
   return NextResponse.json({

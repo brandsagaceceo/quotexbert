@@ -4,6 +4,12 @@ import { POST } from "../app/api/contractor/lead-credits/unlock/route";
 const flags = [
   "LEAD_CREDITS_ENABLED",
   "LEAD_CREDITS_DATABASE_READY",
+  "LEAD_CREDIT_REFUNDS_ENABLED",
+  "LEAD_CREDIT_REFUNDS_DATABASE_READY",
+  "UNIVERSAL_CREDITS_ENABLED",
+  "UNIVERSAL_CREDITS_DATABASE_READY",
+  "UNIVERSAL_LEAD_CREDIT_REFUNDS_ENABLED",
+  "UNIVERSAL_LEAD_CREDIT_REFUNDS_DATABASE_READY",
 ] as const;
 const originalValues = new Map(
   flags.map((name) => [name, process.env[name]]),

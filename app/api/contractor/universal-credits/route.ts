@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isUniversalCreditsEnabled } from "@/lib/credit-flags";
+import {
+  isUniversalCreditsEnabled,
+  isUniversalLeadCreditRefundsDatabaseReady,
+  isUniversalLeadCreditRefundsEnabled,
+} from "@/lib/credit-flags";
 import { resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -47,18 +51,72 @@ export async function GET() {
           purpose: true,
           leadId: true,
           usageId: true,
+          refundOfTransactionId: true,
           note: true,
           createdAt: true,
         },
       },
     },
   });
+  const unlockIds = (wallet?.entries ?? [])
+    .filter(
+      (entry) =>
+        entry.kind === "lead_unlock" &&
+        entry.purpose === "lead" &&
+        entry.leadId !== null,
+    )
+    .map((entry) => entry.id);
+  let refundedIds = new Set<string>();
+  let requestsByTransaction = new Map<string, { id: string; status: string }>();
+  if (unlockIds.length) {
+    const refunds = await prisma.universalCreditTransaction.findMany({
+      where: { refundOfTransactionId: { in: unlockIds } },
+      select: { refundOfTransactionId: true },
+    });
+    refundedIds = new Set(
+      refunds.flatMap((entry) =>
+        entry.refundOfTransactionId ? [entry.refundOfTransactionId] : [],
+      ),
+    );
+  }
+  if (
+    unlockIds.length &&
+    isUniversalLeadCreditRefundsDatabaseReady()
+  ) {
+    const requests = await prisma.leadCreditRefundRequest.findMany({
+      where: { universalCreditTransactionId: { in: unlockIds } },
+      select: {
+        id: true,
+        status: true,
+        universalCreditTransactionId: true,
+      },
+    });
+    requestsByTransaction = new Map(
+      requests.flatMap((entry) =>
+        entry.universalCreditTransactionId
+          ? [
+              [
+                entry.universalCreditTransactionId,
+                { id: entry.id, status: entry.status },
+              ] as const,
+            ]
+          : [],
+      ),
+    );
+  }
 
   return NextResponse.json({
     balanceCredits:
       (wallet?.leadBalanceCredits ?? 0) + (wallet?.aiBalanceCredits ?? 0),
     leadBalanceCredits: wallet?.leadBalanceCredits ?? 0,
     aiBalanceCredits: wallet?.aiBalanceCredits ?? 0,
-    transactions: wallet?.entries ?? [],
+    refundReportingEnabled: isUniversalLeadCreditRefundsEnabled(),
+    transactions:
+      wallet?.entries.map((entry) => ({
+        ...entry,
+        refunded: refundedIds.has(entry.id),
+        refundRequest:
+          requestsByTransaction.get(entry.id) ?? null,
+      })) ?? [],
   });
 }

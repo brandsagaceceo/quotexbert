@@ -20,7 +20,14 @@ interface RefundRequest {
     leadId: string | null;
     creditsDelta: number;
     source: string;
-  };
+  } | null;
+  universalCreditTransaction?: {
+    id: string;
+    leadId: string | null;
+    creditsDelta: number;
+    source: string;
+    purpose: string;
+  } | null;
 }
 
 function RefundReviewCard({
@@ -33,6 +40,8 @@ function RefundReviewCard({
   const [reviewNote, setReviewNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const transaction =
+    request.leadCreditTransaction ?? request.universalCreditTransaction;
 
   const review = async (decision: "approve" | "reject") => {
     setBusy(true);
@@ -73,14 +82,15 @@ function RefundReviewCard({
         <div>
           <dt className="text-slate-500">Lead ID</dt>
           <dd className="break-all font-medium">
-            {request.leadCreditTransaction.leadId || "Unavailable"}
+            {transaction?.leadId || "Unavailable"}
           </dd>
         </div>
         <div>
           <dt className="text-slate-500">Credits</dt>
           <dd className="font-medium">
-            {Math.abs(request.leadCreditTransaction.creditsDelta)} (
-            {request.leadCreditTransaction.source})
+            {transaction ? Math.abs(transaction.creditsDelta) : 0} (
+            {transaction?.source || "unknown"}
+            {request.universalCreditTransaction ? " · universal lead allocation" : ""})
           </dd>
         </div>
       </dl>

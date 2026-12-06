@@ -7,14 +7,24 @@ import {
   hasClaimableCategoryEntitlement,
   hasLeadCreditUnlock,
 } from "@/lib/subscription-access";
-import { isLeadCreditsEnabled } from "@/lib/credit-flags";
-import { postLeadCreditEntry } from "@/lib/contractor-credits";
+import {
+  isLeadCreditUnlocksEnabled,
+  isUniversalLeadCreditRefundsEnabled,
+} from "@/lib/credit-flags";
+import {
+  postLeadCreditEntry,
+  postUniversalCreditEntry,
+} from "@/lib/contractor-credits";
 import { isGodUser } from "@/lib/god-access";
 import { resolveAuthUser } from "@/lib/server-auth";
 
 type UnlockOutcome =
   | { status: "unlocked" | "already_unlocked" | "included" }
-  | { status: "insufficient_balance"; leadBalanceCredits: number };
+  | {
+      status: "insufficient_balance";
+      leadBalanceCredits: number;
+      universalLeadBalanceCredits: number;
+    };
 
 function parseAcceptedContractors(value: string | null | undefined): string[] {
   try {
@@ -42,7 +52,10 @@ function isEligibleLead(lead: {
 }
 
 export async function POST(request: Request) {
-  if (!isLeadCreditsEnabled()) {
+  const leadLedgerEnabled = isLeadCreditUnlocksEnabled();
+  const universalLeadUnlockEnabled =
+    isUniversalLeadCreditRefundsEnabled();
+  if (!leadLedgerEnabled && !universalLeadUnlockEnabled) {
     return NextResponse.json(
       { success: false, error: "Lead-credit unlocks are not enabled." },
       { status: 503 },
@@ -165,10 +178,20 @@ export async function POST(request: Request) {
       : await hasLeadCreditUnlock(contractor.id, lead.id);
 
     if (action === "quote") {
-      const leadWallet = await prisma.leadCreditWallet.findUnique({
-        where: { contractorId: contractor.id },
-        select: { id: true, balanceCredits: true },
-      });
+      const [leadWallet, universalWallet] = await Promise.all([
+        leadLedgerEnabled
+          ? prisma.leadCreditWallet.findUnique({
+              where: { contractorId: contractor.id },
+              select: { id: true, balanceCredits: true },
+            })
+          : null,
+        universalLeadUnlockEnabled
+          ? prisma.universalCreditWallet.findUnique({
+              where: { contractorId: contractor.id },
+              select: { leadBalanceCredits: true },
+            })
+          : null,
+      ]);
       const sourceBalances = leadWallet
         ? await prisma.leadCreditTransaction.groupBy({
             by: ["source"],
@@ -179,6 +202,7 @@ export async function POST(request: Request) {
       const usableLeadCredits = Math.max(
         0,
         ...sourceBalances.map((entry) => entry._sum.creditsDelta ?? 0),
+        universalWallet?.leadBalanceCredits ?? 0,
       );
       return NextResponse.json({
         success: true,
@@ -186,6 +210,8 @@ export async function POST(request: Request) {
         included,
         alreadyUnlocked,
         leadBalanceCredits: leadWallet?.balanceCredits ?? 0,
+        universalLeadBalanceCredits:
+          universalWallet?.leadBalanceCredits ?? 0,
         usableLeadCredits,
       });
     }
@@ -269,20 +295,45 @@ export async function POST(request: Request) {
         }
 
         const idempotencyKey = `lead-unlock:${contractor.id}:${lead.id}:${requestId}`;
-        for (const source of [
-          "trial",
-          "subscription",
-          "legacy",
-          "administrative",
-        ] as const) {
-          const result = await postLeadCreditEntry(
+        if (leadLedgerEnabled) {
+          for (const source of [
+            "trial",
+            "subscription",
+            "legacy",
+            "administrative",
+          ] as const) {
+            const result = await postLeadCreditEntry(
+              {
+                contractorId: contractor.id,
+                kind: "lead_unlock",
+                source,
+                creditsDelta: -requiredCredits,
+                leadId: lead.id,
+                idempotencyKey,
+                note: `Lead unlock: ${lead.category}`,
+              },
+              tx,
+            );
+            if (result.status !== "insufficient_balance") {
+              if (result.status === "applied") return { status: "unlocked" };
+              if (result.status === "included") return { status: "included" };
+              if (result.status === "already_unlocked") {
+                return { status: "already_unlocked" };
+              }
+              throw new Error("UNEXPECTED_LEAD_UNLOCK_RESULT");
+            }
+          }
+        }
+
+        if (universalLeadUnlockEnabled) {
+          const result = await postUniversalCreditEntry(
             {
               contractorId: contractor.id,
               kind: "lead_unlock",
-              source,
+              purpose: "lead",
               creditsDelta: -requiredCredits,
               leadId: lead.id,
-              idempotencyKey,
+              idempotencyKey: `universal:${idempotencyKey}`,
               note: `Lead unlock: ${lead.category}`,
             },
             tx,
@@ -293,17 +344,29 @@ export async function POST(request: Request) {
             if (result.status === "already_unlocked") {
               return { status: "already_unlocked" };
             }
-            throw new Error("UNEXPECTED_LEAD_UNLOCK_RESULT");
+            throw new Error("UNEXPECTED_UNIVERSAL_UNLOCK_RESULT");
           }
         }
 
-        const leadWallet = await tx.leadCreditWallet.findUnique({
-          where: { contractorId: contractor.id },
-          select: { balanceCredits: true },
-        });
+        const [leadWallet, universalWallet] = await Promise.all([
+          leadLedgerEnabled
+            ? tx.leadCreditWallet.findUnique({
+                where: { contractorId: contractor.id },
+                select: { balanceCredits: true },
+              })
+            : null,
+          universalLeadUnlockEnabled
+            ? tx.universalCreditWallet.findUnique({
+                where: { contractorId: contractor.id },
+                select: { leadBalanceCredits: true },
+              })
+            : null,
+        ]);
         return {
           status: "insufficient_balance",
           leadBalanceCredits: leadWallet?.balanceCredits ?? 0,
+          universalLeadBalanceCredits:
+            universalWallet?.leadBalanceCredits ?? 0,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },

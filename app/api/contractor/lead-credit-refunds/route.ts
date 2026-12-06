@@ -1,7 +1,11 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isLeadCreditRefundsEnabled } from "@/lib/credit-flags";
+import {
+  isLeadCreditRefundsEnabled,
+  isUniversalLeadCreditRefundsDatabaseReady,
+  isUniversalLeadCreditRefundsEnabled,
+} from "@/lib/credit-flags";
 import { resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -48,6 +52,8 @@ export async function GET() {
   const result = await getActiveContractor();
   if ("response" in result) return result.response;
 
+  const universalRefundsDatabaseReady =
+    isUniversalLeadCreditRefundsDatabaseReady();
   const requests = await prisma.leadCreditRefundRequest.findMany({
     where: { contractorId: result.contractor.id },
     orderBy: { createdAt: "desc" },
@@ -63,6 +69,13 @@ export async function GET() {
       leadCreditTransaction: {
         select: { leadId: true, creditsDelta: true },
       },
+      ...(universalRefundsDatabaseReady
+        ? {
+            universalCreditTransaction: {
+              select: { leadId: true, creditsDelta: true },
+            },
+          }
+        : {}),
     },
   });
   return NextResponse.json({ requests });
@@ -92,13 +105,33 @@ export async function POST(request: Request) {
     typeof body.leadCreditTransactionId === "string"
       ? body.leadCreditTransactionId.trim()
       : "";
+  const universalCreditTransactionId =
+    typeof body.universalCreditTransactionId === "string"
+      ? body.universalCreditTransactionId.trim()
+      : "";
   const reason = typeof body.reason === "string" ? body.reason.trim() : "";
   const evidence =
     typeof body.evidence === "string" ? body.evidence.trim() : "";
-  if (!leadCreditTransactionId || reason.length < 3 || reason.length > 80) {
+  if (
+    Boolean(leadCreditTransactionId) === Boolean(universalCreditTransactionId) ||
+    reason.length < 3 ||
+    reason.length > 80
+  ) {
     return NextResponse.json(
-      { error: "A lead transaction and a 3-80 character reason are required" },
+      {
+        error:
+          "Exactly one lead transaction and a 3-80 character reason are required",
+      },
       { status: 400 },
+    );
+  }
+  if (
+    universalCreditTransactionId &&
+    !isUniversalLeadCreditRefundsEnabled()
+  ) {
+    return NextResponse.json(
+      { error: "Universal lead-credit refund requests are not enabled." },
+      { status: 503 },
     );
   }
   if (evidence.length < 20 || evidence.length > 2000) {
@@ -111,22 +144,35 @@ export async function POST(request: Request) {
   try {
     const outcome = await prisma.$transaction(
       async (tx) => {
-        const transaction = await tx.leadCreditTransaction.findUnique({
-          where: { id: leadCreditTransactionId },
-          select: {
-            id: true,
-            kind: true,
-            leadId: true,
-            creditsDelta: true,
-            wallet: { select: { contractorId: true } },
-          },
-        });
+        const transaction = leadCreditTransactionId
+          ? await tx.leadCreditTransaction.findUnique({
+              where: { id: leadCreditTransactionId },
+              select: {
+                id: true,
+                kind: true,
+                leadId: true,
+                creditsDelta: true,
+                wallet: { select: { contractorId: true } },
+              },
+            })
+          : await tx.universalCreditTransaction.findUnique({
+              where: { id: universalCreditTransactionId },
+              select: {
+                id: true,
+                kind: true,
+                purpose: true,
+                leadId: true,
+                creditsDelta: true,
+                wallet: { select: { contractorId: true } },
+              },
+            });
         if (
           !transaction ||
           transaction.wallet.contractorId !== result.contractor.id ||
           transaction.kind !== "lead_unlock" ||
           transaction.creditsDelta >= 0 ||
-          !transaction.leadId
+          !transaction.leadId ||
+          ("purpose" in transaction && transaction.purpose !== "lead")
         ) {
           return {
             error: "No eligible paid lead unlock was found",
@@ -135,15 +181,24 @@ export async function POST(request: Request) {
         }
 
         const existing = await tx.leadCreditRefundRequest.findUnique({
-          where: { leadCreditTransactionId },
+          where: leadCreditTransactionId
+            ? { leadCreditTransactionId }
+            : { universalCreditTransactionId },
           select: { id: true, status: true },
         });
         if (existing) return { request: existing, duplicate: true };
 
-        const existingRefund = await tx.leadCreditTransaction.findUnique({
-          where: { refundOfTransactionId: leadCreditTransactionId },
-          select: { id: true },
-        });
+        const existingRefund = leadCreditTransactionId
+          ? await tx.leadCreditTransaction.findUnique({
+              where: { refundOfTransactionId: leadCreditTransactionId },
+              select: { id: true },
+            })
+          : await tx.universalCreditTransaction.findUnique({
+              where: {
+                refundOfTransactionId: universalCreditTransactionId,
+              },
+              select: { id: true },
+            });
         if (existingRefund) {
           return {
             error: "This lead unlock has already been refunded",
@@ -154,7 +209,10 @@ export async function POST(request: Request) {
         const created = await tx.leadCreditRefundRequest.create({
           data: {
             contractorId: result.contractor.id,
-            leadCreditTransactionId,
+            leadCreditTransactionId: leadCreditTransactionId || null,
+            ...(universalCreditTransactionId
+              ? { universalCreditTransactionId }
+              : {}),
             reason,
             evidence,
           },

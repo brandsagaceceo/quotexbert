@@ -4,10 +4,13 @@ import {
   isContractorTrialsEnabled,
   isLeadCreditRefundsEnabled,
   isLeadCreditsEnabled,
+  isLeadCreditUnlocksEnabled,
   isProposedSubscriptionsEnabled,
   isSubscriptionCreditGrantsEnabled,
   isUniversalCreditPurchasesEnabled,
   isUniversalCreditsEnabled,
+  isUniversalLeadCreditRefundsDatabaseReady,
+  isUniversalLeadCreditRefundsEnabled,
 } from "@/lib/credit-flags";
 import {
   postAiCreditEntry,
@@ -26,6 +29,8 @@ const flagNames = [
   "AI_PREPAID_CREDITS_DATABASE_READY",
   "UNIVERSAL_CREDITS_ENABLED",
   "UNIVERSAL_CREDITS_DATABASE_READY",
+  "UNIVERSAL_LEAD_CREDIT_REFUNDS_ENABLED",
+  "UNIVERSAL_LEAD_CREDIT_REFUNDS_DATABASE_READY",
   "SUBSCRIPTION_CREDIT_GRANTS_ENABLED",
   "SUBSCRIPTION_CREDIT_GRANTS_DATABASE_READY",
   "UNIVERSAL_CREDIT_PURCHASES_ENABLED",
@@ -44,8 +49,11 @@ async function main() {
     for (const name of flagNames) delete process.env[name];
     assert.equal(isLeadCreditsEnabled(), false);
     assert.equal(isLeadCreditRefundsEnabled(), false);
+    assert.equal(isLeadCreditUnlocksEnabled(), false);
     assert.equal(isAiPrepaidCreditsEnabled(), false);
     assert.equal(isUniversalCreditsEnabled(), false);
+    assert.equal(isUniversalLeadCreditRefundsDatabaseReady(), false);
+    assert.equal(isUniversalLeadCreditRefundsEnabled(), false);
     assert.equal(isSubscriptionCreditGrantsEnabled(), false);
     assert.equal(isUniversalCreditPurchasesEnabled(), false);
     assert.equal(isContractorTrialsEnabled(), false);
@@ -85,8 +93,10 @@ async function main() {
     assert.equal(isLeadCreditRefundsEnabled(), false);
     process.env.LEAD_CREDIT_REFUNDS_DATABASE_READY = "true";
     assert.equal(isLeadCreditRefundsEnabled(), true);
+    assert.equal(isLeadCreditUnlocksEnabled(), true);
     delete process.env.LEAD_CREDITS_ENABLED;
     assert.equal(isLeadCreditRefundsEnabled(), true);
+    assert.equal(isLeadCreditUnlocksEnabled(), false);
     await assert.rejects(
       postLeadCreditEntry({
         contractorId: "test-contractor",
@@ -107,6 +117,12 @@ async function main() {
     assert.equal(isUniversalCreditsEnabled(), false);
     process.env.UNIVERSAL_CREDITS_DATABASE_READY = "true";
     assert.equal(isUniversalCreditsEnabled(), true);
+    assert.equal(isUniversalLeadCreditRefundsEnabled(), false);
+    process.env.UNIVERSAL_LEAD_CREDIT_REFUNDS_ENABLED = "true";
+    assert.equal(isUniversalLeadCreditRefundsEnabled(), false);
+    process.env.UNIVERSAL_LEAD_CREDIT_REFUNDS_DATABASE_READY = "true";
+    assert.equal(isUniversalLeadCreditRefundsDatabaseReady(), true);
+    assert.equal(isUniversalLeadCreditRefundsEnabled(), true);
     process.env.UNIVERSAL_CREDIT_PURCHASES_ENABLED = "true";
     process.env.UNIVERSAL_CREDIT_PURCHASES_DATABASE_READY = "true";
     assert.equal(isUniversalCreditPurchasesEnabled(), true);

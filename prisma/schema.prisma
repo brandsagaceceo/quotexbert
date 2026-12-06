@@ -535,8 +535,10 @@ model LeadCreditRefundRequest {
   id                       String                @id @default(cuid())
   contractorId             String
   contractor               User                  @relation("LeadCreditRefundRequester", fields: [contractorId], references: [id], onDelete: Restrict)
-  leadCreditTransactionId  String                @unique
-  leadCreditTransaction    LeadCreditTransaction @relation(fields: [leadCreditTransactionId], references: [id], onDelete: Restrict)
+  leadCreditTransactionId  String?               @unique
+  leadCreditTransaction    LeadCreditTransaction? @relation(fields: [leadCreditTransactionId], references: [id], onDelete: Restrict)
+  universalCreditTransactionId String?             @unique
+  universalCreditTransaction UniversalCreditTransaction? @relation("UniversalLeadCreditRefund", fields: [universalCreditTransactionId], references: [id], onDelete: Restrict)
   status                   String                @default("pending")
   reason                   String
   evidence                 String
@@ -616,6 +618,7 @@ model UniversalCreditTransaction {
   refundOfTransactionId String?                 @unique
   refundedTransaction   UniversalCreditTransaction?  @relation("UniversalCreditRefund", fields: [refundOfTransactionId], references: [id], onDelete: Restrict)
   refunds               UniversalCreditTransaction[] @relation("UniversalCreditRefund")
+  refundRequest         LeadCreditRefundRequest? @relation("UniversalLeadCreditRefund")
   idempotencyKey        String                  @unique
   note                  String?
   metadata              Json?
