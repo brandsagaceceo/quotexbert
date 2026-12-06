@@ -33,7 +33,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Feature/task: Separate lead-credit balance, purchases, transaction history, unlock deductions and refunds.
 - Existing code: `lib/billing.ts`, `lib/subscription-access.ts`, `app/api/claim-lead/route.ts`, `app/api/jobs/[id]/accept/route.ts`, `app/api/admin/lead-pricing/route.ts`, `components/ClaimLeadButton.tsx`, `prisma/schema.prisma`.
 - Status: PARTIAL
-- Code release: `eed1cbb` pushed to `live`; Vercel Production deployment is pending verification.
+- Code release: `eed1cbb` is pushed to `live` and its Vercel Production deployment is Ready.
 - Remaining work: Code is complete for the additive wallet/ledger schema, default-off balance/history APIs, idempotent entry helpers, category-subscription bypass, exact-lead unlock checks and refund restoration/revocation. No purchase, top-up, or user-facing unlock/refund action is exposed. Review and approve the migration before applying it to Production; finalize conversion/pricing before connecting billing.
 - Dependencies: Final lead-credit conversion values and approved charge/refund model.
 - Approval requirements: Production migration, live credits, charge values and refund behavior require owner approval. The environment flags `LEAD_CREDITS_ENABLED` and `LEAD_CREDITS_DATABASE_READY` must remain unset until both the migration and business rules are approved.
@@ -43,7 +43,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Feature/task: Contractor-specific prepaid AI wallet and usage ledger.
 - Existing code: `lib/ai-usage-budget.ts`, existing analytics-based usage budgets, plus the new separate AI wallet/ledger models, transaction helper and read API.
 - Status: PARTIAL
-- Code release: Included in `eed1cbb`; Vercel Production deployment is pending verification.
+- Code release: Included in the Ready `eed1cbb` Vercel Production deployment.
 - Remaining work: AI wallet/ledger schema, balance/history API and token/provider/cost fields are prepared. Connect the existing contractor AI entry points to authorization, actual cost settlement and limits only after conversion/pricing rules are approved. No top-up or AI charge route is active.
 - Dependencies: Existing AI provider routing and approved model-cost accounting.
 - Approval requirements: Production migration, top-up prices and live provider spending require owner approval. Keep `AI_PREPAID_CREDITS_ENABLED` and `AI_PREPAID_CREDITS_DATABASE_READY` unset until approved.
@@ -73,7 +73,7 @@ This is the single development checklist for the existing QuoteXbert platform.
   - Existing code: `app/feed/page.tsx`, `components/InspirationFeed.tsx`, `app/api/inspiration/posts/route.ts`, `app/api/admin/inspiration`, `lib/inspiration`, `prisma/schema.prisma`.
   - Status: PARTIAL / BLOCKED
   - Code complete: Existing feed cards now use a vertically stacked, single-image layout sized for mobile and desktop.
-  - Deployment: Layout commit `6c891c6` is queued behind the in-progress credit deployment; the public Feed remains disabled.
+  - Deployment: Layout commit `6c891c6` is queued for the next `live` push; the public Feed remains disabled.
   - Remaining work: Continue safe UI/privacy fixes. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
   - Existing safe UI/API: one prominent-image feed, categories, likes, saves, follows, comments, reports, blocks, submissions, moderation and image normalization.
   - Release blockers: approved exact migration, actual Production database/recovery verification, isolated real Blob verification, and owner approval to enable both `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY`.
@@ -81,12 +81,13 @@ This is the single development checklist for the existing QuoteXbert platform.
   - Existing code: `components/AIAssistantPopup.tsx`, `app/api/ai/assistant/route.ts`, `lib/ai-assistant.ts`, `app/homeowner/saved-projects`, `app/homeowner/estimates`, `app/ai-quote`.
   - Status: PARTIAL
   - Code complete: The existing assistant routes navigation requests to the existing estimates, Saved Projects, contractor profile, jobs and quote-drafting pages, and its system prompt now avoids claiming it can inspect private records.
-  - Deployment: Commit `4dc3b9c` is queued behind the in-progress credit deployment.
+  - Deployment: Commit `4dc3b9c` is queued for the next `live` push.
   - Remaining work: Connect homeowner-provided estimates to explanations and planning, and contractor profiles/quotes to existing workflows. Preserve paid-model usage controls and the rule against generating numeric estimates.
 - Batch D: Existing photo visualizer and saved-project integration.
   - Existing code: `app/visualizer/page.tsx`, `app/api/visualizer/generate/route.ts`, `app/api/visualizer/usage/route.ts`, `lib/ai-usage-budget.ts`.
   - Status: PARTIAL
   - Code complete: Visualizer generation now resolves database ownership consistently, enforces the stored free monthly quota atomically, reserves against the shared daily AI request budget, validates descriptions, and cleans failed private-image uploads.
+  - Deployment: Code commit `48c9570` is queued for the next `live` push.
   - Remaining work: Improve image presentation, upload/concept viewing and saved-project integration. Keep unapproved pricing and Stripe checkout changes out of scope.
 - Batch E: Scheduling, appointments, calendar, job progress, rewards, private CRM, receipts, expense tracking and profitability.
 - Batch F: Blog AI Studio, SEO, local content, DIY guides, affiliate infrastructure, homepage navigation and mobile improvements.
