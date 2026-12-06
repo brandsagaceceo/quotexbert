@@ -42,7 +42,8 @@ assert.match(messagesPage, /focusContractorId: deepLinkContractorId/, "Chat rece
 //    contractor's own view of "otherUser" is never ambiguous and must be untouched).
 assert.match(chat, /focusContractorId\?: string/, "Chat accepts an optional focusContractorId prop");
 assert.match(chat, /if \(!isHomeowner \|\| !focusContractorId\) return null;/, "the override only ever applies to the homeowner's view");
-assert.match(chat, /otherUser =\s*\n\s*isHomeowner\s*\n\s*\? \(focusedContractor \?\? thread\.lead\.contractor\)\s*\n\s*: thread\.lead\.homeowner;/, "homeowner sees the focused contractor when provided, else the existing default; contractor's own view (thread.lead.homeowner) is unchanged");
+assert.match(chat, /focusContractorId && focusContractorId !== thread\.lead\.contractor\?\.id\s*\? focusedContractor\s*: thread\.lead\.contractor/, "an unresolved focus never falls back to another contractor");
+assert.match(chat, /body: JSON\.stringify\(\{ contractorId: otherUser\.id \}\)/, "hiring uses the contractor displayed in the chat");
 
 // 6. Manual thread-list resolution — the list must not blindly show
 //    thread.lead.contractor either. It resolves the contractor implicated by the
@@ -137,6 +138,53 @@ test("deep links select the exact conversation once and never an unrelated contr
   assert.match(ambiguous.error ?? "", /ambiguous/);
   const specificLead = run("leadId=job&contractorId=b");
   assert.deepEqual(specificLead.selections, ["conv-b"]);
+});
+
+test("hiring targets the displayed contractor and reports failures", async () => {
+  const ast = ts.createSourceFile("Chat.tsx", chat, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const expressions = new Map<string, ts.Expression>();
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      expressions.set(node.name.text, node.initializer);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  const compile = (name: string) => {
+    const expression = expressions.get(name);
+    assert.ok(expression);
+    return ts.transpileModule(`(${expression.getText(ast)})`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2020 },
+    }).outputText;
+  };
+  const identityContext = {
+    isHomeowner: true, focusContractorId: "b", focusedContractor: null,
+    thread: { lead: { contractor: { id: "a" }, homeowner: { id: "homeowner" } } },
+  };
+  assert.equal(vm.runInNewContext(compile("otherUser"), identityContext), null);
+  let postedId = "";
+  let error: string | null = null;
+  let hired = false;
+  let success = false;
+  const hire = vm.runInNewContext(compile("hireContractor"), {
+    isHomeowner: true, otherUser: { id: "b" }, hiringContractor: false,
+    thread: { lead: { id: "job", contractor: { id: "a" } } },
+    setHiringContractor: () => {}, setHireError: (value: string | null) => { error = value; },
+    setContractorHired: (value: boolean) => { hired = value; },
+    fetch: async (_url: string, options: { body: string }) => {
+      postedId = JSON.parse(options.body).contractorId;
+      return success ? { ok: true } : { ok: false, json: async () => ({ error: "Already assigned" }) };
+    },
+    console: { error: () => {} },
+  }) as () => Promise<void>;
+  await hire();
+  assert.equal(postedId, "b");
+  assert.equal(error, "Already assigned");
+  assert.equal(hired, false);
+  success = true;
+  await hire();
+  assert.equal(hired, true);
+  assert.equal(error, null);
 });
 
 console.log("multi-contractor-routing tests passed");

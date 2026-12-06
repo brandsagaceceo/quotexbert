@@ -127,6 +127,7 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
   const [shouldScrollToBottom, setShouldScrollToBottom] = useState(true);
   const [hiringContractor, setHiringContractor] = useState(false);
   const [contractorHired, setContractorHired] = useState(false);
+  const [hireError, setHireError] = useState<string | null>(null);
   // Job completion lifecycle — local overrides so the UI updates immediately
   // without needing the parent to re-fetch the whole thread list.
   const [localLeadStatus, setLocalLeadStatus] = useState<string | null>(null);
@@ -206,11 +207,13 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
 
   const otherUser =
     isHomeowner
-      ? (focusedContractor ?? thread.lead.contractor)
+      ? (focusContractorId && focusContractorId !== thread.lead.contractor?.id
+          ? focusedContractor
+          : thread.lead.contractor)
       : thread.lead.homeowner;
 
   const canHireContractor =
-    isHomeowner && thread.lead.contractor && thread.lead.status !== "assigned" && !contractorHired;
+    isHomeowner && otherUser && thread.lead.status !== "assigned" && !contractorHired;
   // Self-user profile — used for optimistic message rendering (mirrors otherUser logic)
   const selfUser = isHomeowner ? thread.lead.homeowner : (thread.lead.contractor ?? thread.lead.homeowner);
 
@@ -484,16 +487,25 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
   };
 
   const hireContractor = async () => {
-    if (!thread.lead.contractor) return;
+    if (!isHomeowner || !otherUser || hiringContractor) return;
     setHiringContractor(true);
+    setHireError(null);
     try {
       const response = await fetch(`/api/leads/${thread.lead.id}/accept`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contractorId: thread.lead.contractor.id }),
+        body: JSON.stringify({ contractorId: otherUser.id }),
       });
-      if (response.ok) setContractorHired(true);
-    } catch (error) { console.error("Error hiring contractor:", error); }
+      if (response.ok) {
+        setContractorHired(true);
+      } else {
+        const data = await response.json().catch(() => ({}));
+        setHireError(typeof data.error === "string" ? data.error : "Could not hire this contractor. Please try again.");
+      }
+    } catch (error) {
+      console.error("Error hiring contractor:", error);
+      setHireError("Could not hire this contractor. Check your connection and try again.");
+    }
     finally { setHiringContractor(false); }
   };
 
@@ -805,6 +817,16 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
       )}
 
       {/* Messages — single primary scroll container */}
+      {hireError && (
+        <div role="alert" className="flex-shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {hireError}
+        </div>
+      )}
+      {!loading && !loadError && isHomeowner && focusContractorId && !otherUser && (
+        <div role="alert" className="flex-shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          This contractor could not be identified in the conversation. Return to your conversations and select the correct contractor.
+        </div>
+      )}
       {loadError && (
         <div role="alert" className="flex-shrink-0 border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
           {loadError}{" "}
