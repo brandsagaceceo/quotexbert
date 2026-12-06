@@ -64,6 +64,40 @@ test("saved projects load for homeowners and deny other sessions", () => {
   assert.deepEqual(render(false, true, "contractor").redirects, ["/"]);
 });
 
+test("saved-project load failures are shown and a successful retry clears the error", async () => {
+  let handler: ts.Expression | undefined;
+  const findHandler = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(source) === "fetchProjects") {
+      handler = node.initializer;
+    }
+    ts.forEachChild(node, findHandler);
+  };
+  findHandler(dashboard);
+  assert.ok(handler);
+  const handlerCode = ts.transpileModule(`(${handler.getText(source)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  let loadError = "";
+  let loadedProjects: unknown = null;
+  let succeeding = false;
+  const load = vm.runInNewContext(handlerCode, {
+    setLoading: () => {},
+    setLoadError: (value: string) => { loadError = value; },
+    setProjects: (value: unknown) => { loadedProjects = value; },
+    fetch: async () => succeeding
+      ? { ok: true, json: async () => ({ success: true, savedProjects: [{ id: "p1" }] }) }
+      : { ok: false, json: async () => ({ error: "Could not load projects." }) },
+    console,
+  }) as () => Promise<void>;
+  await load();
+  assert.equal(loadError, "Could not load projects.");
+  assert.equal(loadedProjects, null);
+  succeeding = true;
+  await load();
+  assert.equal(loadError, "");
+  assert.deepEqual(loadedProjects, [{ id: "p1" }]);
+});
+
 test("editing a private draft uses the existing update API without changing photos", async () => {
   let handler: ts.Expression | undefined;
   const findHandler = (node: ts.Node) => {

@@ -50,6 +50,7 @@ export default function SavedProjectsPage() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     if (authLoading) return;
@@ -67,16 +68,18 @@ export default function SavedProjectsPage() {
 
   const fetchProjects = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const res = await fetch("/api/saved-projects");
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
         setProjects(data.savedProjects || []);
       } else {
-        setError(data.error || "Failed to load saved projects.");
+        setLoadError(data.error || "Failed to load saved projects.");
       }
-    } catch {
-      setError("Network error loading projects.");
+    } catch (error) {
+      console.error("Error loading saved projects:", error);
+      setLoadError("Network error loading projects.");
     } finally {
       setLoading(false);
     }
@@ -255,7 +258,7 @@ export default function SavedProjectsPage() {
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto px-4 py-8">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">My Saved Projects</h1>
             <p className="text-sm text-gray-500 mt-1">Drafts saved privately to your profile. Post to the job board when ready.</p>
@@ -276,14 +279,22 @@ export default function SavedProjectsPage() {
           </div>
         )}
         {error && (
-          <div className="mb-4 p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl text-sm font-medium">
+          <div role="alert" className="mb-4 p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl text-sm font-medium">
             {error}
+          </div>
+        )}
+        {loadError && (
+          <div role="alert" className="mb-4 p-4 bg-red-50 border border-red-200 text-red-800 rounded-xl text-sm font-medium">
+            <p>{loadError}</p>
+            <button type="button" onClick={fetchProjects} className="mt-2 font-semibold underline">
+              Retry
+            </button>
           </div>
         )}
 
         {/* Empty state */}
         {projects.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
+          !loadError && <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
             <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-4" />
             <h2 className="text-lg font-semibold text-gray-700 mb-2">No saved projects yet</h2>
             <p className="text-gray-500 text-sm mb-6">Save your project idea privately, then post it to the job board when you&apos;re ready.</p>
