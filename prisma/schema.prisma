@@ -69,6 +69,9 @@ model User {
   acceptedLeads       Lead[]            @relation("AcceptedLeads")
   jobApplications     JobApplication[]  @relation("ContractorApplications")
   jobAcceptances      JobAcceptance[]   @relation("ContractorAcceptances")
+  appointmentsRequested JobAppointment[] @relation("JobAppointmentRequester")
+  homeownerAppointments JobAppointment[] @relation("HomeownerJobAppointments")
+  contractorAppointments JobAppointment[] @relation("ContractorJobAppointments")
   savedJobs           SavedJob[]
   messagesSent        Message[]         @relation("MessageSender")
   messagesReceived    Message[]         @relation("MessageReceiver")
@@ -199,6 +202,7 @@ model Lead {
   
   applications     JobApplication[] // Multiple contractor applications
   acceptances      JobAcceptance[]  // Multiple contractor acceptances (max 3)
+  appointments     JobAppointment[]
   Thread           Thread?
   savedBy          SavedJob[]
   charges          Charge[]
@@ -266,6 +270,30 @@ model JobAcceptance {
   @@index([leadId])
   @@index([status])
   @@map("job_acceptances")
+}
+
+model JobAppointment {
+  id            String   @id @default(cuid())
+  jobId         String
+  job           Lead     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  homeownerId   String
+  homeowner     User     @relation("HomeownerJobAppointments", fields: [homeownerId], references: [id], onDelete: Cascade)
+  contractorId  String
+  contractor    User     @relation("ContractorJobAppointments", fields: [contractorId], references: [id], onDelete: Cascade)
+  requestedById String
+  requestedBy   User     @relation("JobAppointmentRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  startsAt      DateTime
+  timeZone      String   @default("America/Toronto")
+  durationMinutes Int    @default(60)
+  status        String   @default("requested")
+  note          String?  @db.VarChar(1000)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([jobId, status, startsAt])
+  @@index([homeownerId, startsAt])
+  @@index([contractorId, startsAt])
+  @@map("job_appointments")
 }
 
 model SavedJob {

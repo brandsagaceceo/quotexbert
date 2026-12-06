@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import LoadingState from '@/components/ui/LoadingState';
 import JobPhotoGallery from '@/components/JobPhotoGallery';
+import { JobAppointments } from '@/components/JobAppointments';
 import {
   ArrowLeft,
   MapPin,
@@ -303,6 +304,8 @@ export default function HomeownerJobDetailPage() {
           <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wide mb-3">Project Photos</h3>
           <JobPhotoGallery photos={job.photos} title={job.title} />
         </div>
+
+        <JobAppointments jobId={job.id} />
 
         {completionError && (
           <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { formatBudgetDisplay } from '@/lib/currency';
 import { reconcileQuoteItems } from '@/lib/contractor-quote-items';
 import LiveQuoteBuilder from '@/components/LiveQuoteBuilder';
+import { JobAppointments } from '@/components/JobAppointments';
 
 interface Quote {
   id: string;
@@ -470,6 +471,8 @@ export default function QuoteManagementPage() {
                   </div>
 
                   <div className="p-6 space-y-6">
+                    <JobAppointments jobId={selectedQuote.job.id} />
+
                     {/* Quote Summary */}
                     <div>
                       <h3 className="text-lg font-semibold text-gray-900 mb-3">Quote Summary</h3>

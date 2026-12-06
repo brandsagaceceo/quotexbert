@@ -93,7 +93,9 @@ This is the single development checklist for the existing QuoteXbert platform.
   - Status: PARTIAL
   - Code complete: Homeowners can now confirm a contractor-marked completion from the existing job-detail page using the existing owner-authorized confirmation API; no schema or status workflow was replaced.
   - Deployment: Completion confirmation UI and visualizer project integration are included in the Ready `ffbf744` Production deployment.
-  - Blocker: Focused searches found no existing appointment/calendar API or Prisma model to extend; define the existing intended workflow and persistence before adding any new scheduling system. Continue with other roadmap batches meanwhile.
+  - Code complete: Added an opt-in appointment request, confirm, decline and cancel workflow tied to existing assigned Leads and contractor quotes. Both job participants can view private requests; overlapping requested/confirmed times are rejected. The additive Prisma migration is prepared but unapplied.
+  - Deployment/activation: Appointment UI and API remain unavailable unless both `JOB_APPOINTMENTS_ENABLED` and `JOB_APPOINTMENTS_DATABASE_READY` are explicitly set to `true`.
+  - Blocker: Do not enable either flag until the migration is approved and applied to the intended database. External calendar integration and comprehensive browser acceptance testing remain incomplete; continue with other safe Batch E work meanwhile.
 - Batch F: Blog AI Studio, SEO, local content, DIY guides, affiliate infrastructure, homepage navigation and mobile improvements.
   - Status: PARTIAL
   - Code complete: The existing blog detail metadata already provides canonical, Open Graph and Twitter fields. Database-backed published SEO articles now receive the same existing public fallback image as their page content for social previews. Existing product recommendations already display an affiliate disclosure and use sponsored/nofollow links; no content was published.
