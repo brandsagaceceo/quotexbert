@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -11,69 +12,62 @@ const PREF_SELECT = {
   notifyMarketingEmail: true,
 } as const;
 
-const SAFE_DEFAULTS = {
-  notifyJobEmail: true,
-  notifyJobInApp: true,
-  notifyMessageEmail: true,
-  notifyMessageInApp: true,
-  notifyMarketingEmail: false,
-};
-
-/**
- * Find user by DB id first, then fall back to clerkUserId.
- * Legacy accounts have a cuid `id` with Clerk ID stored in `clerkUserId`.
- * New accounts created via /api/user/role use `id = clerkUserId`.
- */
-async function findUserForNotifications(userId: string) {
-  let user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, ...PREF_SELECT } });
-  if (!user) {
-    user = await prisma.user.findUnique({ where: { clerkUserId: userId }, select: { id: true, ...PREF_SELECT } });
-    if (user) console.log(`[NOTIFICATION SETTINGS] Resolved user by clerkUserId fallback: ${user.id}`);
-  }
-  return user;
-}
-
 // GET — fetch current user notification preferences
 export async function GET(request: NextRequest) {
   try {
+    const authResult = await resolveAuthUser();
+    if ("error" in authResult) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    }
+
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("userId");
     if (!userId) {
       return NextResponse.json({ error: "userId is required" }, { status: 400 });
     }
-
-    const user = await findUserForNotifications(userId);
-
-    // Return safe defaults if user not found — avoids "Unable to load settings" UI error
-    if (!user) {
-      console.warn(`[NOTIFICATION SETTINGS] User not found for userId: ${userId} — returning defaults`);
-      return NextResponse.json(SAFE_DEFAULTS);
+    if (
+      userId !== authResult.user.dbUserId &&
+      userId !== authResult.user.clerkUserId
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const { id: _id, ...prefs } = user as any;
+    const user = await prisma.user.findUnique({
+      where: { id: authResult.user.dbUserId },
+      select: { id: true, ...PREF_SELECT },
+    });
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const { id: _id, ...prefs } = user;
     return NextResponse.json(prefs);
   } catch (error) {
     console.error("[NOTIFICATION SETTINGS] GET error:", error);
-    return NextResponse.json(SAFE_DEFAULTS);
+    return NextResponse.json({ error: "Failed to load settings" }, { status: 500 });
   }
 }
 
 // PATCH — update notification preferences
 export async function PATCH(request: NextRequest) {
   try {
+    const authResult = await resolveAuthUser();
+    if ("error" in authResult) {
+      return NextResponse.json({ error: authResult.error }, { status: authResult.status });
+    }
+
     const body = await request.json();
     const { userId, ...prefs } = body;
 
     if (!userId) {
       return NextResponse.json({ error: "userId is required" }, { status: 400 });
     }
-
-    // Resolve DB id (handles legacy cuid ids vs Clerk ids)
-    const user = await findUserForNotifications(userId);
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    if (
+      userId !== authResult.user.dbUserId &&
+      userId !== authResult.user.clerkUserId
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-    const resolvedId = (user as any).id;
 
     // Only allow known preference fields
     const allowed = [
@@ -96,7 +90,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const updated = await prisma.user.update({
-      where: { id: resolvedId },
+      where: { id: authResult.user.dbUserId },
       data,
       select: PREF_SELECT,
     });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import Link from "next/link";
 
@@ -18,6 +18,14 @@ interface AppNotification {
 
 type NotificationFilter = "all" | "unread" | "messages" | "jobs";
 
+type NotificationPreferences = {
+  notifyJobEmail: boolean;
+  notifyJobInApp: boolean;
+  notifyMessageEmail: boolean;
+  notifyMessageInApp: boolean;
+  notifyMarketingEmail: boolean;
+};
+
 export default function NotificationsPage() {
   const { authUser, isSignedIn } = useAuth();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -26,16 +34,10 @@ export default function NotificationsPage() {
   const [activeFilter, setActiveFilter] = useState<NotificationFilter>("all");
 
   // Notification preferences
-  const [prefs, setPrefs] = useState<{
-    notifyJobEmail: boolean;
-    notifyJobInApp: boolean;
-    notifyMessageEmail: boolean;
-    notifyMessageInApp: boolean;
-    notifyMarketingEmail: boolean;
-  } | null>(null);
+  const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [prefsSaved, setPrefsSaved] = useState(false);
-  const prefsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [prefsError, setPrefsError] = useState<string | null>(null);
 
   const unreadCount = useMemo(
     () => notifications.filter((notification) => !notification.read).length,
@@ -120,32 +122,47 @@ export default function NotificationsPage() {
 
   const fetchPrefs = async () => {
     if (!authUser?.id) return;
+    setPrefsError(null);
     try {
-      const res = await fetch(`/api/notifications/settings?userId=${authUser.id}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (!data.error) setPrefs(data);
+      const res = await fetch(`/api/notifications/settings?userId=${encodeURIComponent(authUser.id)}`);
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data.error || "Failed to load notification preferences.");
       }
-    } catch {}
+      setPrefs(data);
+    } catch (error) {
+      console.error("Error fetching notification preferences:", error);
+      setPrefsError("Could not load notification preferences. Please try again.");
+    }
   };
 
-  const updatePref = (key: string, value: boolean) => {
-    if (!authUser?.id || !prefs) return;
+  const updatePref = async (key: keyof NotificationPreferences, value: boolean) => {
+    if (!authUser?.id || !prefs || savingPrefs) return;
+    const previousPrefs = prefs;
+    setSavingPrefs(true);
+    setPrefsSaved(false);
+    setPrefsError(null);
     setPrefs((prev) => (prev ? { ...prev, [key]: value } : prev));
-    if (prefsTimerRef.current) clearTimeout(prefsTimerRef.current);
-    prefsTimerRef.current = setTimeout(async () => {
-      setSavingPrefs(true);
-      try {
-        await fetch('/api/notifications/settings', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: authUser.id, [key]: value }),
-        });
-        setPrefsSaved(true);
-        setTimeout(() => setPrefsSaved(false), 2000);
-      } catch {}
-      finally { setSavingPrefs(false); }
-    }, 400);
+    try {
+      const response = await fetch("/api/notifications/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: authUser.id, [key]: value }),
+      });
+      const data = await response.json();
+      if (!response.ok || data.error) {
+        throw new Error(data.error || "Failed to save notification preferences.");
+      }
+      setPrefs(data);
+      setPrefsSaved(true);
+      setTimeout(() => setPrefsSaved(false), 2000);
+    } catch (error) {
+      console.error("Error updating notification preference:", error);
+      setPrefs(previousPrefs);
+      setPrefsError("Could not save your notification preferences. Please try again.");
+    } finally {
+      setSavingPrefs(false);
+    }
   };
 
   const fetchNotifications = async () => {
@@ -407,29 +424,42 @@ export default function NotificationsPage() {
               {savingPrefs ? 'Saving…' : 'Saved ✓'}
             </span>
           </div>
+          {prefsError && (
+            <p role="alert" className="mb-3 text-sm text-red-700">
+              {prefsError}
+            </p>
+          )}
           {!prefs ? (
-            <div className="bg-white rounded-xl border border-gray-200 p-4 text-sm text-gray-400">Loading preferences…</div>
+            <div className="bg-white rounded-xl border border-gray-200 p-4 text-sm text-gray-500">
+              {prefsError ? (
+                <button onClick={fetchPrefs} className="font-semibold text-rose-700 hover:underline">
+                  Try again
+                </button>
+              ) : (
+                "Loading preferences…"
+              )}
+            </div>
           ) : (
             <div className="space-y-3">
               {authUser?.role === 'contractor' && (
                 <div className="bg-white rounded-xl border border-gray-200 p-4">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400 mb-3">Job Alerts</p>
                   <div className="space-y-3">
-                    <PrefRow label="Email me new matching jobs" checked={prefs.notifyJobEmail} onChange={(v) => updatePref('notifyJobEmail', v)} />
-                    <PrefRow label="Show in-app job alerts" checked={prefs.notifyJobInApp} onChange={(v) => updatePref('notifyJobInApp', v)} />
+                    <PrefRow label="Email me new matching jobs" checked={prefs.notifyJobEmail} onChange={(v) => updatePref('notifyJobEmail', v)} disabled={savingPrefs} />
+                    <PrefRow label="Show in-app job alerts" checked={prefs.notifyJobInApp} onChange={(v) => updatePref('notifyJobInApp', v)} disabled={savingPrefs} />
                   </div>
                 </div>
               )}
               <div className="bg-white rounded-xl border border-gray-200 p-4">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400 mb-3">Message Alerts</p>
                 <div className="space-y-3">
-                  <PrefRow label="Email me new messages" checked={prefs.notifyMessageEmail} onChange={(v) => updatePref('notifyMessageEmail', v)} />
-                  <PrefRow label="Show in-app message alerts" checked={prefs.notifyMessageInApp} onChange={(v) => updatePref('notifyMessageInApp', v)} />
+                  <PrefRow label="Email me new messages" checked={prefs.notifyMessageEmail} onChange={(v) => updatePref('notifyMessageEmail', v)} disabled={savingPrefs} />
+                  <PrefRow label="Show in-app message alerts" checked={prefs.notifyMessageInApp} onChange={(v) => updatePref('notifyMessageInApp', v)} disabled={savingPrefs} />
                 </div>
               </div>
               <div className="bg-white rounded-xl border border-gray-200 p-4">
                 <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400 mb-2">Marketing</p>
-                <PrefRow label="Platform tips &amp; updates (email)" checked={prefs.notifyMarketingEmail} onChange={(v) => updatePref('notifyMarketingEmail', v)} />
+                <PrefRow label="Platform tips &amp; updates (email)" checked={prefs.notifyMarketingEmail} onChange={(v) => updatePref('notifyMarketingEmail', v)} disabled={savingPrefs} />
               </div>
             </div>
           )}
@@ -443,10 +473,12 @@ function PrefRow({
   label,
   checked,
   onChange,
+  disabled,
 }: {
   label: string;
   checked: boolean;
   onChange: (v: boolean) => void;
+  disabled: boolean;
 }) {
   return (
     <div className="flex items-center justify-between gap-4">
@@ -456,9 +488,10 @@ function PrefRow({
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
+        disabled={disabled}
         className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
           checked ? 'bg-brand' : 'bg-gray-200'
-        }`}
+        } disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <span
           className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ${
