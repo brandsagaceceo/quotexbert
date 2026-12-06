@@ -19,8 +19,13 @@ export default function VisualizerPage() {
   // State
   const [beforeImage, setBeforeImage] = useState<File | null>(null);
   const [beforeImagePreview, setBeforeImagePreview] = useState<string>("");
+  const [beforeImageUrl, setBeforeImageUrl] = useState<string>("");
   const [afterImage, setAfterImage] = useState<string>("");
   const [generationId, setGenerationId] = useState<string>("");
+  const [savingProject, setSavingProject] = useState(false);
+  const [savedProjectId, setSavedProjectId] = useState<string>("");
+  const [saveProjectError, setSaveProjectError] = useState("");
+  const [saveProjectMessage, setSaveProjectMessage] = useState("");
   
   // Simplified: Just description
   const [description, setDescription] = useState("");
@@ -64,6 +69,15 @@ export default function VisualizerPage() {
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (
+        !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+        file.size > 5 * 1024 * 1024
+      ) {
+        setError("Upload a JPEG, PNG, or WebP room photo up to 5MB.");
+        e.target.value = "";
+        return;
+      }
+      setError("");
       setBeforeImage(file);
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -112,15 +126,28 @@ export default function VisualizerPage() {
 
       if (data.success) {
         console.log("Generation successful:", data.data);
-        const afterUrl = data.data.afterImageUrl;
+        const beforeUrl = data.data?.beforeImageUrl;
+        const afterUrl = data.data?.afterImageUrl;
+        const generatedId = data.data?.generationId;
         
-        if (!afterUrl) {
-          setError("No after image generated. Please try again.");
+        if (
+          typeof beforeUrl !== "string" ||
+          !beforeUrl ||
+          typeof afterUrl !== "string" ||
+          !afterUrl ||
+          typeof generatedId !== "string" ||
+          !generatedId
+        ) {
+          setError("The visualization result was incomplete. Please try again.");
           return;
         }
         
+        setBeforeImageUrl(beforeUrl);
         setAfterImage(afterUrl);
-        setGenerationId(data.data.generationId);
+        setGenerationId(generatedId);
+        setSavedProjectId("");
+        setSaveProjectMessage("");
+        setSaveProjectError("");
         setShowQuoteModal(true);
         fetchUsage(); // Refresh usage count
       } else {
@@ -135,6 +162,54 @@ export default function VisualizerPage() {
       setError("Failed to generate visualization. Please try again.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveProject = async () => {
+    if (authUser?.role !== "homeowner") {
+      setSaveProjectError("Sign in as a homeowner to save this concept.");
+      return;
+    }
+    if (!beforeImageUrl || !afterImage || !description.trim()) {
+      setSaveProjectError("The generated concept is missing required project details.");
+      return;
+    }
+
+    setSavingProject(true);
+    setSaveProjectError("");
+    setSaveProjectMessage("");
+    try {
+      const response = await fetch("/api/saved-projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: `Visualizer concept: ${description.trim()}`.slice(0, 120),
+          description: description.trim(),
+          category: "general",
+          photos: [beforeImageUrl],
+          visualizerImages: [afterImage],
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success || typeof result.savedProject?.id !== "string") {
+        throw new Error(
+          typeof result.error === "string"
+            ? result.error
+            : "Could not save this visualizer concept.",
+        );
+      }
+
+      setSavedProjectId(result.savedProject.id);
+      setSaveProjectMessage("Your before-and-after concept was saved privately.");
+    } catch (error) {
+      console.error("Error saving visualizer concept:", error);
+      setSaveProjectError(
+        error instanceof Error
+          ? error.message
+          : "Could not save this visualizer concept. Please try again.",
+      );
+    } finally {
+      setSavingProject(false);
     }
   };
 
@@ -297,7 +372,7 @@ export default function VisualizerPage() {
                     <div className="text-6xl mb-4 group-hover:scale-110 transition-transform">🏠</div>
                     <p className="text-xl font-bold text-gray-900 mb-2">Click to upload room photo</p>
                     <p className="text-gray-600">or drag and drop</p>
-                    <p className="text-sm text-gray-500 mt-2">PNG, JPG up to 10MB</p>
+                    <p className="text-sm text-gray-500 mt-2">JPEG, PNG, or WebP up to 5MB</p>
                     <p className="text-xs text-rose-600 font-semibold mt-3">💡 Tip: Square images work best for accurate transformations</p>
                   </div>
                 )}
@@ -305,7 +380,7 @@ export default function VisualizerPage() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 onChange={handleImageSelect}
                 className="hidden"
               />
@@ -517,13 +592,31 @@ export default function VisualizerPage() {
                 className="mb-8"
               />
 
+              {saveProjectError && (
+                <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                  {saveProjectError}
+                </div>
+              )}
+              {saveProjectMessage && (
+                <div role="status" className="mb-4 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+                  {saveProjectMessage}{" "}
+                  <Link href="/homeowner/saved-projects" className="font-semibold underline">
+                    Open Saved Projects
+                  </Link>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <button
                   onClick={() => {
                     setAfterImage("");
                     setBeforeImage(null);
                     setBeforeImagePreview("");
+                    setBeforeImageUrl("");
                     setGenerationId("");
+                    setSavedProjectId("");
+                    setSaveProjectError("");
+                    setSaveProjectMessage("");
                   }}
                   className="bg-gradient-to-r from-gray-600 to-gray-700 text-white py-4 rounded-2xl font-bold text-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all"
                 >
@@ -536,6 +629,27 @@ export default function VisualizerPage() {
                   📋 Get Real Contractor Quotes →
                 </button>
               </div>
+              {authUser?.role === "homeowner" && (
+                <div className="mt-4">
+                  {savedProjectId ? (
+                    <Link
+                      href="/homeowner/saved-projects"
+                      className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand px-5 py-3 font-semibold text-brand hover:bg-brand/5"
+                    >
+                      View Saved Project
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleSaveProject}
+                      disabled={savingProject}
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-brand px-5 py-3 font-semibold text-brand hover:bg-brand/5 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {savingProject ? "Saving privately..." : "Save Concept Privately"}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}

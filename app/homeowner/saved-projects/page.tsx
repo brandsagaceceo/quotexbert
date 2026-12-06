@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { Plus, Sparkles, BookOpen, Upload, Trash2, ExternalLink, Pencil } from "lucide-react";
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 
@@ -19,6 +20,7 @@ interface SavedProject {
   location: string | null;
   budget: string | null;
   photos: string | null;
+  visualizerImages: string | null;
   status: string;
   createdAt: string;
   updatedAt: string;
@@ -37,6 +39,17 @@ interface ProjectEdit {
   city: string;
   province: string;
   zipCode: string;
+}
+
+function parseProjectImageUrls(value: string | null | undefined): string[] {
+  try {
+    const parsed: unknown = JSON.parse(value || "[]");
+    return Array.isArray(parsed)
+      ? parsed.filter((url): url is string => typeof url === "string")
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 export default function SavedProjectsPage() {
@@ -308,7 +321,10 @@ export default function SavedProjectsPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {projects.map((project) => (
+            {projects.map((project) => {
+              const originalPhoto = parseProjectImageUrls(project.photos)[0];
+              const visualizerImage = parseProjectImageUrls(project.visualizerImages)[0];
+              return (
               <div key={project.id} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
                 <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
                   <div className="flex-1 min-w-0">
@@ -318,6 +334,27 @@ export default function SavedProjectsPage() {
                     </div>
 
                     <p className="text-sm text-gray-500 line-clamp-2 mb-2">{project.description}</p>
+
+                    {(originalPhoto || visualizerImage) && (
+                      <div className="mb-3 grid max-w-xl grid-cols-2 gap-3">
+                        {originalPhoto && (
+                          <div>
+                            <div className="relative h-32 overflow-hidden rounded-lg bg-gray-100">
+                              <Image src={originalPhoto} alt={`Original photo for ${project.title}`} fill unoptimized className="object-cover" />
+                            </div>
+                            <p className="mt-1 text-xs text-gray-500">Original photo</p>
+                          </div>
+                        )}
+                        {visualizerImage && (
+                          <div>
+                            <div className="relative h-32 overflow-hidden rounded-lg bg-gray-100">
+                              <Image src={visualizerImage} alt={`AI concept for ${project.title}`} fill unoptimized className="object-cover" />
+                            </div>
+                            <p className="mt-1 text-xs text-gray-500">AI concept</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex flex-wrap items-center gap-3 text-xs text-gray-400">
                       {project.category && (
@@ -447,7 +484,8 @@ export default function SavedProjectsPage() {
                   </form>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

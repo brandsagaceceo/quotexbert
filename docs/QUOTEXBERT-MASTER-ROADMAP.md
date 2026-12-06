@@ -86,9 +86,9 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Batch D: Existing photo visualizer and saved-project integration.
   - Existing code: `app/visualizer/page.tsx`, `app/api/visualizer/generate/route.ts`, `app/api/visualizer/usage/route.ts`, `lib/ai-usage-budget.ts`.
   - Status: PARTIAL
-  - Code complete: Visualizer generation now resolves database ownership consistently, enforces the stored free monthly quota atomically, reserves against the shared daily AI request budget, validates descriptions, and cleans failed private-image uploads.
-  - Deployment: Code commit `48c9570` is queued for the next `live` push.
-  - Remaining work: Improve image presentation, upload/concept viewing and saved-project integration. Keep unapproved pricing and Stripe checkout changes out of scope.
+  - Code complete: Visualizer generation resolves database ownership, enforces stored monthly limits and the shared AI request budget, validates descriptions and image uploads, and cleans failed private uploads. Homeowners can save before/after concepts into the existing private Saved Projects system, where both images are shown.
+  - Deployment: The quota work is included in `9fd1615` (Production succeeded). Visualizer save-and-view improvements pass focused checks and a local production build; they are held locally while the `051dfae` Vercel deployment is pending.
+  - Remaining work: Reserve comprehensive browser acceptance testing for the final phase. Keep unapproved pricing and Stripe checkout changes out of scope.
 - Batch E: Scheduling, appointments, calendar, job progress, rewards, private CRM, receipts, expense tracking and profitability.
 - Batch F: Blog AI Studio, SEO, local content, DIY guides, affiliate infrastructure, homepage navigation and mobile improvements.
 - Batch G: AI HQ integration points, opt-in AutoPilot, AI receptionist preparation, optional payment groundwork, iOS readiness, analytics and remaining launch requirements.
