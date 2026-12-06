@@ -283,4 +283,30 @@ test("a poll started before sending cannot overwrite the confirmed conversation"
   assert.equal(updates, 1);
 });
 
+test("signed-out notification links retain their same-origin destination", async () => {
+  const middleware = source("middleware.ts");
+  const ast = ts.createSourceFile("middleware.ts", middleware, ts.ScriptTarget.Latest, true);
+  let handler: ts.ArrowFunction | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && node.expression.getText(ast) === "clerkMiddleware" &&
+        node.arguments[0] && ts.isArrowFunction(node.arguments[0])) handler = node.arguments[0];
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  assert.ok(handler);
+  const code = ts.transpileModule(`(${handler.getText(ast)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  let target = "";
+  const protect = async (options: { unauthenticatedUrl: string }) => { target = options.unauthenticatedUrl; };
+  const execute = vm.runInNewContext(code, { URL, isProtectedRoute: () => true }) as (
+    auth: { protect: typeof protect }, req: { url: string; nextUrl: URL },
+  ) => Promise<void>;
+  const original = new URL("https://www.quotexbert.com/messages?conversationId=conv%2F2&contractorId=contractor");
+  await execute({ protect }, { url: original.toString(), nextUrl: original });
+  const signIn = new URL(target);
+  assert.equal(signIn.pathname, "/sign-in");
+  assert.equal(signIn.searchParams.get("redirect_url"), original.toString());
+});
+
 console.log("messaging-authorization tests passed");

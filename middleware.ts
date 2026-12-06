@@ -38,6 +38,10 @@ const authMiddleware = clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {
     // Construct absolute URL for redirect
     const signInUrl = new URL('/sign-in', req.url);
+    signInUrl.searchParams.set(
+      'redirect_url',
+      `${signInUrl.origin}${req.nextUrl.pathname}${req.nextUrl.search}`,
+    );
     await auth.protect({
       unauthenticatedUrl: signInUrl.toString(),
     });
