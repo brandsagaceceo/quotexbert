@@ -33,6 +33,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Feature/task: Separate lead-credit balance, purchases, transaction history, unlock deductions and refunds.
 - Existing code: `lib/billing.ts`, `lib/subscription-access.ts`, `app/api/claim-lead/route.ts`, `app/api/jobs/[id]/accept/route.ts`, `app/api/admin/lead-pricing/route.ts`, `components/ClaimLeadButton.tsx`, `prisma/schema.prisma`.
 - Status: PARTIAL
+- Code release: `eed1cbb` pushed to `live`; Vercel Production deployment is pending verification.
 - Remaining work: Code is complete for the additive wallet/ledger schema, default-off balance/history APIs, idempotent entry helpers, category-subscription bypass, exact-lead unlock checks and refund restoration/revocation. No purchase, top-up, or user-facing unlock/refund action is exposed. Review and approve the migration before applying it to Production; finalize conversion/pricing before connecting billing.
 - Dependencies: Final lead-credit conversion values and approved charge/refund model.
 - Approval requirements: Production migration, live credits, charge values and refund behavior require owner approval. The environment flags `LEAD_CREDITS_ENABLED` and `LEAD_CREDITS_DATABASE_READY` must remain unset until both the migration and business rules are approved.
@@ -42,6 +43,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Feature/task: Contractor-specific prepaid AI wallet and usage ledger.
 - Existing code: `lib/ai-usage-budget.ts`, existing analytics-based usage budgets, plus the new separate AI wallet/ledger models, transaction helper and read API.
 - Status: PARTIAL
+- Code release: Included in `eed1cbb`; Vercel Production deployment is pending verification.
 - Remaining work: AI wallet/ledger schema, balance/history API and token/provider/cost fields are prepared. Connect the existing contractor AI entry points to authorization, actual cost settlement and limits only after conversion/pricing rules are approved. No top-up or AI charge route is active.
 - Dependencies: Existing AI provider routing and approved model-cost accounting.
 - Approval requirements: Production migration, top-up prices and live provider spending require owner approval. Keep `AI_PREPAID_CREDITS_ENABLED` and `AI_PREPAID_CREDITS_DATABASE_READY` unset until approved.
@@ -73,7 +75,9 @@ Inventory and reconcile each feature before implementation. Existing code locati
 - Batch C: Inspiration Feed implementation and release blockers.
   - Existing code: `app/feed/page.tsx`, `components/InspirationFeed.tsx`, `app/api/inspiration/posts/route.ts`, `app/api/admin/inspiration`, `lib/inspiration`, `prisma/schema.prisma`.
   - Status: PARTIAL / BLOCKED
-  - Remaining work: Convert existing desktop two-column cards to a vertically stacked, single-image feed; continue safe UI/privacy fixes. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
+  - Code complete: Existing feed cards now use a vertically stacked, single-image layout sized for mobile and desktop.
+  - Deployment: Feed layout change is uncommitted and will be shipped separately from the credit foundation.
+  - Remaining work: Continue safe UI/privacy fixes. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
   - Existing safe UI/API: one prominent-image feed, categories, likes, saves, follows, comments, reports, blocks, submissions, moderation and image normalization.
   - Release blockers: approved exact migration, actual Production database/recovery verification, isolated real Blob verification, and owner approval to enable both `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY`.
 - Batch D: Unified AI assistant, saved projects and visualizer.

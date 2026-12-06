@@ -211,7 +211,7 @@ export default function InspirationFeed({
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl">
+    <div className="mx-auto w-full max-w-3xl">
       {!creatorId && !compact && (
         <div className="sticky top-[64px] z-20 -mx-4 mb-6 overflow-x-auto bg-[#fffafc]/95 px-4 py-3 backdrop-blur sm:top-[70px] sm:mx-0 sm:rounded-2xl">
           <div
@@ -293,36 +293,35 @@ export default function InspirationFeed({
         {posts.map((post) => (
           <article
             key={post.id}
-            className="overflow-hidden rounded-[1.7rem] border border-rose-100 bg-white shadow-sm sm:shadow-md"
+            className="mx-auto max-w-2xl overflow-hidden rounded-[1.7rem] border border-rose-100 bg-white shadow-sm sm:shadow-md"
           >
-            <div className="grid md:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]">
-              <Link
-                href={getInspirationPostImageHref(post)}
-                className="group relative block aspect-[4/5] overflow-hidden bg-[#260611] md:aspect-[4/5]"
-                aria-label={
-                  post.contentType === "featured_product" && post.relatedBlogSlug
-                    ? `Read the guide for ${post.title}`
-                    : `Open ${post.title}`
-                }
-              >
-                <Image
-                  src={post.imageUrl}
-                  alt={post.imageAlt}
-                  unoptimized
-                  fill
-                  sizes="(max-width: 768px) 100vw, 58vw"
-                  loading="lazy"
-                  className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                />
-                <span className="absolute left-4 top-4 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
-                  {post.aiGenerated
-                    ? "AI concept"
-                    : post.beforeAfter
-                      ? "Before & after"
-                      : categoryLabel(post.category)}
-                </span>
-              </Link>
-              <div className="flex min-w-0 flex-col p-5 sm:p-7">
+            <Link
+              href={getInspirationPostImageHref(post)}
+              className="group relative block aspect-[4/5] overflow-hidden bg-[#260611]"
+              aria-label={
+                post.contentType === "featured_product" && post.relatedBlogSlug
+                  ? `Read the guide for ${post.title}`
+                  : `Open ${post.title}`
+              }
+            >
+              <Image
+                src={post.imageUrl}
+                alt={post.imageAlt}
+                unoptimized
+                fill
+                sizes="(max-width: 672px) 100vw, 672px"
+                loading="lazy"
+                className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+              />
+              <span className="absolute left-4 top-4 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
+                {post.aiGenerated
+                  ? "AI concept"
+                  : post.beforeAfter
+                    ? "Before & after"
+                    : categoryLabel(post.category)}
+              </span>
+            </Link>
+            <div className="flex min-w-0 flex-col p-5 sm:p-7">
                 <div className="mb-5 flex items-center justify-between gap-3">
                   <Link
                     href={post.creator.profileUrl}
@@ -473,7 +472,6 @@ export default function InspirationFeed({
                   </div>
                 </div>
               </div>
-            </div>
           </article>
         ))}
       </div>
