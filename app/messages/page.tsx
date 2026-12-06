@@ -38,6 +38,8 @@ interface Thread {
     id: string;
     title: string;
     isSeeded?: boolean;
+    status?: string;
+    contractorId?: string | null;
     homeowner: UserInThread;
     contractor?: UserInThread | null;
   };
@@ -457,6 +459,9 @@ export default function MessagesPage() {
       if (response.ok) {
         const data = await response.json();
         setThreads(data.threads || []);
+        setSelectedThread((current) =>
+          current ? (data.threads || []).find((thread: Thread) => thread.id === current.id) ?? current : null,
+        );
         // Store the resolved DB user ID for accurate conversation-partner detection.
         // This handles accounts where User.id (UUID) differs from Clerk ID.
         if (data.selfUserId) {

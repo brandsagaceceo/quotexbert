@@ -51,6 +51,8 @@ export async function GET(request: NextRequest) {
             id: true,
             title: true,
             homeownerId: true,
+            contractorId: true,
+            status: true,
             isSeeded: true,
             homeowner: {
               include: {
@@ -109,6 +111,8 @@ export async function GET(request: NextRequest) {
       lead: {
         id: conversation.job.id,
         title: conversation.job.title,
+        status: conversation.job.status,
+        contractorId: conversation.job.contractorId,
         isSeeded: conversation.job.isSeeded,
         homeowner: conversation.job.homeowner,
         contractor: conversation.contractor,

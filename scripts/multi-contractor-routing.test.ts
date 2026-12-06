@@ -170,6 +170,7 @@ test("hiring targets the displayed contractor and reports failures", async () =>
     isHomeowner: true, otherUser: { id: "b" }, hiringContractor: false,
     thread: { lead: { id: "job", contractor: { id: "a" } } },
     setHiringContractor: () => {}, setHireError: (value: string | null) => { error = value; },
+    setLocalLeadStatus: () => {},
     setContractorHired: (value: boolean) => { hired = value; },
     fetch: async (_url: string, options: { body: string }) => {
       postedId = JSON.parse(options.body).contractorId;
@@ -185,6 +186,45 @@ test("hiring targets the displayed contractor and reports failures", async () =>
   await hire();
   assert.equal(hired, true);
   assert.equal(error, null);
+});
+
+test("job actions follow the assigned contractor and the latest lifecycle status", () => {
+  const ast = ts.createSourceFile("Chat.tsx", chat, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const expressions = new Map<string, ts.Expression>();
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      expressions.set(node.name.text, node.initializer);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  const names = ["effectiveLeadStatus", "canHireContractor", "isHiredContractor", "isAssignedConversation",
+    "canMarkJobComplete", "canConfirmCompletion", "canLeaveReview", "canRateHomeowner"];
+  const code = ts.transpileModule(
+    `${names.map((name) => {
+      const expression = expressions.get(name);
+      assert.ok(expression);
+      return `const ${name} = ${expression.getText(ast)};`;
+    }).join("\n")} ({ ${names.join(", ")} });`,
+    { compilerOptions: { target: ts.ScriptTarget.ES2020 } },
+  ).outputText;
+  const actions = (status: string, isHomeowner: boolean, conversationContractor: string, viewer: string) =>
+    vm.runInNewContext(code, {
+      localLeadStatus: null, isHomeowner, currentUserId: viewer,
+      thread: { lead: { status, contractorId: "a" } },
+      otherUser: { id: conversationContractor }, contractorHired: false,
+      hasSubmittedReview: false, hasSubmittedHomeownerRating: false,
+    });
+  assert.equal(actions("open", true, "b", "homeowner").canHireContractor, true);
+  assert.equal(actions("assigned", true, "b", "homeowner").canHireContractor, false);
+  assert.equal(actions("assigned", false, "homeowner", "a").canMarkJobComplete, true);
+  assert.equal(actions("assigned", false, "homeowner", "b").canMarkJobComplete, false);
+  assert.equal(actions("pending_completion", true, "a", "homeowner").canConfirmCompletion, true);
+  assert.equal(actions("pending_completion", true, "b", "homeowner").canConfirmCompletion, false);
+  assert.equal(actions("completed", true, "a", "homeowner").canLeaveReview, true);
+  assert.equal(actions("completed", true, "b", "homeowner").canLeaveReview, false);
+  assert.match(threadsRoute, /status: conversation\.job\.status,\s*contractorId: conversation\.job\.contractorId/);
+  assert.match(messagesPage, /setSelectedThread\(\(current\) =>[\s\S]*thread\.id === current\.id/);
 });
 
 console.log("multi-contractor-routing tests passed");

@@ -30,6 +30,7 @@ interface Thread {
     id: string;
     title: string;
     status?: string;
+    contractorId?: string | null;
     homeowner: UserProfile;
     contractor?: UserProfile | null;
   };
@@ -212,20 +213,27 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
           : thread.lead.contractor)
       : thread.lead.homeowner;
 
-  const canHireContractor =
-    isHomeowner && otherUser && thread.lead.status !== "assigned" && !contractorHired;
   // Self-user profile — used for optimistic message rendering (mirrors otherUser logic)
   const selfUser = isHomeowner ? thread.lead.homeowner : (thread.lead.contractor ?? thread.lead.homeowner);
 
   // Job completion lifecycle — derive the effective status from local overrides first
   // so the UI reflects mark-complete/confirm-complete actions immediately.
   const effectiveLeadStatus = localLeadStatus ?? thread.lead.status;
+  const canHireContractor =
+    isHomeowner && otherUser && !!effectiveLeadStatus &&
+    ["open", "claimed", "reviewing"].includes(effectiveLeadStatus) && !contractorHired;
   const isHiredContractor =
-    !isHomeowner && !!currentUserId && thread.lead.contractor?.id === currentUserId;
+    !isHomeowner && !!currentUserId && thread.lead.contractorId === currentUserId;
+  const isAssignedConversation =
+    isHomeowner && !!otherUser && !!thread.lead.contractorId && otherUser.id === thread.lead.contractorId;
   const canMarkJobComplete = isHiredContractor && effectiveLeadStatus === "assigned";
-  const canConfirmCompletion = isHomeowner && effectiveLeadStatus === "pending_completion";
-  const canLeaveReview = isHomeowner && effectiveLeadStatus === "completed" && !hasSubmittedReview;
+  const canConfirmCompletion = isAssignedConversation && effectiveLeadStatus === "pending_completion";
+  const canLeaveReview = isAssignedConversation && effectiveLeadStatus === "completed" && !hasSubmittedReview;
   const canRateHomeowner = isHiredContractor && effectiveLeadStatus === "completed" && !hasSubmittedHomeownerRating;
+
+  useEffect(() => {
+    setLocalLeadStatus(null);
+  }, [thread.lead.status]);
 
   const markMessagesRead = useCallback(async () => {
     if (!currentUserId || markingReadRef.current) return;
@@ -498,6 +506,7 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
       });
       if (response.ok) {
         setContractorHired(true);
+        setLocalLeadStatus("assigned");
       } else {
         const data = await response.json().catch(() => ({}));
         setHireError(typeof data.error === "string" ? data.error : "Could not hire this contractor. Please try again.");
