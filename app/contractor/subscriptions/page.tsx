@@ -48,6 +48,17 @@ interface Transaction {
   createdAt: string;
 }
 
+interface CreditWalletSummary {
+  balanceCredits: number;
+  transactions: {
+    id: string;
+    kind: string;
+    creditsDelta: number;
+    note: string | null;
+    createdAt: string;
+  }[];
+}
+
 export default function SubscriptionsPage() {
   const { authUser, authLoading } = useAuth();
   const { error: toastError } = useToast();
@@ -56,7 +67,7 @@ export default function SubscriptionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'subscriptions' | 'billing'>('subscriptions');
+  const [activeTab, setActiveTab] = useState<'subscriptions' | 'billing' | 'credits'>('subscriptions');
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
   const [showSuccessMessage, setShowSuccessMessage] = useState(false);
   const [showCancelMessage, setShowCancelMessage] = useState(false);
@@ -64,6 +75,12 @@ export default function SubscriptionsPage() {
   const [activationTimedOut, setActivationTimedOut] = useState(false);
   const [successFoundingOffer, setSuccessFoundingOffer] = useState(false);
   const [successTier, setSuccessTier] = useState<'handyman' | 'renovation' | 'general' | null>(null);
+  const [creditWallets, setCreditWallets] = useState<{
+    lead: CreditWalletSummary | null;
+    ai: CreditWalletSummary | null;
+  }>({ lead: null, ai: null });
+  const [creditErrors, setCreditErrors] = useState<{ lead: string | null; ai: string | null }>({ lead: null, ai: null });
+  const [creditLoading, setCreditLoading] = useState(false);
   
   // Filter states
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -211,6 +228,43 @@ export default function SubscriptionsPage() {
     } catch (err) {
       console.error('Error fetching billing history:', err);
     }
+  };
+
+  const fetchCreditWallets = async () => {
+    setCreditLoading(true);
+    setCreditErrors({ lead: null, ai: null });
+    const [leadResult, aiResult] = await Promise.allSettled([
+      fetch('/api/contractor/lead-credits').then(async (response) => ({
+        response,
+        data: await response.json(),
+      })),
+      fetch('/api/contractor/ai-credits').then(async (response) => ({
+        response,
+        data: await response.json(),
+      })),
+    ]);
+
+    setCreditWallets((current) => ({
+      lead: leadResult.status === 'fulfilled' && leadResult.value.response.ok
+        ? leadResult.value.data
+        : current.lead,
+      ai: aiResult.status === 'fulfilled' && aiResult.value.response.ok
+        ? aiResult.value.data
+        : current.ai,
+    }));
+    setCreditErrors({
+      lead: leadResult.status === 'fulfilled'
+        ? leadResult.value.response.ok
+          ? null
+          : leadResult.value.data.error || 'Lead credit balance is unavailable.'
+        : 'Unable to load lead credits.',
+      ai: aiResult.status === 'fulfilled'
+        ? aiResult.value.response.ok
+          ? null
+          : aiResult.value.data.error || 'AI credit balance is unavailable.'
+        : 'Unable to load AI credits.',
+    });
+    setCreditLoading(false);
   };
 
   useEffect(() => {
@@ -391,6 +445,62 @@ export default function SubscriptionsPage() {
           <p className="mt-4 text-gray-600">Loading subscription data...</p>
         </div>
       </div>
+    );
+  }
+
+  function CreditWalletCard({
+    title,
+    wallet,
+    error,
+  }: {
+    title: string;
+    wallet: CreditWalletSummary | null;
+    error: string | null;
+  }) {
+    return (
+      <article className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <h3 className="text-lg font-bold text-gray-900">{title}</h3>
+        {error ? (
+          <p role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            {error}
+          </p>
+        ) : wallet ? (
+          <>
+            <p className="mt-3 text-3xl font-black text-brand">
+              {wallet.balanceCredits} <span className="text-base font-semibold">credits</span>
+            </p>
+            <h4 className="mt-5 text-sm font-bold text-gray-800">Recent transactions</h4>
+            {wallet.transactions.length ? (
+              <ul className="mt-2 divide-y divide-gray-100">
+                {wallet.transactions.map((transaction) => (
+                  <li key={transaction.id} className="flex items-start justify-between gap-3 py-3 text-sm">
+                    <span className="min-w-0">
+                      <span className="block font-semibold text-gray-800">
+                        {transaction.note || transaction.kind.replace(/_/g, ' ')}
+                      </span>
+                      <time className="text-xs text-gray-500" dateTime={transaction.createdAt}>
+                        {new Date(transaction.createdAt).toLocaleDateString()}
+                      </time>
+                    </span>
+                    <span className={transaction.creditsDelta > 0 ? 'font-bold text-green-700' : 'font-bold text-gray-700'}>
+                      {transaction.creditsDelta > 0 ? '+' : ''}{transaction.creditsDelta}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-gray-500">No credit transactions yet.</p>
+            )}
+          </>
+        ) : (
+          <p className="mt-3 text-sm text-gray-600">
+            Balance and transaction history are unavailable until this credit system is approved and configured.
+          </p>
+        )}
+        <p className="mt-4 border-t border-gray-100 pt-3 text-xs text-gray-500">
+          Credit purchases and paid access are not active.
+        </p>
+      </article>
     );
   }
 
@@ -801,7 +911,7 @@ export default function SubscriptionsPage() {
           {/* Tab Navigation */}
           <div className="mb-6">
             <div className="border-b border-gray-200">
-              <nav className="-mb-px flex space-x-8">
+              <nav className="-mb-px flex min-w-max space-x-6 overflow-x-auto sm:space-x-8">
                 <button
                   onClick={() => setActiveTab('subscriptions')}
                   className={`py-4 px-1 border-b-4 font-bold text-base ${
@@ -821,6 +931,19 @@ export default function SubscriptionsPage() {
                   }`}
                 >
                   💳 Billing History
+                </button>
+                <button
+                  onClick={() => {
+                    setActiveTab('credits');
+                    void fetchCreditWallets();
+                  }}
+                  className={`py-4 px-1 border-b-4 font-bold text-base ${
+                    activeTab === 'credits'
+                      ? 'border-rose-500 text-rose-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  Credit Balances
                 </button>
               </nav>
             </div>
@@ -1034,6 +1157,27 @@ export default function SubscriptionsPage() {
                 )}
               </div>
             </div>
+          )}
+          {activeTab === 'credits' && (
+            <section className="space-y-6" aria-labelledby="contractor-credits-heading">
+              <div>
+                <h2 id="contractor-credits-heading" className="text-2xl font-bold text-gray-900">
+                  Separate credit balances
+                </h2>
+                <p className="mt-2 text-sm text-gray-600">
+                  Lead credits and AI credits are separate. Purchases, paid unlocks, and top-ups are not available until their pricing and billing are approved.
+                </p>
+              </div>
+              {creditLoading && (
+                <p role="status" className="rounded-xl border bg-white p-5 text-gray-600">
+                  Loading credit balances…
+                </p>
+              )}
+              <div className="grid gap-5 md:grid-cols-2">
+                <CreditWalletCard title="Lead credits" wallet={creditWallets.lead} error={creditErrors.lead} />
+                <CreditWalletCard title="AI credits" wallet={creditWallets.ai} error={creditErrors.ai} />
+              </div>
+            </section>
           )}
         </div>
       </div>

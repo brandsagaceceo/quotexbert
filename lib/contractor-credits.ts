@@ -1,0 +1,428 @@
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { canAccessLead } from "@/lib/subscription-access";
+import {
+  isAiPrepaidCreditsEnabled,
+  isLeadCreditsEnabled,
+} from "@/lib/credit-flags";
+
+type LeadCreditKind = "purchase" | "lead_unlock" | "refund" | "adjustment";
+type AiCreditKind = "purchase" | "usage" | "refund" | "adjustment";
+
+interface CreditEntryBase {
+  contractorId: string;
+  kind: LeadCreditKind | AiCreditKind;
+  creditsDelta: number;
+  idempotencyKey: string;
+  note?: string;
+  metadata?: Prisma.InputJsonValue;
+}
+
+interface LeadCreditEntryInput extends CreditEntryBase {
+  kind: LeadCreditKind;
+  leadId?: string;
+}
+
+interface AiCreditEntryInput extends CreditEntryBase {
+  kind: AiCreditKind;
+  usageId?: string;
+  provider?: string;
+  model?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  actualCostMicros?: bigint;
+}
+
+export type CreditEntryResult =
+  | { status: "applied"; balanceCredits: number }
+  | { status: "included"; balanceCredits: number }
+  | {
+      status: "already_applied" | "already_unlocked" | "already_refunded";
+      balanceCredits: number;
+    }
+  | { status: "insufficient_balance"; balanceCredits: number };
+
+function validateCreditEntry(input: CreditEntryBase): void {
+  if (!input.contractorId.trim()) throw new Error("CONTRACTOR_ID_REQUIRED");
+  if (
+    !Number.isSafeInteger(input.creditsDelta) ||
+    input.creditsDelta === 0 ||
+    Math.abs(input.creditsDelta) > 2_147_483_647
+  ) {
+    throw new Error("CREDIT_DELTA_INVALID");
+  }
+  if (!input.idempotencyKey.trim()) throw new Error("IDEMPOTENCY_KEY_REQUIRED");
+}
+
+export async function postLeadCreditEntry(
+  input: LeadCreditEntryInput,
+): Promise<CreditEntryResult> {
+  if (!isLeadCreditsEnabled()) throw new Error("LEAD_CREDITS_DISABLED");
+  validateCreditEntry(input);
+  if (input.kind === "lead_unlock") {
+    if (!input.leadId || input.creditsDelta >= 0) {
+      throw new Error("LEAD_UNLOCK_ENTRY_INVALID");
+    }
+    const leadId = input.leadId;
+    const [contractor, lead] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: input.contractorId },
+        select: { role: true, isActive: true },
+      }),
+      prisma.lead.findUnique({
+        where: { id: leadId },
+        select: {
+          category: true,
+          homeownerId: true,
+          published: true,
+          status: true,
+          isSeeded: true,
+        },
+      }),
+    ]);
+    if (
+      !contractor ||
+      contractor.role !== "contractor" ||
+      !contractor.isActive
+    ) {
+      throw new Error("ACTIVE_CONTRACTOR_REQUIRED");
+    }
+    if (
+      !lead ||
+      !lead.published ||
+      lead.isSeeded ||
+      lead.homeownerId === input.contractorId ||
+      !["open", "claimed", "reviewing"].includes(lead.status)
+    ) {
+      throw new Error("LEAD_NOT_ELIGIBLE_FOR_UNLOCK");
+    }
+    if (await canAccessLead(input.contractorId, lead.category)) {
+      const existingWallet = await prisma.leadCreditWallet.findUnique({
+        where: { contractorId: input.contractorId },
+        select: { balanceCredits: true },
+      });
+      return {
+        status: "included",
+        balanceCredits: existingWallet?.balanceCredits ?? 0,
+      };
+    }
+  }
+  if (input.kind === "refund" && (!input.leadId || input.creditsDelta <= 0)) {
+    throw new Error("LEAD_REFUND_ENTRY_INVALID");
+  }
+  if (input.kind === "purchase" && input.creditsDelta <= 0) {
+    throw new Error("LEAD_PURCHASE_ENTRY_INVALID");
+  }
+
+  return prisma.$transaction(
+    async (tx) => {
+      const wallet = await tx.leadCreditWallet.upsert({
+        where: { contractorId: input.contractorId },
+        create: { contractorId: input.contractorId },
+        update: {},
+      });
+
+      const existing = await tx.leadCreditTransaction.findUnique({
+        where: { idempotencyKey: input.idempotencyKey },
+      });
+      if (existing) {
+        if (
+          existing.walletId !== wallet.id ||
+          existing.kind !== input.kind ||
+          existing.creditsDelta !== input.creditsDelta ||
+          existing.leadId !== (input.leadId ?? null)
+        ) {
+          throw new Error("IDEMPOTENCY_KEY_REUSED");
+        }
+        return {
+          status:
+            input.kind === "refund"
+              ? "already_refunded"
+              : input.kind === "lead_unlock"
+                ? "already_unlocked"
+                : "already_applied",
+          balanceCredits: wallet.balanceCredits,
+        };
+      }
+
+      let refundOfTransactionId: string | undefined;
+      if (input.kind === "lead_unlock" && input.leadId) {
+        const existingUnlocks = await tx.leadCreditTransaction.findMany({
+          where: {
+            walletId: wallet.id,
+            leadId: input.leadId,
+            kind: "lead_unlock",
+          },
+          select: { id: true },
+        });
+        if (existingUnlocks.length) {
+          const existingRefunds = await tx.leadCreditTransaction.findMany({
+            where: {
+              walletId: wallet.id,
+              refundOfTransactionId: {
+                in: existingUnlocks.map((entry) => entry.id),
+              },
+            },
+            select: { refundOfTransactionId: true },
+          });
+          const refundedIds = new Set(
+            existingRefunds.flatMap((entry) =>
+              entry.refundOfTransactionId ? [entry.refundOfTransactionId] : [],
+            ),
+          );
+          if (existingUnlocks.some((entry) => !refundedIds.has(entry.id))) {
+            return {
+              status: "already_unlocked",
+              balanceCredits: wallet.balanceCredits,
+            };
+          }
+        }
+      }
+      if (input.kind === "refund" && input.leadId) {
+        const existingUnlocks = await tx.leadCreditTransaction.findMany({
+          where: {
+            walletId: wallet.id,
+            leadId: input.leadId,
+            kind: "lead_unlock",
+          },
+          orderBy: { createdAt: "desc" },
+          select: { id: true, creditsDelta: true },
+        });
+        if (!existingUnlocks.length) {
+          throw new Error("LEAD_REFUND_WITHOUT_UNLOCK");
+        }
+        const existingRefunds = await tx.leadCreditTransaction.findMany({
+          where: {
+            walletId: wallet.id,
+            refundOfTransactionId: {
+              in: existingUnlocks.map((entry) => entry.id),
+            },
+          },
+          select: { refundOfTransactionId: true },
+        });
+        const refundedIds = new Set(
+          existingRefunds.flatMap((entry) =>
+            entry.refundOfTransactionId ? [entry.refundOfTransactionId] : [],
+          ),
+        );
+        const originalUnlock = existingUnlocks.find(
+          (entry) => !refundedIds.has(entry.id),
+        );
+        if (!originalUnlock) {
+          return {
+            status: "already_refunded",
+            balanceCredits: wallet.balanceCredits,
+          };
+        }
+        if (input.creditsDelta !== -originalUnlock.creditsDelta) {
+          throw new Error("LEAD_REFUND_AMOUNT_MISMATCH");
+        }
+        refundOfTransactionId = originalUnlock.id;
+      }
+
+      const update = await tx.leadCreditWallet.updateMany({
+        where: {
+          id: wallet.id,
+          ...(input.creditsDelta < 0
+            ? { balanceCredits: { gte: -input.creditsDelta } }
+            : {}),
+        },
+        data: {
+          balanceCredits: { increment: input.creditsDelta },
+          updatedAt: new Date(),
+        },
+      });
+      if (update.count !== 1) {
+        return {
+          status: "insufficient_balance",
+          balanceCredits: wallet.balanceCredits,
+        };
+      }
+
+      await tx.leadCreditTransaction.create({
+        data: {
+          walletId: wallet.id,
+          kind: input.kind,
+          creditsDelta: input.creditsDelta,
+          idempotencyKey: input.idempotencyKey,
+          ...(input.leadId !== undefined ? { leadId: input.leadId } : {}),
+          ...(refundOfTransactionId !== undefined
+            ? { refundOfTransactionId }
+            : {}),
+          ...(input.note !== undefined ? { note: input.note } : {}),
+          ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
+        },
+      });
+      const updatedWallet = await tx.leadCreditWallet.findUniqueOrThrow({
+        where: { id: wallet.id },
+        select: { balanceCredits: true },
+      });
+      return {
+        status: "applied",
+        balanceCredits: updatedWallet.balanceCredits,
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+}
+
+export async function postAiCreditEntry(
+  input: AiCreditEntryInput,
+): Promise<CreditEntryResult> {
+  if (!isAiPrepaidCreditsEnabled())
+    throw new Error("AI_PREPAID_CREDITS_DISABLED");
+  validateCreditEntry(input);
+  if (input.kind === "usage" && (!input.usageId || input.creditsDelta >= 0)) {
+    throw new Error("AI_USAGE_ENTRY_INVALID");
+  }
+  if (input.kind === "refund" && (!input.usageId || input.creditsDelta <= 0)) {
+    throw new Error("AI_REFUND_ENTRY_INVALID");
+  }
+  if (input.kind === "purchase" && input.creditsDelta <= 0) {
+    throw new Error("AI_PURCHASE_ENTRY_INVALID");
+  }
+  for (const tokenCount of [input.inputTokens, input.outputTokens]) {
+    if (
+      tokenCount !== undefined &&
+      (!Number.isSafeInteger(tokenCount) ||
+        tokenCount < 0 ||
+        tokenCount > 2_147_483_647)
+    ) {
+      throw new Error("AI_TOKEN_COUNT_INVALID");
+    }
+  }
+  if (
+    input.actualCostMicros !== undefined &&
+    input.actualCostMicros.toString().startsWith("-")
+  ) {
+    throw new Error("AI_ACTUAL_COST_INVALID");
+  }
+
+  return prisma.$transaction(
+    async (tx) => {
+      const wallet = await tx.aiCreditWallet.upsert({
+        where: { contractorId: input.contractorId },
+        create: { contractorId: input.contractorId },
+        update: {},
+      });
+
+      const existing = await tx.aiCreditTransaction.findUnique({
+        where: { idempotencyKey: input.idempotencyKey },
+      });
+      if (existing) {
+        if (
+          existing.walletId !== wallet.id ||
+          existing.kind !== input.kind ||
+          existing.creditsDelta !== input.creditsDelta ||
+          existing.usageId !== (input.usageId ?? null)
+        ) {
+          throw new Error("IDEMPOTENCY_KEY_REUSED");
+        }
+        return {
+          status:
+            input.kind === "refund" ? "already_refunded" : "already_applied",
+          balanceCredits: wallet.balanceCredits,
+        };
+      }
+
+      if (
+        (input.kind === "usage" || input.kind === "refund") &&
+        input.usageId
+      ) {
+        const existingUsageEntry = await tx.aiCreditTransaction.findUnique({
+          where: {
+            walletId_usageId_kind: {
+              walletId: wallet.id,
+              usageId: input.usageId,
+              kind: "usage",
+            },
+          },
+        });
+        if (input.kind === "refund" && !existingUsageEntry) {
+          throw new Error("AI_REFUND_WITHOUT_USAGE");
+        }
+        if (
+          input.kind === "refund" &&
+          existingUsageEntry &&
+          input.creditsDelta !== -existingUsageEntry.creditsDelta
+        ) {
+          throw new Error("AI_REFUND_AMOUNT_MISMATCH");
+        }
+        if (existingUsageEntry) {
+          if (input.kind === "usage") {
+            return {
+              status: "already_applied",
+              balanceCredits: wallet.balanceCredits,
+            };
+          }
+          const existingRefund = await tx.aiCreditTransaction.findUnique({
+            where: {
+              walletId_usageId_kind: {
+                walletId: wallet.id,
+                usageId: input.usageId,
+                kind: "refund",
+              },
+            },
+          });
+          if (existingRefund) {
+            return {
+              status: "already_refunded",
+              balanceCredits: wallet.balanceCredits,
+            };
+          }
+        }
+      }
+
+      const update = await tx.aiCreditWallet.updateMany({
+        where: {
+          id: wallet.id,
+          ...(input.creditsDelta < 0
+            ? { balanceCredits: { gte: -input.creditsDelta } }
+            : {}),
+        },
+        data: {
+          balanceCredits: { increment: input.creditsDelta },
+          updatedAt: new Date(),
+        },
+      });
+      if (update.count !== 1) {
+        return {
+          status: "insufficient_balance",
+          balanceCredits: wallet.balanceCredits,
+        };
+      }
+
+      await tx.aiCreditTransaction.create({
+        data: {
+          walletId: wallet.id,
+          kind: input.kind,
+          creditsDelta: input.creditsDelta,
+          idempotencyKey: input.idempotencyKey,
+          ...(input.usageId !== undefined ? { usageId: input.usageId } : {}),
+          ...(input.provider !== undefined ? { provider: input.provider } : {}),
+          ...(input.model !== undefined ? { model: input.model } : {}),
+          ...(input.inputTokens !== undefined
+            ? { inputTokens: input.inputTokens }
+            : {}),
+          ...(input.outputTokens !== undefined
+            ? { outputTokens: input.outputTokens }
+            : {}),
+          ...(input.actualCostMicros !== undefined
+            ? { actualCostMicros: input.actualCostMicros }
+            : {}),
+          ...(input.note !== undefined ? { note: input.note } : {}),
+          ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
+        },
+      });
+      const updatedWallet = await tx.aiCreditWallet.findUniqueOrThrow({
+        where: { id: wallet.id },
+        select: { balanceCredits: true },
+      });
+      return {
+        status: "applied",
+        balanceCredits: updatedWallet.balanceCredits,
+      };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+}

@@ -6,6 +6,8 @@ import { hasClaimableCategoryEntitlement } from "../lib/subscription-access";
 
 const source = (path: string) => fs.readFileSync(path, "utf8");
 const contractorAccept = source("app/api/jobs/[id]/accept/route.ts");
+const contractorApply = source("app/api/jobs/[id]/apply/route.ts");
+const subscriptionAccess = source("lib/subscription-access.ts");
 const homeownerAccept = source("app/api/leads/[id]/accept/route.ts");
 const legacyClaim = source("app/api/claim-lead/route.ts");
 const deprecatedPaymentClaim = source("app/api/payments/claim-lead/route.ts");
@@ -31,6 +33,21 @@ assert.match(
   contractorAccept,
   /canAccessLead\(dbContractorId, currentLead\.category\)/,
   "category subscription access remains enforced",
+);
+assert.match(
+  contractorAccept,
+  /hasLeadCreditUnlock\(dbContractorId, currentLead\.id\)/,
+  "cross-category credit unlock is checked for the exact lead",
+);
+assert.match(
+  contractorApply,
+  /hasLeadCreditUnlock\(contractorId, lead\.id\)/,
+  "applications require an unlock for the exact lead outside subscribed categories",
+);
+assert.match(
+  subscriptionAccess,
+  /refundOfTransactionId/,
+  "refunded lead unlocks no longer grant lead access",
 );
 assert.match(
   contractorAccept,

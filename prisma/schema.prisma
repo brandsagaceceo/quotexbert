@@ -62,6 +62,8 @@ model User {
   contractorProfile    ContractorProfile?
   homeownerProfile     HomeownerProfile?
   billing             ContractorBilling?
+  leadCreditWallet    LeadCreditWallet?
+  aiCreditWallet      AiCreditWallet?
   leads               Lead[]            @relation("HomeownerLeads")
   claimedLeads        Lead[]            @relation("ContractorLeads")
   acceptedLeads       Lead[]            @relation("AcceptedLeads")
@@ -444,6 +446,72 @@ model LeadPricing {
   
   @@unique([trade, city])
   @@map("lead_pricing")
+}
+
+model LeadCreditWallet {
+  id             String                  @id @default(cuid())
+  contractorId   String?                 @unique
+  contractor     User?                   @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  balanceCredits Int                     @default(0)
+  entries        LeadCreditTransaction[]
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  @@map("lead_credit_wallets")
+}
+
+model LeadCreditTransaction {
+  id             String           @id @default(cuid())
+  walletId       String
+  wallet         LeadCreditWallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  kind           String
+  creditsDelta   Int
+  leadId         String?
+  refundOfTransactionId String?         @unique
+  idempotencyKey String           @unique
+  note           String?
+  metadata       Json?
+  createdAt      DateTime         @default(now())
+
+  @@index([walletId, createdAt])
+  @@index([walletId, leadId, kind])
+  @@index([leadId])
+  @@map("lead_credit_transactions")
+}
+
+model AiCreditWallet {
+  id             String               @id @default(cuid())
+  contractorId   String?              @unique
+  contractor     User?                @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  balanceCredits Int                  @default(0)
+  entries        AiCreditTransaction[]
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  @@map("ai_credit_wallets")
+}
+
+model AiCreditTransaction {
+  id               String         @id @default(cuid())
+  walletId         String
+  wallet           AiCreditWallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  kind             String
+  creditsDelta     Int
+  usageId          String?
+  idempotencyKey   String         @unique
+  provider         String?
+  model            String?
+  inputTokens      Int?
+  outputTokens     Int?
+  actualCostMicros BigInt?
+  note             String?
+  metadata         Json?
+  createdAt        DateTime       @default(now())
+
+  @@unique([walletId, usageId, kind])
+  @@index([walletId, createdAt])
+  @@index([usageId])
+  @@map("ai_credit_transactions")
 }
 
 model Contract {

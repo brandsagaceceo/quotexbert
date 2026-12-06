@@ -6,6 +6,7 @@ import {
   canDiscoverMarketplaceTestLead,
   marketplaceTestLeadWhereForContractor,
 } from "@/lib/marketplace-test-isolation";
+import { isLeadCreditsEnabled } from "@/lib/credit-flags";
 
 const ACCESS_STATUSES = new Set(["active", "trialing"]);
 
@@ -90,6 +91,63 @@ export async function hasActiveSubscription(contractorId: string, category: stri
   }
 }
 
+export async function getLeadCreditUnlockedLeadIds(
+  contractorId: string,
+  leadIds?: string[],
+): Promise<Set<string>> {
+  if (!isLeadCreditsEnabled()) return new Set();
+  const dbContractorId = await resolveContractorDbId(contractorId);
+  if (!dbContractorId) return new Set();
+
+  const wallet = await prisma.leadCreditWallet.findUnique({
+    where: { contractorId: dbContractorId },
+    select: { id: true },
+  });
+  if (!wallet) return new Set();
+
+  const entries = await prisma.leadCreditTransaction.findMany({
+    where: {
+      walletId: wallet.id,
+      kind: { in: ["lead_unlock", "refund"] },
+      leadId: {
+        not: null,
+        ...(leadIds ? { in: leadIds } : {}),
+      },
+    },
+    select: {
+      id: true,
+      leadId: true,
+      kind: true,
+      refundOfTransactionId: true,
+    },
+  });
+  const refundedTransactionIds = new Set(
+    entries.flatMap((entry) =>
+      entry.kind === "refund" && entry.refundOfTransactionId
+        ? [entry.refundOfTransactionId]
+        : [],
+    ),
+  );
+  return new Set(
+    entries.flatMap((entry) =>
+      entry.kind === "lead_unlock" &&
+      entry.leadId &&
+      !refundedTransactionIds.has(entry.id)
+        ? [entry.leadId]
+        : [],
+    ),
+  );
+}
+
+export async function hasLeadCreditUnlock(
+  contractorId: string,
+  leadId: string,
+): Promise<boolean> {
+  return (await getLeadCreditUnlockedLeadIds(contractorId, [leadId])).has(
+    leadId,
+  );
+}
+
 /**
  * Get all categories that a contractor has active subscriptions for
  */
@@ -155,16 +213,24 @@ export async function getAccessibleLeads(contractorId: string) {
     if (!dbContractorId) return [];
 
     const activeCategories = await getActiveSubscriptionCategories(dbContractorId);
-    
-    if (activeCategories.length === 0) {
+    const unlockedLeadIds = await getLeadCreditUnlockedLeadIds(dbContractorId);
+
+    if (activeCategories.length === 0 && unlockedLeadIds.size === 0) {
       return [];
     }
 
     const categoryQueryValues = getCategoryQueryValues(activeCategories);
+    const accessFilters = [];
+    if (categoryQueryValues.length > 0) {
+      accessFilters.push({ category: { in: categoryQueryValues } });
+    }
+    if (unlockedLeadIds.size > 0) {
+      accessFilters.push({ id: { in: Array.from(unlockedLeadIds) } });
+    }
 
     const candidateLeads = await prisma.lead.findMany({
       where: {
-        category: { in: categoryQueryValues },
+        OR: accessFilters,
         status: { in: ['open', 'reviewing', 'claimed'] },
         published: true,    // Only show published leads
         isSeeded: false,    // Never show demo/seed data
@@ -199,7 +265,8 @@ export async function getAccessibleLeads(contractorId: string) {
       );
       return (
         activeQuoteContractorIds.size < MAX_ACTIVE_QUOTES_PER_JOB &&
-        activeCategories.includes(normalizeCategory(lead.category))
+        (activeCategories.includes(normalizeCategory(lead.category)) ||
+          unlockedLeadIds.has(lead.id))
       );
     });
   } catch (error) {
@@ -223,12 +290,17 @@ export async function getVisibleLeads(contractorId: string) {
     ]);
 
     const hasGodAccess = canAccessLeadGod(user?.email);
+    const unlockedLeadIds = await getLeadCreditUnlockedLeadIds(
+      dbContractorId,
+      leads.map((lead) => lead.id),
+    );
 
     return leads.map((lead) => ({
       ...lead,
       hasAccess:
         canDiscoverMarketplaceTestLead(lead, dbContractorId) ||
         hasGodAccess ||
+        unlockedLeadIds.has(lead.id) ||
         activeCategories.includes(normalizeCategory(lead.category)),
     }));
   } catch (error) {

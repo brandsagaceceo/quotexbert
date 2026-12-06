@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import {
+  isAiPrepaidCreditsEnabled,
+  isLeadCreditsEnabled,
+} from "@/lib/credit-flags";
+import {
+  postAiCreditEntry,
+  postLeadCreditEntry,
+} from "@/lib/contractor-credits";
+
+const flagNames = [
+  "LEAD_CREDITS_ENABLED",
+  "LEAD_CREDITS_DATABASE_READY",
+  "AI_PREPAID_CREDITS_ENABLED",
+  "AI_PREPAID_CREDITS_DATABASE_READY",
+] as const;
+const originalValues = new Map(
+  flagNames.map((name) => [name, process.env[name]]),
+);
+
+async function main() {
+  try {
+    for (const name of flagNames) delete process.env[name];
+    assert.equal(isLeadCreditsEnabled(), false);
+    assert.equal(isAiPrepaidCreditsEnabled(), false);
+
+    process.env.LEAD_CREDITS_ENABLED = "true";
+    assert.equal(isLeadCreditsEnabled(), false);
+    process.env.LEAD_CREDITS_DATABASE_READY = "true";
+    assert.equal(isLeadCreditsEnabled(), true);
+    assert.equal(isAiPrepaidCreditsEnabled(), false);
+
+    process.env.AI_PREPAID_CREDITS_ENABLED = "true";
+    assert.equal(isAiPrepaidCreditsEnabled(), false);
+    process.env.AI_PREPAID_CREDITS_DATABASE_READY = "true";
+    assert.equal(isAiPrepaidCreditsEnabled(), true);
+
+    delete process.env.LEAD_CREDITS_ENABLED;
+    await assert.rejects(
+      postLeadCreditEntry({
+        contractorId: "test-contractor",
+        kind: "purchase",
+        creditsDelta: 1,
+        idempotencyKey: "test-lead-credit",
+      }),
+      /LEAD_CREDITS_DISABLED/,
+    );
+    delete process.env.AI_PREPAID_CREDITS_ENABLED;
+    await assert.rejects(
+      postAiCreditEntry({
+        contractorId: "test-contractor",
+        kind: "purchase",
+        creditsDelta: 1,
+        idempotencyKey: "test-ai-credit",
+      }),
+      /AI_PREPAID_CREDITS_DISABLED/,
+    );
+
+    process.env.LEAD_CREDITS_ENABLED = "true";
+    await assert.rejects(
+      postLeadCreditEntry({
+        contractorId: "test-contractor",
+        kind: "purchase",
+        creditsDelta: -1,
+        idempotencyKey: "invalid-lead-purchase",
+      }),
+      /LEAD_PURCHASE_ENTRY_INVALID/,
+    );
+    process.env.AI_PREPAID_CREDITS_ENABLED = "true";
+    await assert.rejects(
+      postAiCreditEntry({
+        contractorId: "test-contractor",
+        kind: "purchase",
+        creditsDelta: -1,
+        idempotencyKey: "invalid-ai-purchase",
+      }),
+      /AI_PURCHASE_ENTRY_INVALID/,
+    );
+    await assert.rejects(
+      postAiCreditEntry({
+        contractorId: "test-contractor",
+        kind: "refund",
+        creditsDelta: 1,
+        idempotencyKey: "ai-refund-without-usage",
+      }),
+      /AI_REFUND_ENTRY_INVALID/,
+    );
+
+    console.log("Contractor credit feature-flag tests passed");
+  } finally {
+    for (const name of flagNames) {
+      const value = originalValues.get(name);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
+
+void main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

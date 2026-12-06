@@ -10,10 +10,10 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Feature/task: Remove automatic 30-day trial access for new contractor signups and subscriptions.
 - Existing code: `app/api/subscriptions/create-checkout/route.ts`, `app/api/subscriptions/activate/route.ts`, `lib/subscription-entitlements.ts`, `app/api/webhooks/stripe/route.ts`, `lib/subscription-access.ts`.
 - Status: DONE
-- Remaining work: Confirm Stripe Dashboard live subscription defaults do not create trial periods. This external setting is not verifiable from repository code and must not be assumed completed.
+- Remaining work: None for the code change. Do not claim external Stripe Dashboard configuration was reviewed by this code release.
 - Dependencies: Stripe Dashboard review and owner confirmation of external trial settings.
 - Approval requirements: Stripe subscription/trial settings changes require owner authorization. Production database changes are not required.
-- Deployment commit: `01765ea`
+- Deployment commit: `01765ea` (Vercel Production Ready, independently verified by owner)
 - Acceptance criteria:
   - New checkout sessions require a paid `active` subscription.
   - No code-generated Checkout Session uses `trial_period_days` or Stripe free-trial data.
@@ -33,19 +33,28 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Feature/task: Separate lead-credit balance, purchases, transaction history, unlock deductions and refunds.
 - Existing code: `lib/billing.ts`, `lib/subscription-access.ts`, `app/api/claim-lead/route.ts`, `app/api/jobs/[id]/accept/route.ts`, `app/api/admin/lead-pricing/route.ts`, `components/ClaimLeadButton.tsx`, `prisma/schema.prisma`.
 - Status: PARTIAL
-- Remaining work: The direct-charge claim path is intentionally disabled and ordinary leads use category-subscription entitlement checks. A dedicated credit balance/ledger, purchase flow, atomic unlock, refund restoration and duplicate-unlock prevention are not present and must not be invented from legacy pricing UI.
+- Remaining work: Code is complete for the additive wallet/ledger schema, default-off balance/history APIs, idempotent entry helpers, category-subscription bypass, exact-lead unlock checks and refund restoration/revocation. No purchase, top-up, or user-facing unlock/refund action is exposed. Review and approve the migration before applying it to Production; finalize conversion/pricing before connecting billing.
 - Dependencies: Final lead-credit conversion values and approved charge/refund model.
-- Approval requirements: Live credits, charge values and refund behavior require owner approval.
-- Acceptance criteria: One authoritative ledger, ordinary subscribed-category leads are never charged twice, duplicate unlock is idempotent, failed and refunded transactions restore credits correctly.
+- Approval requirements: Production migration, live credits, charge values and refund behavior require owner approval. The environment flags `LEAD_CREDITS_ENABLED` and `LEAD_CREDITS_DATABASE_READY` must remain unset until both the migration and business rules are approved.
+- Acceptance criteria: Separate authoritative ledger; ordinary subscribed-category leads bypass credit deduction; exact-lead unlocks are transactionally idempotent; insufficient balance is rejected; refunds restore credits once and revoke that unlock. Retrying an unlocked lead after refund is supported by linking each refund to its source transaction.
 
 ### Prepaid AI credits
 - Feature/task: Contractor-specific prepaid AI wallet and usage ledger.
-- Existing code: `lib/ai-usage-budget.ts`, `app/api/seo-drafts` and existing analytics-based SEO budget records.
+- Existing code: `lib/ai-usage-budget.ts`, existing analytics-based usage budgets, plus the new separate AI wallet/ledger models, transaction helper and read API.
 - Status: PARTIAL
-- Remaining work: A global/SEO usage-budget implementation exists, but there is no contractor-specific prepaid AI wallet or top-up ledger. Keep it separate from lead credits and do not create a parallel wallet.
+- Remaining work: AI wallet/ledger schema, balance/history API and token/provider/cost fields are prepared. Connect the existing contractor AI entry points to authorization, actual cost settlement and limits only after conversion/pricing rules are approved. No top-up or AI charge route is active.
 - Dependencies: Existing AI provider routing and approved model-cost accounting.
-- Approval requirements: Top-up prices and live provider spending require owner approval.
+- Approval requirements: Production migration, top-up prices and live provider spending require owner approval. Keep `AI_PREPAID_CREDITS_ENABLED` and `AI_PREPAID_CREDITS_DATABASE_READY` unset until approved.
 - Acceptance criteria: AI credits remain separate from lead credits and usage deductions are auditable.
+
+### Proposed premium contractor categories
+- Feature/task: Prepare the discussed Major Renovations, Renovation Specialists and High-Value Specialized Trades grouping.
+- Existing code: `lib/categories.ts`, `lib/subscription-plans.ts`, existing contractor subscription records and entitlement checks.
+- Status: BLOCKED (business taxonomy/pricing approval)
+- Remaining work: Confirm exact category membership, overlapping categories and treatment of existing subscribers. Candidate renovation scope includes kitchen, bathroom and basement renovations; no mapping has been activated.
+- Dependencies: Owner decision on taxonomy and monthly plan structure.
+- Approval requirements: Explicit approval before changing any existing category assignment, displayed price, entitlement or Stripe price.
+- Acceptance criteria: Preserve all current category IDs and paid access until migration/entitlement plan is approved.
 
 ### Contractor rewards
 - Feature/task: Verified profile, response, quote and completion rewards with abuse caps.
@@ -64,9 +73,9 @@ Inventory and reconcile each feature before implementation. Existing code locati
 - Batch C: Inspiration Feed implementation and release blockers.
   - Existing code: `app/feed/page.tsx`, `components/InspirationFeed.tsx`, `app/api/inspiration/posts/route.ts`, `app/api/admin/inspiration`, `lib/inspiration`, `prisma/schema.prisma`.
   - Status: PARTIAL / BLOCKED
-  - Remaining work: Complete only existing Feed code and UI. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
+  - Remaining work: Convert existing desktop two-column cards to a vertically stacked, single-image feed; continue safe UI/privacy fixes. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
   - Existing safe UI/API: one prominent-image feed, categories, likes, saves, follows, comments, reports, blocks, submissions, moderation and image normalization.
-  - Release blockers: approved exact migration, actual Production database/recovery verification, isolated real Blob verification, and owner approval to enable both feature flags.
+  - Release blockers: approved exact migration, actual Production database/recovery verification, isolated real Blob verification, and owner approval to enable both `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY`.
 - Batch D: Unified AI assistant, saved projects and visualizer.
 - Batch E: Blog AI Studio, SEO and affiliates.
 - Batch F: Contractor AutoPilot, CRM, receipts and profitability.

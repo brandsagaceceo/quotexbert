@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { canAccessLead } from "@/lib/subscription-access";
+import {
+  canAccessLead,
+  hasLeadCreditUnlock,
+} from "@/lib/subscription-access";
 import { resolveAuthUser } from "@/lib/server-auth";
 
 export const dynamic = "force-dynamic";
@@ -71,10 +74,15 @@ export async function POST(
     }
 
     // Check if contractor has subscription for this category
-    const hasAccess = await canAccessLead(contractorId, lead.category);
+    const hasAccess =
+      (await canAccessLead(contractorId, lead.category)) ||
+      (await hasLeadCreditUnlock(contractorId, lead.id));
     if (!hasAccess) {
       return NextResponse.json(
-        { error: "You need an active subscription for this category to apply" },
+        {
+          error:
+            "You need an active subscription for this category or a credit unlock for this lead to apply",
+        },
         { status: 403 }
       );
     }

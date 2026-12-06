@@ -179,7 +179,7 @@ async function testAcceptClaimAuthorizationGuardStillPresent() {
   assert.match(source, /canAccessLead\(/, "accept route must keep canAccessLead authorization check");
   assert.match(
     source,
-    /active subscription for this category to accept jobs/,
+    /active subscription for this category or a credit unlock for this lead to accept jobs/,
     "accept route must keep forbidden path for unauthorized category access"
   );
 }
