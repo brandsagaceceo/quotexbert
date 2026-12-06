@@ -69,6 +69,22 @@ test("job notification highlighting waits until the filtered job is rendered and
   assert.match(source.text, /\[loading, searchParams, filteredJobs\]/);
 });
 
+test("accepted jobs dashboard link uses the existing profile view and retains active quote states", () => {
+  const dashboard = readFileSync("app/contractor/dashboard/page.tsx", "utf8");
+  const profile = readFileSync("app/profile/page.tsx", "utf8");
+  const acceptedJobs = readFileSync("components/profile/AcceptedJobsList.tsx", "utf8");
+  assert.match(dashboard, /href: "\/profile\?tab=accepted-jobs"/);
+  assert.match(profile, /searchParams\.get\('tab'\) \|\| 'overview'/);
+  const declaration = acceptedJobs.match(/const ACTIVE_JOB_STATUSES = new Set\(\[[^\]]+\]\);/);
+  assert.ok(declaration);
+  const statuses = vm.runInNewContext(`${declaration[0]} ACTIVE_JOB_STATUSES`) as Set<string>;
+  for (const status of ["accepted", "quoted", "selected", "in_progress"]) {
+    assert.equal(statuses.has(status), true, `${status} remains active`);
+  }
+  assert.equal(statuses.has("completed"), false);
+  assert.match(acceptedJobs, /if \(loadError\)[\s\S]*role="alert"[\s\S]*onClick=\{fetchAcceptedJobs\}/);
+});
+
 function makeLoader(initialFetch: () => Promise<Response>) {
   const state: {
     jobs: unknown[];

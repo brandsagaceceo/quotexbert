@@ -20,9 +20,12 @@ interface AcceptedJob {
   deadline?: string;
 }
 
+const ACTIVE_JOB_STATUSES = new Set(['accepted', 'quoted', 'selected', 'in_progress']);
+
 export default function AcceptedJobsList({ contractorId }: { contractorId: string }) {
   const [jobs, setJobs] = useState<AcceptedJob[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('all');
 
   useEffect(() => {
@@ -30,14 +33,17 @@ export default function AcceptedJobsList({ contractorId }: { contractorId: strin
   }, [contractorId]);
 
   const fetchAcceptedJobs = async () => {
+    setLoading(true);
+    setLoadError('');
     try {
-      const response = await fetch(`/api/contractor/accepted-jobs?contractorId=${contractorId}`);
-      if (response.ok) {
-        const data = await response.json();
-        setJobs(data.jobs || []);
-      }
+      const response = await fetch(`/api/contractor/accepted-jobs?contractorId=${encodeURIComponent(contractorId)}`);
+      if (!response.ok) throw new Error('Could not load accepted jobs.');
+      const data = await response.json();
+      if (!Array.isArray(data.jobs)) throw new Error('Invalid accepted jobs response.');
+      setJobs(data.jobs);
     } catch (error) {
       console.error('Error fetching accepted jobs:', error);
+      setLoadError('Could not load accepted jobs. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -46,6 +52,8 @@ export default function AcceptedJobsList({ contractorId }: { contractorId: strin
   const getStatusBadge = (status: string) => {
     const styles = {
       accepted: 'bg-rose-100 text-rose-900 border-rose-200',
+      quoted: 'bg-rose-100 text-rose-900 border-rose-200',
+      selected: 'bg-rose-100 text-rose-900 border-rose-200',
       in_progress: 'bg-yellow-100 text-yellow-700 border-yellow-200',
       completed: 'bg-green-100 text-green-700 border-green-200',
       cancelled: 'bg-red-100 text-red-700 border-red-200',
@@ -53,6 +61,8 @@ export default function AcceptedJobsList({ contractorId }: { contractorId: strin
 
     const icons = {
       accepted: <Clock className="h-4 w-4" />,
+      quoted: <Clock className="h-4 w-4" />,
+      selected: <CheckCircle2 className="h-4 w-4" />,
       in_progress: <AlertCircle className="h-4 w-4" />,
       completed: <CheckCircle2 className="h-4 w-4" />,
       cancelled: <AlertCircle className="h-4 w-4" />,
@@ -70,7 +80,7 @@ export default function AcceptedJobsList({ contractorId }: { contractorId: strin
 
   const filteredJobs = jobs.filter(job => {
     if (filter === 'all') return true;
-    if (filter === 'active') return job.status === 'accepted' || job.status === 'in_progress';
+    if (filter === 'active') return ACTIVE_JOB_STATUSES.has(job.status);
     if (filter === 'completed') return job.status === 'completed';
     return true;
   });
@@ -83,10 +93,21 @@ export default function AcceptedJobsList({ contractorId }: { contractorId: strin
     );
   }
 
+  if (loadError) {
+    return (
+      <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <p>{loadError}</p>
+        <button type="button" onClick={fetchAcceptedJobs} className="mt-2 font-semibold underline">
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Filter Buttons */}
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <button
           onClick={() => setFilter('all')}
           className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
@@ -105,7 +126,7 @@ export default function AcceptedJobsList({ contractorId }: { contractorId: strin
               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
           }`}
         >
-          Active ({jobs.filter(j => j.status === 'accepted' || j.status === 'in_progress').length})
+          Active ({jobs.filter(j => ACTIVE_JOB_STATUSES.has(j.status)).length})
         </button>
         <button
           onClick={() => setFilter('completed')}

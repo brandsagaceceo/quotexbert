@@ -137,12 +137,7 @@ export default function UnifiedProfilePage() {
   const [recentlyUsedContractors, setRecentlyUsedContractors] = useState<RecentlyUsedContractor[]>([]);
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState(() => {
-    // Check for tab query parameter
-    if (typeof window !== 'undefined') {
-      const tabParam = searchParams.get('tab');
-      return tabParam || 'overview';
-    }
-    return 'overview';
+    return searchParams.get('tab') || 'overview';
   });
   const [isUploading, setIsUploading] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);

@@ -134,7 +134,7 @@ export default function ContractorDashboard() {
     },
     {
       label: "My Accepted Jobs",
-      href: "/contractor/jobs?filter=accepted",
+      href: "/profile?tab=accepted-jobs",
       icon: CheckCircle,
       color: "bg-emerald-600 hover:bg-emerald-700",
       description: "View your active projects",
