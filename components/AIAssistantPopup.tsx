@@ -33,6 +33,7 @@ export default function AIAssistantPopup() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const estimateIdFromUrl = searchParams.get('assistantEstimate');
+  const quoteIdFromUrl = searchParams.get('assistantQuote');
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
@@ -47,6 +48,7 @@ export default function AIAssistantPopup() {
   const [photoUploadBusy, setPhotoUploadBusy] = useState(false);
   const [assistantPhotos, setAssistantPhotos] = useState<string[]>([]);
   const [assistantEstimateId, setAssistantEstimateId] = useState<string | null>(null);
+  const [assistantQuoteId, setAssistantQuoteId] = useState<string | null>(null);
   const [jobDraft, setJobDraft] = useState<GuidedJobDraft | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const chatWindowRef = useRef<HTMLDivElement>(null);
@@ -251,16 +253,18 @@ export default function AIAssistantPopup() {
   };
 
   useEffect(() => {
-    if (!estimateIdFromUrl) {
+    if (!estimateIdFromUrl && !quoteIdFromUrl) {
       setAssistantEstimateId(null);
+      setAssistantQuoteId(null);
       return;
     }
     if (!isSignedIn || authUser?.role !== 'homeowner') return;
 
     setAssistantEstimateId(estimateIdFromUrl);
+    setAssistantQuoteId(quoteIdFromUrl);
     setIsOpen(true);
     if (messages.length === 0) initializeChat();
-  }, [estimateIdFromUrl, isSignedIn, authUser, messages.length]);
+  }, [estimateIdFromUrl, quoteIdFromUrl, isSignedIn, authUser, messages.length]);
 
   const handleActionClick = (href: string, label: string) => {
     if (href.startsWith('#assistant-question:')) {
@@ -424,6 +428,7 @@ export default function AIAssistantPopup() {
             messages: history,
             photos: assistantPhotos,
             ...(assistantEstimateId ? { estimateId: assistantEstimateId } : {}),
+            ...(assistantQuoteId ? { quoteId: assistantQuoteId } : {}),
           }),
         });
         const result = await response.json();
@@ -463,12 +468,12 @@ export default function AIAssistantPopup() {
     try {
       let response: Message;
 
-      if (assistantEstimateId) {
+      if (assistantEstimateId || assistantQuoteId) {
         response = {
           role: 'assistant',
-          content: 'Guided AI estimate explanations are not enabled right now. Your estimate details remain available in your homeowner workspace.',
+          content: 'Guided AI explanations are not enabled right now. Your estimate and quote details remain available in your homeowner workspace.',
           actions: [
-            { label: '📊 View My Estimates', href: '/homeowner/estimates', variant: 'primary' },
+            { label: 'View Homeowner Workspace', href: assistantQuoteId ? '/homeowner/quotes' : '/homeowner/estimates', variant: 'primary' },
           ],
         };
         setMessages((prev) => [...prev, response]);
@@ -803,8 +808,10 @@ export default function AIAssistantPopup() {
               <div>
                 <h3 className="font-bold text-lg">QuoteXbert AI</h3>
                 <p className="text-xs text-white/90">Your renovation assistant</p>
-                {assistantEstimateId && (
-                  <p className="text-xs text-white/90">Estimate explanation mode</p>
+                {(assistantEstimateId || assistantQuoteId) && (
+                  <p className="text-xs text-white/90">
+                    {assistantQuoteId ? 'Quote explanation mode' : 'Estimate explanation mode'}
+                  </p>
                 )}
               </div>
             </div>
@@ -812,6 +819,7 @@ export default function AIAssistantPopup() {
               onClick={() => {
                 setIsOpen(false);
                 setAssistantEstimateId(null);
+                setAssistantQuoteId(null);
                 localStorage.setItem('aiAssistantLastDismissed', Date.now().toString());
               }}
               className="text-white hover:bg-white/20 p-2 rounded-full transition-all"

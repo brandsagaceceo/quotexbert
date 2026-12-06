@@ -37,6 +37,7 @@ assert.deepEqual(
     ],
     photos: [],
     estimateId: null,
+    quoteId: null,
   },
 );
 assert.equal(
@@ -56,9 +57,26 @@ assert.equal(
 );
 assert.equal(
   parseAssistantChatInput({
+    messages: [{ role: "user", content: "Explain this quote." }],
+    photos: [],
+    quoteId: "owned-quote-id",
+  })?.quoteId,
+  "owned-quote-id",
+);
+assert.equal(
+  parseAssistantChatInput({
     messages: [{ role: "user", content: "Explain this estimate." }],
     photos: [],
     estimateId: "x".repeat(129),
+  }),
+  null,
+);
+assert.equal(
+  parseAssistantChatInput({
+    messages: [{ role: "user", content: "Explain both." }],
+    photos: [],
+    estimateId: "estimate-id",
+    quoteId: "quote-id",
   }),
   null,
 );
@@ -140,6 +158,16 @@ assert.match(
   assistantRoute,
   /role !== "homeowner"[\s\S]*Only homeowners can request an estimate explanation/,
   "contractors cannot request homeowner estimate context",
+);
+assert.match(
+  assistantRoute,
+  /id: chat\.quoteId,[\s\S]*job: \{ homeownerId: homeownerIdentity\.user\.dbUserId \},\s*conversation: \{ homeownerId: homeownerIdentity\.user\.dbUserId \}/,
+  "quote context must be fetched only through the owning homeowner's job and conversation",
+);
+assert.match(
+  assistantRoute,
+  /role !== "homeowner"[\s\S]*Only homeowners can request a quote explanation/,
+  "contractors cannot request homeowner quote context",
 );
 
 console.log("AI assistant validation tests passed");

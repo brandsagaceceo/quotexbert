@@ -9,6 +9,7 @@ export interface AssistantChatInput {
   messages: AssistantChatMessage[];
   photos: string[];
   estimateId: string | null;
+  quoteId: string | null;
 }
 
 export interface AssistantJobDraft {
@@ -49,7 +50,13 @@ export function parseAssistantChatInput(
       body.estimateId !== null &&
       (typeof body.estimateId !== "string" ||
         body.estimateId.trim().length === 0 ||
-        body.estimateId.length > 128))
+        body.estimateId.length > 128)) ||
+    (body.quoteId !== undefined &&
+      body.quoteId !== null &&
+      (typeof body.quoteId !== "string" ||
+        body.quoteId.trim().length === 0 ||
+        body.quoteId.length > 128)) ||
+    (typeof body.estimateId === "string" && typeof body.quoteId === "string")
   ) {
     return null;
   }
@@ -87,6 +94,7 @@ export function parseAssistantChatInput(
     photos,
     estimateId:
       typeof body.estimateId === "string" ? body.estimateId.trim() : null,
+    quoteId: typeof body.quoteId === "string" ? body.quoteId.trim() : null,
   };
 }
 

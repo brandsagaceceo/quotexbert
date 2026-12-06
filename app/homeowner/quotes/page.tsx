@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/hooks/useAuth';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Sparkles } from 'lucide-react';
 import { formatBudgetDisplay } from '@/lib/currency';
 
 interface Quote {
@@ -58,6 +60,7 @@ interface QuoteItem {
 
 export default function HomeownerQuotesPage() {
   const { authUser, isSignedIn, authLoading } = useAuth();
+  const router = useRouter();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(true);
@@ -459,6 +462,21 @@ export default function HomeownerQuotesPage() {
                     </div>
                   </div>
                 )}
+
+                <div className="mb-6">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const quoteId = selectedQuote.id;
+                      setSelectedQuote(null);
+                      router.push(`/homeowner/quotes?assistantQuote=${encodeURIComponent(quoteId)}`);
+                    }}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand px-5 py-2 font-semibold text-white hover:bg-brand-dark"
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    Ask AI to explain this quote
+                  </button>
+                </div>
 
                 {selectedQuote.status === 'sent' && (
                   <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end pt-4 border-t border-gray-200">

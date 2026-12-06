@@ -80,9 +80,9 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Batch C: Unified AI assistant and existing Saved Projects.
   - Existing code: `components/AIAssistantPopup.tsx`, `app/api/ai/assistant/route.ts`, `lib/ai-assistant.ts`, `app/homeowner/saved-projects`, `app/homeowner/estimates`, `app/ai-quote`.
   - Status: PARTIAL
-  - Code complete: The existing assistant routes navigation requests to existing estimates, Saved Projects, contractor profile, jobs and quote-drafting pages; it can explain an explicitly selected estimate using owner-verified, read-only context and does not claim general access to private records.
-  - Deployment: Navigation work from `4dc3b9c` is included in `9fd1615`; its Vercel Production checks are still pending. The estimate-explanation change is locally validated and not yet pushed.
-  - Remaining work: Connect estimate context to renovation planning and connect contractor profiles/quotes to existing workflows. Preserve paid-model usage controls and the rule against generating numeric estimates.
+  - Code complete: The existing assistant routes navigation requests to existing estimates, Saved Projects, contractor profile, jobs and quote-drafting pages; estimate and quote explanations use owner-verified, read-only context and do not claim general access to private records.
+  - Deployment: Navigation work from `4dc3b9c` is included in `9fd1615`; its Vercel Production checks are still pending. The locally validated estimate/quote explanation changes are not pushed while that deployment remains in progress.
+  - Remaining work: Connect estimate context to renovation planning and contractor profiles to existing workflows. Preserve paid-model usage controls and the rule against generating numeric estimates.
 - Batch D: Existing photo visualizer and saved-project integration.
   - Existing code: `app/visualizer/page.tsx`, `app/api/visualizer/generate/route.ts`, `app/api/visualizer/usage/route.ts`, `lib/ai-usage-budget.ts`.
   - Status: PARTIAL
