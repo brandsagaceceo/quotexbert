@@ -69,19 +69,21 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Remaining Batches
 
-Inventory and reconcile each feature before implementation. Existing code locations and statuses will be completed as work is verified:
-
-- Batch B: Core homeowner/contractor marketplace lifecycle and scheduling.
-- Batch C: Inspiration Feed implementation and release blockers.
+- Batch B: Inspiration Feed implementation and release blockers.
   - Existing code: `app/feed/page.tsx`, `components/InspirationFeed.tsx`, `app/api/inspiration/posts/route.ts`, `app/api/admin/inspiration`, `lib/inspiration`, `prisma/schema.prisma`.
   - Status: PARTIAL / BLOCKED
   - Code complete: Existing feed cards now use a vertically stacked, single-image layout sized for mobile and desktop.
-  - Deployment: Feed layout change is uncommitted and will be shipped separately from the credit foundation.
+  - Deployment: Layout commit `6c891c6` is queued behind the in-progress credit deployment; the public Feed remains disabled.
   - Remaining work: Continue safe UI/privacy fixes. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
   - Existing safe UI/API: one prominent-image feed, categories, likes, saves, follows, comments, reports, blocks, submissions, moderation and image normalization.
   - Release blockers: approved exact migration, actual Production database/recovery verification, isolated real Blob verification, and owner approval to enable both `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY`.
-- Batch D: Unified AI assistant, saved projects and visualizer.
-- Batch E: Blog AI Studio, SEO and affiliates.
-- Batch F: Contractor AutoPilot, CRM, receipts and profitability.
-- Batch G: AI HQ integration, phone preparation, optional payments and mobile API readiness.
-- Batch H: Production human/browser acceptance testing and spring launch readiness.
+- Batch C: Unified AI assistant and existing Saved Projects.
+  - Existing code: `components/AIAssistantPopup.tsx`, `app/api/ai/assistant/route.ts`, `lib/ai-assistant.ts`, `app/homeowner/saved-projects`, `app/homeowner/estimates`, `app/ai-quote`.
+  - Status: PARTIAL
+  - Code complete: The existing assistant routes navigation requests to the existing estimates, Saved Projects, contractor profile, jobs and quote-drafting pages, and its system prompt now avoids claiming it can inspect private records.
+  - Remaining work: Connect homeowner-provided estimates to explanations and planning, and contractor profiles/quotes to existing workflows. Preserve paid-model usage controls and the rule against generating numeric estimates.
+- Batch D: Existing photo visualizer and saved-project integration.
+- Batch E: Scheduling, appointments, calendar, job progress, rewards, private CRM, receipts, expense tracking and profitability.
+- Batch F: Blog AI Studio, SEO, local content, DIY guides, affiliate infrastructure, homepage navigation and mobile improvements.
+- Batch G: AI HQ integration points, opt-in AutoPilot, AI receptionist preparation, optional payment groundwork, iOS readiness, analytics and remaining launch requirements.
+- Final phase: Comprehensive homeowner/contractor browser acceptance testing and launch readiness.

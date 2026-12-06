@@ -5,6 +5,7 @@ import {
   parseAssistantChatInput,
   parseAssistantResponse,
 } from "../lib/ai-assistant";
+import { getAssistantNavigationIntent } from "../lib/ai-assistant-navigation";
 import { OPENAI_MODELS } from "../lib/openai-client";
 
 const originalFlag = process.env.QUOTEXBERT_AI_ENABLED;
@@ -49,6 +50,18 @@ assert.equal(
   }),
   null,
 );
+assert.equal(
+  getAssistantNavigationIntent("Where are my saved project drafts?"),
+  "saved_projects",
+);
+assert.equal(
+  getAssistantNavigationIntent("Can I view my estimate history?"),
+  "estimate_history",
+);
+assert.equal(
+  getAssistantNavigationIntent("How do I plan a bathroom renovation?"),
+  null,
+);
 
 const draftResponse = parseAssistantResponse({
   reply: "I can prepare a private draft for your review.",
@@ -84,8 +97,20 @@ assert.match(
   /existing Quick Estimator/i,
 );
 assert.match(
+  buildAssistantSystemPrompt("homeowner"),
+  /saved project drafts at \/homeowner\/saved-projects/i,
+);
+assert.match(
+  buildAssistantSystemPrompt("homeowner"),
+  /never claim to inspect an account, saved project, estimate, or quote/i,
+);
+assert.match(
   buildAssistantSystemPrompt("contractor"),
   /Always set jobDraft to null/i,
+);
+assert.match(
+  buildAssistantSystemPrompt("contractor"),
+  /manage service categories at \/profile\?tab=categories/i,
 );
 
 console.log("AI assistant validation tests passed");

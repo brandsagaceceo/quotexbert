@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, type ChangeEvent } from 'react';
 import { X, MessageCircle, Sparkles, Home, Briefcase, Send, Paperclip } from 'lucide-react';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useRouter, usePathname } from 'next/navigation';
+import { getAssistantNavigationIntent } from '@/lib/ai-assistant-navigation';
 
 interface Message {
   role: 'assistant' | 'user';
@@ -439,6 +440,7 @@ export default function AIAssistantPopup() {
     }
 
     const lowerInput = message.toLowerCase();
+    const navigationIntent = getAssistantNavigationIntent(message);
     try {
       let response: Message;
 
@@ -451,7 +453,7 @@ export default function AIAssistantPopup() {
           lowerInput.includes('my dashboard') ||
           lowerInput.includes('accept') && lowerInput.includes('job') ||
           (lowerInput.includes('my profile') && !lowerInput.includes('create')) ||
-          lowerInput.includes('my estimate') ||
+          navigationIntent !== null ||
           lowerInput.includes('my account');
 
         if (isProtectedRequest) {
@@ -513,6 +515,39 @@ export default function AIAssistantPopup() {
             { label: '💳 View Plans', href: '/contractor/subscriptions', variant: 'secondary' },
           ]
         };
+      } else if (navigationIntent === 'saved_projects') {
+        response = authUser?.role === 'contractor'
+          ? {
+              role: 'assistant',
+              content: 'Saved project drafts are private to homeowner accounts. You can manage your contractor profile or browse available jobs.',
+              actions: [
+                { label: '⚙️ Contractor Profile', href: '/profile', variant: 'primary' },
+                { label: '📋 Browse Jobs', href: '/contractor/jobs', variant: 'secondary' },
+              ],
+            }
+          : {
+              role: 'assistant',
+              content: 'Your private saved project drafts are available in your homeowner workspace.',
+              actions: [
+                { label: '📂 Open Saved Projects', href: '/homeowner/saved-projects', variant: 'primary' },
+              ],
+            };
+      } else if (navigationIntent === 'estimate_history') {
+        response = authUser?.role === 'contractor'
+          ? {
+              role: 'assistant',
+              content: 'Homeowner estimate history is private to homeowner accounts. To draft a contractor quote, use the existing AI quote tool.',
+              actions: [
+                { label: '📄 Draft a Contractor Quote', href: '/ai-quote', variant: 'primary' },
+              ],
+            }
+          : {
+              role: 'assistant',
+              content: 'Your estimates and their details are available in your homeowner workspace.',
+              actions: [
+                { label: '📊 View My Estimates', href: '/homeowner/estimates', variant: 'primary' },
+              ],
+            };
       } else if (
         lowerInput.includes('quote') ||
         lowerInput.includes('cost') ||
