@@ -4,7 +4,10 @@ const DAILY_USAGE_EVENT = "ai_application_usage";
 const SEO_SPEND_EVENT = "seo_drafting_spend";
 const MICROS_PER_DOLLAR = 1_000_000;
 
-export type AiUsageFeature = "homeowner_assistant" | "seo_drafting";
+export type AiUsageFeature =
+  | "homeowner_assistant"
+  | "seo_drafting"
+  | "visualizer";
 
 export function getGlobalAiDailyRequestLimit(): number | null {
   const configuredLimit = process.env.AI_GLOBAL_DAILY_REQUEST_LIMIT;

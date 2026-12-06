@@ -81,8 +81,13 @@ This is the single development checklist for the existing QuoteXbert platform.
   - Existing code: `components/AIAssistantPopup.tsx`, `app/api/ai/assistant/route.ts`, `lib/ai-assistant.ts`, `app/homeowner/saved-projects`, `app/homeowner/estimates`, `app/ai-quote`.
   - Status: PARTIAL
   - Code complete: The existing assistant routes navigation requests to the existing estimates, Saved Projects, contractor profile, jobs and quote-drafting pages, and its system prompt now avoids claiming it can inspect private records.
+  - Deployment: Commit `4dc3b9c` is queued behind the in-progress credit deployment.
   - Remaining work: Connect homeowner-provided estimates to explanations and planning, and contractor profiles/quotes to existing workflows. Preserve paid-model usage controls and the rule against generating numeric estimates.
 - Batch D: Existing photo visualizer and saved-project integration.
+  - Existing code: `app/visualizer/page.tsx`, `app/api/visualizer/generate/route.ts`, `app/api/visualizer/usage/route.ts`, `lib/ai-usage-budget.ts`.
+  - Status: PARTIAL
+  - Code complete: Visualizer generation now resolves database ownership consistently, enforces the stored free monthly quota atomically, reserves against the shared daily AI request budget, validates descriptions, and cleans failed private-image uploads.
+  - Remaining work: Improve image presentation, upload/concept viewing and saved-project integration. Keep unapproved pricing and Stripe checkout changes out of scope.
 - Batch E: Scheduling, appointments, calendar, job progress, rewards, private CRM, receipts, expense tracking and profitability.
 - Batch F: Blog AI Studio, SEO, local content, DIY guides, affiliate infrastructure, homepage navigation and mobile improvements.
 - Batch G: AI HQ integration points, opt-in AutoPilot, AI receptionist preparation, optional payment groundwork, iOS readiness, analytics and remaining launch requirements.

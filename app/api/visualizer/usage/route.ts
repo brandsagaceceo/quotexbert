@@ -2,18 +2,18 @@ import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 import { prisma } from "@/lib/prisma";
-import { auth } from "@clerk/nextjs/server";
+import { resolveAuthUser } from "@/lib/server-auth";
 
 export async function GET() {
   try {
-    const { userId } = await auth();
-
-    if (!userId) {
+    const authResult = await resolveAuthUser();
+    if ("error" in authResult) {
       return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 }
+        { success: false, error: authResult.error },
+        { status: authResult.status },
       );
     }
+    const userId = authResult.user.dbUserId;
 
     // Get or create subscription record
     let subscription = await prisma.visualizerSubscription.findUnique({

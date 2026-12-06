@@ -1,10 +1,40 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {
   getGlobalAiDailyRequestLimit,
   reserveGlobalAiRequest,
 } from "../lib/ai-usage-budget";
 
 const originalLimit = process.env.AI_GLOBAL_DAILY_REQUEST_LIMIT;
+const visualizerGenerateRoute = fs.readFileSync(
+  "app/api/visualizer/generate/route.ts",
+  "utf8",
+);
+const visualizerUsageRoute = fs.readFileSync(
+  "app/api/visualizer/usage/route.ts",
+  "utf8",
+);
+
+assert.match(
+  visualizerGenerateRoute,
+  /reserveGlobalAiRequest\("visualizer"\)/,
+  "visualizer generation must use the shared global AI budget",
+);
+assert.match(
+  visualizerGenerateRoute,
+  /monthlyGenerationsUsed:\s*\{\s*lt:\s*subscription\.freeMonthlyLimit/,
+  "free visualizer usage must be reserved atomically against the configured limit",
+);
+assert.match(
+  visualizerGenerateRoute,
+  /userId = homeownerId/,
+  "visualizer records must use the database user ID",
+);
+assert.match(
+  visualizerUsageRoute,
+  /resolveAuthUser\(\)/,
+  "visualizer usage lookup must resolve the database user ID",
+);
 
 async function run() {
   delete process.env.AI_GLOBAL_DAILY_REQUEST_LIMIT;
@@ -13,6 +43,11 @@ async function run() {
     await reserveGlobalAiRequest("homeowner_assistant"),
     false,
     "missing global budget configuration must deny inference",
+  );
+  assert.equal(
+    await reserveGlobalAiRequest("visualizer"),
+    false,
+    "visualizer inference must also fail closed without a global budget",
   );
 
   for (const invalidLimit of ["0", "-1", "1.5", " 4", "4 ", "not-a-number"]) {

@@ -6,8 +6,32 @@ import {
   uploadPrivateImage,
 } from "@/lib/upload";
 import { resolveAuthUser } from "@/lib/server-auth";
+import { reserveGlobalAiRequest } from "@/lib/ai-usage-budget";
 
 export async function POST(req: Request) {
+  let usageUserId: string | null = null;
+  let usageReserved = false;
+  let uploadedBeforeImagePath: string | null = null;
+  let uploadedAfterImagePath: string | null = null;
+  const releaseUsageReservation = async () => {
+    if (!usageUserId || !usageReserved) return;
+    usageReserved = false;
+    try {
+      const released = await prisma.visualizerSubscription.updateMany({
+        where: {
+          userId: usageUserId,
+          monthlyGenerationsUsed: { gt: 0 },
+        },
+        data: { monthlyGenerationsUsed: { decrement: 1 } },
+      });
+      if (released.count !== 1) {
+        throw new Error("VISUALIZER_USAGE_RESERVATION_NOT_RELEASED");
+      }
+    } catch (error) {
+      console.error("Unable to release failed visualizer usage reservation", error);
+    }
+  };
+
   try {
     const authResult = await resolveAuthUser();
     if ("error" in authResult) {
@@ -16,12 +40,13 @@ export async function POST(req: Request) {
         { status: authResult.status },
       );
     }
-    const userId = authResult.user.clerkUserId;
     const homeownerId = authResult.user.dbUserId;
+    const userId = homeownerId;
+    usageUserId = userId;
 
     const formData = await req.formData();
     const beforeImage = formData.get("beforeImage");
-    const description = formData.get("description") as string;
+    const descriptionValue = formData.get("description");
 
     if (!(beforeImage instanceof File)) {
       return NextResponse.json(
@@ -39,29 +64,36 @@ export async function POST(req: Request) {
       );
     }
 
-    if (!description) {
+    if (
+      typeof descriptionValue !== "string" ||
+      !descriptionValue.trim() ||
+      descriptionValue.length > 1000
+    ) {
       return NextResponse.json(
-        { success: false, error: "Description is required" },
+        { success: false, error: "Enter a project description up to 1000 characters" },
         { status: 400 }
       );
     }
+    const description = descriptionValue.trim();
 
-    // Check usage limits
-    let subscription = await prisma.visualizerSubscription.findUnique({
-      where: { userId }
-    });
-
-    if (!subscription) {
-      subscription = await prisma.visualizerSubscription.create({
-        data: {
-          userId,
-          isPaid: false,
-          monthlyGenerationsUsed: 0,
-          lastResetDate: new Date(),
-          freeMonthlyLimit: 10
-        }
-      });
+    if (!process.env.OPENAI_API_KEY) {
+      return NextResponse.json(
+        { success: false, error: "AI service is not configured" },
+        { status: 503 },
+      );
     }
+
+    let subscription = await prisma.visualizerSubscription.upsert({
+      where: { userId },
+      create: {
+        userId,
+        isPaid: false,
+        monthlyGenerationsUsed: 0,
+        lastResetDate: new Date(),
+        freeMonthlyLimit: 10,
+      },
+      update: {},
+    });
 
     // Check if we need to reset monthly counter
     const now = new Date();
@@ -78,9 +110,55 @@ export async function POST(req: Request) {
       });
     }
 
-    // Check limits - Free for signed up users, 10 for non-signed up
-    // Since user is signed in (required by auth above), unlimited free generations
-    // Only track usage for analytics, don't enforce limits for homeowners
+    if (
+      !subscription.isPaid &&
+      subscription.monthlyGenerationsUsed >= subscription.freeMonthlyLimit
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "LIMIT_REACHED",
+          error: "You have reached the free visualizer generation limit.",
+        },
+        { status: 429 },
+      );
+    }
+
+    if (!(await reserveGlobalAiRequest("visualizer"))) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "AI usage budget is unavailable or exhausted.",
+        },
+        { status: 429 },
+      );
+    }
+
+    const reservedUsage = await prisma.visualizerSubscription.updateMany({
+      where: {
+        userId,
+        isPaid: subscription.isPaid,
+        ...(subscription.isPaid
+          ? {}
+          : {
+              monthlyGenerationsUsed: {
+                lt: subscription.freeMonthlyLimit,
+              },
+            }),
+      },
+      data: { monthlyGenerationsUsed: { increment: 1 } },
+    });
+    if (reservedUsage.count !== 1) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "LIMIT_REACHED",
+          error: "You have reached the free visualizer generation limit.",
+        },
+        { status: 429 },
+      );
+    }
+    usageReserved = true;
 
     // Upload before image to blob storage
     const beforeImageUrl = await uploadPrivateImage(
@@ -88,6 +166,7 @@ export async function POST(req: Request) {
       homeownerId,
       beforeImage.type,
     );
+    uploadedBeforeImagePath = privatePhotoPath(beforeImageUrl);
 
     // Build AI prompt from description
     const prompt = `Transform this room image based on the following vision: ${description}. 
@@ -128,7 +207,9 @@ Maintain the room's layout, lighting, and perspective. Make it photorealistic an
         const privatePath = privatePhotoPath(beforeImageUrl);
         if (privatePath) {
           await deletePrivateImage(privatePath);
+          uploadedBeforeImagePath = null;
         }
+        await releaseUsageReservation();
         
         // Return error explaining that image editing requires specific format
         return NextResponse.json(
@@ -168,6 +249,7 @@ Maintain the room's layout, lighting, and perspective. Make it photorealistic an
           homeownerId,
           generatedContentType,
         );
+        uploadedAfterImagePath = privatePhotoPath(afterImageUrl);
       }
 
     } catch (error) {
@@ -175,7 +257,9 @@ Maintain the room's layout, lighting, and perspective. Make it photorealistic an
       const privatePath = privatePhotoPath(beforeImageUrl);
       if (privatePath) {
         await deletePrivateImage(privatePath);
+        uploadedBeforeImagePath = null;
       }
+      await releaseUsageReservation();
       // Return error to user instead of using fallback
       return NextResponse.json(
         { 
@@ -202,13 +286,9 @@ Maintain the room's layout, lighting, and perspective. Make it photorealistic an
       }
     });
 
-    // Increment usage counter
-    await prisma.visualizerSubscription.update({
-      where: { userId },
-      data: {
-        monthlyGenerationsUsed: subscription.monthlyGenerationsUsed + 1
-      }
-    });
+    usageReserved = false;
+    uploadedBeforeImagePath = null;
+    uploadedAfterImagePath = null;
 
     return NextResponse.json({
       success: true,
@@ -222,6 +302,15 @@ Maintain the room's layout, lighting, and perspective. Make it photorealistic an
 
   } catch (error) {
     console.error("Error generating visualization:", error);
+    await releaseUsageReservation();
+    for (const path of [uploadedBeforeImagePath, uploadedAfterImagePath]) {
+      if (!path) continue;
+      try {
+        await deletePrivateImage(path);
+      } catch (cleanupError) {
+        console.error("Unable to remove incomplete visualizer image", cleanupError);
+      }
+    }
     return NextResponse.json(
       { success: false, error: "Failed to generate visualization" },
       { status: 500 }
