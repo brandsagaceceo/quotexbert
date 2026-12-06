@@ -171,6 +171,11 @@ assert.match(
   /type: 'quote_received',[\s\S]*relatedType: 'quote',[\s\S]*quoteId,[\s\S]*conversationId: quote\.conversation\.id,[\s\S]*contractorId: dbContractorId/,
   "the legacy quote-send path must create a routable quote notification",
 );
+assert.match(
+  sendRouteSource,
+  /sendQuoteReceivedEmail\(\{[\s\S]*leadId: quote\.job\.id,\s*contractorId: dbContractorId/,
+  "quote-received emails from the legacy send path identify the correct contractor",
+);
 
 assert.match(
   contractorQuotesPage,

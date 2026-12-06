@@ -152,6 +152,7 @@ export async function POST(
           jobTitle: quote.job.title,
           totalCost: quote.totalCost ?? 0,
           leadId: quote.job.id,
+          contractorId: dbContractorId,
         });
         console.log('[QUOTE/SEND] Quote-received email sent to', quote.job.homeowner.email);
       } catch (emailError) {
