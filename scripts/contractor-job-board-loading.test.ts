@@ -14,6 +14,7 @@ const source = ts.createSourceFile(
 );
 let loader: ts.ArrowFunction | undefined;
 let listState: ts.ConditionalExpression | undefined;
+let highlightEffect: ts.ArrowFunction | undefined;
 function visit(node: ts.Node) {
   if (
     ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) &&
@@ -22,6 +23,11 @@ function visit(node: ts.Node) {
   if (ts.isConditionalExpression(node) && node.condition.getText(source) === "loading") {
     listState = node;
   }
+  if (
+    ts.isCallExpression(node) && node.expression.getText(source) === "useEffect" &&
+    node.arguments[0] && ts.isArrowFunction(node.arguments[0]) &&
+    node.arguments[0].getText(source).includes("get('highlight')")
+  ) highlightEffect = node.arguments[0];
   ts.forEachChild(node, visit);
 }
 visit(source);
@@ -32,6 +38,36 @@ const compile = (code: string) => ts.transpileModule(code, {
 }).outputText;
 const loaderCode = compile(`(${loader.getText(source)})`);
 const listCode = compile(`(${listState.getText(source)})`);
+
+test("job notification highlighting waits until the filtered job is rendered and runs once", () => {
+  assert.ok(highlightEffect);
+  const effectCode = compile(`(${highlightEffect.getText(source)})`);
+  const lastHighlightedJobId = { current: null as string | null };
+  let visible = false;
+  let scrolled = 0;
+  let selected: string | null = null;
+  const element = {
+    scrollIntoView: () => { scrolled++; },
+    classList: { add: () => {}, remove: () => {} },
+  };
+  const effect = vm.runInNewContext(effectCode, {
+    searchParams: { get: () => "job-1" },
+    loading: false,
+    lastHighlightedJobId,
+    document: { getElementById: () => visible ? element : null },
+    setHighlightedJobId: (id: string | null) => { selected = id; },
+    setTimeout: () => {},
+  }) as () => void;
+  effect();
+  assert.equal(scrolled, 0);
+  visible = true;
+  effect();
+  assert.equal(scrolled, 1);
+  assert.equal(selected, "job-1");
+  effect();
+  assert.equal(scrolled, 1);
+  assert.match(source.text, /\[loading, searchParams, filteredJobs\]/);
+});
 
 function makeLoader(initialFetch: () => Promise<Response>) {
   const state: {

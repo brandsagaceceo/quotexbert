@@ -49,15 +49,21 @@ function ContractorJobsContent() {
 
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
   const [highlightedJobId, setHighlightedJobId] = useState<string | null>(null);
+  const lastHighlightedJobId = useRef<string | null>(null);
   const searchParams = useSearchParams();
 
   // Read highlight param and scroll+highlight after jobs load
   useEffect(() => {
     const highlightId = searchParams?.get('highlight');
-    if (!highlightId || loading) return;
-    setHighlightedJobId(highlightId);
+    if (!highlightId) {
+      lastHighlightedJobId.current = null;
+      return;
+    }
+    if (loading || lastHighlightedJobId.current === highlightId) return;
     const el = document.getElementById(`job-${highlightId}`);
     if (el) {
+      lastHighlightedJobId.current = highlightId;
+      setHighlightedJobId(highlightId);
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       el.classList.add('ring-4', 'ring-rose-500', 'ring-offset-2');
       setTimeout(() => {
@@ -65,7 +71,7 @@ function ContractorJobsContent() {
         setHighlightedJobId(null);
       }, 4000);
     }
-  }, [loading, searchParams]);
+  }, [loading, searchParams, filteredJobs]);
 
   useEffect(() => {
     fetchJobs();
