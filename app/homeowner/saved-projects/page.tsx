@@ -386,6 +386,19 @@ export default function SavedProjectsPage() {
                       </button>
                     )}
                     <button
+                      type="button"
+                      onClick={() =>
+                        router.push(
+                          `/homeowner/saved-projects?assistantProject=${encodeURIComponent(project.id)}`,
+                        )
+                      }
+                      disabled={editing !== null || publishing !== null || deleting !== null}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-brand/10 px-3 py-2 text-xs font-semibold text-brand hover:bg-brand/20 disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      Plan with AI
+                    </button>
+                    <button
                       onClick={() => handleDelete(project)}
                       disabled={deleting === project.id || publishing === project.id || editing !== null}
                       className="inline-flex items-center gap-1.5 bg-gray-100 text-gray-600 text-xs font-semibold px-3 py-2 rounded-lg hover:bg-red-50 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"

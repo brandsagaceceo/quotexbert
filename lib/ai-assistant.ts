@@ -10,6 +10,7 @@ export interface AssistantChatInput {
   photos: string[];
   estimateId: string | null;
   quoteId: string | null;
+  projectId: string | null;
 }
 
 export interface AssistantJobDraft {
@@ -56,7 +57,14 @@ export function parseAssistantChatInput(
       (typeof body.quoteId !== "string" ||
         body.quoteId.trim().length === 0 ||
         body.quoteId.length > 128)) ||
-    (typeof body.estimateId === "string" && typeof body.quoteId === "string")
+    (body.projectId !== undefined &&
+      body.projectId !== null &&
+      (typeof body.projectId !== "string" ||
+        body.projectId.trim().length === 0 ||
+        body.projectId.length > 128)) ||
+    [body.estimateId, body.quoteId, body.projectId].filter(
+      (id) => typeof id === "string",
+    ).length > 1
   ) {
     return null;
   }
@@ -95,6 +103,7 @@ export function parseAssistantChatInput(
     estimateId:
       typeof body.estimateId === "string" ? body.estimateId.trim() : null,
     quoteId: typeof body.quoteId === "string" ? body.quoteId.trim() : null,
+    projectId: typeof body.projectId === "string" ? body.projectId.trim() : null,
   };
 }
 

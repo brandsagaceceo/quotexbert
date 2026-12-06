@@ -34,6 +34,7 @@ export default function AIAssistantPopup() {
   const searchParams = useSearchParams();
   const estimateIdFromUrl = searchParams.get('assistantEstimate');
   const quoteIdFromUrl = searchParams.get('assistantQuote');
+  const projectIdFromUrl = searchParams.get('assistantProject');
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
@@ -49,10 +50,12 @@ export default function AIAssistantPopup() {
   const [assistantPhotos, setAssistantPhotos] = useState<string[]>([]);
   const [assistantEstimateId, setAssistantEstimateId] = useState<string | null>(null);
   const [assistantQuoteId, setAssistantQuoteId] = useState<string | null>(null);
+  const [assistantProjectId, setAssistantProjectId] = useState<string | null>(null);
   const [jobDraft, setJobDraft] = useState<GuidedJobDraft | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const chatWindowRef = useRef<HTMLDivElement>(null);
   const assistantPhotoInputRef = useRef<HTMLInputElement>(null);
+  const activeAssistantContextRef = useRef<string | null>(null);
 
   useEffect(() => {
     fetch('/api/ai/assistant')
@@ -253,18 +256,39 @@ export default function AIAssistantPopup() {
   };
 
   useEffect(() => {
-    if (!estimateIdFromUrl && !quoteIdFromUrl) {
+    const contextType = estimateIdFromUrl
+      ? 'estimate'
+      : quoteIdFromUrl
+        ? 'quote'
+        : projectIdFromUrl
+          ? 'project'
+          : null;
+    const contextId = estimateIdFromUrl || quoteIdFromUrl || projectIdFromUrl;
+    if (!contextType || !contextId) {
       setAssistantEstimateId(null);
       setAssistantQuoteId(null);
+      setAssistantProjectId(null);
+      activeAssistantContextRef.current = null;
       return;
     }
-    if (!isSignedIn || authUser?.role !== 'homeowner') return;
+    if (!isSignedIn || authUser?.role !== 'homeowner') {
+      setAssistantEstimateId(null);
+      setAssistantQuoteId(null);
+      setAssistantProjectId(null);
+      activeAssistantContextRef.current = null;
+      return;
+    }
 
     setAssistantEstimateId(estimateIdFromUrl);
     setAssistantQuoteId(quoteIdFromUrl);
+    setAssistantProjectId(projectIdFromUrl);
     setIsOpen(true);
-    if (messages.length === 0) initializeChat();
-  }, [estimateIdFromUrl, quoteIdFromUrl, isSignedIn, authUser, messages.length]);
+    const contextKey = `${authUser.id}:${contextType}:${contextId}`;
+    if (activeAssistantContextRef.current !== contextKey) {
+      activeAssistantContextRef.current = contextKey;
+      initializeChat();
+    }
+  }, [estimateIdFromUrl, quoteIdFromUrl, projectIdFromUrl, isSignedIn, authUser?.id, authUser?.role]);
 
   const handleActionClick = (href: string, label: string) => {
     if (href.startsWith('#assistant-question:')) {
@@ -429,6 +453,7 @@ export default function AIAssistantPopup() {
             photos: assistantPhotos,
             ...(assistantEstimateId ? { estimateId: assistantEstimateId } : {}),
             ...(assistantQuoteId ? { quoteId: assistantQuoteId } : {}),
+            ...(assistantProjectId ? { projectId: assistantProjectId } : {}),
           }),
         });
         const result = await response.json();
@@ -468,12 +493,12 @@ export default function AIAssistantPopup() {
     try {
       let response: Message;
 
-      if (assistantEstimateId || assistantQuoteId) {
+      if (assistantEstimateId || assistantQuoteId || assistantProjectId) {
         response = {
           role: 'assistant',
-          content: 'Guided AI explanations are not enabled right now. Your estimate and quote details remain available in your homeowner workspace.',
+          content: 'Guided AI is not enabled right now. Your selected project, estimate, or quote remains available in your homeowner workspace.',
           actions: [
-            { label: 'View Homeowner Workspace', href: assistantQuoteId ? '/homeowner/quotes' : '/homeowner/estimates', variant: 'primary' },
+            { label: 'View Homeowner Workspace', href: assistantProjectId ? '/homeowner/saved-projects' : assistantQuoteId ? '/homeowner/quotes' : '/homeowner/estimates', variant: 'primary' },
           ],
         };
         setMessages((prev) => [...prev, response]);
@@ -808,9 +833,9 @@ export default function AIAssistantPopup() {
               <div>
                 <h3 className="font-bold text-lg">QuoteXbert AI</h3>
                 <p className="text-xs text-white/90">Your renovation assistant</p>
-                {(assistantEstimateId || assistantQuoteId) && (
+                {(assistantEstimateId || assistantQuoteId || assistantProjectId) && (
                   <p className="text-xs text-white/90">
-                    {assistantQuoteId ? 'Quote explanation mode' : 'Estimate explanation mode'}
+                    {assistantProjectId ? 'Project planning mode' : assistantQuoteId ? 'Quote explanation mode' : 'Estimate explanation mode'}
                   </p>
                 )}
               </div>
@@ -818,8 +843,6 @@ export default function AIAssistantPopup() {
             <button
               onClick={() => {
                 setIsOpen(false);
-                setAssistantEstimateId(null);
-                setAssistantQuoteId(null);
                 localStorage.setItem('aiAssistantLastDismissed', Date.now().toString());
               }}
               className="text-white hover:bg-white/20 p-2 rounded-full transition-all"
