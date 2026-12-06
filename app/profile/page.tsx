@@ -34,7 +34,8 @@ import {
   DollarSign,
   Edit,
   Trash,
-  CheckCircle2
+  CheckCircle2,
+  Sparkles
 } from "lucide-react";
 
 interface ProfileData {
@@ -735,15 +736,27 @@ export default function UnifiedProfilePage() {
       {/* Desktop Edit/Save Button - Top Right (hidden on mobile) */}
       <div className="hidden md:block fixed right-3 md:right-8 z-50" style={{ top: 'calc(var(--header-height, 64px) + 4px)' }}>
         {!isEditing ? (
-          <button
-            data-tour="edit-profile-btn"
-            onClick={() => setIsEditing(true)}
-            className="bg-brand hover:bg-brand-dark text-white px-3 md:px-5 py-2 md:py-2.5 rounded-lg md:rounded-xl font-semibold transition-colors flex items-center gap-1.5 md:gap-2 shadow-sm text-xs md:text-base"
-          >
-            <Edit3 className="h-3 w-3 md:h-4 md:w-4" />
-            <span className="hidden sm:inline">Edit Profile</span>
-            <span className="sm:hidden">Edit</span>
-          </button>
+          <div className="flex gap-2">
+            {isContractor && (
+              <button
+                type="button"
+                onClick={() => router.push("/?assistantProfile=contractor")}
+                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-2 text-xs font-semibold text-brand shadow-sm hover:bg-gray-100 md:px-4 md:text-sm"
+              >
+                <Sparkles className="h-3 w-3 md:h-4 md:w-4" />
+                <span>Profile tips</span>
+              </button>
+            )}
+            <button
+              data-tour="edit-profile-btn"
+              onClick={() => setIsEditing(true)}
+              className="bg-brand hover:bg-brand-dark text-white px-3 md:px-5 py-2 md:py-2.5 rounded-lg md:rounded-xl font-semibold transition-colors flex items-center gap-1.5 md:gap-2 shadow-sm text-xs md:text-base"
+            >
+              <Edit3 className="h-3 w-3 md:h-4 md:w-4" />
+              <span className="hidden sm:inline">Edit Profile</span>
+              <span className="sm:hidden">Edit</span>
+            </button>
+          </div>
         ) : (
           <div className="flex gap-1.5 md:gap-2">
             <button
@@ -838,13 +851,25 @@ export default function UnifiedProfilePage() {
                   {/* Mobile Edit/Save Buttons - Inline (shown only on mobile) */}
                   <div className="md:hidden flex justify-end gap-1.5 mb-1.5">
                     {!isEditing ? (
-                      <button
-                        onClick={() => setIsEditing(true)}
-                        className="bg-brand hover:bg-brand-dark text-white px-2.5 py-1 rounded-lg font-semibold transition-colors flex items-center gap-1 shadow-sm text-xs"
-                      >
-                        <Edit3 className="h-3 w-3" />
-                        Edit
-                      </button>
+                      <>
+                        {isContractor && (
+                          <button
+                            type="button"
+                            onClick={() => router.push("/?assistantProfile=contractor")}
+                            className="inline-flex items-center gap-1 rounded-lg bg-brand/10 px-2.5 py-1 text-xs font-semibold text-brand"
+                          >
+                            <Sparkles className="h-3 w-3" />
+                            Profile tips
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setIsEditing(true)}
+                          className="bg-brand hover:bg-brand-dark text-white px-2.5 py-1 rounded-lg font-semibold transition-colors flex items-center gap-1 shadow-sm text-xs"
+                        >
+                          <Edit3 className="h-3 w-3" />
+                          Edit
+                        </button>
+                      </>
                     ) : (
                       <>
                         <button

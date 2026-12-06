@@ -11,6 +11,7 @@ export interface AssistantChatInput {
   estimateId: string | null;
   quoteId: string | null;
   projectId: string | null;
+  profileContext: "contractor" | null;
 }
 
 export interface AssistantJobDraft {
@@ -62,9 +63,14 @@ export function parseAssistantChatInput(
       (typeof body.projectId !== "string" ||
         body.projectId.trim().length === 0 ||
         body.projectId.length > 128)) ||
+    (body.profileContext !== undefined &&
+      body.profileContext !== null &&
+      body.profileContext !== "contractor") ||
     [body.estimateId, body.quoteId, body.projectId].filter(
       (id) => typeof id === "string",
-    ).length > 1
+    ).length +
+      (body.profileContext === "contractor" ? 1 : 0) >
+      1
   ) {
     return null;
   }
@@ -104,6 +110,8 @@ export function parseAssistantChatInput(
       typeof body.estimateId === "string" ? body.estimateId.trim() : null,
     quoteId: typeof body.quoteId === "string" ? body.quoteId.trim() : null,
     projectId: typeof body.projectId === "string" ? body.projectId.trim() : null,
+    profileContext:
+      body.profileContext === "contractor" ? "contractor" : null,
   };
 }
 

@@ -35,6 +35,7 @@ export default function AIAssistantPopup() {
   const estimateIdFromUrl = searchParams.get('assistantEstimate');
   const quoteIdFromUrl = searchParams.get('assistantQuote');
   const projectIdFromUrl = searchParams.get('assistantProject');
+  const profileContextFromUrl = searchParams.get('assistantProfile');
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState('');
@@ -51,6 +52,7 @@ export default function AIAssistantPopup() {
   const [assistantEstimateId, setAssistantEstimateId] = useState<string | null>(null);
   const [assistantQuoteId, setAssistantQuoteId] = useState<string | null>(null);
   const [assistantProjectId, setAssistantProjectId] = useState<string | null>(null);
+  const [assistantProfileContext, setAssistantProfileContext] = useState(false);
   const [jobDraft, setJobDraft] = useState<GuidedJobDraft | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const chatWindowRef = useRef<HTMLDivElement>(null);
@@ -262,19 +264,29 @@ export default function AIAssistantPopup() {
         ? 'quote'
         : projectIdFromUrl
           ? 'project'
+            : profileContextFromUrl === 'contractor'
+              ? 'contractor-profile'
           : null;
-    const contextId = estimateIdFromUrl || quoteIdFromUrl || projectIdFromUrl;
+    const contextId = estimateIdFromUrl || quoteIdFromUrl || projectIdFromUrl || profileContextFromUrl;
     if (!contextType || !contextId) {
       setAssistantEstimateId(null);
       setAssistantQuoteId(null);
       setAssistantProjectId(null);
+        setAssistantProfileContext(false);
       activeAssistantContextRef.current = null;
       return;
     }
-    if (!isSignedIn || authUser?.role !== 'homeowner') {
+    const isContractorProfileContext = contextType === 'contractor-profile';
+    if (
+        !isSignedIn ||
+        (isContractorProfileContext
+          ? authUser?.role !== 'contractor'
+          : authUser?.role !== 'homeowner')
+    ) {
       setAssistantEstimateId(null);
       setAssistantQuoteId(null);
       setAssistantProjectId(null);
+        setAssistantProfileContext(false);
       activeAssistantContextRef.current = null;
       return;
     }
@@ -282,13 +294,14 @@ export default function AIAssistantPopup() {
     setAssistantEstimateId(estimateIdFromUrl);
     setAssistantQuoteId(quoteIdFromUrl);
     setAssistantProjectId(projectIdFromUrl);
+    setAssistantProfileContext(isContractorProfileContext);
     setIsOpen(true);
-    const contextKey = `${authUser.id}:${contextType}:${contextId}`;
+    const contextKey = `${authUser?.id ?? 'unknown'}:${contextType}:${contextId}`;
     if (activeAssistantContextRef.current !== contextKey) {
       activeAssistantContextRef.current = contextKey;
       initializeChat();
     }
-  }, [estimateIdFromUrl, quoteIdFromUrl, projectIdFromUrl, isSignedIn, authUser?.id, authUser?.role]);
+  }, [estimateIdFromUrl, quoteIdFromUrl, projectIdFromUrl, profileContextFromUrl, isSignedIn, authUser?.id, authUser?.role]);
 
   const handleActionClick = (href: string, label: string) => {
     if (href.startsWith('#assistant-question:')) {
@@ -454,6 +467,7 @@ export default function AIAssistantPopup() {
             ...(assistantEstimateId ? { estimateId: assistantEstimateId } : {}),
             ...(assistantQuoteId ? { quoteId: assistantQuoteId } : {}),
             ...(assistantProjectId ? { projectId: assistantProjectId } : {}),
+            ...(assistantProfileContext ? { profileContext: 'contractor' } : {}),
           }),
         });
         const result = await response.json();
@@ -493,12 +507,14 @@ export default function AIAssistantPopup() {
     try {
       let response: Message;
 
-      if (assistantEstimateId || assistantQuoteId || assistantProjectId) {
+      if (assistantEstimateId || assistantQuoteId || assistantProjectId || assistantProfileContext) {
         response = {
           role: 'assistant',
-          content: 'Guided AI is not enabled right now. Your selected project, estimate, or quote remains available in your homeowner workspace.',
+          content: assistantProfileContext
+            ? 'Guided AI is not enabled right now. Your contractor profile remains available to review and edit.'
+            : 'Guided AI is not enabled right now. Your selected project, estimate, or quote remains available in your homeowner workspace.',
           actions: [
-            { label: 'View Homeowner Workspace', href: assistantProjectId ? '/homeowner/saved-projects' : assistantQuoteId ? '/homeowner/quotes' : '/homeowner/estimates', variant: 'primary' },
+            { label: assistantProfileContext ? 'View My Profile' : 'View Homeowner Workspace', href: assistantProfileContext ? '/profile' : assistantProjectId ? '/homeowner/saved-projects' : assistantQuoteId ? '/homeowner/quotes' : '/homeowner/estimates', variant: 'primary' },
           ],
         };
         setMessages((prev) => [...prev, response]);
@@ -833,9 +849,9 @@ export default function AIAssistantPopup() {
               <div>
                 <h3 className="font-bold text-lg">QuoteXbert AI</h3>
                 <p className="text-xs text-white/90">Your renovation assistant</p>
-                {(assistantEstimateId || assistantQuoteId || assistantProjectId) && (
+                {(assistantEstimateId || assistantQuoteId || assistantProjectId || assistantProfileContext) && (
                   <p className="text-xs text-white/90">
-                    {assistantProjectId ? 'Project planning mode' : assistantQuoteId ? 'Quote explanation mode' : 'Estimate explanation mode'}
+                    {assistantProfileContext ? 'Contractor profile setup mode' : assistantProjectId ? 'Project planning mode' : assistantQuoteId ? 'Quote explanation mode' : 'Estimate explanation mode'}
                   </p>
                 )}
               </div>

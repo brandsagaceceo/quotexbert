@@ -39,6 +39,7 @@ assert.deepEqual(
     estimateId: null,
     quoteId: null,
     projectId: null,
+    profileContext: null,
   },
 );
 assert.equal(
@@ -71,6 +72,14 @@ assert.equal(
     projectId: "owned-project-id",
   })?.projectId,
   "owned-project-id",
+);
+assert.equal(
+  parseAssistantChatInput({
+    messages: [{ role: "user", content: "Review my contractor profile." }],
+    photos: [],
+    profileContext: "contractor",
+  })?.profileContext,
+  "contractor",
 );
 assert.equal(
   parseAssistantChatInput({
@@ -187,6 +196,11 @@ assert.match(
   assistantRoute,
   /role !== "homeowner"[\s\S]*Only homeowners can request project planning/,
   "contractors cannot request homeowner saved-project context",
+);
+assert.match(
+  assistantRoute,
+  /role !== "contractor"[\s\S]*Only contractors can request profile setup advice[\s\S]*contractorProfile\.findUnique\(\{\s*where: \{ userId: identity\.user\.dbUserId \}/,
+  "contractor profile context must be fetched only for the signed-in contractor",
 );
 
 console.log("AI assistant validation tests passed");
