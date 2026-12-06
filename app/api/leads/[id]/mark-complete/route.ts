@@ -55,7 +55,7 @@ export async function POST(
       );
     }
 
-    if (lead.status !== "assigned") {
+    if (!["assigned", "in_progress"].includes(lead.status)) {
       // Idempotent: already marked / already confirmed — don't error, just report current state
       if (lead.status === "pending_completion" || lead.status === "completed") {
         return NextResponse.json({
@@ -65,7 +65,7 @@ export async function POST(
         });
       }
       return NextResponse.json(
-        { error: "Job must be in progress (assigned) before it can be marked complete" },
+        { error: "Job must be assigned or in progress before it can be marked complete" },
         { status: 400 },
       );
     }

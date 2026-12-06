@@ -93,6 +93,7 @@ const LEAD_STATUS_META: Record<string, { label: string; className: string }> = {
   open: { label: "Open", className: "bg-blue-50 text-blue-700" },
   reviewing: { label: "Reviewing", className: "bg-amber-50 text-amber-700" },
   assigned: { label: "Contractor Accepted", className: "bg-emerald-50 text-emerald-700" },
+  in_progress: { label: "In Progress", className: "bg-emerald-50 text-emerald-700" },
   pending_completion: { label: "Awaiting Confirmation", className: "bg-amber-50 text-amber-700" },
   completed: { label: "Completed", className: "bg-slate-100 text-slate-600" },
   closed: { label: "Closed", className: "bg-slate-100 text-slate-500" },
@@ -226,7 +227,8 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
     !isHomeowner && !!currentUserId && thread.lead.contractorId === currentUserId;
   const isAssignedConversation =
     isHomeowner && !!otherUser && !!thread.lead.contractorId && otherUser.id === thread.lead.contractorId;
-  const canMarkJobComplete = isHiredContractor && effectiveLeadStatus === "assigned";
+  const canMarkJobComplete = isHiredContractor && !!effectiveLeadStatus &&
+    ["assigned", "in_progress"].includes(effectiveLeadStatus);
   const canConfirmCompletion = isAssignedConversation && effectiveLeadStatus === "pending_completion";
   const canLeaveReview = isAssignedConversation && effectiveLeadStatus === "completed" && !hasSubmittedReview;
   const canRateHomeowner = isHiredContractor && effectiveLeadStatus === "completed" && !hasSubmittedHomeownerRating;

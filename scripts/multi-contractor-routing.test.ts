@@ -218,13 +218,49 @@ test("job actions follow the assigned contractor and the latest lifecycle status
   assert.equal(actions("open", true, "b", "homeowner").canHireContractor, true);
   assert.equal(actions("assigned", true, "b", "homeowner").canHireContractor, false);
   assert.equal(actions("assigned", false, "homeowner", "a").canMarkJobComplete, true);
+  assert.equal(actions("in_progress", false, "homeowner", "a").canMarkJobComplete, true);
   assert.equal(actions("assigned", false, "homeowner", "b").canMarkJobComplete, false);
+  assert.equal(actions("in_progress", false, "homeowner", "b").canMarkJobComplete, false);
   assert.equal(actions("pending_completion", true, "a", "homeowner").canConfirmCompletion, true);
   assert.equal(actions("pending_completion", true, "b", "homeowner").canConfirmCompletion, false);
   assert.equal(actions("completed", true, "a", "homeowner").canLeaveReview, true);
   assert.equal(actions("completed", true, "b", "homeowner").canLeaveReview, false);
   assert.match(threadsRoute, /status: conversation\.job\.status,\s*contractorId: conversation\.job\.contractorId/);
   assert.match(messagesPage, /setSelectedThread\(\(current\) =>[\s\S]*thread\.id === current\.id/);
+});
+
+test("accepted-quote jobs can enter completion without allowing other contractors", async () => {
+  const source = fs.readFileSync("app/api/leads/[id]/mark-complete/route.ts", "utf8");
+  const ast = ts.createSourceFile("route.ts", source, ts.ScriptTarget.Latest, true);
+  const handler = ast.statements.find((node): node is ts.FunctionDeclaration =>
+    ts.isFunctionDeclaration(node) && node.name?.text === "POST",
+  );
+  assert.ok(handler);
+  const code = ts.transpileModule(`(${handler.getText(ast).replace(/^export\s+/, "")})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const run = async (status: string, viewer: string) => {
+    let updateCount = 0;
+    const post = vm.runInNewContext(code, {
+      resolveAuthUser: async () => ({ user: { dbUserId: viewer } }),
+      prisma: {
+        lead: {
+          findUnique: async () => ({ id: "job", title: "Job", status, contractorId: "a", homeownerId: "homeowner", isSeeded: false }),
+          update: async () => { updateCount++; return { status: "pending_completion" }; },
+        },
+        notification: { create: async () => ({}) },
+      },
+      NextResponse: { json: (body: unknown, options?: { status: number }) => ({ body, status: options?.status ?? 200 }) },
+      console: { error: () => {} },
+    }) as (_request: unknown, options: { params: Promise<{ id: string }> }) => Promise<{ status: number }>;
+    const response = await post({}, { params: Promise.resolve({ id: "job" }) });
+    return { status: response.status, updateCount };
+  };
+  assert.deepEqual(await run("assigned", "a"), { status: 200, updateCount: 1 });
+  assert.deepEqual(await run("in_progress", "a"), { status: 200, updateCount: 1 });
+  assert.deepEqual(await run("in_progress", "b"), { status: 403, updateCount: 0 });
+  assert.deepEqual(await run("open", "a"), { status: 400, updateCount: 0 });
+  assert.deepEqual(await run("completed", "a"), { status: 200, updateCount: 0 });
 });
 
 console.log("multi-contractor-routing tests passed");
