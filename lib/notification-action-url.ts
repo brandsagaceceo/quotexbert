@@ -10,7 +10,8 @@ export function getNotificationActionUrl(notification: NotificationLink) {
   const normalizedType = notification.type.toLowerCase();
 
   if (notification.type === "LEAD_MATCHED") {
-    const highlightId = payload.leadId || payload.jobId;
+    const highlightId = payload.leadId || payload.jobId ||
+      (notification.relatedType === "job" ? notification.relatedId : null);
     return highlightId
       ? `/contractor/jobs?highlight=${encodeURIComponent(highlightId)}`
       : "/contractor/jobs";

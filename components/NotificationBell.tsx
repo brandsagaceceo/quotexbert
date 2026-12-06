@@ -163,7 +163,7 @@ export default function NotificationBell() {
   };
 
   const getNotificationIcon = (type: string, payload?: any) => {
-    switch (type) {
+    switch (type.toLowerCase().startsWith("quote_") ? type.toLowerCase() : type) {
       case "JOB_CLAIMED":
         return "🎉";
       case "NEW_MESSAGE":
@@ -199,7 +199,7 @@ export default function NotificationBell() {
 
   const getNotificationTitle = (notification: Notification) => {
     const { type, payload } = notification;
-    switch (type) {
+    switch (type.toLowerCase().startsWith("quote_") ? type.toLowerCase() : type) {
       case "JOB_CLAIMED":
         return `Job Claimed: ${payload?.title || "Your Project"}`;
       case "NEW_MESSAGE":
@@ -227,7 +227,7 @@ export default function NotificationBell() {
 
   const getNotificationMessage = (notification: Notification) => {
     const { type, payload } = notification;
-    switch (type) {
+    switch (type.toLowerCase().startsWith("quote_") ? type.toLowerCase() : type) {
       case "JOB_CLAIMED":
         return `${payload?.contractorName || "A contractor"} has claimed your job.`;
       case "NEW_MESSAGE":

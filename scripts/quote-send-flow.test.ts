@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { reconcileQuoteItems } from "../lib/contractor-quote-items";
+import { getNotificationActionUrl } from "../lib/notification-action-url";
 
 // Deterministic regression tests for the Generate/Send Quote hotfix.
 // Follows the same source-assertion style as scripts/job-fairness.test.ts —
@@ -138,6 +139,11 @@ assert.match(
 
 const notificationBell = fs.readFileSync("components/NotificationBell.tsx", "utf8");
 const notificationLinks = fs.readFileSync("lib/notification-action-url.ts", "utf8");
+assert.equal(getNotificationActionUrl({ type: "QUOTE_RECEIVED", relatedId: "quote /1" }), "/homeowner/quotes?quoteId=quote%20%2F1");
+assert.equal(getNotificationActionUrl({ type: "QUOTE_REJECTED", relatedId: "quote-2" }), "/contractor/quotes?quoteId=quote-2");
+assert.equal(getNotificationActionUrl({ type: "quote_revision_requested", relatedId: "quote-3", payload: { leadId: "lead" } }), "/contractor/quotes?quoteId=quote-3");
+assert.equal(getNotificationActionUrl({ type: "LEAD_MATCHED", relatedType: "job", relatedId: "job-4" }), "/contractor/jobs?highlight=job-4");
+assert.equal(getNotificationActionUrl({ type: "NEW_MESSAGE", payload: { conversationId: "conv", contractorId: "contractor" } }), "/messages?conversationId=conv&contractorId=contractor");
 assert.match(
   notificationLinks,
   /normalizedType === "quote_received"[\s\S]*`\/homeowner\/quotes\?quoteId=\$\{encodeURIComponent\(notification\.relatedId\)\}`/,
