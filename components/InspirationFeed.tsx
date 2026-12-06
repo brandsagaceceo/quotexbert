@@ -42,6 +42,14 @@ interface InspirationFeedProps {
   compact?: boolean;
 }
 
+const REPORT_REASONS = [
+  { value: "spam", label: "Spam or misleading content" },
+  { value: "contact_information", label: "Personal contact information" },
+  { value: "privacy", label: "Privacy concern" },
+  { value: "copyright", label: "Copyright concern" },
+  { value: "other", label: "Something else" },
+] as const;
+
 export default function InspirationFeed({
   creatorId,
   compact = false,
@@ -54,6 +62,10 @@ export default function InspirationFeed({
   const [error, setError] = useState("");
   const [hasMore, setHasMore] = useState(false);
   const [message, setMessage] = useState("");
+  const [reportingPostId, setReportingPostId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("");
+  const [reportDetails, setReportDetails] = useState("");
+  const [submittingReport, setSubmittingReport] = useState(false);
   const requestId = useRef(0);
 
   const load = useCallback(
@@ -148,23 +160,28 @@ export default function InspirationFeed({
   };
 
   const report = async (post: FeedPost) => {
-    const reason = window.prompt(
-      "Why are you reporting this post? Enter: spam, contact_information, privacy, copyright, or other",
-    );
-    if (!reason) return;
+    if (!reportReason || submittingReport) return;
+    setSubmittingReport(true);
     try {
       const response = await fetch(
         `/api/inspiration/posts/${encodeURIComponent(post.slug)}/actions`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "report", reason }),
+          body: JSON.stringify({
+            action: "report",
+            reason: reportReason,
+            details: reportDetails.trim(),
+          }),
         },
       );
       const data = await response.json();
       if (response.status === 401) return requireSignIn();
       if (!response.ok)
         throw new Error(data.error || "Unable to submit your report.");
+      setReportingPostId(null);
+      setReportReason("");
+      setReportDetails("");
       setMessage("Thanks. Your report has been sent for review.");
     } catch (cause) {
       setMessage(
@@ -172,6 +189,8 @@ export default function InspirationFeed({
           ? cause.message
           : "Unable to submit your report.",
       );
+    } finally {
+      setSubmittingReport(false);
     }
   };
 
@@ -340,10 +359,28 @@ export default function InspirationFeed({
                   <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => void report(post)}
+                      aria-expanded={reportingPostId === post.id}
+                      aria-controls={
+                        reportingPostId === post.id
+                          ? `report-form-${post.id}`
+                          : undefined
+                      }
+                      disabled={submittingReport}
+                      onClick={() => {
+                        setMessage("");
+                        if (reportingPostId === post.id) {
+                          setReportingPostId(null);
+                          setReportReason("");
+                          setReportDetails("");
+                        } else {
+                          setReportingPostId(post.id);
+                          setReportReason("");
+                          setReportDetails("");
+                        }
+                      }}
                       className="rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-brand"
                     >
-                      Report
+                      {reportingPostId === post.id ? "Cancel report" : "Report"}
                     </button>
                     <button
                       type="button"
@@ -354,6 +391,77 @@ export default function InspirationFeed({
                     </button>
                   </div>
                 </div>
+                {reportingPostId === post.id && (
+                  <form
+                    id={`report-form-${post.id}`}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void report(post);
+                    }}
+                    className="mb-5 rounded-2xl border border-rose-100 bg-[#fff8fb] p-4"
+                  >
+                    <h3 className="font-bold text-slate-900">
+                      Report this post
+                    </h3>
+                    <label
+                      htmlFor={`report-reason-${post.id}`}
+                      className="mt-3 block text-sm font-semibold text-slate-700"
+                    >
+                      Reason
+                    </label>
+                    <select
+                      id={`report-reason-${post.id}`}
+                      required
+                      value={reportReason}
+                      onChange={(event) => setReportReason(event.target.value)}
+                      className="mt-1 min-h-11 w-full rounded-xl border border-rose-200 bg-white px-3 text-sm text-slate-900"
+                    >
+                      <option value="" disabled>
+                        Choose a reason
+                      </option>
+                      {REPORT_REASONS.map((reason) => (
+                        <option key={reason.value} value={reason.value}>
+                          {reason.label}
+                        </option>
+                      ))}
+                    </select>
+                    <label
+                      htmlFor={`report-details-${post.id}`}
+                      className="mt-3 block text-sm font-semibold text-slate-700"
+                    >
+                      Additional details (optional)
+                    </label>
+                    <textarea
+                      id={`report-details-${post.id}`}
+                      value={reportDetails}
+                      onChange={(event) => setReportDetails(event.target.value)}
+                      maxLength={1000}
+                      rows={3}
+                      className="mt-1 w-full resize-y rounded-xl border border-rose-200 bg-white p-3 text-sm text-slate-900"
+                    />
+                    <div className="mt-3 flex flex-wrap justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={submittingReport}
+                        onClick={() => {
+                          setReportingPostId(null);
+                          setReportReason("");
+                          setReportDetails("");
+                        }}
+                        className="min-h-11 rounded-full border border-rose-200 px-4 text-sm font-semibold text-slate-700 disabled:opacity-60"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={!reportReason || submittingReport}
+                        className="min-h-11 rounded-full bg-brand px-4 text-sm font-bold text-white disabled:opacity-60"
+                      >
+                        {submittingReport ? "Sending…" : "Submit report"}
+                      </button>
+                    </div>
+                  </form>
+                )}
                 <h2 className="text-2xl font-black leading-tight text-[#260611] sm:text-3xl">
                   <Link
                     href={`/feed/${encodeURIComponent(post.slug)}`}

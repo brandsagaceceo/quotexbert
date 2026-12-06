@@ -72,8 +72,8 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Batch B: Inspiration Feed implementation and release blockers.
   - Existing code: `app/feed/page.tsx`, `components/InspirationFeed.tsx`, `app/api/inspiration/posts/route.ts`, `app/api/admin/inspiration`, `lib/inspiration`, `prisma/schema.prisma`.
   - Status: PARTIAL / BLOCKED
-  - Code complete: Existing feed cards now use a vertically stacked, single-image layout sized for mobile and desktop.
-  - Deployment: Layout commit `6c891c6` is queued for the next `live` push; the public Feed remains disabled.
+  - Code complete: Existing feed cards use a vertically stacked, single-image layout sized for mobile and desktop. The report flow now uses an accessible inline form with server-supported reason choices and optional details instead of an unconstrained browser prompt.
+  - Deployment: The existing Feed baseline in `8bff225` is Production Ready. The report-form improvement is locally validated and awaits the next safe push; the public Feed remains disabled.
   - Remaining work: Continue safe UI/privacy fixes. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
   - Existing safe UI/API: one prominent-image feed, categories, likes, saves, follows, comments, reports, blocks, submissions, moderation and image normalization.
   - Release blockers: approved exact migration, actual Production database/recovery verification, isolated real Blob verification, and owner approval to enable both `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY`.
