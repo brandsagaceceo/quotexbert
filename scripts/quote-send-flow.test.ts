@@ -164,6 +164,8 @@ assert.match(contractorQuotesPage, /url\.searchParams\.delete\('quoteId'\)/, "th
 assert.match(contractorQuotesPage, /useEffect\(\(\) => \{\s*if \(authLoading\) return;[\s\S]*if \(!isSignedIn\)/, "quote deep links must wait for authentication before redirecting");
 assert.match(contractorQuotesPage, /selectedQuote\.status\.toLowerCase\(\) === 'revision_requested'[\s\S]*setRevisionQuote\(selectedQuote\)/, "contractors can start a requested revision from its notification");
 assert.match(contractorQuotesPage, /<LiveQuoteBuilder[\s\S]*reviseQuoteId=\{revisionQuote\.id\}/, "requested revisions use the existing quote builder");
+assert.match(contractorQuotesPage, /aria-pressed=\{selectedQuote\?\.id === quote\.id\}/, "quote selection exposes its active state to assistive technology");
+assert.match(contractorQuotesPage, /detailsRef\.current\?\.scrollIntoView/, "selecting a quote brings its details into view on mobile");
 assert.match(
   sendRouteSource,
   /type: 'quote_received',[\s\S]*relatedType: 'quote',[\s\S]*quoteId,[\s\S]*conversationId: quote\.conversation\.id,[\s\S]*contractorId: dbContractorId/,
