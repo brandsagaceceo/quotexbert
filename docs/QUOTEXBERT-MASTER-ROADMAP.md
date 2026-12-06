@@ -34,7 +34,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Existing code: `lib/billing.ts`, `lib/subscription-access.ts`, `app/api/claim-lead/route.ts`, `app/api/jobs/[id]/accept/route.ts`, `app/api/admin/lead-pricing/route.ts`, `components/ClaimLeadButton.tsx`, `prisma/schema.prisma`.
 - Status: PARTIAL
 - Code release: `eed1cbb` is pushed to `live` and its Vercel Production deployment is Ready.
-- Remaining work: Code is complete for the additive wallet/ledger schema, default-off balance/history APIs, idempotent entry helpers, category-subscription bypass, exact-lead unlock checks and refund restoration/revocation. No purchase, top-up, or user-facing unlock/refund action is exposed. Review and approve the migration before applying it to Production; finalize conversion/pricing before connecting billing.
+- Remaining work: Code is complete for the additive wallet/ledger schema, default-off balance/history APIs, idempotent entry helpers, category-subscription bypass, exact-lead unlock checks and refund restoration/revocation. The existing contractor subscriptions page also contains a separate Credit Balances tab using the gated lead-credit and AI-credit read APIs. No purchase, top-up, or user-facing unlock/refund action is exposed. Review and approve the migration before applying it to Production; finalize conversion/pricing before connecting billing.
 - Dependencies: Final lead-credit conversion values and approved charge/refund model.
 - Approval requirements: Production migration, live credits, charge values and refund behavior require owner approval. The environment flags `LEAD_CREDITS_ENABLED` and `LEAD_CREDITS_DATABASE_READY` must remain unset until both the migration and business rules are approved.
 - Acceptance criteria: Separate authoritative ledger; ordinary subscribed-category leads bypass credit deduction; exact-lead unlocks are transactionally idempotent; insufficient balance is rejected; refunds restore credits once and revoke that unlock. Retrying an unlocked lead after refund is supported by linking each refund to its source transaction.
@@ -44,7 +44,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Existing code: `lib/ai-usage-budget.ts`, existing analytics-based usage budgets, plus the new separate AI wallet/ledger models, transaction helper and read API.
 - Status: PARTIAL
 - Code release: Included in the Ready `eed1cbb` Vercel Production deployment.
-- Remaining work: AI wallet/ledger schema, balance/history API and token/provider/cost fields are prepared. Connect the existing contractor AI entry points to authorization, actual cost settlement and limits only after conversion/pricing rules are approved. No top-up or AI charge route is active.
+- Remaining work: AI wallet/ledger schema, balance/history API, token/provider/cost fields and the existing separate balance/history display are prepared. Connect the existing contractor AI entry points to authorization, actual cost settlement and limits only after conversion/pricing rules are approved. No top-up or AI charge route is active.
 - Dependencies: Existing AI provider routing and approved model-cost accounting.
 - Approval requirements: Production migration, top-up prices and live provider spending require owner approval. Keep `AI_PREPAID_CREDITS_ENABLED` and `AI_PREPAID_CREDITS_DATABASE_READY` unset until approved.
 - Acceptance criteria: AI credits remain separate from lead credits and usage deductions are auditable.
@@ -73,7 +73,7 @@ This is the single development checklist for the existing QuoteXbert platform.
   - Existing code: `app/feed/page.tsx`, `components/InspirationFeed.tsx`, `app/api/inspiration/posts/route.ts`, `app/api/admin/inspiration`, `lib/inspiration`, `prisma/schema.prisma`.
   - Status: PARTIAL / BLOCKED
   - Code complete: Existing feed cards use a vertically stacked, single-image layout sized for mobile and desktop. The report flow now uses an accessible inline form with server-supported reason choices and optional details instead of an unconstrained browser prompt.
-  - Deployment: The existing Feed baseline in `8bff225` is Production Ready. The report-form improvement is pushed in `966461f`; its Vercel Production and Preview checks were pending at the latest status check. The public Feed remains disabled.
+  - Deployment: The existing Feed baseline in `8bff225` is Production Ready. The report-form improvement is pushed in `966461f`; the latest push `43cb20b` had Vercel Production and Preview checks pending at the latest status check. The public Feed remains disabled.
   - Remaining work: Continue safe UI/privacy fixes. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
   - Existing safe UI/API: one prominent-image feed, categories, likes, saves, follows, comments, reports, blocks, submissions, moderation and image normalization.
   - Release blockers: approved exact migration, actual Production database/recovery verification, isolated real Blob verification, and owner approval to enable both `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY`.
@@ -81,23 +81,23 @@ This is the single development checklist for the existing QuoteXbert platform.
   - Existing code: `components/AIAssistantPopup.tsx`, `app/api/ai/assistant/route.ts`, `lib/ai-assistant.ts`, `app/homeowner/saved-projects`, `app/homeowner/estimates`, `app/ai-quote`.
   - Status: PARTIAL
   - Code complete: The existing assistant routes navigation requests to estimates, Saved Projects, contractor profile, jobs and contractor quote tools; it supports authenticated, read-only estimate/quote explanations, Saved Project planning, contractor profile advice, drafting help for contractor-owned editable quotes without changing or sending them, and owner-authorized read-only context for homeowner job descriptions.
-  - Deployment: Estimate/quote explanations, Saved Project planning, contractor profile advice, and contractor quote-drafting help are pushed through `051dfae`; its Production deployment succeeded (Preview remains pending). Job-description context is locally validated and awaits the next safe push.
+  - Deployment: Estimate/quote explanations, Saved Project planning, contractor profile advice, and contractor quote-drafting help are pushed through `051dfae`; its Production deployment succeeded (Preview remains pending). Owner-authorized job-description context was pushed in `43cb20b`; its Vercel Production and Preview checks were pending at the latest status check.
   - Remaining work: Keep the assistant behind its existing feature flag and paid-model controls; reserve full homeowner/contractor browser acceptance for the final phase.
 - Batch D: Existing photo visualizer and saved-project integration.
   - Existing code: `app/visualizer/page.tsx`, `app/api/visualizer/generate/route.ts`, `app/api/visualizer/usage/route.ts`, `lib/ai-usage-budget.ts`.
   - Status: PARTIAL
   - Code complete: Visualizer generation resolves database ownership, enforces stored monthly limits and the shared AI request budget, validates descriptions and image uploads, and cleans failed private uploads. Homeowners can save before/after concepts into the existing private Saved Projects system, where both images are shown.
-  - Deployment: The quota work is included in `9fd1615` (Production succeeded). Visualizer save-and-view improvements are included in commits through `6e82eec`; the latest pushed commit `966461f` had pending Vercel Production and Preview checks at the latest status check.
+  - Deployment: The quota work is included in `9fd1615` (Production succeeded). Visualizer save-and-view improvements are included in commits through `6e82eec`; the latest push `43cb20b` had Vercel Production and Preview checks pending at the latest status check.
   - Remaining work: Reserve comprehensive browser acceptance testing for the final phase. Keep unapproved pricing and Stripe checkout changes out of scope.
 - Batch E: Scheduling, appointments, calendar, job progress, rewards, private CRM, receipts, expense tracking and profitability.
   - Status: PARTIAL
   - Code complete: Homeowners can now confirm a contractor-marked completion from the existing job-detail page using the existing owner-authorized confirmation API; no schema or status workflow was replaced.
-  - Deployment: Completion confirmation UI and visualizer project integration are included in commits through `6e82eec`; the latest pushed commit `966461f` had pending Vercel Production and Preview checks at the latest status check.
+  - Deployment: Completion confirmation UI and visualizer project integration are included in commits through `6e82eec`; the latest push `43cb20b` had Vercel Production and Preview checks pending at the latest status check.
   - Blocker: Focused searches found no existing appointment/calendar API or Prisma model to extend; define the existing intended workflow and persistence before adding any new scheduling system. Continue with other roadmap batches meanwhile.
 - Batch F: Blog AI Studio, SEO, local content, DIY guides, affiliate infrastructure, homepage navigation and mobile improvements.
   - Status: PARTIAL
   - Code complete: The existing blog detail metadata already provides canonical, Open Graph and Twitter fields. Database-backed published SEO articles now receive the same existing public fallback image as their page content for social previews. Existing product recommendations already display an affiliate disclosure and use sponsored/nofollow links; no content was published.
-  - Deployment: SEO preview metadata shipped in `3a0422c`; the latest pushed commit `966461f` had pending Vercel Production and Preview checks at the latest status check.
+  - Deployment: SEO preview metadata shipped in `3a0422c`; the latest push `43cb20b` had Vercel Production and Preview checks pending at the latest status check.
   - Remaining work: Continue improvements to the existing Blog AI Studio, technical SEO, approved affiliate links, homepage navigation and mobile UX without publishing unapproved content.
 - Batch G: AI HQ integration points, opt-in AutoPilot, AI receptionist preparation, optional payment groundwork, iOS readiness, analytics and remaining launch requirements.
 - Final phase: Comprehensive homeowner/contractor browser acceptance testing and launch readiness.
