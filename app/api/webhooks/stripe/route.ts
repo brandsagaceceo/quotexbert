@@ -1,7 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
+import { Prisma } from "@prisma/client";
 import { stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
+import {
+  grantContractorCreditAllowance,
+  grantPaidSubscriptionCredits,
+  purchaseUniversalCreditBundle,
+} from "@/lib/contractor-credits";
+import {
+  isContractorTrialsEnabled,
+  isSubscriptionCreditGrantsEnabled,
+} from "@/lib/credit-flags";
+import {
+  getProposedPlanCategoryIds,
+  hasExactProposedTrialDuration,
+  PROPOSED_CONTRACTOR_PLANS,
+  PROPOSED_TRIAL,
+  PROPOSED_UNIVERSAL_CREDIT_PACKAGES,
+} from "@/lib/proposed-contractor-plans";
+import { resolvePaidSubscriptionCreditGrant } from "@/lib/proposed-subscription-credit-grants";
 import { parseSubscriptionMetadataCategories } from "@/lib/subscription-categories";
 import {
   sendSubscriptionCreatedEmail,
@@ -45,11 +63,25 @@ export async function POST(request: NextRequest) {
     // Handle the event
     switch (event.type) {
       case 'checkout.session.completed':
-        await handleCheckoutSessionCompleted(event.data.object);
+        if (event.data.object.metadata?.qxbCreditPurchase === "true") {
+          await handleUniversalCreditPurchaseSession(event.data.object);
+        } else if (event.data.object.metadata?.qxbProposedPlanId) {
+          await handleProposedTrialCheckoutCompleted(event.data.object);
+        } else {
+          await handleCheckoutSessionCompleted(event.data.object);
+        }
+        break;
+
+      case 'checkout.session.expired':
+        await handleProposedTrialCheckoutExpired(event.data.object);
         break;
 
       case 'customer.subscription.created':
-        await handleSubscriptionCreated(event.data.object);
+        if (event.data.object.metadata?.qxbTrialReservationId) {
+          await activateProposedTrialFromSubscription(event.data.object);
+        } else {
+          await handleSubscriptionCreated(event.data.object);
+        }
         break;
 
       case 'customer.subscription.updated':
@@ -112,6 +144,324 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+async function handleProposedTrialCheckoutCompleted(session: any) {
+  if (
+    session.mode !== "subscription" ||
+    !["paid", "no_payment_required"].includes(session.payment_status) ||
+    !session.subscription
+  ) {
+    throw new Error("PROPOSED_TRIAL_CHECKOUT_INVALID");
+  }
+
+  const reservationId = session.metadata?.qxbTrialReservationId;
+  const subscriptionId =
+    typeof session.subscription === "string"
+      ? session.subscription
+      : session.subscription.id;
+  if (!reservationId || !subscriptionId) {
+    throw new Error("PROPOSED_TRIAL_CHECKOUT_METADATA_INVALID");
+  }
+
+  const updated = await prisma.contractorIntroductoryTrial.updateMany({
+    where: {
+      id: reservationId,
+      contractorId: session.metadata?.contractorId,
+      proposedPlanId: session.metadata?.qxbProposedPlanId,
+      status: "pending",
+      OR: [
+        { stripeCheckoutSessionId: null },
+        { stripeCheckoutSessionId: session.id },
+      ],
+    },
+    data: { stripeCheckoutSessionId: session.id },
+  });
+  if (updated.count === 1) return;
+
+  const trial = await prisma.contractorIntroductoryTrial.findUnique({
+    where: { id: reservationId },
+    select: { status: true, stripeCheckoutSessionId: true, stripeSubscriptionId: true },
+  });
+  if (
+    trial?.status !== "trialing" ||
+    trial.stripeCheckoutSessionId !== session.id ||
+    trial.stripeSubscriptionId !== subscriptionId
+  ) {
+    throw new Error("PROPOSED_TRIAL_RESERVATION_MISMATCH");
+  }
+}
+
+async function handleProposedTrialCheckoutExpired(session: any) {
+  const reservationId = session.metadata?.qxbTrialReservationId;
+  if (!reservationId) return;
+
+  await prisma.contractorIntroductoryTrial.updateMany({
+    where: {
+      id: reservationId,
+      stripeCheckoutSessionId: session.id,
+      status: "pending",
+    },
+    data: { status: "available", stripeCheckoutSessionId: null },
+  });
+}
+
+async function activateProposedTrialFromSubscription(subscription: any) {
+  if (!isContractorTrialsEnabled()) {
+    throw new Error("CONTRACTOR_TRIALS_DISABLED");
+  }
+
+  const reservationId = subscription.metadata?.qxbTrialReservationId;
+  const contractorId = subscription.metadata?.contractorId;
+  const planId = subscription.metadata?.qxbProposedPlanId;
+  const plan = PROPOSED_CONTRACTOR_PLANS.find(
+    (candidate) => candidate.id === planId,
+  );
+  const trialStartSeconds = subscription.trial_start;
+  const trialEndSeconds = subscription.trial_end;
+  const categories = plan ? getProposedPlanCategoryIds(plan.id) : [];
+  const hasExpectedPrice = plan
+    ? subscription.items?.data?.some(
+        (item: any) =>
+          item.price?.currency === "cad" &&
+          item.price?.unit_amount === plan.monthlyPriceCad * 100 &&
+          item.price?.recurring?.interval === "month",
+      )
+    : false;
+  if (
+    subscription.status !== "trialing" ||
+    !reservationId ||
+    !contractorId ||
+    !plan ||
+    !hasExpectedPrice ||
+    categories.length === 0 ||
+    typeof trialStartSeconds !== "number" ||
+    typeof trialEndSeconds !== "number" ||
+    !hasExactProposedTrialDuration(trialStartSeconds, trialEndSeconds)
+  ) {
+    throw new Error("PROPOSED_TRIAL_SUBSCRIPTION_INVALID");
+  }
+
+  const trialStart = new Date(trialStartSeconds * 1000);
+  const trialEnd = new Date(trialEndSeconds * 1000);
+  const stripeCustomerId =
+    typeof subscription.customer === "string"
+      ? subscription.customer
+      : subscription.customer?.id;
+  if (!stripeCustomerId) {
+    throw new Error("PROPOSED_TRIAL_CUSTOMER_REQUIRED");
+  }
+
+  await prisma.$transaction(
+    async (tx) => {
+      const trial = await tx.contractorIntroductoryTrial.findUnique({
+        where: { id: reservationId },
+      });
+      if (
+        trial?.status === "trialing" &&
+        trial.stripeSubscriptionId === subscription.id
+      ) {
+        return;
+      }
+      if (
+        !trial ||
+        trial.contractorId !== contractorId ||
+        trial.proposedPlanId !== plan.id ||
+        trial.status !== "pending"
+      ) {
+        throw new Error("PROPOSED_TRIAL_RESERVATION_MISMATCH");
+      }
+
+      const contractor = await tx.user.findUnique({
+        where: { id: contractorId },
+        include: { billing: true },
+      });
+      const linkedCustomerIds = [
+        contractor?.stripeCustomerId,
+        contractor?.billing?.stripeCustomerId,
+      ].filter((value): value is string => Boolean(value));
+      if (
+        !contractor ||
+        contractor.role !== "contractor" ||
+        !contractor.isActive ||
+        contractor.stripeSubscriptionId ||
+        contractor.subscriptionPlan ||
+        contractor.subscriptionStatus ||
+        new Set(linkedCustomerIds).size !== 1 ||
+        !linkedCustomerIds.includes(stripeCustomerId)
+      ) {
+        throw new Error("PROPOSED_TRIAL_CONTRACTOR_INVALID");
+      }
+
+      const existingSubscription =
+        await tx.contractorSubscription.findFirst({
+          where: { contractorId },
+          select: { id: true },
+        });
+      if (existingSubscription) {
+        throw new Error("PROPOSED_TRIAL_EXISTING_SUBSCRIPTION");
+      }
+
+      const reservationUpdate =
+        await tx.contractorIntroductoryTrial.updateMany({
+          where: {
+            id: trial.id,
+            contractorId,
+            proposedPlanId: plan.id,
+            status: "pending",
+          },
+          data: {
+            status: "trialing",
+            stripeSubscriptionId: subscription.id,
+            trialStart,
+            trialEnd,
+          },
+        });
+      if (reservationUpdate.count !== 1) {
+        throw new Error("PROPOSED_TRIAL_RESERVATION_CHANGED");
+      }
+
+      const monthlyPriceTotalCents = plan.monthlyPriceCad * 100;
+      const baseCategoryPriceCents = Math.floor(
+        monthlyPriceTotalCents / categories.length,
+      );
+      const extraCategoryPriceCents =
+        monthlyPriceTotalCents % categories.length;
+      const categoryRows = categories.map((category, index) => ({
+        contractorId,
+        category,
+        status: "trialing",
+        monthlyPrice:
+          (baseCategoryPriceCents +
+            (index < extraCategoryPriceCents ? 1 : 0)) /
+          100,
+        currency: "cad",
+        stripeSubscriptionId: subscription.id,
+        stripeCustomerId,
+        currentPeriodStart: trialStart,
+        currentPeriodEnd: trialEnd,
+        nextBillingDate: trialEnd,
+        trialStart,
+        trialEnd,
+        canClaimLeads: true,
+        canViewLeads: true,
+      }));
+      await tx.contractorSubscription.createMany({ data: categoryRows });
+
+      const selectedCategories: string[] = (() => {
+        try {
+          const parsed = JSON.parse(contractor.selectedCategories || "[]");
+          return Array.isArray(parsed)
+            ? parsed.filter((category): category is string => typeof category === "string")
+            : [];
+        } catch {
+          return [];
+        }
+      })();
+      await tx.user.update({
+        where: { id: contractorId },
+        data: {
+          stripeCustomerId,
+          stripeSubscriptionId: subscription.id,
+          subscriptionStatus: "trialing",
+          subscriptionInterval: "month",
+          subscriptionCurrentPeriodStart: trialStart,
+          subscriptionCurrentPeriodEnd: trialEnd,
+          selectedCategories: JSON.stringify(
+            Array.from(new Set([...selectedCategories, ...categories])),
+          ),
+        },
+      });
+
+      await grantContractorCreditAllowance(
+        {
+          contractorId,
+          planId: plan.id,
+          grantId: `introductory-trial:${trial.id}`,
+          source: "trial",
+          leadCredits: PROPOSED_TRIAL.leadCredits,
+          aiCredits: PROPOSED_TRIAL.aiCredits,
+        },
+        tx,
+      );
+
+      await tx.notification.create({
+        data: {
+          userId: contractorId,
+          type: "SUBSCRIPTION_CREATED",
+          title: "Your seven-day introductory trial has started",
+          message:
+            `Your ${plan.name} trial ends ${trialEnd.toLocaleDateString("en-CA")}. ` +
+            `Unless canceled before then, it renews at $${plan.monthlyPriceCad} CAD/month. ` +
+            `${PROPOSED_TRIAL.leadCredits.toLocaleString("en-CA")} trial lead credits and ` +
+            `${PROPOSED_TRIAL.aiCredits.toLocaleString("en-CA")} trial AI credits were added. ` +
+            "Monthly plan allowances are added after the first successful paid invoice.",
+          read: false,
+        },
+      });
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+}
+
+async function handleUniversalCreditPurchaseSession(session: any) {
+  if (
+    session.mode !== "payment" ||
+    session.payment_status !== "paid" ||
+    session.currency?.toLowerCase() !== "cad"
+  ) {
+    throw new Error("UNIVERSAL_CREDIT_CHECKOUT_NOT_PAID");
+  }
+
+  const priceCad = Number(session.metadata?.priceCad);
+  const totalCredits = Number(session.metadata?.totalCredits);
+  const leadCredits = Number(session.metadata?.leadCredits);
+  const aiCredits = Number(session.metadata?.aiCredits);
+  const creditPackage = PROPOSED_UNIVERSAL_CREDIT_PACKAGES.find(
+    (candidate) =>
+      candidate.priceCad === priceCad && candidate.credits === totalCredits,
+  );
+  const contractorId = session.metadata?.contractorId;
+  if (
+    !creditPackage ||
+    !contractorId ||
+    !Number.isSafeInteger(session.amount_total) ||
+    session.amount_total !== creditPackage.priceCad * 100
+  ) {
+    throw new Error("UNIVERSAL_CREDIT_CHECKOUT_METADATA_INVALID");
+  }
+
+  const contractor = await prisma.user.findUnique({
+    where: { id: contractorId },
+    include: { billing: true },
+  });
+  const customerId =
+    typeof session.customer === "string"
+      ? session.customer
+      : session.customer?.id;
+  const linkedCustomerIds = [
+    contractor?.stripeCustomerId,
+    contractor?.billing?.stripeCustomerId,
+  ].filter((value): value is string => Boolean(value));
+  if (
+    !contractor ||
+    contractor.role !== "contractor" ||
+    !contractor.isActive ||
+    !customerId ||
+    new Set(linkedCustomerIds).size !== 1 ||
+    linkedCustomerIds.length === 0 ||
+    !linkedCustomerIds.includes(customerId)
+  ) {
+    throw new Error("UNIVERSAL_CREDIT_CHECKOUT_OWNER_INVALID");
+  }
+
+  await purchaseUniversalCreditBundle({
+    contractorId,
+    purchaseId: session.id,
+    totalCredits,
+    leadCredits,
+    aiCredits,
+  });
 }
 
 // Handle checkout session completed (new tier-based subscriptions)
@@ -382,7 +732,6 @@ async function handleSubscriptionUpdated(subscription: any) {
         canceledAt: subscription.canceled_at ? new Date(subscription.canceled_at * 1000) : null
       }
     });
-
     // Update the User table with tier-based subscription info
     await prisma.user.updateMany({
       where: { stripeSubscriptionId: subscription.id },
@@ -419,6 +768,19 @@ async function handleSubscriptionDeleted(subscription: any) {
         canViewLeads: false
       }
     });
+    if (subscription.metadata?.qxbTrialReservationId) {
+      await prisma.contractorIntroductoryTrial.updateMany({
+        where: {
+          stripeSubscriptionId: subscription.id,
+          status: "trialing",
+        },
+        data: { status: "canceled" },
+      });
+      await prisma.user.updateMany({
+        where: { stripeSubscriptionId: subscription.id },
+        data: { subscriptionStatus: "canceled" },
+      });
+    }
 
     if (cancelledSub?.contractor?.email) {
       await sendSubscriptionCancelledEmail({
@@ -435,6 +797,8 @@ async function handleSubscriptionDeleted(subscription: any) {
 
 // Handle successful invoice payment
 async function handleInvoicePaymentSucceeded(invoice: any) {
+  await grantProposedPlanCreditsForPaidInvoice(invoice);
+
   try {
     console.log("Invoice payment succeeded:", invoice.id);
     
@@ -548,6 +912,49 @@ async function handleInvoicePaymentSucceeded(invoice: any) {
 
   } catch (error) {
     console.error("Error handling invoice payment succeeded:", error);
+  }
+}
+
+async function grantProposedPlanCreditsForPaidInvoice(invoice: any) {
+  if (
+    !isSubscriptionCreditGrantsEnabled() ||
+    invoice.status !== "paid" ||
+    typeof invoice.amount_paid !== "number" ||
+    invoice.amount_paid <= 0 ||
+    invoice.currency?.toLowerCase() !== "cad"
+  ) {
+    return;
+  }
+
+  const stripeSubscriptionId =
+    typeof invoice.subscription === "string"
+      ? invoice.subscription
+      : invoice.subscription?.id;
+  if (typeof stripeSubscriptionId !== "string" || !stripeSubscriptionId) return;
+
+  const subscription = await stripe.subscriptions.retrieve(stripeSubscriptionId);
+  const grant = resolvePaidSubscriptionCreditGrant(
+    {
+      id: invoice.id,
+      status: invoice.status,
+      amountPaidCents: invoice.amount_paid,
+      currency: invoice.currency,
+    },
+    subscription.metadata,
+  );
+  if (grant) {
+    await grantPaidSubscriptionCredits(grant);
+    const reservationId = subscription.metadata.qxbTrialReservationId;
+    if (reservationId) {
+      await prisma.contractorIntroductoryTrial.updateMany({
+        where: {
+          id: reservationId,
+          stripeSubscriptionId: stripeSubscriptionId,
+          status: "trialing",
+        },
+        data: { status: "converted" },
+      });
+    }
   }
 }
 

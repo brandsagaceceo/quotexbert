@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import {
   isAiPrepaidCreditsEnabled,
+  isContractorTrialsEnabled,
   isLeadCreditRefundsEnabled,
   isLeadCreditsEnabled,
+  isProposedSubscriptionsEnabled,
+  isSubscriptionCreditGrantsEnabled,
+  isUniversalCreditPurchasesEnabled,
   isUniversalCreditsEnabled,
 } from "@/lib/credit-flags";
 import {
   postAiCreditEntry,
+  grantPaidSubscriptionCredits,
   postLeadCreditEntry,
+  purchaseUniversalCreditBundle,
   postUniversalCreditEntry,
 } from "@/lib/contractor-credits";
 
@@ -20,6 +26,14 @@ const flagNames = [
   "AI_PREPAID_CREDITS_DATABASE_READY",
   "UNIVERSAL_CREDITS_ENABLED",
   "UNIVERSAL_CREDITS_DATABASE_READY",
+  "SUBSCRIPTION_CREDIT_GRANTS_ENABLED",
+  "SUBSCRIPTION_CREDIT_GRANTS_DATABASE_READY",
+  "UNIVERSAL_CREDIT_PURCHASES_ENABLED",
+  "UNIVERSAL_CREDIT_PURCHASES_DATABASE_READY",
+  "CONTRACTOR_TRIALS_ENABLED",
+  "CONTRACTOR_TRIALS_DATABASE_READY",
+  "PROPOSED_SUBSCRIPTIONS_ENABLED",
+  "PROPOSED_SUBSCRIPTIONS_DATABASE_READY",
 ] as const;
 const originalValues = new Map(
   flagNames.map((name) => [name, process.env[name]]),
@@ -32,6 +46,30 @@ async function main() {
     assert.equal(isLeadCreditRefundsEnabled(), false);
     assert.equal(isAiPrepaidCreditsEnabled(), false);
     assert.equal(isUniversalCreditsEnabled(), false);
+    assert.equal(isSubscriptionCreditGrantsEnabled(), false);
+    assert.equal(isUniversalCreditPurchasesEnabled(), false);
+    assert.equal(isContractorTrialsEnabled(), false);
+    assert.equal(isProposedSubscriptionsEnabled(), false);
+    await assert.rejects(
+      grantPaidSubscriptionCredits({
+        contractorId: "test-contractor",
+        planId: "basic-services",
+        invoiceId: "invoice-feature-gate-validation",
+        leadCredits: 1,
+        aiCredits: 1,
+      }),
+      /SUBSCRIPTION_CREDIT_GRANTS_DISABLED/,
+    );
+    await assert.rejects(
+      purchaseUniversalCreditBundle({
+        contractorId: "test-contractor",
+        purchaseId: "checkout-feature-gate-validation",
+        totalCredits: 1,
+        leadCredits: 1,
+        aiCredits: 0,
+      }),
+      /UNIVERSAL_CREDITS_DISABLED/,
+    );
 
     process.env.LEAD_CREDIT_REFUNDS_ENABLED = "true";
     process.env.LEAD_CREDIT_REFUNDS_DATABASE_READY = "true";
@@ -69,6 +107,18 @@ async function main() {
     assert.equal(isUniversalCreditsEnabled(), false);
     process.env.UNIVERSAL_CREDITS_DATABASE_READY = "true";
     assert.equal(isUniversalCreditsEnabled(), true);
+    process.env.UNIVERSAL_CREDIT_PURCHASES_ENABLED = "true";
+    process.env.UNIVERSAL_CREDIT_PURCHASES_DATABASE_READY = "true";
+    assert.equal(isUniversalCreditPurchasesEnabled(), true);
+    process.env.SUBSCRIPTION_CREDIT_GRANTS_ENABLED = "true";
+    process.env.SUBSCRIPTION_CREDIT_GRANTS_DATABASE_READY = "true";
+    assert.equal(isSubscriptionCreditGrantsEnabled(), true);
+    process.env.CONTRACTOR_TRIALS_ENABLED = "true";
+    process.env.CONTRACTOR_TRIALS_DATABASE_READY = "true";
+    assert.equal(isContractorTrialsEnabled(), true);
+    process.env.PROPOSED_SUBSCRIPTIONS_ENABLED = "true";
+    process.env.PROPOSED_SUBSCRIPTIONS_DATABASE_READY = "true";
+    assert.equal(isProposedSubscriptionsEnabled(), true);
     await assert.rejects(
       postUniversalCreditEntry({
         contractorId: "test-contractor",

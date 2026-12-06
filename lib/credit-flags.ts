@@ -26,3 +26,36 @@ export function isUniversalCreditsEnabled(): boolean {
     process.env.UNIVERSAL_CREDITS_DATABASE_READY === "true"
   );
 }
+
+export function isSubscriptionCreditGrantsEnabled(): boolean {
+  return (
+    process.env.SUBSCRIPTION_CREDIT_GRANTS_ENABLED === "true" &&
+    process.env.SUBSCRIPTION_CREDIT_GRANTS_DATABASE_READY === "true" &&
+    isLeadCreditsEnabled() &&
+    isAiPrepaidCreditsEnabled()
+  );
+}
+
+export function isContractorTrialsEnabled(): boolean {
+  return (
+    process.env.CONTRACTOR_TRIALS_ENABLED === "true" &&
+    process.env.CONTRACTOR_TRIALS_DATABASE_READY === "true" &&
+    isSubscriptionCreditGrantsEnabled()
+  );
+}
+
+export function isProposedSubscriptionsEnabled(): boolean {
+  return (
+    process.env.PROPOSED_SUBSCRIPTIONS_ENABLED === "true" &&
+    process.env.PROPOSED_SUBSCRIPTIONS_DATABASE_READY === "true" &&
+    isContractorTrialsEnabled()
+  );
+}
+
+export function isUniversalCreditPurchasesEnabled(): boolean {
+  return (
+    process.env.UNIVERSAL_CREDIT_PURCHASES_ENABLED === "true" &&
+    process.env.UNIVERSAL_CREDIT_PURCHASES_DATABASE_READY === "true" &&
+    isUniversalCreditsEnabled()
+  );
+}

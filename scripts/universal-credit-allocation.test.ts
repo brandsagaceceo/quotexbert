@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   getUniversalCreditBalanceUpdate,
   getUniversalCreditRefundPurpose,
+  validateUniversalCreditPurchaseAllocation,
 } from "../lib/universal-credit-allocation";
 
 assert.deepEqual(
@@ -54,6 +55,21 @@ assert.throws(
   () => getUniversalCreditRefundPurpose("lead_unlock", "ai"),
   /UNIVERSAL_REFUND_PURPOSE_MISMATCH/,
   "a refund cannot restore credits to a different allocation",
+);
+
+assert.doesNotThrow(
+  () => validateUniversalCreditPurchaseAllocation(5_000, 3_000, 2_000),
+  "a package can be allocated across lead and AI purposes without duplicating credits",
+);
+assert.throws(
+  () => validateUniversalCreditPurchaseAllocation(5_000, 5_000, 5_000),
+  /UNIVERSAL_PURCHASE_ALLOCATION_MISMATCH/,
+  "allocated credits must not exceed the purchased total",
+);
+assert.throws(
+  () => validateUniversalCreditPurchaseAllocation(5_000, -1, 5_001),
+  /UNIVERSAL_PURCHASE_ALLOCATION_INVALID/,
+  "credit allocations cannot be negative",
 );
 
 console.log("Universal credit allocation tests passed");

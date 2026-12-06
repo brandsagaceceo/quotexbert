@@ -8,11 +8,13 @@ import {
   isLeadCreditRefundsEnabled,
   isAiPrepaidCreditsEnabled,
   isLeadCreditsEnabled,
+  isSubscriptionCreditGrantsEnabled,
   isUniversalCreditsEnabled,
 } from "@/lib/credit-flags";
 import {
   getUniversalCreditBalanceUpdate,
   getUniversalCreditRefundPurpose,
+  validateUniversalCreditPurchaseAllocation,
   type UniversalCreditPurpose,
 } from "@/lib/universal-credit-allocation";
 
@@ -398,6 +400,7 @@ export async function postLeadCreditEntry(
 
 export async function postAiCreditEntry(
   input: AiCreditEntryInput,
+  transaction?: Prisma.TransactionClient,
 ): Promise<CreditEntryResult> {
   if (!isAiPrepaidCreditsEnabled())
     throw new Error("AI_PREPAID_CREDITS_DISABLED");
@@ -429,8 +432,9 @@ export async function postAiCreditEntry(
     throw new Error("AI_ACTUAL_COST_INVALID");
   }
 
-  return prisma.$transaction(
-    async (tx) => {
+  const applyEntry = async (
+    tx: Prisma.TransactionClient,
+  ): Promise<CreditEntryResult> => {
       const wallet = await tx.aiCreditWallet.upsert({
         where: { contractorId: input.contractorId },
         create: { contractorId: input.contractorId },
@@ -574,13 +578,98 @@ export async function postAiCreditEntry(
         status: "applied",
         balanceCredits: updatedWallet.balanceCredits,
       };
-    },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-  );
+  };
+
+  return transaction
+    ? applyEntry(transaction)
+    : prisma.$transaction(applyEntry, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+}
+
+export async function grantContractorCreditAllowance(
+  input: {
+    contractorId: string;
+    planId: string;
+    grantId: string;
+    source: "subscription" | "trial";
+    leadCredits: number;
+    aiCredits: number;
+  },
+  transaction?: Prisma.TransactionClient,
+): Promise<{ lead: CreditEntryResult; ai: CreditEntryResult }> {
+  if (!isSubscriptionCreditGrantsEnabled()) {
+    throw new Error("SUBSCRIPTION_CREDIT_GRANTS_DISABLED");
+  }
+  if (!input.grantId.trim() || !input.planId.trim()) {
+    throw new Error("SUBSCRIPTION_CREDIT_GRANT_REFERENCE_REQUIRED");
+  }
+  for (const amount of [input.leadCredits, input.aiCredits]) {
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      throw new Error("SUBSCRIPTION_CREDIT_GRANT_AMOUNT_INVALID");
+    }
+  }
+
+  const applyGrant = async (
+    tx: Prisma.TransactionClient,
+  ): Promise<{ lead: CreditEntryResult; ai: CreditEntryResult }> => {
+    const lead = await postLeadCreditEntry(
+      {
+        contractorId: input.contractorId,
+        kind: "purchase",
+        source: input.source,
+        creditsDelta: input.leadCredits,
+        idempotencyKey: `${input.grantId}:lead`,
+        note: `Lead allowance for ${input.planId}`,
+        metadata: { grantId: input.grantId, planId: input.planId },
+      },
+      tx,
+    );
+    const ai = await postAiCreditEntry(
+      {
+        contractorId: input.contractorId,
+        kind: "purchase",
+        source: input.source,
+        creditsDelta: input.aiCredits,
+        idempotencyKey: `${input.grantId}:ai`,
+        note: `AI allowance for ${input.planId}`,
+        metadata: { grantId: input.grantId, planId: input.planId },
+      },
+      tx,
+    );
+    if (lead.status === "insufficient_balance" || ai.status === "insufficient_balance") {
+      throw new Error("SUBSCRIPTION_CREDIT_GRANT_FAILED");
+    }
+    return { lead, ai };
+  };
+
+  return transaction
+    ? applyGrant(transaction)
+    : prisma.$transaction(applyGrant, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+}
+
+export async function grantPaidSubscriptionCredits(input: {
+  contractorId: string;
+  planId: string;
+  invoiceId: string;
+  leadCredits: number;
+  aiCredits: number;
+}): Promise<{ lead: CreditEntryResult; ai: CreditEntryResult }> {
+  return grantContractorCreditAllowance({
+    contractorId: input.contractorId,
+    planId: input.planId,
+    grantId: `subscription-invoice:${input.invoiceId}`,
+    source: "subscription",
+    leadCredits: input.leadCredits,
+    aiCredits: input.aiCredits,
+  });
 }
 
 export async function postUniversalCreditEntry(
   input: UniversalCreditEntryInput,
+  transaction?: Prisma.TransactionClient,
 ): Promise<CreditEntryResult> {
   if (!isUniversalCreditsEnabled())
     throw new Error("UNIVERSAL_CREDITS_DISABLED");
@@ -639,8 +728,9 @@ export async function postUniversalCreditEntry(
     throw new Error("UNIVERSAL_REFUND_ENTRY_INVALID");
   }
 
-  return prisma.$transaction(
-    async (tx) => {
+  const applyEntry = async (
+    tx: Prisma.TransactionClient,
+  ): Promise<CreditEntryResult> => {
       const contractor = await tx.user.findUnique({
         where: { id: input.contractorId },
         select: { role: true, isActive: true },
@@ -928,6 +1018,64 @@ export async function postUniversalCreditEntry(
         balanceCredits:
           updatedWallet.leadBalanceCredits + updatedWallet.aiBalanceCredits,
       };
+  };
+
+  return transaction
+    ? applyEntry(transaction)
+    : prisma.$transaction(applyEntry, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+}
+
+export async function purchaseUniversalCreditBundle(input: {
+  contractorId: string;
+  purchaseId: string;
+  totalCredits: number;
+  leadCredits: number;
+  aiCredits: number;
+}): Promise<CreditEntryResult[]> {
+  if (!isUniversalCreditsEnabled()) {
+    throw new Error("UNIVERSAL_CREDITS_DISABLED");
+  }
+  if (!input.contractorId.trim() || !input.purchaseId.trim()) {
+    throw new Error("UNIVERSAL_CREDIT_PURCHASE_REFERENCE_REQUIRED");
+  }
+  validateUniversalCreditPurchaseAllocation(
+    input.totalCredits,
+    input.leadCredits,
+    input.aiCredits,
+  );
+
+  return prisma.$transaction(
+    async (tx) => {
+      const results: CreditEntryResult[] = [];
+      for (const [purpose, credits] of [
+        ["lead", input.leadCredits],
+        ["ai", input.aiCredits],
+      ] as const) {
+        if (credits === 0) continue;
+        results.push(
+          await postUniversalCreditEntry(
+            {
+              contractorId: input.contractorId,
+              kind: "purchase",
+              purpose,
+              creditsDelta: credits,
+              purchaseId: `${input.purchaseId}:${purpose}`,
+              idempotencyKey: `universal-purchase:${input.purchaseId}:${purpose}`,
+              note: `Purchased universal credits allocated to ${purpose}`,
+              metadata: {
+                purchaseId: input.purchaseId,
+                totalCredits: input.totalCredits,
+                leadCredits: input.leadCredits,
+                aiCredits: input.aiCredits,
+              },
+            },
+            tx,
+          ),
+        );
+      }
+      return results;
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );

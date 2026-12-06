@@ -11,6 +11,12 @@ import { loadStripe } from "@stripe/stripe-js";
 import { Elements } from "@stripe/react-stripe-js";
 import { CATEGORY_GROUPS, getCategoryById, normalizeCategory, SIMPLE_CATEGORIES } from "@/lib/categories";
 import { getUnifiedCreditBalance } from "@/lib/credit-balance";
+import {
+  PROPOSED_CONTRACTOR_PLANS,
+  PROPOSED_TRIAL,
+  PROPOSED_UNIVERSAL_CREDIT_PACKAGES,
+  QUOTEXBERT_CREDITS_PER_CAD,
+} from "@/lib/proposed-contractor-plans";
 import FoundingContractorSection from "@/components/FoundingContractorSection";
 import { FOUNDING_OFFER_ENABLED } from "@/lib/founding-contractor-config";
 
@@ -181,6 +187,10 @@ function LeadCreditProblemReport({
       )}
     </div>
   );
+}
+
+function formatCreditAmount(amount: number): string {
+  return new Intl.NumberFormat("en-CA").format(amount);
 }
 
 export default function SubscriptionsPage() {
@@ -841,13 +851,125 @@ export default function SubscriptionsPage() {
             </div>
           </div>
 
+          <section
+            aria-labelledby="proposed-monetization-heading"
+            className="mb-8 space-y-6 rounded-3xl border-2 border-amber-300 bg-amber-50 p-4 md:p-8"
+          >
+            <div className="mx-auto max-w-3xl text-center">
+              <p className="text-sm font-black uppercase tracking-wide text-amber-800">
+                Upcoming configuration · Preview only
+              </p>
+              <h2
+                id="proposed-monetization-heading"
+                className="mt-2 text-2xl font-black text-gray-900 md:text-3xl"
+              >
+                Proposed Contractor Plans
+              </h2>
+              <p className="mt-2 text-sm text-gray-700">
+                These CAD prices and credit allowances are not available for purchase. No new
+                subscription, trial, credit purchase, or charge is activated by this preview.
+                Existing trade categories and customer entitlements are unchanged.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {PROPOSED_CONTRACTOR_PLANS.map((plan) => {
+                const planCategoryGroupIds = new Set<string>(plan.categoryGroupIds);
+                const tradeGroups = CATEGORY_GROUPS.filter((group) =>
+                  planCategoryGroupIds.has(group.id),
+                );
+                return (
+                  <article
+                    key={plan.id}
+                    className="flex flex-col rounded-2xl border border-amber-200 bg-white p-5 shadow-sm"
+                  >
+                    <h3 className="text-lg font-black text-gray-900">{plan.name}</h3>
+                    <p className="mt-1 text-2xl font-black text-brand">
+                      ${plan.monthlyPriceCad.toLocaleString("en-CA")}
+                      <span className="text-sm font-semibold text-gray-600"> CAD/month</span>
+                    </p>
+                    <dl className="mt-4 space-y-2 text-sm">
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-gray-600">Monthly lead credits</dt>
+                        <dd className="font-bold text-gray-900">
+                          {formatCreditAmount(plan.monthlyLeadCredits)}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-gray-600">Monthly AI credits</dt>
+                        <dd className="font-bold text-gray-900">
+                          {formatCreditAmount(plan.monthlyAiCredits)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className="mt-4 text-xs leading-5 text-gray-600">
+                      Trade taxonomy reference: {tradeGroups.map((group) => group.name).join(", ")}.
+                      This preview mapping does not grant category access.
+                    </p>
+                    <button
+                      type="button"
+                      disabled
+                      className="mt-5 cursor-not-allowed rounded-xl border border-gray-300 bg-gray-100 px-4 py-2 text-sm font-bold text-gray-500"
+                    >
+                      Upcoming — not available for purchase
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="grid gap-5 lg:grid-cols-2">
+              <section className="rounded-2xl border border-amber-200 bg-white p-5">
+                <h3 className="text-lg font-black text-gray-900">Proposed seven-day trial</h3>
+                <p className="mt-2 text-sm text-gray-700">
+                  One introductory trial per business: {formatCreditAmount(PROPOSED_TRIAL.leadCredits)} lead
+                  credits and {formatCreditAmount(PROPOSED_TRIAL.aiCredits)} AI credits for{" "}
+                  {PROPOSED_TRIAL.durationDays} days. Monthly plan allowances begin only after the
+                  first successful paid invoice.
+                </p>
+                <p className="mt-2 text-sm text-gray-700">
+                  If enabled later, the selected plan renews at its displayed monthly CAD price.
+                  Cancel before the trial ends to avoid the first monthly renewal charge; cancellation
+                  terms will be shown at checkout. The trial is not currently available.
+                </p>
+              </section>
+
+              <section className="rounded-2xl border border-amber-200 bg-white p-5">
+                <h3 className="text-lg font-black text-gray-900">Proposed pay-as-you-go credits</h3>
+                <p className="mt-2 text-sm text-gray-700">
+                  {QUOTEXBERT_CREDITS_PER_CAD} QuoteXbert Credits represent CAD $1 of standard
+                  credit purchasing power.
+                  Purchased credits are intended for eligible out-of-category lead unlocks and
+                  personal AI assistant usage. Opt-in AutoPilot activity would use AI credits only;
+                  subscription lead and AI allowances remain separate.
+                </p>
+                <ul className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+                  {PROPOSED_UNIVERSAL_CREDIT_PACKAGES.map((pack) => (
+                    <li
+                      key={pack.priceCad}
+                      className="rounded-lg bg-amber-50 px-3 py-2 text-center font-semibold text-gray-800"
+                    >
+                      ${pack.priceCad} CAD · {formatCreditAmount(pack.credits)} credits
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-xs text-gray-600">
+                  These packages are preview-only. Subscribed-category leads remain included and
+                  must not incur a second charge.
+                </p>
+              </section>
+            </div>
+          </section>
+
           {/* ── Pricing Tiers ── */}
           <div className="bg-gradient-to-br from-rose-50 via-orange-50 to-amber-50 rounded-3xl shadow-xl p-4 md:p-8 mb-8">
             <div className="text-center mb-6">
               <h2 className="text-3xl md:text-4xl font-black text-brand mb-2">
-                Choose Your Plan
+                Existing Subscription Options
               </h2>
-              <p className="text-gray-600 text-sm md:text-base">One monthly fee · Pick your categories · Keep every dollar you earn</p>
+              <p className="text-gray-600 text-sm md:text-base">
+                Existing options remain unchanged. The proposed plans above are not purchasable.
+              </p>
               {selectedPlan && (
                 <div className="mt-3 inline-flex items-center gap-2 bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-semibold">
                   ✓ {selectedPlan === 'handyman' ? 'Handyman ($49/mo)' : selectedPlan === 'renovation' ? 'Renovation Xbert ($99/mo)' : 'General Contractor ($149/mo)'} selected — complete payment below
