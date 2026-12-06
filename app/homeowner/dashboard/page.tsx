@@ -17,6 +17,7 @@ import {
   Clock,
   BookOpen
 } from "lucide-react";
+import { countUnreadMessages } from "@/lib/homeowner-dashboard";
 
 export default function HomeownerDashboard() {
   const { authUser, isSignedIn, authLoading } = useAuth();
@@ -53,29 +54,26 @@ export default function HomeownerDashboard() {
         fetch("/api/ai-estimates"),
         fetch("/api/saved-projects"),
         fetch("/api/homeowner/jobs"),
-        fetch(`/api/notifications?userId=${encodeURIComponent(userId)}`),
+        fetch(`/api/threads?userId=${encodeURIComponent(userId)}`),
       ]);
       if (responses.some((response) => !response.ok)) {
         throw new Error("Dashboard data request failed");
       }
-      const [estimatesData, projectsData, jobsData, notifData] = await Promise.all(
+      const [estimatesData, projectsData, jobsData, threadsData] = await Promise.all(
         responses.map((response) => response.json()),
       );
       if (!estimatesData.success || !Array.isArray(estimatesData.estimates) ||
           !projectsData.success || !Array.isArray(projectsData.savedProjects) ||
-          !Array.isArray(jobsData) || !Array.isArray(notifData.notifications)) {
+          !Array.isArray(jobsData) || !Array.isArray(threadsData.threads)) {
         throw new Error("Unexpected dashboard data");
       }
-      const unreadMsgCount = notifData.notifications.filter(
-        (n: { read: boolean; type: string }) => !n.read && n.type === 'NEW_MESSAGE'
-      ).length;
 
       setStats({
         savedEstimates: estimatesData.estimates.length,
         savedProjects: projectsData.savedProjects.length,
         postedJobs: jobsData.length,
         activeProjects: jobsData.filter((j: { status: string }) => j.status === 'open').length,
-        unreadMessages: unreadMsgCount
+        unreadMessages: countUnreadMessages(threadsData.threads)
       });
       setStatsError("");
     } catch (error) {
