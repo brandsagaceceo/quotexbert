@@ -1,0 +1,536 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+
+const DAYS = [
+  ["monday", "Monday"],
+  ["tuesday", "Tuesday"],
+  ["wednesday", "Wednesday"],
+  ["thursday", "Thursday"],
+  ["friday", "Friday"],
+  ["saturday", "Saturday"],
+  ["sunday", "Sunday"],
+] as const;
+
+type BusinessHours = {
+  enabled: boolean;
+  start: string;
+  end: string;
+};
+type Schedule = Record<(typeof DAYS)[number][0], BusinessHours>;
+type AutoPilotSettings = {
+  enabled: boolean;
+  autoReplyEnabled: boolean;
+  qualificationQuestionsEnabled: boolean;
+  profileAnswersEnabled: boolean;
+  consultationOffersEnabled: boolean;
+  preliminaryQuoteDraftsEnabled: boolean;
+  responseTone: "professional" | "friendly" | "concise";
+  timeZone: string;
+  businessHours: Schedule;
+  dailyCreditLimit: number | null;
+  monthlyCreditLimit: number | null;
+  allowUniversalCreditFallback: boolean;
+  hourlyRateCents: number | null;
+  minimumCalloutFeeCents: number | null;
+};
+type Activity = {
+  id: string;
+  conversationId: string;
+  jobTitle: string;
+  status: string;
+  handoffReason: string | null;
+  creditsCharged: number;
+  createdAt: string;
+};
+type ServiceProfile = {
+  companyName: string;
+  trade: string;
+  city: string | null;
+  serviceRadiusKm: number;
+  categories: string[];
+} | null;
+
+function cadInput(cents: number | null): string {
+  return cents === null ? "" : (cents / 100).toFixed(2);
+}
+
+function creditsInput(value: number | null): string {
+  return value === null ? "" : String(value);
+}
+
+function parseCad(value: string): number | null {
+  if (!value.trim()) return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0 || amount > 21_474_836.47) {
+    throw new Error("Enter a valid CAD amount.");
+  }
+  const cents = Math.round(amount * 100);
+  if (!Number.isSafeInteger(cents))
+    throw new Error("Enter a valid CAD amount.");
+  return cents;
+}
+
+function parseCreditLimit(value: string): number | null {
+  if (!value.trim()) return null;
+  const limit = Number(value);
+  if (!Number.isSafeInteger(limit) || limit <= 0) {
+    throw new Error("Credit spending limits must be positive whole numbers.");
+  }
+  return limit;
+}
+
+function Toggle(props: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex items-start justify-between gap-4 py-3">
+      <span>
+        <span className="block font-medium text-slate-900">{props.label}</span>
+        <span className="mt-1 block text-sm text-slate-600">
+          {props.description}
+        </span>
+      </span>
+      <input
+        aria-label={props.label}
+        type="checkbox"
+        checked={props.checked}
+        onChange={(event) => props.onChange(event.target.checked)}
+        className="mt-1 h-5 w-5 accent-rose-700"
+      />
+    </label>
+  );
+}
+
+export default function AutoPilotSettingsPanel() {
+  const [settings, setSettings] = useState<AutoPilotSettings | null>(null);
+  const [activity, setActivity] = useState<Activity[]>([]);
+  const [serviceProfile, setServiceProfile] = useState<ServiceProfile>(null);
+  const [hourlyRate, setHourlyRate] = useState("");
+  const [minimumCallout, setMinimumCallout] = useState("");
+  const [dailyLimit, setDailyLimit] = useState("");
+  const [monthlyLimit, setMonthlyLimit] = useState("");
+  const [featureReady, setFeatureReady] = useState(false);
+  const [consultationOffersAvailable, setConsultationOffersAvailable] =
+    useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/contractor/autopilot")
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok)
+          throw new Error(data.error || "Settings unavailable.");
+        if (!active) return;
+        setSettings(data.settings as AutoPilotSettings);
+        setActivity(data.recentActivity ?? []);
+        setServiceProfile(data.serviceProfile ?? null);
+        setFeatureReady(data.enabled === true);
+        setConsultationOffersAvailable(
+          data.consultationOffersAvailable === true,
+        );
+        setHourlyRate(cadInput(data.settings.hourlyRateCents));
+        setMinimumCallout(cadInput(data.settings.minimumCalloutFeeCents));
+        setDailyLimit(creditsInput(data.settings.dailyCreditLimit));
+        setMonthlyLimit(creditsInput(data.settings.monthlyCreditLimit));
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Settings unavailable.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const update = <K extends keyof AutoPilotSettings>(
+    key: K,
+    value: AutoPilotSettings[K],
+  ) => {
+    setSettings((current) =>
+      current ? { ...current, [key]: value } : current,
+    );
+    setSaved(false);
+  };
+
+  const save = async () => {
+    if (!settings) return;
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const body = {
+        ...settings,
+        hourlyRateCents: parseCad(hourlyRate),
+        minimumCalloutFeeCents: parseCad(minimumCallout),
+        dailyCreditLimit: parseCreditLimit(dailyLimit),
+        monthlyCreditLimit: parseCreditLimit(monthlyLimit),
+      };
+      const response = await fetch("/api/contractor/autopilot", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error || "Could not save AutoPilot settings.");
+      }
+      setSettings((current) =>
+        current ? { ...current, ...result.settings } : result.settings,
+      );
+      setSaved(true);
+    } catch (saveError: unknown) {
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Could not save AutoPilot settings.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <p className="text-sm text-slate-600">Loading AutoPilot controls…</p>
+      </section>
+    );
+  }
+
+  if (!settings) {
+    return (
+      <section className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+        <h2 className="font-bold text-slate-900">Contractor AutoPilot</h2>
+        <p className="mt-2 text-sm text-slate-700">
+          AutoPilot controls are unavailable until its database and AI-credit
+          prerequisites are configured. Automation remains off.
+        </p>
+        {error && <p className="mt-2 text-sm text-amber-900">{error}</p>}
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5">
+      <div>
+        <h2 className="text-xl font-bold text-slate-900">
+          Contractor AutoPilot
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Optional replies to new homeowner messages inside QuoteXbert. It
+          cannot accept work, confirm bookings, send final prices, or contact
+          people outside the existing conversation.
+        </p>
+      </div>
+
+      {!featureReady && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          AI automation is not available in this environment. Preferences can be
+          saved, but AutoPilot cannot be enabled until all approved server gates
+          and usage controls are ready.
+        </div>
+      )}
+      <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+        <p>
+          Service scope uses your existing contractor profile
+          {serviceProfile
+            ? `: ${serviceProfile.categories.join(", ") || serviceProfile.trade}, ${
+                serviceProfile.city || "service area not set"
+              } (${serviceProfile.serviceRadiusKm} km radius).`
+            : " and is unavailable until your profile is complete."}
+        </p>
+        <div className="mt-2 flex gap-4">
+          <Link
+            href="/profile?tab=categories"
+            className="font-medium text-rose-700 underline"
+          >
+            Manage service categories
+          </Link>
+          <Link href="/profile" className="font-medium text-rose-700 underline">
+            Manage service area
+          </Link>
+        </div>
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg bg-red-50 p-3 text-sm text-red-800"
+        >
+          {error}
+        </div>
+      )}
+      {saved && (
+        <p className="text-sm font-medium text-emerald-700">Settings saved.</p>
+      )}
+
+      <div className="divide-y divide-slate-100">
+        <Toggle
+          label="Enable AutoPilot"
+          description="Allow the assistant to respond to eligible incoming homeowner messages."
+          checked={settings.enabled}
+          onChange={(value) => update("enabled", value)}
+        />
+        <Toggle
+          label="Automatic replies"
+          description="Send a response only in the existing authorized QuoteXbert conversation."
+          checked={settings.autoReplyEnabled}
+          onChange={(value) => update("autoReplyEnabled", value)}
+        />
+        <Toggle
+          label="Ask qualification questions"
+          description="Ask up to three relevant questions about project scope."
+          checked={settings.qualificationQuestionsEnabled}
+          onChange={(value) => update("qualificationQuestionsEnabled", value)}
+        />
+        <Toggle
+          label="Answer from my contractor profile"
+          description="Use your approved company description, trade, categories, and service area."
+          checked={settings.profileAnswersEnabled}
+          onChange={(value) => update("profileAnswersEnabled", value)}
+        />
+        <Toggle
+          label="Offer to discuss a consultation"
+          description="Invite the homeowner to request a time; AutoPilot will never book or confirm an appointment."
+          checked={settings.consultationOffersEnabled}
+          onChange={(value) => update("consultationOffersEnabled", value)}
+        />
+        <Toggle
+          label="Prepare private preliminary quote drafts"
+          description="Create an unsent labor-only draft using the hourly rate below. You must review it before use."
+          checked={settings.preliminaryQuoteDraftsEnabled}
+          onChange={(value) => update("preliminaryQuoteDraftsEnabled", value)}
+        />
+        <Toggle
+          label="Allow purchased universal credits for AI"
+          description="Use purchased universal credits only after eligible AI credits are exhausted. This consent is separate from the global billing gate."
+          checked={settings.allowUniversalCreditFallback}
+          onChange={(value) => update("allowUniversalCreditFallback", value)}
+        />
+      </div>
+      {settings.consultationOffersEnabled && !consultationOffersAvailable && (
+        <p className="text-sm text-amber-800">
+          Consultation offers will remain inactive until the existing
+          appointment feature is configured.
+        </p>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="text-sm font-medium text-slate-800">
+          Reply style
+          <select
+            value={settings.responseTone}
+            onChange={(event) =>
+              update(
+                "responseTone",
+                event.target.value as AutoPilotSettings["responseTone"],
+              )
+            }
+            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2.5"
+          >
+            <option value="professional">Professional</option>
+            <option value="friendly">Friendly</option>
+            <option value="concise">Concise</option>
+          </select>
+        </label>
+        <label className="text-sm font-medium text-slate-800">
+          Time zone
+          <input
+            value={settings.timeZone}
+            onChange={(event) => update("timeZone", event.target.value)}
+            maxLength={100}
+            className="mt-1 block w-full rounded-lg border border-slate-300 p-2.5"
+            placeholder="America/Toronto"
+          />
+        </label>
+      </div>
+
+      <div>
+        <h3 className="font-semibold text-slate-900">Business hours</h3>
+        <div className="mt-2 space-y-2">
+          {DAYS.map(([day, label]) => {
+            const hours = settings.businessHours[day];
+            return (
+              <div
+                key={day}
+                className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2"
+              >
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={hours.enabled}
+                    onChange={(event) =>
+                      update("businessHours", {
+                        ...settings.businessHours,
+                        [day]: { ...hours, enabled: event.target.checked },
+                      })
+                    }
+                    className="h-4 w-4 accent-rose-700"
+                  />
+                  {label}
+                </label>
+                <input
+                  type="time"
+                  value={hours.start}
+                  disabled={!hours.enabled}
+                  onChange={(event) =>
+                    update("businessHours", {
+                      ...settings.businessHours,
+                      [day]: { ...hours, start: event.target.value },
+                    })
+                  }
+                  className="rounded-md border border-slate-300 p-1.5 text-sm disabled:opacity-50"
+                  aria-label={`${label} start time`}
+                />
+                <span className="text-sm text-slate-500">to</span>
+                <input
+                  type="time"
+                  value={hours.end}
+                  disabled={!hours.enabled}
+                  onChange={(event) =>
+                    update("businessHours", {
+                      ...settings.businessHours,
+                      [day]: { ...hours, end: event.target.value },
+                    })
+                  }
+                  className="rounded-md border border-slate-300 p-1.5 text-sm disabled:opacity-50"
+                  aria-label={`${label} end time`}
+                />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="text-sm font-medium text-slate-800">
+          Daily AI credit limit
+          <input
+            type="number"
+            min={1}
+            step={1}
+            value={dailyLimit}
+            onChange={(event) => setDailyLimit(event.target.value)}
+            className="mt-1 block w-full rounded-lg border border-slate-300 p-2.5"
+            placeholder="Use approved global limit"
+          />
+        </label>
+        <label className="text-sm font-medium text-slate-800">
+          Monthly AI credit limit
+          <input
+            type="number"
+            min={1}
+            step={1}
+            value={monthlyLimit}
+            onChange={(event) => setMonthlyLimit(event.target.value)}
+            className="mt-1 block w-full rounded-lg border border-slate-300 p-2.5"
+            placeholder="Use approved global limit"
+          />
+        </label>
+        <label className="text-sm font-medium text-slate-800">
+          Preliminary labor rate (CAD/hour)
+          <input
+            type="number"
+            min="0.01"
+            step="0.01"
+            value={hourlyRate}
+            onChange={(event) => setHourlyRate(event.target.value)}
+            className="mt-1 block w-full rounded-lg border border-slate-300 p-2.5"
+            placeholder="Optional"
+          />
+        </label>
+        <label className="text-sm font-medium text-slate-800">
+          Minimum callout fee (CAD)
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={minimumCallout}
+            onChange={(event) => setMinimumCallout(event.target.value)}
+            className="mt-1 block w-full rounded-lg border border-slate-300 p-2.5"
+            placeholder="Optional"
+          />
+        </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving}
+          className="rounded-lg bg-rose-700 px-4 py-2.5 font-semibold text-white disabled:opacity-60"
+        >
+          {saving ? "Saving…" : "Save AutoPilot settings"}
+        </button>
+        <Link
+          href="/contractor/quotes"
+          className="text-sm font-medium text-rose-700 underline"
+        >
+          Review quote drafts
+        </Link>
+        <Link
+          href="/contractor/subscriptions"
+          className="text-sm font-medium text-rose-700 underline"
+        >
+          View AI balance and usage
+        </Link>
+      </div>
+
+      <div className="border-t border-slate-100 pt-4">
+        <h3 className="font-semibold text-slate-900">
+          Recent AutoPilot activity
+        </h3>
+        {activity.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-600">
+            No AutoPilot conversations yet.
+          </p>
+        ) : (
+          <ul className="mt-2 divide-y divide-slate-100">
+            {activity.map((item) => (
+              <li key={item.id} className="py-3">
+                <Link
+                  href={`/messages/${item.conversationId}`}
+                  className="font-medium text-rose-700 underline"
+                >
+                  {item.jobTitle || "Project conversation"}
+                </Link>
+                <p className="mt-1 text-sm text-slate-600">
+                  {item.status === "replied"
+                    ? "Reply sent"
+                    : "Human review requested"}
+                  {item.creditsCharged > 0
+                    ? ` · ${item.creditsCharged.toLocaleString()} AI credits`
+                    : ""}
+                  {" · "}
+                  {new Date(item.createdAt).toLocaleString()}
+                </p>
+                {item.handoffReason && (
+                  <p className="mt-1 text-sm text-slate-600">
+                    {item.handoffReason}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}

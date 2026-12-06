@@ -28,6 +28,7 @@ import {
   isContractorAiCreditSpendingEnabled,
   isUniversalAiCreditFallbackEnabled,
 } from "@/lib/credit-flags";
+import { isContractorAutoPilotDatabaseReady } from "@/lib/contractor-autopilot/flags";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
 import { getPrivateImage, isPrivatePhotoOwnedBy, privatePhotoPath } from "@/lib/upload";
@@ -394,8 +395,34 @@ export async function POST(request: NextRequest) {
 
   const contractorCreditSpendingEnabled =
     role === "contractor" && isContractorAiCreditSpendingEnabled();
-  const meterConfig = contractorCreditSpendingEnabled
+  const configuredMeter = contractorCreditSpendingEnabled
     ? getAiCreditMeterConfig(OPENAI_MODELS.homeownerAssistant)
+    : null;
+  const contractorAiSettings =
+    contractorCreditSpendingEnabled && isContractorAutoPilotDatabaseReady()
+      ? await prisma.contractorAutoPilotSettings.findUnique({
+          where: { contractorId: identity.user.dbUserId },
+          select: {
+            dailyCreditLimit: true,
+            monthlyCreditLimit: true,
+            allowUniversalCreditFallback: true,
+          },
+        })
+      : null;
+  const meterConfig = configuredMeter
+    ? {
+        ...configuredMeter,
+        dailyCreditLimit: Math.min(
+          configuredMeter.dailyCreditLimit,
+          contractorAiSettings?.dailyCreditLimit ??
+            configuredMeter.dailyCreditLimit,
+        ),
+        monthlyCreditLimit: Math.min(
+          configuredMeter.monthlyCreditLimit,
+          contractorAiSettings?.monthlyCreditLimit ??
+            configuredMeter.monthlyCreditLimit,
+        ),
+      }
     : null;
   if (contractorCreditSpendingEnabled && !meterConfig) {
     return NextResponse.json(
@@ -403,6 +430,10 @@ export async function POST(request: NextRequest) {
       { status: 503 },
     );
   }
+  const allowUniversalAiCreditFallback =
+    contractorCreditSpendingEnabled &&
+    isUniversalAiCreditFallbackEnabled() &&
+    contractorAiSettings?.allowUniversalCreditFallback === true;
   const bodyRecord =
     typeof body === "object" && body !== null && !Array.isArray(body)
       ? (body as Record<string, unknown>)
@@ -502,6 +533,7 @@ export async function POST(request: NextRequest) {
         maxOutputTokens: CONTRACTOR_ASSISTANT_MAX_OUTPUT_TOKENS,
         requiredCredits: reservedCredits,
         config: meterConfig,
+        allowUniversalFallback: allowUniversalAiCreditFallback,
       });
       if (reservationResult.status === "insufficient_balance") {
         return NextResponse.json(
@@ -725,7 +757,7 @@ export async function POST(request: NextRequest) {
       creditReservation = null;
       remainingAiCredits =
         settlement.balanceCredits +
-        (isUniversalAiCreditFallbackEnabled()
+        (allowUniversalAiCreditFallback
           ? settlement.universalBalanceCredits
           : 0);
       lowAiCreditBalance =

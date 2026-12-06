@@ -471,6 +471,7 @@ export async function reserveContractorAiCredits(input: {
   maxOutputTokens: number;
   requiredCredits: number;
   config: AiCreditMeterConfig;
+  allowUniversalFallback?: boolean;
 }): Promise<ReservationResult> {
   if (!isContractorAiCreditSpendingEnabled()) {
     throw new Error("CONTRACTOR_AI_CREDIT_SPENDING_DISABLED");
@@ -489,7 +490,9 @@ export async function reserveContractorAiCredits(input: {
 
   const key = operationKey(input.contractorId, input.requestId);
   const reservePrefix = `contractor-ai-reserve:${key}:`;
-  const allowUniversal = isUniversalAiCreditFallbackEnabled();
+  const allowUniversal =
+    input.allowUniversalFallback === true &&
+    isUniversalAiCreditFallbackEnabled();
   const allowUniversalDatabaseReads =
     isUniversalAiCreditFallbackDatabaseReady();
   const outcome = await prisma.$transaction(
@@ -819,19 +822,21 @@ export async function releaseContractorAiCredits(
   );
 }
 
-export async function settleContractorAiCredits(input: {
-  reservation: AiCreditReservation;
-  usage: AiUsageMeasurement;
-  actualCredits: number;
-  providerCostUsdMicros: bigint;
-}): Promise<{ balanceCredits: number; universalBalanceCredits: number }> {
+export async function settleContractorAiCredits(
+  input: {
+    reservation: AiCreditReservation;
+    usage: AiUsageMeasurement;
+    actualCredits: number;
+    providerCostUsdMicros: bigint;
+  },
+  transaction?: Prisma.TransactionClient,
+): Promise<{ balanceCredits: number; universalBalanceCredits: number }> {
   const allocations = allocateAiCreditSettlement(
     input.reservation.items,
     input.actualCredits,
   );
   if (!allocations) throw new Error("AI_CREDIT_SETTLEMENT_EXCEEDS_RESERVATION");
-  return prisma.$transaction(
-    async (tx) => {
+  const settle = async (tx: Prisma.TransactionClient) => {
       for (const [index, allocation] of allocations.entries()) {
         const item = allocation.item;
         const metadataPatch = {
@@ -983,7 +988,9 @@ export async function settleContractorAiCredits(input: {
         balanceCredits: aiWallet?.balanceCredits ?? 0,
         universalBalanceCredits: universalWallet?.aiBalanceCredits ?? 0,
       };
-    },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-  );
+  };
+  if (transaction) return settle(transaction);
+  return prisma.$transaction(settle, {
+    isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+  });
 }

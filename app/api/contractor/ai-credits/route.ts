@@ -9,6 +9,7 @@ import {
   getAiCreditMeterConfig,
   getContractorAiCreditSummary,
 } from "@/lib/ai-credit-meter";
+import { isContractorAutoPilotDatabaseReady } from "@/lib/contractor-autopilot/flags";
 import { OPENAI_MODELS } from "@/lib/openai-client";
 import { resolveAuthUser } from "@/lib/server-auth";
 
@@ -64,15 +65,44 @@ export async function GET() {
       },
     },
   });
+  const contractorAiSettings =
+    isContractorAutoPilotDatabaseReady()
+      ? await prisma.contractorAutoPilotSettings.findUnique({
+          where: { contractorId: authResult.user.dbUserId },
+          select: {
+            dailyCreditLimit: true,
+            monthlyCreditLimit: true,
+            allowUniversalCreditFallback: true,
+          },
+        })
+      : null;
+  const allowUniversalFallback =
+    isUniversalAiCreditFallbackEnabled() &&
+    contractorAiSettings?.allowUniversalCreditFallback === true;
   const universalWallet =
-    isUniversalAiCreditFallbackEnabled()
+    allowUniversalFallback
       ? await prisma.universalCreditWallet.findUnique({
           where: { contractorId: authResult.user.dbUserId },
           select: { aiBalanceCredits: true },
         })
       : null;
-  const meterConfig = isContractorAiCreditSpendingEnabled()
+  const configuredMeter = isContractorAiCreditSpendingEnabled()
     ? getAiCreditMeterConfig(OPENAI_MODELS.homeownerAssistant)
+    : null;
+  const meterConfig = configuredMeter
+    ? {
+        ...configuredMeter,
+        dailyCreditLimit: Math.min(
+          configuredMeter.dailyCreditLimit,
+          contractorAiSettings?.dailyCreditLimit ??
+            configuredMeter.dailyCreditLimit,
+        ),
+        monthlyCreditLimit: Math.min(
+          configuredMeter.monthlyCreditLimit,
+          contractorAiSettings?.monthlyCreditLimit ??
+            configuredMeter.monthlyCreditLimit,
+        ),
+      }
     : null;
   const meterSummary = meterConfig
     ? await getContractorAiCreditSummary(

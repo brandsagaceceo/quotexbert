@@ -60,6 +60,8 @@ model User {
 
   // Relations
   contractorProfile    ContractorProfile?
+  autoPilotSettings    ContractorAutoPilotSettings?
+  autoPilotRuns        ContractorAutoPilotRun[] @relation("ContractorAutoPilotRuns")
   homeownerProfile     HomeownerProfile?
   billing             ContractorBilling?
   introductoryTrial   ContractorIntroductoryTrial?
@@ -827,6 +829,7 @@ model Conversation {
   
   messages     ConversationMessage[]
   quotes       Quote[]
+  autoPilotRuns ContractorAutoPilotRun[]
   
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -859,9 +862,57 @@ model ConversationMessage {
   deliveredAt    DateTime?    @default(now())
   
   createdAt      DateTime     @default(now())
+  autoPilotInboundRun ContractorAutoPilotRun? @relation("AutoPilotInboundMessage")
+  autoPilotReplyRun   ContractorAutoPilotRun? @relation("AutoPilotReplyMessage")
   
   @@index([conversationId, createdAt])
   @@map("conversation_messages")
+}
+
+model ContractorAutoPilotSettings {
+  contractorId                    String   @id
+  contractor                      User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  enabled                         Boolean  @default(false)
+  autoReplyEnabled                Boolean  @default(false)
+  qualificationQuestionsEnabled   Boolean  @default(false)
+  profileAnswersEnabled           Boolean  @default(false)
+  consultationOffersEnabled       Boolean  @default(false)
+  preliminaryQuoteDraftsEnabled   Boolean  @default(false)
+  responseTone                    String   @default("professional")
+  timeZone                        String   @default("America/Toronto")
+  businessHours                   Json?
+  dailyCreditLimit                Int?
+  monthlyCreditLimit              Int?
+  allowUniversalCreditFallback    Boolean  @default(false)
+  hourlyRateCents                 Int?
+  minimumCalloutFeeCents          Int?
+  createdAt                       DateTime @default(now())
+  updatedAt                       DateTime @updatedAt
+
+  @@map("contractor_autopilot_settings")
+}
+
+model ContractorAutoPilotRun {
+  id               String             @id @default(cuid())
+  contractorId     String
+  contractor       User               @relation("ContractorAutoPilotRuns", fields: [contractorId], references: [id], onDelete: Cascade)
+  conversationId   String
+  conversation     Conversation       @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  inboundMessageId String             @unique
+  inboundMessage   ConversationMessage @relation("AutoPilotInboundMessage", fields: [inboundMessageId], references: [id], onDelete: Cascade)
+  replyMessageId   String?            @unique
+  replyMessage     ConversationMessage? @relation("AutoPilotReplyMessage", fields: [replyMessageId], references: [id], onDelete: SetNull)
+  requestId        String             @unique
+  status           String             @default("processing")
+  handoffReason    String?
+  creditsCharged   Int                @default(0)
+  quoteId          String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([contractorId, createdAt])
+  @@index([conversationId, createdAt])
+  @@map("contractor_autopilot_runs")
 }
 
 // AI-Generated Quote System

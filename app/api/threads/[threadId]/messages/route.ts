@@ -12,6 +12,7 @@ import {
   canUseMarketplaceTestConversation,
   suppressExternalMarketplaceNotifications,
 } from "@/lib/marketplace-test-isolation";
+import { processContractorAutoPilotMessage } from "@/lib/contractor-autopilot/runner";
 
 const ACTIVE_ACCEPTANCE_STATUSES = ['accepted', 'quoted', 'selected'];
 const ACTIVE_APPLICATION_STATUSES = ['accepted', 'in_progress', 'completed'];
@@ -309,6 +310,25 @@ export async function POST(
           );
         } catch (emailError) {
           console.error("Failed to send conversation message email:", emailError);
+        }
+      }
+
+      if (
+        dbFromUserId === conversation.homeownerId &&
+        dbToUserId === conversation.contractorId
+      ) {
+        try {
+          await processContractorAutoPilotMessage({
+            conversationId: conversation.id,
+            inboundMessageId: newConversationMessage.id,
+          });
+        } catch (autoPilotError) {
+          console.error("[CONTRACTOR AUTOPILOT] Message processing failed", {
+            errorType:
+              autoPilotError instanceof Error
+                ? autoPilotError.name
+                : "UnknownError",
+          });
         }
       }
 

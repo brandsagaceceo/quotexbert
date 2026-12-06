@@ -8,6 +8,7 @@ import {
   canUseMarketplaceTestConversation,
   suppressExternalMarketplaceNotifications,
 } from "@/lib/marketplace-test-isolation";
+import { processContractorAutoPilotMessage } from "@/lib/contractor-autopilot/runner";
 
 export async function GET(
   request: NextRequest,
@@ -244,6 +245,22 @@ export async function POST(
       } catch (emailError) {
         console.error('Failed to send email notification:', emailError);
         // Don't fail the request if email fails
+      }
+    }
+
+    if (senderRole === "homeowner" && receiverRole === "contractor") {
+      try {
+        await processContractorAutoPilotMessage({
+          conversationId,
+          inboundMessageId: message.id,
+        });
+      } catch (autoPilotError) {
+        console.error("[CONTRACTOR AUTOPILOT] Message processing failed", {
+          errorType:
+            autoPilotError instanceof Error
+              ? autoPilotError.name
+              : "UnknownError",
+        });
       }
     }
 
