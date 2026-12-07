@@ -392,10 +392,9 @@ export async function processContractorAutoPilotMessage(input: {
     }));
     const allowedQuestions = settings.qualificationQuestionsEnabled;
     const allowProfileAnswers = settings.profileAnswersEnabled;
-    const allowQuoteDraft =
-      settings.preliminaryQuoteDraftsEnabled &&
-      settings.hourlyRateCents !== null &&
-      settings.hourlyRateCents > 0;
+    // Preliminary estimates are complex paid tasks and must remain unavailable
+    // until task-specific approval is enforced before credit reservation.
+    const allowQuoteDraft = false;
     const allowConsultationOffer =
       settings.consultationOffersEnabled &&
       areJobAppointmentsEnabled() &&

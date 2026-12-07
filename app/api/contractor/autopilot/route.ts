@@ -265,6 +265,7 @@ export async function GET() {
       settings: {
         ...DEFAULT_AUTO_PILOT_SETTINGS,
         ...settings,
+        preliminaryQuoteDraftsEnabled: false,
         businessHours:
           settings?.businessHours ?? DEFAULT_AUTO_PILOT_SETTINGS.businessHours,
       },
@@ -314,6 +315,15 @@ export async function PATCH(request: NextRequest) {
   });
   if ("error" in parsed) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+  if (parsed.data.preliminaryQuoteDraftsEnabled === true) {
+    return NextResponse.json(
+      {
+        error:
+          "Preliminary quote drafts are unavailable until task-specific approval is supported.",
+      },
+      { status: 409 },
+    );
   }
 
   try {

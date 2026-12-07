@@ -90,6 +90,7 @@ function Toggle(props: {
   description: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <label className="flex items-start justify-between gap-4 py-3">
@@ -103,8 +104,9 @@ function Toggle(props: {
         aria-label={props.label}
         type="checkbox"
         checked={props.checked}
+        disabled={props.disabled}
         onChange={(event) => props.onChange(event.target.checked)}
-        className="mt-1 h-5 w-5 accent-rose-700"
+        className="mt-1 h-5 w-5 accent-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
       />
     </label>
   );
@@ -318,9 +320,10 @@ export default function AutoPilotSettingsPanel() {
         />
         <Toggle
           label="Prepare private preliminary quote drafts"
-          description="Create an unsent labor-only draft using the hourly rate below. You must review it before use."
+          description="Unavailable until each complex estimate has server-validated approval before any AI credits are reserved."
           checked={settings.preliminaryQuoteDraftsEnabled}
           onChange={(value) => update("preliminaryQuoteDraftsEnabled", value)}
+          disabled
         />
         <Toggle
           label="Allow purchased universal credits for AI"
