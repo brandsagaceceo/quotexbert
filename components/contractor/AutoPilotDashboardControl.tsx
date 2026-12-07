@@ -25,6 +25,7 @@ type AutoPilotDashboardState = {
     dailySpentCredits: number | null;
     monthlySpentCredits: number | null;
     lifetimeSpentCredits: number;
+    nextAllowanceRefreshAt: string | null;
     purchasedAiBalanceCredits: number;
     universalAiFallbackEnabled: boolean;
     autoPilotUsage: {
@@ -63,6 +64,7 @@ export default function AutoPilotDashboardControl() {
             dailySpentCredits: usageData.dailySpentCredits ?? null,
             monthlySpentCredits: usageData.monthlySpentCredits ?? null,
             lifetimeSpentCredits: usageData.lifetimeSpentCredits ?? 0,
+            nextAllowanceRefreshAt: usageData.nextAllowanceRefreshAt ?? null,
             purchasedAiBalanceCredits: usageData.purchasedAiBalanceCredits ?? 0,
             universalAiFallbackEnabled:
               usageData.universalAiFallbackEnabled === true,
@@ -243,6 +245,23 @@ export default function AutoPilotDashboardControl() {
               {state.usage.lifetimeSpentCredits.toLocaleString()}
             </strong>
           </p>
+          {state.usage.nextAllowanceRefreshAt && (
+            <p className="rounded-lg bg-slate-50 p-3">
+              <span className="block text-slate-600">
+                Next included AI credit refresh
+              </span>
+              <strong className="mt-1 block text-slate-900">
+                {new Date(
+                  state.usage.nextAllowanceRefreshAt,
+                ).toLocaleDateString("en-CA", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                  timeZone: "UTC",
+                })}
+              </strong>
+            </p>
+          )}
           {state.usage.autoPilotUsage && (
             <>
               <p className="rounded-lg bg-slate-50 p-3">

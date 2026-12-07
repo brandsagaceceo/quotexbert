@@ -616,6 +616,7 @@ export async function grantContractorCreditAllowance(
     source: "subscription" | "trial";
     leadCredits: number;
     aiCredits: number;
+    periodEnd?: Date | null;
   },
   transaction?: Prisma.TransactionClient,
 ): Promise<{ lead: CreditEntryResult; ai: CreditEntryResult }> {
@@ -690,6 +691,7 @@ export async function grantContractorCreditAllowance(
             planId: input.planId,
             allowancePeriodId: input.grantId,
             allowanceBaselineCredits,
+            periodEnd: input.periodEnd?.toISOString() ?? null,
           },
         },
       });
@@ -713,6 +715,7 @@ export async function grantPaidSubscriptionCredits(input: {
   invoiceId: string;
   leadCredits: number;
   aiCredits: number;
+  periodEnd: Date | null;
 }): Promise<{ lead: CreditEntryResult; ai: CreditEntryResult }> {
   return grantContractorCreditAllowance({
     contractorId: input.contractorId,
@@ -721,6 +724,7 @@ export async function grantPaidSubscriptionCredits(input: {
     source: "subscription",
     leadCredits: input.leadCredits,
     aiCredits: input.aiCredits,
+    periodEnd: input.periodEnd,
   });
 }
 

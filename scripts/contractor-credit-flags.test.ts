@@ -75,6 +75,7 @@ async function main() {
         invoiceId: "invoice-feature-gate-validation",
         leadCredits: 1,
         aiCredits: 1,
+        periodEnd: null,
       }),
       /SUBSCRIPTION_CREDIT_GRANTS_DISABLED/,
     );

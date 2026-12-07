@@ -7,6 +7,7 @@ const invoice = {
   amountPaidCents: 7_900,
   currency: "cad",
   billingReason: "subscription_cycle",
+  periodEnd: 1_800_000_000,
 };
 const metadata = {
   contractorId: "contractor_test",
@@ -19,6 +20,7 @@ assert.deepEqual(
     contractorId: "contractor_test",
     planId: "basic-services",
     invoiceId: "in_test_paid",
+    periodEnd: new Date(1_800_000_000_000),
     leadCredits: 10_000,
     aiCredits: 500,
   },
@@ -65,6 +67,14 @@ assert.deepEqual(
   ),
   resolvePaidSubscriptionCreditGrant(invoice, metadata),
   "the first paid subscription invoice can grant its included allowances",
+);
+assert.equal(
+  resolvePaidSubscriptionCreditGrant(
+    { ...invoice, periodEnd: Number.MAX_SAFE_INTEGER },
+    metadata,
+  )?.periodEnd,
+  null,
+  "an out-of-range Stripe period end does not create an invalid date",
 );
 assert.equal(
   resolvePaidSubscriptionCreditGrant(invoice, {

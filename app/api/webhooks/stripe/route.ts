@@ -386,6 +386,7 @@ async function activateProposedTrialFromSubscription(subscription: any) {
           source: "trial",
           leadCredits: PROPOSED_TRIAL.leadCredits,
           aiCredits: PROPOSED_TRIAL.aiCredits,
+          periodEnd: trialEnd,
         },
         tx,
       );
@@ -1054,6 +1055,7 @@ async function grantProposedPlanCreditsForPaidInvoice(invoice: any) {
       amountPaidCents: invoice.amount_paid,
       currency: invoice.currency,
       billingReason: invoice.billing_reason,
+      periodEnd: invoice.period_end,
     },
     subscription.metadata,
   );

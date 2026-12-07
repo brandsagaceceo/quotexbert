@@ -4,6 +4,7 @@ export interface PaidSubscriptionCreditGrant {
   contractorId: string;
   planId: string;
   invoiceId: string;
+  periodEnd: Date | null;
   leadCredits: number;
   aiCredits: number;
 }
@@ -15,6 +16,7 @@ export function resolvePaidSubscriptionCreditGrant(
     amountPaidCents: unknown;
     currency: unknown;
     billingReason: unknown;
+    periodEnd: unknown;
   },
   subscriptionMetadata: Record<string, string | undefined>,
 ): PaidSubscriptionCreditGrant | null {
@@ -44,10 +46,21 @@ export function resolvePaidSubscriptionCreditGrant(
     return null;
   }
 
+  const parsedPeriodEnd =
+    typeof invoice.periodEnd === "number" &&
+    Number.isSafeInteger(invoice.periodEnd) &&
+    invoice.periodEnd > 0
+      ? new Date(invoice.periodEnd * 1000)
+      : null;
+  const periodEnd =
+    parsedPeriodEnd && Number.isFinite(parsedPeriodEnd.getTime())
+      ? parsedPeriodEnd
+      : null;
   return {
     contractorId,
     planId: plan.id,
     invoiceId: invoice.id,
+    periodEnd,
     leadCredits: plan.monthlyLeadCredits,
     aiCredits: plan.monthlyAiCredits,
   };

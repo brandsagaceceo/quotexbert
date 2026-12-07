@@ -104,8 +104,12 @@ export async function GET() {
         select: { id: true, aiBalanceCredits: true },
       })
     : null;
-  const [universalTransactions, lifetimeSpentCredits, autoPilotUsage] =
-    await Promise.all([
+  const [
+    universalTransactions,
+    lifetimeSpentCredits,
+    autoPilotUsage,
+    latestAllowanceGrant,
+  ] = await Promise.all([
       universalWallet
         ? prisma.universalCreditTransaction.findMany({
             where: {
@@ -157,6 +161,17 @@ export async function GET() {
               estimatesPrepared,
             }),
           )
+        : Promise.resolve(null),
+      wallet
+        ? prisma.aiCreditTransaction.findFirst({
+            where: {
+              walletId: wallet.id,
+              kind: "purchase",
+              source: { in: ["subscription", "trial"] },
+            },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            select: { metadata: true },
+          })
         : Promise.resolve(null),
     ]);
   const configuredMeter = isContractorAiCreditSpendingEnabled()
@@ -232,6 +247,21 @@ export async function GET() {
       ...entry,
       createdAt: entry.createdAt.toISOString(),
     }));
+  const allowanceMetadata =
+    latestAllowanceGrant?.metadata &&
+    typeof latestAllowanceGrant.metadata === "object"
+      ? (latestAllowanceGrant.metadata as Record<string, unknown>)
+      : null;
+  const allowancePeriodEnd =
+    allowanceMetadata && typeof allowanceMetadata.periodEnd === "string"
+      ? new Date(allowanceMetadata.periodEnd)
+      : null;
+  const nextAllowanceRefresh =
+    allowancePeriodEnd &&
+    Number.isFinite(allowancePeriodEnd.getTime()) &&
+    allowancePeriodEnd.getTime() > Date.now()
+      ? allowancePeriodEnd
+      : null;
 
   return NextResponse.json({
     balanceCredits: wallet?.balanceCredits ?? 0,
@@ -244,6 +274,7 @@ export async function GET() {
     purchasedAiBalanceCredits: universalWallet?.aiBalanceCredits ?? 0,
     universalAiFallbackEnabled: allowUniversalFallback,
     lifetimeSpentCredits,
+    nextAllowanceRefreshAt: nextAllowanceRefresh?.toISOString() ?? null,
     autoPilotUsage,
     ...(meterSummary
       ? {
