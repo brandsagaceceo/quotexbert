@@ -62,6 +62,7 @@ model User {
   contractorProfile    ContractorProfile?
   autoPilotSettings    ContractorAutoPilotSettings?
   autoPilotRuns        ContractorAutoPilotRun[] @relation("ContractorAutoPilotRuns")
+  aiTaskApprovals      ContractorAiTaskApproval[] @relation("ContractorAiTaskApprovals")
   homeownerProfile     HomeownerProfile?
   billing             ContractorBilling?
   introductoryTrial   ContractorIntroductoryTrial?
@@ -845,6 +846,7 @@ model Conversation {
   messages     ConversationMessage[]
   quotes       Quote[]
   autoPilotRuns ContractorAutoPilotRun[]
+  aiTaskApprovals ContractorAiTaskApproval[]
   
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -936,6 +938,36 @@ model ContractorAutoPilotRun {
   @@map("contractor_autopilot_runs")
 }
 
+model ContractorAiTaskApproval {
+  taskId           String       @id @default(uuid())
+  requestKey       String       @unique
+  contractorId     String
+  contractor       User         @relation("ContractorAiTaskApprovals", fields: [contractorId], references: [id], onDelete: Cascade)
+  conversationId   String
+  conversation     Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  operationType    String
+  status           String       @default("pending")
+  requestSnapshot  Json
+  settingsRevision Int
+  model            String
+  maxCredits       Int
+  availableCredits Int
+  maxOutputTokens  Int
+  fundingPlan      Json
+  expiresAt        DateTime
+  approvedAt       DateTime?
+  completedAt      DateTime?
+  creditsCharged   Int          @default(0)
+  errorCode        String?
+  quote            Quote?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([contractorId, status, createdAt])
+  @@index([conversationId, status, createdAt])
+  @@map("contractor_ai_task_approvals")
+}
+
 // AI-Generated Quote System
 model Quote {
   id             String       @id @default(cuid())
@@ -975,6 +1007,8 @@ model Quote {
   //               "revision_requested" | "superseded"
   status         String       @default("draft")
   isEdited       Boolean      @default(false) // True if contractor edited AI-generated quote
+  aiTaskApprovalId String?    @unique
+  aiTaskApproval ContractorAiTaskApproval? @relation(fields: [aiTaskApprovalId], references: [taskId], onDelete: SetNull)
   
   // Timeline
   sentAt         DateTime?

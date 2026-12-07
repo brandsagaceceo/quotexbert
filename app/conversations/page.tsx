@@ -24,6 +24,7 @@ import {
 } from '@heroicons/react/24/outline';
 import LiveQuoteBuilder, { type QuoteData } from '@/components/LiveQuoteBuilder';
 import QuoteMessageCard, { type QuoteCardPayload } from '@/components/QuoteMessageCard';
+import ContractorAiEstimateApprovalPanel from '@/components/contractor/ContractorAiEstimateApprovalPanel';
 
 interface Conversation {
   id: string;
@@ -915,6 +916,11 @@ isOwn ? 'justify-end' : 'justify-start'}`}
                           ))}
                         </div>
                       </div>
+                    )}
+                    {user?.role === 'contractor' && selectedConversation && (
+                      <ContractorAiEstimateApprovalPanel
+                        conversationId={selectedConversation.id}
+                      />
                     )}
                   </form>
                 </>

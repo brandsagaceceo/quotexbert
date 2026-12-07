@@ -1,0 +1,891 @@
+import { createHash, randomUUID } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
+import {
+  calculateActualAiCredits,
+  calculateProviderCostUsdMicros,
+  calculateReservedAiCredits,
+  estimateInputTokenUpperBound,
+  getAiCreditMeterConfig,
+  getContractorAiCreditSummary,
+  releaseContractorAiCredits,
+  reserveContractorAiCredits,
+  settleContractorAiCredits,
+  type AiCreditReservation,
+} from "@/lib/ai-credit-meter";
+import { buildAssistantSystemPrompt } from "@/lib/ai-assistant";
+import { processAiCreditBalanceAlerts } from "@/lib/ai-credit-balance-alerts";
+import { isContractorAutoPilotDatabaseReady } from "@/lib/contractor-autopilot/flags";
+import {
+  calculatePreliminaryLaborCostCents,
+  isAutoPilotCategoryEligible,
+  parseContractorCategories,
+} from "@/lib/contractor-autopilot/policy";
+import {
+  isContractorAiCreditSpendingEnabled,
+  isUniversalAiCreditFallbackEnabled,
+  isUniversalAiCreditFallbackDatabaseReady,
+} from "@/lib/credit-flags";
+import {
+  isContractorAiTaskApprovalsDatabaseReady,
+  isContractorAiTaskApprovalsEnabled,
+} from "@/lib/contractor-ai-task-approvals/flags";
+import {
+  parseEstimateOutput,
+  planEstimateFunding,
+} from "@/lib/contractor-ai-task-approvals/policy";
+import { reserveGlobalAiRequest } from "@/lib/ai-usage-budget";
+import { getOpenAIClient, OPENAI_MODELS } from "@/lib/openai-client";
+import { prisma } from "@/lib/prisma";
+import { resolveAuthUser } from "@/lib/server-auth";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const MAX_OUTPUT_TOKENS = 900;
+const TASK_TTL_MS = 15 * 60 * 1000;
+const ESTIMATE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["scope", "estimatedLaborHours", "confidence"],
+  properties: {
+    scope: { type: "string" },
+    estimatedLaborHours: { type: "number" },
+    confidence: { type: "number" },
+  },
+} as const;
+
+type Snapshot = {
+  lastMessageId: string;
+  job: { id: string; title: string; description: string; category: string };
+  hourlyRateCents: number;
+  minimumCalloutFeeCents: number | null;
+  input: Array<{ role: "system" | "user" | "assistant"; content: string }>;
+};
+
+function isSnapshot(value: Prisma.JsonValue): value is Snapshot {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const record = value as Record<string, Prisma.JsonValue>;
+  const job = record.job;
+  const input = record.input;
+  return (
+    typeof record.lastMessageId === "string" &&
+    typeof record.hourlyRateCents === "number" &&
+    (record.minimumCalloutFeeCents === null ||
+      typeof record.minimumCalloutFeeCents === "number") &&
+    job !== null &&
+    typeof job === "object" &&
+    !Array.isArray(job) &&
+    typeof job.id === "string" &&
+    typeof job.title === "string" &&
+    typeof job.description === "string" &&
+    typeof job.category === "string" &&
+    Array.isArray(input) &&
+    input.every((item) => {
+      if (!item || typeof item !== "object" || Array.isArray(item))
+        return false;
+      const entry = item as Record<string, Prisma.JsonValue>;
+      return (
+        (entry.role === "system" ||
+          entry.role === "user" ||
+          entry.role === "assistant") &&
+        typeof entry.content === "string"
+      );
+    })
+  );
+}
+
+async function getActor() {
+  const auth = await resolveAuthUser();
+  if ("error" in auth) {
+    return {
+      error: NextResponse.json({ error: auth.error }, { status: auth.status }),
+    };
+  }
+  const user = await prisma.user.findUnique({
+    where: { id: auth.user.dbUserId },
+    select: { id: true, role: true, isActive: true },
+  });
+  if (!user || user.role !== "contractor" || !user.isActive) {
+    return {
+      error: NextResponse.json(
+        { error: "An active contractor account is required." },
+        { status: 403 },
+      ),
+    };
+  }
+  if (
+    !isContractorAiTaskApprovalsEnabled() ||
+    !isContractorAiTaskApprovalsDatabaseReady() ||
+    !isContractorAutoPilotDatabaseReady() ||
+    !isContractorAiCreditSpendingEnabled()
+  ) {
+    return {
+      error: NextResponse.json(
+        { error: "AI task approvals are not enabled in this environment." },
+        { status: 503 },
+      ),
+    };
+  }
+  return { contractorId: user.id };
+}
+
+export async function GET(request: NextRequest) {
+  const actor = await getActor();
+  if ("error" in actor) return actor.error;
+  const conversationId = request.nextUrl.searchParams.get("conversationId");
+  if (!conversationId || conversationId.length > 200) {
+    return NextResponse.json(
+      { error: "A conversation is required." },
+      { status: 400 },
+    );
+  }
+  const tasks = await prisma.contractorAiTaskApproval.findMany({
+    where: { contractorId: actor.contractorId, conversationId },
+    orderBy: { createdAt: "desc" },
+    take: 10,
+    select: {
+      taskId: true,
+      status: true,
+      maxCredits: true,
+      availableCredits: true,
+      fundingPlan: true,
+      expiresAt: true,
+      creditsCharged: true,
+      quote: {
+        select: { id: true, title: true, totalCost: true, scope: true },
+      },
+    },
+  });
+  return NextResponse.json({
+    tasks: tasks.map((task) => ({
+      ...task,
+      expiresAt: task.expiresAt.toISOString(),
+    })),
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const actor = await getActor();
+  if ("error" in actor) return actor.error;
+  const bodyText = await request.text();
+  if (bodyText.length > 4_000) {
+    return NextResponse.json(
+      { error: "Request is too large." },
+      { status: 413 },
+    );
+  }
+  let parsedBody: unknown;
+  try {
+    parsedBody = JSON.parse(bodyText);
+  } catch {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+  if (
+    !parsedBody ||
+    typeof parsedBody !== "object" ||
+    Array.isArray(parsedBody)
+  ) {
+    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  }
+  const body = parsedBody as Record<string, unknown>;
+  if (body.action === "request") {
+    if (
+      typeof body.conversationId !== "string" ||
+      body.conversationId.length > 200
+    ) {
+      return NextResponse.json(
+        { error: "A conversation is required." },
+        { status: 400 },
+      );
+    }
+    return requestEstimate(actor.contractorId, body.conversationId);
+  }
+  if (
+    (body.action === "approve" || body.action === "decline") &&
+    typeof body.taskId === "string" &&
+    /^[0-9a-f-]{36}$/i.test(body.taskId)
+  ) {
+    return decideTask(actor.contractorId, body.taskId, body.action);
+  }
+  return NextResponse.json({ error: "Invalid task action." }, { status: 400 });
+}
+
+async function requestEstimate(contractorId: string, conversationId: string) {
+  const [conversation, settings, profile] = await Promise.all([
+    prisma.conversation.findFirst({
+      where: { id: conversationId, contractorId, status: "active" },
+      select: {
+        id: true,
+        job: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            category: true,
+            isSeeded: true,
+            status: true,
+          },
+        },
+        messages: {
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 10,
+          select: { id: true, senderRole: true, content: true, type: true },
+        },
+      },
+    }),
+    prisma.contractorAutoPilotSettings.findUnique({
+      where: { contractorId },
+      select: {
+        hourlyRateCents: true,
+        minimumCalloutFeeCents: true,
+        settingsRevision: true,
+        allowUniversalCreditFallback: true,
+        dailyCreditLimit: true,
+        monthlyCreditLimit: true,
+      },
+    }),
+    prisma.contractorProfile.findUnique({
+      where: { userId: contractorId },
+      select: {
+        isActive: true,
+        companyName: true,
+        trade: true,
+        categories: true,
+      },
+    }),
+  ]);
+  if (
+    !conversation ||
+    conversation.job.isSeeded ||
+    !["open", "claimed", "reviewing"].includes(conversation.job.status) ||
+    !settings ||
+    !profile?.isActive ||
+    !profile.companyName.trim() ||
+    !isAutoPilotCategoryEligible(
+      conversation.job.category,
+      parseContractorCategories(profile.categories),
+      profile.trade,
+    ) ||
+    !settings.hourlyRateCents ||
+    settings.hourlyRateCents <= 0 ||
+    !conversation.messages.length
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "An active conversation, contractor profile, and estimating rate are required.",
+      },
+      { status: 409 },
+    );
+  }
+  const meter = getAiCreditMeterConfig(OPENAI_MODELS.homeownerAssistant);
+  const client = getOpenAIClient();
+  if (!meter || !client) {
+    return NextResponse.json(
+      { error: "AI pricing is not configured." },
+      { status: 503 },
+    );
+  }
+  const boundedMeter = {
+    ...meter,
+    dailyCreditLimit: Math.min(
+      meter.dailyCreditLimit,
+      settings.dailyCreditLimit ?? meter.dailyCreditLimit,
+    ),
+    monthlyCreditLimit: Math.min(
+      meter.monthlyCreditLimit,
+      settings.monthlyCreditLimit ?? meter.monthlyCreditLimit,
+    ),
+  };
+  const messages = conversation.messages
+    .reverse()
+    .filter((message) => message.type === "text");
+  const lastMessage = messages[messages.length - 1];
+  if (!lastMessage) {
+    return NextResponse.json(
+      { error: "The conversation has no text to estimate." },
+      { status: 409 },
+    );
+  }
+  const system = buildAssistantSystemPrompt("contractor", "autopilot");
+  const input = [
+    {
+      role: "system" as const,
+      content: `${system}\nPrepare an unsent preliminary labor-only estimate. Never present it as a final or binding quote. Use only the supplied conversation and contractor rate.`,
+    },
+    ...messages.map((message) => ({
+      role:
+        message.senderRole === "homeowner"
+          ? ("user" as const)
+          : ("assistant" as const),
+      content: message.content,
+    })),
+    {
+      role: "user" as const,
+      content: JSON.stringify({
+        job: conversation.job,
+        contractor: { companyName: profile.companyName, trade: profile.trade },
+        hourlyRateCents: settings.hourlyRateCents,
+        minimumCalloutFeeCents: settings.minimumCalloutFeeCents,
+      }),
+    },
+  ];
+  const estimatedTokens = estimateInputTokenUpperBound(input);
+  const maxCredits =
+    estimatedTokens === null
+      ? null
+      : calculateReservedAiCredits(
+          estimatedTokens,
+          MAX_OUTPUT_TOKENS,
+          boundedMeter,
+        );
+  if (maxCredits === null) {
+    return NextResponse.json(
+      { error: "The estimate exceeds the configured AI task limit." },
+      { status: 413 },
+    );
+  }
+  const spendSummary = await getContractorAiCreditSummary(
+    contractorId,
+    boundedMeter,
+  );
+  if (
+    spendSummary.dailyCreditLimit - spendSummary.dailySpentCredits <
+      maxCredits ||
+    spendSummary.monthlyCreditLimit - spendSummary.monthlySpentCredits <
+      maxCredits
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "The estimate exceeds the remaining daily or monthly AI spending limit.",
+        maxCredits,
+      },
+      { status: 409 },
+    );
+  }
+  const [aiWallet, universalWallet] = await Promise.all([
+    prisma.aiCreditWallet.findUnique({
+      where: { contractorId },
+      select: { balanceCredits: true },
+    }),
+    settings.allowUniversalCreditFallback &&
+    isUniversalAiCreditFallbackEnabled() &&
+    isUniversalAiCreditFallbackDatabaseReady()
+      ? prisma.universalCreditWallet.findUnique({
+          where: { contractorId },
+          select: { aiBalanceCredits: true },
+        })
+      : null,
+  ]);
+  const includedAvailable = aiWallet?.balanceCredits ?? 0;
+  const purchasedAvailable = universalWallet?.aiBalanceCredits ?? 0;
+  const canUsePurchased =
+    settings.allowUniversalCreditFallback &&
+    isUniversalAiCreditFallbackEnabled() &&
+    isUniversalAiCreditFallbackDatabaseReady();
+  const availableCredits =
+    includedAvailable + (canUsePurchased ? purchasedAvailable : 0);
+  const fundingPlan = planEstimateFunding(
+    maxCredits,
+    includedAvailable,
+    purchasedAvailable,
+    canUsePurchased,
+  );
+  if (!fundingPlan) {
+    return NextResponse.json(
+      {
+        error:
+          "There are not enough eligible credits to approve this estimate.",
+        availableCredits,
+        maxCredits,
+      },
+      { status: 409 },
+    );
+  }
+  const existing = await prisma.contractorAiTaskApproval.findFirst({
+    where: {
+      contractorId,
+      conversationId,
+      status: "pending",
+      expiresAt: { gt: new Date() },
+    },
+    select: {
+      taskId: true,
+      maxCredits: true,
+      availableCredits: true,
+      fundingPlan: true,
+      expiresAt: true,
+    },
+  });
+  if (existing) return NextResponse.json({ task: existing });
+  const taskId = randomUUID();
+  const requestKey = createHash("sha256")
+    .update(
+      `${contractorId}:${conversationId}:${lastMessage.id}:${settings.settingsRevision}`,
+    )
+    .digest("hex");
+  const expiresAt = new Date(Date.now() + TASK_TTL_MS);
+  const snapshot: Snapshot = {
+    lastMessageId: lastMessage.id,
+    job: {
+      id: conversation.job.id,
+      title: conversation.job.title,
+      description: conversation.job.description,
+      category: conversation.job.category,
+    },
+    hourlyRateCents: settings.hourlyRateCents,
+    minimumCalloutFeeCents: settings.minimumCalloutFeeCents,
+    input,
+  };
+  let task: {
+    taskId: string;
+    status: string;
+    maxCredits: number;
+    availableCredits: number;
+    fundingPlan: Prisma.JsonValue;
+    expiresAt: Date;
+  } | null = null;
+  try {
+    task = await prisma.contractorAiTaskApproval.create({
+      data: {
+        taskId,
+        requestKey,
+        contractorId,
+        conversationId,
+        operationType: "preliminary_estimate",
+        status: "pending",
+        requestSnapshot: snapshot as unknown as Prisma.InputJsonValue,
+        settingsRevision: settings.settingsRevision,
+        model: meter.model,
+        maxCredits,
+        availableCredits,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+        fundingPlan,
+        expiresAt,
+      },
+      select: {
+        taskId: true,
+        status: true,
+        maxCredits: true,
+        availableCredits: true,
+        fundingPlan: true,
+        expiresAt: true,
+      },
+    });
+  } catch (error) {
+    if (
+      !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+      error.code !== "P2002"
+    ) {
+      throw error;
+    }
+    task = await prisma.contractorAiTaskApproval.findUnique({
+      where: { requestKey },
+      select: {
+        taskId: true,
+        status: true,
+        maxCredits: true,
+        availableCredits: true,
+        fundingPlan: true,
+        expiresAt: true,
+      },
+    });
+    if (!task) throw new Error("AI_TASK_APPROVAL_NOT_FOUND");
+  }
+  if (!task) throw new Error("AI_TASK_APPROVAL_NOT_FOUND");
+  return NextResponse.json({ task, availableCredits });
+}
+
+async function decideTask(
+  contractorId: string,
+  taskId: string,
+  action: "approve" | "decline",
+) {
+  const task = await prisma.contractorAiTaskApproval.findFirst({
+    where: { taskId, contractorId },
+    include: {
+      quote: {
+        select: { id: true, title: true, totalCost: true, scope: true },
+      },
+    },
+  });
+  if (!task)
+    return NextResponse.json({ error: "Task not found." }, { status: 404 });
+  if (task.status === "completed") return NextResponse.json({ task });
+  if (task.status !== "pending" || task.expiresAt <= new Date()) {
+    if (task.status === "pending") {
+      await prisma.contractorAiTaskApproval.updateMany({
+        where: { taskId, contractorId, status: "pending" },
+        data: { status: "expired" },
+      });
+    }
+    return NextResponse.json(
+      { error: "This approval request is no longer active." },
+      { status: 409 },
+    );
+  }
+  if (action === "decline") {
+    const declined = await prisma.contractorAiTaskApproval.updateMany({
+      where: {
+        taskId,
+        contractorId,
+        status: "pending",
+        expiresAt: { gt: new Date() },
+      },
+      data: { status: "declined" },
+    });
+    if (declined.count !== 1) {
+      return NextResponse.json(
+        { error: "Task was already handled." },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json({ status: "declined" });
+  }
+  const initialSettings = await prisma.contractorAutoPilotSettings.findUnique({
+    where: { contractorId },
+    select: {
+      settingsRevision: true,
+      allowUniversalCreditFallback: true,
+      dailyCreditLimit: true,
+      monthlyCreditLimit: true,
+    },
+  });
+  const snapshot = isSnapshot(task.requestSnapshot)
+    ? task.requestSnapshot
+    : null;
+  if (
+    !initialSettings ||
+    initialSettings.settingsRevision !== task.settingsRevision ||
+    !snapshot
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "The task details or permissions changed; request a fresh estimate.",
+      },
+      { status: 409 },
+    );
+  }
+  const claim = await prisma.$transaction(
+    async (tx) => {
+      const [
+        currentSettings,
+        currentMessage,
+        currentConversation,
+        currentProfile,
+        currentContractor,
+      ] = await Promise.all([
+        tx.contractorAutoPilotSettings.findUnique({
+          where: { contractorId },
+          select: {
+            settingsRevision: true,
+            allowUniversalCreditFallback: true,
+            dailyCreditLimit: true,
+            monthlyCreditLimit: true,
+          },
+        }),
+        tx.conversationMessage.findFirst({
+          where: { conversationId: task.conversationId },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: { id: true },
+        }),
+        tx.conversation.findFirst({
+          where: { id: task.conversationId, contractorId, status: "active" },
+          select: {
+            job: {
+              select: {
+                id: true,
+                isSeeded: true,
+                status: true,
+                category: true,
+              },
+            },
+          },
+        }),
+        tx.contractorProfile.findUnique({
+          where: { userId: contractorId },
+          select: { isActive: true, categories: true, trade: true },
+        }),
+        tx.user.findUnique({
+          where: { id: contractorId },
+          select: { role: true, isActive: true },
+        }),
+      ]);
+      if (
+        !currentSettings ||
+        currentSettings.settingsRevision !== task.settingsRevision ||
+        currentMessage?.id !== snapshot.lastMessageId ||
+        !currentConversation ||
+        currentConversation.job.id !== snapshot.job.id ||
+        currentConversation.job.isSeeded ||
+        !["open", "claimed", "reviewing"].includes(
+          currentConversation.job.status,
+        ) ||
+        !currentProfile?.isActive ||
+        !currentContractor ||
+        currentContractor.role !== "contractor" ||
+        !currentContractor.isActive ||
+        !isAutoPilotCategoryEligible(
+          currentConversation.job.category,
+          parseContractorCategories(currentProfile.categories),
+          currentProfile.trade,
+        )
+      ) {
+        return { claimed: false, settings: null };
+      }
+      const updated = await tx.contractorAiTaskApproval.updateMany({
+        where: {
+          taskId,
+          contractorId,
+          status: "pending",
+          expiresAt: { gt: new Date() },
+          settingsRevision: currentSettings.settingsRevision,
+        },
+        data: { status: "executing", approvedAt: new Date() },
+      });
+      return { claimed: updated.count === 1, settings: currentSettings };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+  if (!claim.claimed || !claim.settings) {
+    return NextResponse.json(
+      { error: "Task was already handled or its authorization changed." },
+      { status: 409 },
+    );
+  }
+  const settings = claim.settings;
+
+  let reservation: AiCreditReservation | null = null;
+  try {
+    const rawMeter = getAiCreditMeterConfig(task.model);
+    const client = getOpenAIClient();
+    if (!rawMeter || !client) throw new Error("AI_PRICING_UNAVAILABLE");
+    const meter = {
+      ...rawMeter,
+      dailyCreditLimit: Math.min(
+        rawMeter.dailyCreditLimit,
+        settings.dailyCreditLimit ?? rawMeter.dailyCreditLimit,
+      ),
+      monthlyCreditLimit: Math.min(
+        rawMeter.monthlyCreditLimit,
+        settings.monthlyCreditLimit ?? rawMeter.monthlyCreditLimit,
+      ),
+    };
+    const estimatedTokens = estimateInputTokenUpperBound(snapshot.input);
+    if (estimatedTokens === null) throw new Error("AI_INPUT_INVALID");
+    const currentMaxCredits = calculateReservedAiCredits(
+      estimatedTokens,
+      task.maxOutputTokens,
+      meter,
+    );
+    if (currentMaxCredits === null || currentMaxCredits > task.maxCredits) {
+      throw new Error("AI_APPROVAL_PRICE_CHANGED");
+    }
+    const reserved = await reserveContractorAiCredits({
+      contractorId,
+      requestId: taskId,
+      operationType: "estimate",
+      model: task.model,
+      estimatedInputTokens: estimatedTokens,
+      maxOutputTokens: task.maxOutputTokens,
+      requiredCredits: task.maxCredits,
+      config: meter,
+      allowUniversalFallback: settings.allowUniversalCreditFallback,
+    });
+    if (reserved.status !== "reserved")
+      throw new Error("AI_CREDITS_UNAVAILABLE");
+    const activeReservation = reserved.reservation;
+    reservation = activeReservation;
+    if (!(await reserveGlobalAiRequest("homeowner_assistant")))
+      throw new Error("AI_PROVIDER_BUDGET_UNAVAILABLE");
+    const response = await client.responses.create(
+      {
+        model: task.model,
+        reasoning: { effort: "low" },
+        max_output_tokens: task.maxOutputTokens,
+        store: false,
+        input: snapshot.input,
+        text: {
+          format: {
+            type: "json_schema",
+            name: "contractor_preliminary_estimate",
+            strict: true,
+            schema: ESTIMATE_SCHEMA,
+          },
+        },
+      },
+      { timeout: 30_000, maxRetries: 0 },
+    );
+    const estimate = parseEstimateOutput(
+      JSON.parse(response.output_text || ""),
+    );
+    if (!estimate) throw new Error("AI_ESTIMATE_OUTPUT_INVALID");
+    const laborCents = calculatePreliminaryLaborCostCents(
+      estimate.estimatedLaborHours,
+      snapshot.hourlyRateCents,
+      snapshot.minimumCalloutFeeCents,
+    );
+    if (laborCents === null) throw new Error("AI_ESTIMATE_PRICE_INVALID");
+    const usage = response.usage;
+    const measured = usage
+      ? {
+          inputTokens: usage.input_tokens,
+          cachedInputTokens: usage.input_tokens_details?.cached_tokens ?? 0,
+          outputTokens: usage.output_tokens,
+        }
+      : null;
+    const actualCredits = measured
+      ? calculateActualAiCredits(measured, meter)
+      : null;
+    const providerCost = measured
+      ? calculateProviderCostUsdMicros(measured, meter)
+      : null;
+    if (
+      measured === null ||
+      actualCredits === null ||
+      providerCost === null ||
+      actualCredits > task.maxCredits
+    ) {
+      throw new Error("AI_ESTIMATE_USAGE_UNSAFE");
+    }
+    const result = await prisma.$transaction(async (tx) => {
+      const [
+        currentSettings,
+        currentMessage,
+        currentConversation,
+        currentProfile,
+        currentContractor,
+      ] = await Promise.all([
+        tx.contractorAutoPilotSettings.findUnique({
+          where: { contractorId },
+          select: { settingsRevision: true },
+        }),
+        tx.conversationMessage.findFirst({
+          where: { conversationId: task.conversationId },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: { id: true },
+        }),
+        tx.conversation.findFirst({
+          where: { id: task.conversationId, contractorId, status: "active" },
+          select: {
+            jobId: true,
+            job: {
+              select: {
+                isSeeded: true,
+                status: true,
+                category: true,
+              },
+            },
+          },
+        }),
+        tx.contractorProfile.findUnique({
+          where: { userId: contractorId },
+          select: { isActive: true, categories: true, trade: true },
+        }),
+        tx.user.findUnique({
+          where: { id: contractorId },
+          select: { role: true, isActive: true },
+        }),
+      ]);
+      if (
+        currentSettings?.settingsRevision !== task.settingsRevision ||
+        currentMessage?.id !== snapshot.lastMessageId ||
+        currentConversation?.jobId !== snapshot.job.id ||
+        currentConversation.job.isSeeded ||
+        !["open", "claimed", "reviewing"].includes(
+          currentConversation.job.status,
+        ) ||
+        !currentProfile?.isActive ||
+        !currentContractor ||
+        currentContractor.role !== "contractor" ||
+        !currentContractor.isActive ||
+        !isAutoPilotCategoryEligible(
+          currentConversation.job.category,
+          parseContractorCategories(currentProfile.categories),
+          currentProfile.trade,
+        )
+      ) {
+        throw new Error("AI_TASK_AUTHORIZATION_CHANGED");
+      }
+      const quote = await tx.quote.create({
+        data: {
+          conversationId: task.conversationId,
+          jobId: snapshot.job.id,
+          contractorId,
+          aiTaskApprovalId: taskId,
+          title: `Preliminary estimate: ${snapshot.job.title}`.slice(0, 120),
+          description:
+            "Private AI-generated labor-only draft. Contractor review is required; this is not a final or binding quote.",
+          scope: estimate.scope.trim(),
+          laborCost: laborCents / 100,
+          totalCost: laborCents / 100,
+          confidenceScore: estimate.confidence,
+          status: "draft",
+        },
+        select: { id: true, title: true, totalCost: true, scope: true },
+      });
+      const settlement = await settleContractorAiCredits(
+        {
+          reservation: activeReservation,
+          usage: measured,
+          actualCredits,
+          providerCostUsdMicros: providerCost,
+        },
+        tx,
+      );
+      await tx.contractorAiTaskApproval.update({
+        where: { taskId },
+        data: {
+          status: "completed",
+          completedAt: new Date(),
+          creditsCharged: actualCredits,
+        },
+      });
+      return { quote, settlement };
+    });
+    reservation = null;
+    if (result.settlement.includedAiCreditsCharged) {
+      try {
+        await processAiCreditBalanceAlerts(contractorId);
+      } catch (alertError) {
+        console.error(
+          "[AI CREDIT ALERT] Failed to dispatch estimate reminder",
+          {
+            taskId,
+            errorType:
+              alertError instanceof Error ? alertError.name : "UnknownError",
+          },
+        );
+      }
+    }
+    return NextResponse.json({
+      status: "completed",
+      quote: result.quote,
+      creditsCharged: actualCredits,
+    });
+  } catch (error) {
+    if (reservation) {
+      await releaseContractorAiCredits(reservation);
+    }
+    await prisma.contractorAiTaskApproval.updateMany({
+      where: { taskId, contractorId, status: "executing" },
+      data: {
+        status: "failed",
+        errorCode: error instanceof Error ? error.message : "AI_TASK_FAILED",
+      },
+    });
+    console.error("[CONTRACTOR AI TASK] Execution failed", {
+      taskId,
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    });
+    return NextResponse.json(
+      {
+        error: "The estimate could not be completed; no credits were charged.",
+      },
+      { status: 503 },
+    );
+  }
+}

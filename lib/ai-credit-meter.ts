@@ -506,7 +506,7 @@ function operationKey(contractorId: string, requestId: string): string {
 export async function reserveContractorAiCredits(input: {
   contractorId: string;
   requestId: string;
-  operationType: "assistant" | "autopilot";
+  operationType: "assistant" | "autopilot" | "estimate";
   model: string;
   estimatedInputTokens: number;
   maxOutputTokens: number;
@@ -1040,15 +1040,15 @@ export async function settleContractorAiCredits(
         : null,
     ]);
     const includedAiCreditsCharged = allocations.some(
-        ({ item, chargedCredits }) =>
-          item.wallet === "ai" &&
-          (item.source === "subscription" || item.source === "trial") &&
-          chargedCredits > 0,
+      ({ item, chargedCredits }) =>
+        item.wallet === "ai" &&
+        (item.source === "subscription" || item.source === "trial") &&
+        chargedCredits > 0,
     );
     return {
       balanceCredits: aiWallet?.balanceCredits ?? 0,
       universalBalanceCredits: universalWallet?.aiBalanceCredits ?? 0,
-        includedAiCreditsCharged,
+      includedAiCreditsCharged,
     };
   };
   if (transaction) return settle(transaction);
