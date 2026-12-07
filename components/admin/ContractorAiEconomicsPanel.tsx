@@ -32,8 +32,11 @@ interface AiEconomicsData {
     creditsReturned: string;
     creditsReserved: string;
     providerCostUsdMicros: string;
+    refundedProviderCostUsdMicros: string;
     costRecordedOperations: string;
+    refundedCostRecordedOperations: string;
     operationsWithoutRecordedCost: string;
+    refundedOperationsWithoutRecordedCost: string;
   };
   byModelAndFundingSource: AiEconomicsRow[];
   revenueAndMargin: { status: string; reason: string };
@@ -165,6 +168,10 @@ export default function ContractorAiEconomicsPanel() {
                 formatUsdMicros(data.totals.providerCostUsdMicros),
               ],
               [
+                "Recorded provider cost on refunded operations",
+                formatUsdMicros(data.totals.refundedProviderCostUsdMicros),
+              ],
+              [
                 "Refunded operations",
                 formatInteger(data.totals.refundedOperations),
               ],
@@ -182,7 +189,8 @@ export default function ContractorAiEconomicsPanel() {
           </p>
 
           {(data.totals.pendingReservations !== "0" ||
-            data.totals.operationsWithoutRecordedCost !== "0") && (
+            data.totals.operationsWithoutRecordedCost !== "0" ||
+            data.totals.refundedOperationsWithoutRecordedCost !== "0") && (
             <p
               role="status"
               className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
@@ -191,6 +199,15 @@ export default function ContractorAiEconomicsPanel() {
               remain unsettled;{" "}
               {formatInteger(data.totals.operationsWithoutRecordedCost)}{" "}
               completed operations have no recorded provider cost.
+              {data.totals.refundedOperationsWithoutRecordedCost !== "0" && (
+                <>
+                  {" "}
+                  {formatInteger(
+                    data.totals.refundedOperationsWithoutRecordedCost,
+                  )}{" "}
+                  refunded operations also have no recorded provider cost.
+                </>
+              )}
             </p>
           )}
 
