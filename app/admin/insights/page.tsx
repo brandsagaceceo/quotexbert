@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ContractorAiEconomicsPanel from "@/components/admin/ContractorAiEconomicsPanel";
 
 interface AnalyticsEvent {
   event: string;
@@ -221,6 +222,7 @@ export default function InsightsPage() {
           </div>
         </div>
       </div>
+      <ContractorAiEconomicsPanel />
     </div>
   );
 }
