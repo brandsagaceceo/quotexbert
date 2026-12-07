@@ -34,6 +34,10 @@ type AutoPilotSettings = {
   allowUniversalCreditFallback: boolean;
   hourlyRateCents: number | null;
   minimumCalloutFeeCents: number | null;
+  notifyLowCreditAt25: boolean;
+  notifyLowCreditAt10: boolean;
+  notifyLowCreditAtZero: boolean;
+  notifyLowCreditEmail: boolean;
 };
 type Activity = {
   id: string;
@@ -323,6 +327,30 @@ export default function AutoPilotSettingsPanel() {
           description="Use purchased universal credits only after eligible AI credits are exhausted. This consent is separate from the global billing gate."
           checked={settings.allowUniversalCreditFallback}
           onChange={(value) => update("allowUniversalCreditFallback", value)}
+        />
+        <Toggle
+          label="Alert me at 25% included AI credits"
+          description="Send a private in-app reminder and, if enabled in your notification preferences, an email."
+          checked={settings.notifyLowCreditAt25}
+          onChange={(value) => update("notifyLowCreditAt25", value)}
+        />
+        <Toggle
+          label="Alert me at 10% included AI credits"
+          description="This reminder is sent once per allowance period."
+          checked={settings.notifyLowCreditAt10}
+          onChange={(value) => update("notifyLowCreditAt10", value)}
+        />
+        <Toggle
+          label="Alert me when included AI credits are exhausted"
+          description="Explains when eligible paid AI operations may pause; no automatic purchase is made."
+          checked={settings.notifyLowCreditAtZero}
+          onChange={(value) => update("notifyLowCreditAtZero", value)}
+        />
+        <Toggle
+          label="Email me low-credit reminders"
+          description="Email reminders are off until you opt in here and enable QuoteXbert message email notifications."
+          checked={settings.notifyLowCreditEmail}
+          onChange={(value) => update("notifyLowCreditEmail", value)}
         />
       </div>
       {settings.consultationOffersEnabled && !consultationOffersAvailable && (

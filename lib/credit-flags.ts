@@ -50,6 +50,14 @@ export function isContractorAiCreditSpendingEnabled(): boolean {
   );
 }
 
+export function isAiCreditBalanceAlertsEnabled(): boolean {
+  return (
+    process.env.AI_CREDIT_BALANCE_ALERTS_ENABLED === "true" &&
+    process.env.AI_CREDIT_BALANCE_ALERTS_DATABASE_READY === "true" &&
+    isContractorAiCreditSpendingEnabled()
+  );
+}
+
 export function isUniversalAiCreditFallbackDatabaseReady(): boolean {
   return (
     process.env.UNIVERSAL_AI_CREDIT_FALLBACK_DATABASE_READY === "true" &&

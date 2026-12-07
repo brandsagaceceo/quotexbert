@@ -70,6 +70,7 @@ model User {
   leadCreditRefundReviews  LeadCreditRefundRequest[] @relation("LeadCreditRefundReviewer")
   aiCreditWallet      AiCreditWallet?
   universalCreditWallet UniversalCreditWallet?
+  aiCreditAlertDeliveries AiCreditAlertDelivery[]
   leads               Lead[]            @relation("HomeownerLeads")
   claimedLeads        Lead[]            @relation("ContractorLeads")
   acceptedLeads       Lead[]            @relation("AcceptedLeads")
@@ -593,6 +594,20 @@ model AiCreditTransaction {
   @@map("ai_credit_transactions")
 }
 
+model AiCreditAlertDelivery {
+  id                 String   @id @default(cuid())
+  contractorId       String
+  contractor         User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  allowancePeriodId  String
+  thresholdPercent   Int
+  emailAttemptedAt   DateTime?
+  createdAt          DateTime @default(now())
+
+  @@unique([contractorId, allowancePeriodId, thresholdPercent])
+  @@index([contractorId, createdAt])
+  @@map("ai_credit_alert_deliveries")
+}
+
 model UniversalCreditWallet {
   id             String                      @id @default(cuid())
   contractorId   String?                     @unique
@@ -887,6 +902,10 @@ model ContractorAutoPilotSettings {
   hourlyRateCents                 Int?
   minimumCalloutFeeCents          Int?
   settingsRevision               Int      @default(0)
+  notifyLowCreditAt25             Boolean  @default(true)
+  notifyLowCreditAt10             Boolean  @default(true)
+  notifyLowCreditAtZero           Boolean  @default(true)
+  notifyLowCreditEmail            Boolean  @default(false)
   createdAt                       DateTime @default(now())
   updatedAt                       DateTime @updatedAt
 

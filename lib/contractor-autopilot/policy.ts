@@ -89,6 +89,10 @@ export const DEFAULT_AUTO_PILOT_SETTINGS = {
   allowUniversalCreditFallback: false,
   hourlyRateCents: null,
   minimumCalloutFeeCents: null,
+  notifyLowCreditAt25: true,
+  notifyLowCreditAt10: true,
+  notifyLowCreditAtZero: true,
+  notifyLowCreditEmail: false,
 };
 
 export interface AutoPilotSettingsPatch {
@@ -106,6 +110,10 @@ export interface AutoPilotSettingsPatch {
   allowUniversalCreditFallback?: boolean;
   hourlyRateCents?: number | null;
   minimumCalloutFeeCents?: number | null;
+  notifyLowCreditAt25?: boolean;
+  notifyLowCreditAt10?: boolean;
+  notifyLowCreditAtZero?: boolean;
+  notifyLowCreditEmail?: boolean;
 }
 
 export function parseAutoPilotSchedule(
@@ -185,6 +193,10 @@ export function parseAutoPilotSettingsPatch(
     "consultationOffersEnabled",
     "preliminaryQuoteDraftsEnabled",
     "allowUniversalCreditFallback",
+    "notifyLowCreditAt25",
+    "notifyLowCreditAt10",
+    "notifyLowCreditAtZero",
+    "notifyLowCreditEmail",
   ] as const;
   for (const field of booleanFields) {
     if (field in value) {

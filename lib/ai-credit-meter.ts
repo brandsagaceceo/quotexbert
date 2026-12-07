@@ -882,7 +882,11 @@ export async function settleContractorAiCredits(
     providerCostUsdMicros: bigint;
   },
   transaction?: Prisma.TransactionClient,
-): Promise<{ balanceCredits: number; universalBalanceCredits: number }> {
+): Promise<{
+  balanceCredits: number;
+  universalBalanceCredits: number;
+  includedAiCreditsCharged: boolean;
+}> {
   const allocations = allocateAiCreditSettlement(
     input.reservation.items,
     input.actualCredits,
@@ -1035,9 +1039,16 @@ export async function settleContractorAiCredits(
           })
         : null,
     ]);
+    const includedAiCreditsCharged = allocations.some(
+        ({ item, chargedCredits }) =>
+          item.wallet === "ai" &&
+          (item.source === "subscription" || item.source === "trial") &&
+          chargedCredits > 0,
+    );
     return {
       balanceCredits: aiWallet?.balanceCredits ?? 0,
       universalBalanceCredits: universalWallet?.aiBalanceCredits ?? 0,
+        includedAiCreditsCharged,
     };
   };
   if (transaction) return settle(transaction);

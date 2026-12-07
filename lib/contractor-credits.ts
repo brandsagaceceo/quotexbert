@@ -658,6 +658,42 @@ export async function grantContractorCreditAllowance(
       },
       tx,
     );
+    if (ai.status === "applied") {
+      const wallet = await tx.aiCreditWallet.findUnique({
+        where: { contractorId: input.contractorId },
+        select: { id: true },
+      });
+      if (!wallet) throw new Error("AI_CREDIT_WALLET_NOT_FOUND");
+      const sourceBalances = await tx.aiCreditTransaction.groupBy({
+        by: ["source"],
+        where: {
+          walletId: wallet.id,
+          source: { in: ["subscription", "trial"] },
+        },
+        _sum: { creditsDelta: true },
+      });
+      const allowanceBaselineCredits = sourceBalances.reduce(
+        (total, entry) => total + (entry._sum.creditsDelta ?? 0),
+        0,
+      );
+      if (
+        !Number.isSafeInteger(allowanceBaselineCredits) ||
+        allowanceBaselineCredits < input.aiCredits
+      ) {
+        throw new Error("AI_CREDIT_ALLOWANCE_BASELINE_INVALID");
+      }
+      await tx.aiCreditTransaction.update({
+        where: { idempotencyKey: `${input.grantId}:ai` },
+        data: {
+          metadata: {
+            grantId: input.grantId,
+            planId: input.planId,
+            allowancePeriodId: input.grantId,
+            allowanceBaselineCredits,
+          },
+        },
+      });
+    }
     if (lead.status === "insufficient_balance" || ai.status === "insufficient_balance") {
       throw new Error("SUBSCRIPTION_CREDIT_GRANT_FAILED");
     }

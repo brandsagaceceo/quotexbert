@@ -21,6 +21,7 @@ import {
   type AiCreditReservation,
   type AiUsageMeasurement,
 } from "@/lib/ai-credit-meter";
+import { processAiCreditBalanceAlerts } from "@/lib/ai-credit-balance-alerts";
 import {
   isContractorAiCreditSpendingEnabled,
   isUniversalAiCreditFallbackEnabled,
@@ -815,6 +816,16 @@ export async function POST(request: NextRequest) {
         providerCostUsdMicros,
       });
       creditReservation = null;
+      if (settlement.includedAiCreditsCharged) {
+        try {
+          await processAiCreditBalanceAlerts(identity.user.dbUserId);
+        } catch (alertError) {
+          console.error("[AI CREDIT ALERT] Failed to dispatch reminder", {
+            errorType:
+              alertError instanceof Error ? alertError.name : "UnknownError",
+          });
+        }
+      }
       remainingAiCredits =
         settlement.balanceCredits +
         (allowUniversalAiCreditFallback

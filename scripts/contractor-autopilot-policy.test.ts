@@ -14,9 +14,14 @@ import {
   parseContractorCategories,
 } from "@/lib/contractor-autopilot/policy";
 import { isContractorAutoPilotEnabled } from "@/lib/contractor-autopilot/flags";
+import { isAiCreditBalanceAlertsEnabled } from "@/lib/credit-flags";
 
 assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.enabled, false);
 assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.allowUniversalCreditFallback, false);
+assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.notifyLowCreditAt25, true);
+assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.notifyLowCreditAt10, true);
+assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.notifyLowCreditAtZero, true);
+assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.notifyLowCreditEmail, false);
 assert.equal(
   getAutoPilotBudgetBlockReason({
     availableCredits: 1,
@@ -84,6 +89,8 @@ assert.deepEqual(
       dailyCreditLimit: 500,
       monthlyCreditLimit: null,
       allowUniversalCreditFallback: false,
+      notifyLowCreditAt10: false,
+      notifyLowCreditEmail: true,
     },
     { daily: 1_000, monthly: 10_000 },
   ),
@@ -95,6 +102,8 @@ assert.deepEqual(
       dailyCreditLimit: 500,
       monthlyCreditLimit: null,
       allowUniversalCreditFallback: false,
+      notifyLowCreditAt10: false,
+      notifyLowCreditEmail: true,
     },
   },
 );
@@ -197,6 +206,8 @@ const flagNames = [
   "CONTRACTOR_AI_CREDIT_SPENDING_DATABASE_READY",
   "AI_PREPAID_CREDITS_ENABLED",
   "AI_PREPAID_CREDITS_DATABASE_READY",
+  "AI_CREDIT_BALANCE_ALERTS_ENABLED",
+  "AI_CREDIT_BALANCE_ALERTS_DATABASE_READY",
   "QUOTEXBERT_AI_ENABLED",
 ] as const;
 const originalFlags = new Map(
@@ -205,6 +216,7 @@ const originalFlags = new Map(
 try {
   for (const name of flagNames) delete process.env[name];
   assert.equal(isContractorAutoPilotEnabled(), false);
+  assert.equal(isAiCreditBalanceAlertsEnabled(), false);
   process.env.CONTRACTOR_AUTOPILOT_ENABLED = "true";
   process.env.CONTRACTOR_AUTOPILOT_DATABASE_READY = "true";
   process.env.CONTRACTOR_AI_CREDIT_SPENDING_ENABLED = "true";
@@ -212,8 +224,13 @@ try {
   process.env.AI_PREPAID_CREDITS_ENABLED = "true";
   process.env.AI_PREPAID_CREDITS_DATABASE_READY = "true";
   assert.equal(isContractorAutoPilotEnabled(), false);
+  assert.equal(isAiCreditBalanceAlertsEnabled(), false);
   process.env.QUOTEXBERT_AI_ENABLED = "true";
   assert.equal(isContractorAutoPilotEnabled(), true);
+  process.env.AI_CREDIT_BALANCE_ALERTS_ENABLED = "true";
+  assert.equal(isAiCreditBalanceAlertsEnabled(), false);
+  process.env.AI_CREDIT_BALANCE_ALERTS_DATABASE_READY = "true";
+  assert.equal(isAiCreditBalanceAlertsEnabled(), true);
   console.log("Contractor AutoPilot policy tests passed");
 } finally {
   for (const name of flagNames) {

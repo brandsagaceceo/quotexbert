@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import { processAiCreditBalanceAlerts } from "@/lib/ai-credit-balance-alerts";
 import {
   calculateActualAiCredits,
   calculateProviderCostUsdMicros,
@@ -878,6 +879,19 @@ export async function processContractorAutoPilotMessage(input: {
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
     reservation = null;
+    if (result.includedAiCreditsCharged) {
+      try {
+        await processAiCreditBalanceAlerts(
+          inbound.conversation.contractorId,
+        );
+      } catch (alertError) {
+        console.error("[AI CREDIT ALERT] Failed to dispatch AutoPilot reminder", {
+          runId: run.id,
+          errorType:
+            alertError instanceof Error ? alertError.name : "UnknownError",
+        });
+      }
+    }
     if (
       meterConfig.lowBalanceThreshold !== null &&
       result.balanceCredits +
