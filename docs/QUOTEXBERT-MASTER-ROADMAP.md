@@ -51,6 +51,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Dependencies: Existing AI provider routing, the unapplied AI ledger migrations and approved model-cost accounting.
 - Approval requirements: Production migrations, top-up prices, measured credit rates and live provider spending require owner approval. Keep monthly top-up, AI-credit spending and universal fallback flags unset until migrations, pricing configuration and activation are approved.
 - Acceptance criteria: AI credits remain separate from lead credits and usage deductions are auditable.
+- Monthly top-up release: `8848fac` is pushed to `live`; its exact Vercel Production deployment is pending (`6GUjdXRHqe1bQw5tWy6Jxa7AaLcj`). The feature remains disabled; migration `20261207210000_add_contractor_monthly_credit_topups` is unapplied. Keep `CONTRACTOR_MONTHLY_CREDIT_TOPUPS_ENABLED`, `CONTRACTOR_MONTHLY_CREDIT_TOPUPS_DATABASE_READY` and `CONTRACTOR_MONTHLY_CREDIT_TOPUPS_TAX_READY` unset pending owner approval, migration/recovery review and Stripe Tax readiness.
 
 ### Contractor AI AutoPilot
 - Feature/task: Default-off AI replies for authorized homeowner-to-contractor QuoteXbert conversations.
