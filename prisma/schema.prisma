@@ -71,6 +71,7 @@ model User {
   leadCreditRefundReviews  LeadCreditRefundRequest[] @relation("LeadCreditRefundReviewer")
   aiCreditWallet      AiCreditWallet?
   universalCreditWallet UniversalCreditWallet?
+  monthlyCreditTopUps ContractorMonthlyCreditTopUp[]
   aiCreditAlertDeliveries AiCreditAlertDelivery[]
   leads               Lead[]            @relation("HomeownerLeads")
   claimedLeads        Lead[]            @relation("ContractorLeads")
@@ -649,6 +650,30 @@ model UniversalCreditTransaction {
   @@index([usageId])
   @@unique([walletId, usageId, kind])
   @@map("universal_credit_transactions")
+}
+
+model ContractorMonthlyCreditTopUp {
+  id                     String   @id @default(cuid())
+  contractorId           String
+  contractor             User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  priceCad               Int
+  totalCredits           Int
+  leadCredits            Int
+  aiCredits              Int
+  status                 String   @default("pending")
+  cancelAtPeriodEnd      Boolean  @default(false)
+  consentAt              DateTime
+  consentVersion         String
+  stripeCheckoutSessionId String? @unique
+  stripeSubscriptionId   String?  @unique
+  billingPeriodEnd       DateTime?
+  latestInvoiceId        String?
+  lastPaymentFailedAt    DateTime?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@index([contractorId, status])
+  @@map("contractor_monthly_credit_topups")
 }
 
 model Contract {

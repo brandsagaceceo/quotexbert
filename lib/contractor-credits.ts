@@ -1144,6 +1144,8 @@ export async function purchaseUniversalCreditBundle(input: {
   totalCredits: number;
   leadCredits: number;
   aiCredits: number;
+  note?: string;
+  metadata?: Record<string, string | number | boolean>;
 }): Promise<CreditEntryResult[]> {
   if (!isUniversalCreditsEnabled()) {
     throw new Error("UNIVERSAL_CREDITS_DISABLED");
@@ -1174,12 +1176,15 @@ export async function purchaseUniversalCreditBundle(input: {
               creditsDelta: credits,
               purchaseId: `${input.purchaseId}:${purpose}`,
               idempotencyKey: `universal-purchase:${input.purchaseId}:${purpose}`,
-              note: `Purchased universal credits allocated to ${purpose}`,
+              note:
+                input.note ??
+                `Purchased universal credits allocated to ${purpose}`,
               metadata: {
                 purchaseId: input.purchaseId,
                 totalCredits: input.totalCredits,
                 leadCredits: input.leadCredits,
                 aiCredits: input.aiCredits,
+                ...input.metadata,
               },
             },
             tx,

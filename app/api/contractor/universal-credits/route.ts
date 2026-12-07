@@ -53,6 +53,7 @@ export async function GET() {
           usageId: true,
           refundOfTransactionId: true,
           note: true,
+          metadata: true,
           createdAt: true,
         },
       },
@@ -114,9 +115,30 @@ export async function GET() {
     transactions:
       wallet?.entries.map((entry) => ({
         ...entry,
+        receiptUrl:
+          entry.metadata &&
+          typeof entry.metadata === "object" &&
+          !Array.isArray(entry.metadata) &&
+          "receiptUrl" in entry.metadata &&
+          typeof entry.metadata.receiptUrl === "string" &&
+          isStripeInvoiceUrl(entry.metadata.receiptUrl)
+            ? entry.metadata.receiptUrl
+            : null,
         refunded: refundedIds.has(entry.id),
         refundRequest:
           requestsByTransaction.get(entry.id) ?? null,
       })) ?? [],
   });
+}
+
+function isStripeInvoiceUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      (url.hostname === "stripe.com" || url.hostname.endsWith(".stripe.com"))
+    );
+  } catch {
+    return false;
+  }
 }

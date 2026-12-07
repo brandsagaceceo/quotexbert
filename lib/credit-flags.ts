@@ -113,3 +113,12 @@ export function isUniversalCreditPurchasesEnabled(): boolean {
     isUniversalCreditsEnabled()
   );
 }
+
+export function isContractorMonthlyCreditTopUpsEnabled(): boolean {
+  return (
+    process.env.CONTRACTOR_MONTHLY_CREDIT_TOPUPS_ENABLED === "true" &&
+    process.env.CONTRACTOR_MONTHLY_CREDIT_TOPUPS_DATABASE_READY === "true" &&
+    process.env.CONTRACTOR_MONTHLY_CREDIT_TOPUPS_TAX_READY === "true" &&
+    isUniversalCreditPurchasesEnabled()
+  );
+}

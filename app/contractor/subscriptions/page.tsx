@@ -23,6 +23,7 @@ import {
   QUOTEXBERT_CREDITS_PER_CAD,
 } from "@/lib/proposed-contractor-plans";
 import FoundingContractorSection from "@/components/FoundingContractorSection";
+import MonthlyCreditAutoTopUp from "@/components/contractor/MonthlyCreditAutoTopUp";
 import { FOUNDING_OFFER_ENABLED } from "@/lib/founding-contractor-config";
 
 const stripePromise = loadStripe(
@@ -98,6 +99,7 @@ interface CreditWalletSummary {
     operationType?: string | null;
     note: string | null;
     createdAt: string;
+    receiptUrl?: string | null;
     refunded?: boolean;
     refundRequest?: { id: string; status: string } | null;
   }[];
@@ -870,6 +872,16 @@ export default function SubscriptionsPage() {
                         <span className="block text-xs capitalize text-gray-500">
                           {transaction.purpose} allocation
                         </span>
+                      )}
+                      {transaction.receiptUrl && (
+                        <a
+                          href={transaction.receiptUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-block text-xs font-semibold text-brand underline"
+                        >
+                          View Stripe receipt
+                        </a>
                       )}
                       {typeof transaction.inputTokens === "number" &&
                         typeof transaction.outputTokens === "number" && (
@@ -2151,6 +2163,7 @@ export default function SubscriptionsPage() {
                   allowUniversalLeadRefunds
                 />
               </div>
+              <MonthlyCreditAutoTopUp />
             </section>
           )}
         </div>
