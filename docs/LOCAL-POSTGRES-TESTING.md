@@ -75,7 +75,9 @@ and its signing secret exists only in the test process. The database is
 identified and dropped using the same guarded cleanup as `test-finance`.
 The runner enables reversal-review flags only inside its test process. It
 tests refund and dispute review records without deducting credits or
-calculating an exact spent-credit loss.
+calculating an exact spent-credit loss. The one-time purchase fixtures also
+cover delayed payment success, failure and duplicate delivery; these locally
+signed events do not prove actual Stripe delivery.
 
 ## Preparing real Stripe test-mode acceptance
 

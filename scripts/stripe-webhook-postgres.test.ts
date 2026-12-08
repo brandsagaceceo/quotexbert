@@ -220,6 +220,28 @@ async function main() {
         "evt_unpaid",
       )
     ).status,
+    200,
+  );
+  assert.equal(await prisma.universalCreditWallet.count(), 0);
+  assert.equal(
+    (
+      await send(
+        "checkout.session.async_payment_failed",
+        { ...purchase, id: "cs_failed_purchase", payment_status: "unpaid" },
+        "evt_async_failed",
+      )
+    ).status,
+    200,
+  );
+  assert.equal(await prisma.universalCreditWallet.count(), 0);
+  assert.equal(
+    (
+      await send(
+        "checkout.session.async_payment_succeeded",
+        { ...purchase, payment_status: "unpaid" },
+        "evt_async_unpaid",
+      )
+    ).status,
     500,
   );
   assert.equal(
@@ -233,6 +255,26 @@ async function main() {
     500,
   );
   assert.equal(await prisma.universalCreditWallet.count(), 0);
+  assert.equal(
+    (
+      await send(
+        "checkout.session.async_payment_succeeded",
+        purchase,
+        "evt_async_paid",
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await send(
+        "checkout.session.async_payment_succeeded",
+        purchase,
+        "evt_async_paid_retry",
+      )
+    ).status,
+    200,
+  );
   assert.equal(
     (await send("checkout.session.completed", purchase, "evt_purchase")).status,
     200,

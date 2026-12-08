@@ -91,11 +91,30 @@ export async function POST(request: NextRequest) {
         if (event.data.object.metadata?.qxbMonthlyCreditTopUp === "true") {
           await handleMonthlyCreditTopUpCheckoutCompleted(event.data.object);
         } else if (event.data.object.metadata?.qxbCreditPurchase === "true") {
-          await handleUniversalCreditPurchaseSession(event.data.object);
+          if (
+            event.data.object.mode === "payment" &&
+            event.data.object.payment_status === "unpaid"
+          ) {
+            console.log("Credit purchase awaiting asynchronous payment");
+          } else {
+            await handleUniversalCreditPurchaseSession(event.data.object);
+          }
         } else if (event.data.object.metadata?.qxbProposedPlanId) {
           await handleProposedTrialCheckoutCompleted(event.data.object);
         } else {
           await handleCheckoutSessionCompleted(event.data.object);
+        }
+        break;
+
+      case "checkout.session.async_payment_succeeded":
+        if (event.data.object.metadata?.qxbCreditPurchase === "true") {
+          await handleUniversalCreditPurchaseSession(event.data.object);
+        }
+        break;
+
+      case "checkout.session.async_payment_failed":
+        if (event.data.object.metadata?.qxbCreditPurchase === "true") {
+          console.error("Asynchronous credit purchase payment failed");
         }
         break;
 

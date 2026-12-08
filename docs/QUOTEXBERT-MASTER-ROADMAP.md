@@ -4,6 +4,18 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Credit checkout delayed-payment checkpoint — 2026-12-08
+
+- The existing one-time credit purchase webhook now waits for payment when a
+  completed Checkout Session is unpaid, grants only after a paid asynchronous
+  success, and records a failed asynchronous payment without granting credits.
+  Session-key idempotency also covers retries and out-of-order success events.
+- The isolated, locally signed webhook regression covers these outcomes and
+  duplicate delivery. It is not a real Stripe sandbox test. Checkout still
+  specifies card payments; no new payment method or financial gate is enabled.
+  Before enabling delayed methods, configure and verify the corresponding
+  Stripe webhook events and perform real sandbox acceptance.
+
 ## Contractor rollout checkpoint — 2026-12-08
 
 - The existing category subscriptions, Job Board and private marketplace test
