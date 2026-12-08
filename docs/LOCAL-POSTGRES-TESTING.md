@@ -76,7 +76,9 @@ Real Stripe acceptance remains blocked until all of these are available:
 1. A dedicated Stripe **test-mode** account or sandbox, with access to
    Dashboard test data and a restricted test secret key permitting the
    customer, Checkout, subscription and invoice operations used by these
-   routes. Configure any test-mode Stripe Tax requirements for monthly top-ups.
+   routes, plus the charge, refund and dispute access needed for acceptance
+   checks. Grant only the required test-mode permissions. Configure any
+   test-mode Stripe Tax requirements for monthly top-ups.
    Never use a live key or a real customer.
 2. Stripe CLI installed and authenticated to that test account, and a local
    webhook signing secret for the CLI listener forwarding to
@@ -110,6 +112,42 @@ duplicate deliveries, and full/partial refunds with separate fictional
 contractors. Verify Stripe's test Dashboard, webhook deliveries and database
 ledger together. These steps do not authorize any live billing, migration or
 feature enablement.
+
+For the Stripe-specific setup, install the
+[Stripe CLI](https://docs.stripe.com/cli) and use `stripe login` to authorize
+only the intended sandbox. Select that sandbox with `stripe switch`; never
+use `--live`. In a private PowerShell session, enter the restricted test key
+without echoing it and bind both the application and CLI to that key:
+
+```powershell
+$secureKey = Read-Host 'Stripe restricted test key' -AsSecureString
+$credential = New-Object System.Management.Automation.PSCredential('test', $secureKey)
+$env:STRIPE_SECRET_KEY = $credential.GetNetworkCredential().Password
+if ($env:STRIPE_SECRET_KEY -notmatch '^(sk|rk)_test_') {
+  Remove-Item Env:\STRIPE_SECRET_KEY -ErrorAction SilentlyContinue
+  throw 'A Stripe test-mode API key is required.'
+}
+$env:STRIPE_API_KEY = $env:STRIPE_SECRET_KEY
+$env:STRIPE_WEBHOOK_SECRET = (& stripe listen --print-secret)
+if ($LASTEXITCODE -ne 0 -or $env:STRIPE_WEBHOOK_SECRET -notmatch '^whsec_') {
+  throw 'Could not obtain the sandbox CLI webhook signing secret.'
+}
+Remove-Variable secureKey, credential
+```
+
+Do not echo these variables or share them with an assistant. Do not launch
+the application against the preserved database. Once a guarded real-Stripe
+runner and a fictional Clerk **test-instance** identity are available, it
+must pass these process-scoped values into the isolated application; the
+listener can then be started in a second private test-key-only session with
+`stripe listen --all-snapshot --forward-to
+http://127.0.0.1:3000/api/webhooks/stripe`, suppressing or privately
+protecting its output because it displays the signing secret. Verify test
+Dashboard webhook delivery and application processing before testing checkout.
+Stop the listener and app, remove process-scoped secrets, and verify guarded
+disposable-database cleanup afterward. The present runner does not yet
+provide this long-lived application environment, so these steps alone do
+not make actual acceptance testing safe or ready.
 
 The review path stores selected event details in the existing Stripe webhook
 log. The admin entitlements page lists pending review events and records the
