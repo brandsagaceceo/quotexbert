@@ -21,6 +21,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-te
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-budget
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-blog
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-feed
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-finance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action rehearse-hq
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action stop
 ```
@@ -41,6 +42,19 @@ fails against the mapped `leads` table and tests a corrected SQL candidate
 locally. Neither rehearsal establishes production migration status or approves
 a production migration. Both refuse to rerun over existing objects. Inspect
 the local state and recovery plan rather than resetting a shared database.
+
+`test-finance` requires the cluster to be stopped. It verifies the existing
+cluster marker, creates a uniquely named empty database from `template0`, and
+verifies a separate marker before applying only the eight baseline and
+financial SQL migrations listed in the runner. It does not update Prisma
+migration history or modify the preserved `qx_isolated_test` database. It runs
+fictional credit-ledger fixtures with local process-only flags, then verifies
+the marker again and drops only that new database. It leaves the cluster
+running if another local client is connected. A failure before the new marker
+is established leaves the database in place and reports its name for inspection.
+
+The finance test exercises application ledger services, not Stripe webhooks,
+checkout, authenticated routes, actual trial issuance or production data.
 
 The Feed test substitutes fictional identities and a mocked image storage
 adapter; it does not verify actual object storage or browser rendering. The

@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'stop')]
+  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-finance', 'stop')]
   [string]$Action
 )
 
@@ -115,6 +115,86 @@ try {
     Set-LocalPassword
     Assert-LocalDatabase
     Write-Output 'Isolated local test database is running on loopback.'
+  } elseif ($Action -eq 'test-finance') {
+    & $pgCtl status -D $data *> $null
+    if ($LASTEXITCODE -eq 0) { throw 'The local cluster is already running; do not interrupt another session.' }
+    $financeId = [guid]::NewGuid().ToString('N')
+    $financeDatabase = "qx_finance_$financeId"
+    $started = $false
+    $created = $false
+    $identified = $false
+    try {
+      Start-LocalServer
+      $started = $true
+      Set-LocalPassword
+      Assert-LocalDatabase
+      $exists = Invoke-Pg 'postgres' "SELECT count(*) FROM pg_database WHERE datname = '$financeDatabase'"
+      if ($exists -ne '0') { throw 'Disposable database name already exists.' }
+      Invoke-Pg 'postgres' "CREATE DATABASE `"$financeDatabase`" TEMPLATE template0" | Out-Null
+      $created = $true
+      if ((Invoke-Pg $financeDatabase 'SELECT current_database()') -ne $financeDatabase) { throw 'Unexpected disposable database connection.' }
+      $empty = Invoke-Pg $financeDatabase "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')"
+      if ($empty -ne '0') { throw 'New database is not empty; refusing to migrate it.' }
+      Invoke-Pg $financeDatabase "CREATE SCHEMA qx_finance_guard; CREATE TABLE qx_finance_guard.identity (identity text NOT NULL); INSERT INTO qx_finance_guard.identity VALUES ('$financeId')" | Out-Null
+      $actual = Invoke-Pg $financeDatabase 'SELECT identity FROM qx_finance_guard.identity'
+      if ($actual -ne $financeId) { throw 'Disposable database identity mismatch.' }
+      $identified = $true
+      $migrations = @(
+        '0_init',
+        '20261206180000_add_contractor_credit_ledgers',
+        '20261207100000_add_credit_ledger_sources',
+        '20261207110000_add_universal_credit_wallet',
+        '20261207120000_split_universal_credit_allocations',
+        '20261207130000_add_lead_credit_refund_reviews',
+        '20261207140000_add_contractor_introductory_trials',
+        '20261207150000_support_universal_lead_credit_refunds'
+      )
+      foreach ($migration in $migrations) {
+        $file = Join-Path $repository "prisma\migrations\$migration\migration.sql"
+        & $psql -X -q -w -h 127.0.0.1 -p $port -U $user -d $financeDatabase -v ON_ERROR_STOP=1 --single-transaction -f $file
+        if ($LASTEXITCODE -ne 0) { throw "Disposable database migration failed: $migration" }
+      }
+      $escapedPassword = [Uri]::EscapeDataString($env:PGPASSWORD)
+      $env:DATABASE_URL = "postgresql://${user}:${escapedPassword}@127.0.0.1:${port}/${financeDatabase}?schema=public"
+      $env:QX_FINANCE_TEST_MARKER = $financeId
+      Push-Location $repository
+      try {
+        & npx.cmd --no-install tsx 'scripts\contractor-credits-postgres.test.ts'
+        if ($LASTEXITCODE -ne 0) { throw 'Disposable PostgreSQL financial test failed.' }
+      } finally { Pop-Location }
+    } finally {
+      Remove-Item Env:\DATABASE_URL -ErrorAction SilentlyContinue
+      Remove-Item Env:\QX_FINANCE_TEST_MARKER -ErrorAction SilentlyContinue
+      try {
+        if ($identified) {
+          Assert-LocalServer
+          $actual = Invoke-Pg $financeDatabase 'SELECT identity FROM qx_finance_guard.identity'
+          if ($financeDatabase -notmatch '^qx_finance_[0-9a-f]{32}$' -or $actual -ne $financeId) {
+            throw 'Disposable database identity mismatch; refusing cleanup.'
+          }
+          Invoke-Pg 'postgres' "DROP DATABASE `"$financeDatabase`"" | Out-Null
+          Write-Output 'Removed the identified disposable financial test database.'
+          Assert-LocalDatabase
+        } elseif ($created) {
+          Write-Warning "Disposable database $financeDatabase was not identified; it was not removed."
+        }
+      } finally {
+        if ($started) {
+          Assert-LocalServer
+          if (-not $env:PGPASSWORD) {
+            Write-Warning 'Cannot check for other local clients; leaving the cluster running.'
+          } else {
+            $clients = Invoke-Pg 'postgres' "SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()"
+            if ($clients -ne '0') {
+              Write-Warning 'Other local clients are connected; leaving the cluster running.'
+            } else {
+              & $pgCtl stop -D $data -m fast -w
+              if ($LASTEXITCODE -ne 0) { throw 'Could not stop the local test cluster.' }
+            }
+          }
+        }
+      }
+    }
   } elseif ($Action -eq 'migrate' -or $Action -eq 'test-budget' -or $Action -eq 'test-blog' -or $Action -eq 'test-feed' -or $Action -eq 'rehearse-feed' -or $Action -eq 'rehearse-hq') {
     Set-LocalPassword
     Assert-LocalDatabase
@@ -202,4 +282,5 @@ try {
   Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
   Remove-Item Env:\DATABASE_URL -ErrorAction SilentlyContinue
   Remove-Item Env:\QX_LOCAL_TEST_MARKER -ErrorAction SilentlyContinue
+  Remove-Item Env:\QX_FINANCE_TEST_MARKER -ErrorAction SilentlyContinue
 }

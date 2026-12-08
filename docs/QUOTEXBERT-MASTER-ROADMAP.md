@@ -4,6 +4,12 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Disposable finance test checkpoint — 2026-12-08
+
+- On a new, empty, identified local database, the existing ledger services passed: duplicate and concurrent subscription-invoice grants; trial-grant refusal; split universal purchase retry, concurrency and cross-account key rejection; one-time lead unlock, concurrent unlock, category-included bypass and same-source refund; and AI reservation, concurrent duplicate/competing reservations, actual settlement, duplicate settlement rejection, release and mixed-source settlement. Fixtures were fictional and the disposable database was dropped. These are service/database tests, not Stripe checkout, webhook, Job Board route or admin-refund end-to-end tests.
+- No local Stripe test API key, webhook secret or Stripe CLI configuration was available. Real test-mode checkout, signed webhooks, invoice retries, payment failures, cancellations and monthly top-ups remain unverified. Production migration history remains unverified; no Production migration or activation was performed.
+- Suggested trial review: use the existing Pending Verification queue and the already-collected company, service area, website and contact details as review leads, not proof or automatic rejection criteria. A reviewer should corroborate business identity and prior-trial history through an approved trusted source; ambiguous cases remain pending. A reviewed, stable business identity and atomic one-trial claim are still required before automated promotional grants can be enabled; the profile's verification badge alone is insufficient.
+
 ## Trial eligibility safety checkpoint — 2026-12-08
 
 - Existing contractor profiles do not contain a verified business-unique identifier. The administrator-controlled `verified` badge identifies a profile, not a business identity or prior business trial. Company name, phone, website and account identity are not reliable substitutes.
