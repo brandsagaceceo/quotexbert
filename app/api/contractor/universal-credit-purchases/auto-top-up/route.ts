@@ -3,12 +3,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import { resolveAuthUser } from "@/lib/server-auth";
-import {
-  isContractorMonthlyCreditTopUpsEnabled,
-} from "@/lib/credit-flags";
-import {
-  PROPOSED_UNIVERSAL_CREDIT_PACKAGES,
-} from "@/lib/proposed-contractor-plans";
+import { isContractorMonthlyCreditTopUpsEnabled } from "@/lib/credit-flags";
+import { PROPOSED_UNIVERSAL_CREDIT_PACKAGES } from "@/lib/proposed-contractor-plans";
 import { resolveMonthlyCreditTopUp } from "@/lib/contractor-monthly-credit-topups/policy";
 import {
   resolveOwnedStripeCustomerId,
@@ -28,6 +24,32 @@ function getSubscriptionPeriodEnd(subscription: {
   return typeof timestamp === "number" && Number.isSafeInteger(timestamp)
     ? new Date(timestamp * 1000)
     : null;
+}
+
+async function createTopUpCanceledNotification(
+  contractorId: string,
+  topUpId: string,
+  message: string,
+) {
+  const contractor = await prisma.user.findUnique({
+    where: { id: contractorId },
+    select: { notifyMessageInApp: true },
+  });
+  if (contractor?.notifyMessageInApp === false) return;
+  await prisma.notification.create({
+    data: {
+      userId: contractorId,
+      type: "MONTHLY_CREDIT_TOP_UP_CANCELED",
+      title: "Monthly credit top-ups canceled",
+      message,
+      payload: {
+        actionUrl: "/contractor/subscriptions",
+        topUpId,
+      },
+      relatedId: topUpId,
+      relatedType: "monthly_credit_top_up",
+    },
+  });
 }
 
 export async function GET() {
@@ -175,8 +197,7 @@ export async function POST(request: Request) {
     });
     createdTopUpId = topUp.id;
 
-    const appUrl =
-      process.env.NEXT_PUBLIC_URL || "https://www.quotexbert.com";
+    const appUrl = process.env.NEXT_PUBLIC_URL || "https://www.quotexbert.com";
     const metadata = {
       qxbMonthlyCreditTopUp: "true",
       contractorId: contractor.id,
@@ -298,6 +319,11 @@ export async function DELETE() {
         where: { id: topUp.id },
         data: { status: "canceled" },
       });
+      await createTopUpCanceledNotification(
+        topUp.contractorId,
+        topUp.id,
+        "The pending recurring credit top-up checkout was canceled.",
+      );
       return NextResponse.json({ success: true, canceled: true });
     }
 
@@ -313,6 +339,11 @@ export async function DELETE() {
         where: { id: topUp.id },
         data: { status: "canceled", cancelAtPeriodEnd: false },
       });
+      await createTopUpCanceledNotification(
+        topUp.contractorId,
+        topUp.id,
+        "Your recurring monthly credit top-up was canceled.",
+      );
       return NextResponse.json({ success: true, canceled: true });
     }
 
@@ -330,7 +361,20 @@ export async function DELETE() {
           cancelAtPeriodEnd: false,
         },
       });
+      await createTopUpCanceledNotification(
+        topUp.contractorId,
+        topUp.id,
+        "Your recurring monthly credit top-up was canceled.",
+      );
       return NextResponse.json({ success: true, canceled: true });
+    }
+
+    if (topUp.cancelAtPeriodEnd || topUp.status === "cancel_at_period_end") {
+      return NextResponse.json({
+        success: true,
+        cancelAtPeriodEnd: true,
+        billingPeriodEnd: topUp.billingPeriodEnd?.toISOString() ?? null,
+      });
     }
 
     const subscription = await stripe.subscriptions.update(
@@ -350,6 +394,11 @@ export async function DELETE() {
         billingPeriodEnd,
       },
     });
+    await createTopUpCanceledNotification(
+      topUp.contractorId,
+      topUp.id,
+      `Cancellation is scheduled for ${billingPeriodEnd?.toLocaleDateString("en-CA") ?? "the end of the current billing period"}; no future top-ups will be added after that date.`,
+    );
     return NextResponse.json({
       success: true,
       cancelAtPeriodEnd: subscription.cancel_at_period_end,
