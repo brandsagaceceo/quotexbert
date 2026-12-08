@@ -114,6 +114,16 @@ contractors. Verify Stripe's test Dashboard, webhook deliveries and database
 ledger together. These steps do not authorize any live billing, migration or
 feature enablement.
 
+For VS Code's Copilot harness, Stripe documents a manual MCP setup when its
+automatic agent plugin does not support the client. The personal Copilot MCP
+configuration on this machine points to `https://mcp.stripe.com` and exposes
+documentation and read-only API tools only. In **Chat: Open Customizations** >
+**MCP Servers**, authenticate Stripe and authorize only the intended sandbox,
+with the least permissions needed. Never authorize a live environment. Start a
+new Copilot session if the server or installed Stripe skills are not visible;
+configuration alone does not establish authentication or tool availability.
+The MCP connection is separate from the CLI and application credentials.
+
 For the Stripe-specific setup, install the
 [Stripe CLI](https://docs.stripe.com/cli) using `winget install Stripe.StripeCLI`,
 then open a new PowerShell terminal. Use `stripe login` to authorize only the

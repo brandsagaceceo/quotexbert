@@ -4,6 +4,11 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Stripe agent setup checkpoint — 2026-12-08
+
+- Stripe CLI 1.56.1 is installed through WinGet. Stripe's agent setup does not support a VS Code Copilot plugin, so its official skills were installed to Copilot's personal skill directory and the documented Stripe MCP endpoint was configured with a read-only tool allowlist. This is local user configuration, not a Production feature change.
+- MCP authentication and tool invocation remain unverified. Authorize only a sandbox in the Copilot OAuth flow; CLI authentication, restricted test credentials, a CLI webhook secret and two fictional Clerk test users are separate prerequisites for actual checkout acceptance. No real Stripe payment or webhook was tested.
+
 ## Stripe test-mode readiness checkpoint — 2026-12-08
 
 - Extended the existing guarded PostgreSQL runner with a temporary loopback-only acceptance session, two fictional Clerk-test contractor fixtures, test-key preflight and a clean child-process environment. The actual webhook rejects live-mode events in this session. The runner was exercised with deliberately invalid offline fixtures; the server responded and the identified disposable database was removed. This is not a real Stripe or Clerk acceptance test.
