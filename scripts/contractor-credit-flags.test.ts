@@ -17,6 +17,7 @@ import {
 } from "@/lib/credit-flags";
 import {
   postAiCreditEntry,
+  grantContractorCreditAllowance,
   grantPaidSubscriptionCredits,
   postLeadCreditEntry,
   purchaseUniversalCreditBundle,
@@ -155,6 +156,32 @@ async function main() {
     process.env.PROPOSED_SUBSCRIPTIONS_ENABLED = "true";
     process.env.PROPOSED_SUBSCRIPTIONS_DATABASE_READY = "true";
     assert.equal(isProposedSubscriptionsEnabled(), true);
+    await Promise.all(
+      ["first-account", "second-account"].map((contractorId) =>
+        assert.rejects(
+          grantContractorCreditAllowance({
+            contractorId,
+            planId: "basic-services",
+            grantId: `introductory-trial:${contractorId}`,
+            source: "trial",
+            leadCredits: 3_000,
+            aiCredits: 500,
+          }),
+          /TRIAL_BUSINESS_ELIGIBILITY_REVIEW_REQUIRED/,
+        ),
+      ),
+    );
+    await assert.rejects(
+      grantContractorCreditAllowance({
+        contractorId: "existing-subscriber",
+        planId: "basic-services",
+        grantId: "subscription-invoice:test",
+        source: "subscription",
+        leadCredits: 0,
+        aiCredits: 500,
+      }),
+      /SUBSCRIPTION_CREDIT_GRANT_AMOUNT_INVALID/,
+    );
     await assert.rejects(
       postUniversalCreditEntry({
         contractorId: "test-contractor",

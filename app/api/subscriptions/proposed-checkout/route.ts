@@ -8,6 +8,7 @@ import {
 } from "@/lib/credit-flags";
 import {
   getProposedPlanCategoryIds,
+  isAutomaticTrialBusinessVerificationAvailable,
   PROPOSED_CONTRACTOR_PLANS,
   PROPOSED_TRIAL,
 } from "@/lib/proposed-contractor-plans";
@@ -67,6 +68,17 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { success: false, error: "An active contractor account is required." },
         { status: 403 },
+      );
+    }
+
+    if (!isAutomaticTrialBusinessVerificationAvailable()) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "The introductory trial is unavailable until business eligibility can be reviewed. No checkout was started.",
+        },
+        { status: 409 },
       );
     }
 

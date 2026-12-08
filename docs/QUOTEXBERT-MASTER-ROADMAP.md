@@ -4,6 +4,14 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Trial eligibility safety checkpoint — 2026-12-08
+
+- Existing contractor profiles do not contain a verified business-unique identifier. The administrator-controlled `verified` badge identifies a profile, not a business identity or prior business trial. Company name, phone, website and account identity are not reliable substitutes.
+- New proposed trial checkout now stops before Stripe, and new trial allowance grants fail closed even if their feature flags are enabled. Existing trial records, previously issued credits, legacy subscriptions and paid-invoice allowances are not modified; a duplicate activation event for an already activated trial retains its existing idempotent return. A pending pre-existing trial cannot automatically receive credits without business eligibility verification.
+- This is a **no-automatic-grant safeguard**, not a completed business-level approval or deduplication system. Before enabling trials, define a trustworthy, privacy-preserving verification/review process; reconcile existing trials and unverified businesses; and enforce an atomic, business-unique claim with concurrency and retry tests. Do not treat the profile badge as that proof.
+- The guarded local PostgreSQL cluster was inspected read-only and stopped afterward. Its Prisma history contains only `0_init` and `20261104130000_add_seo_article_workflow`; trial and credit tables are absent. No migration was run. Real credit-ledger integration tests require an isolated database with the reviewed financial schema already provisioned; Stripe test-mode credentials and webhook configuration are not configured in this worktree. Focused policy tests are not a substitute for those tests.
+- Production migration history remains unverified. Activation requires an exact read-only migration-history comparison and verified restore, approval of the exact schema batch, isolated Stripe test-mode payment/refund/retry/cancellation checks, approved pricing and feature-flag sequence, and a tested rollback/reconciliation plan. Do not activate billing, trials, paid AI, top-ups or outgoing AutoPilot.
+
 ## Contractor continuation checkpoint — 2026-12-08
 
 - The existing Draft Only conversation panel can refresh after a draft finishes, without reopening the conversation. It will not replace an unsent message, and conversation changes remount the panel so old drafts are not shown in another conversation. This does not enable AI processing or sending.

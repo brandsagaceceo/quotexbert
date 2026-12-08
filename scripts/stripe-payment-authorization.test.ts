@@ -9,8 +9,15 @@ import {
 const source = (path: string) => fs.readFileSync(path, "utf8");
 const paymentSetup = source("app/api/payments/setup/route.ts");
 const setupIntent = source("app/api/stripe/setup-intent/route.ts");
+const proposedCheckout = source("app/api/subscriptions/proposed-checkout/route.ts");
 const serverAuth = source("lib/server-auth.ts");
 const billingPage = source("app/billing/page.tsx");
+
+assert.match(
+  proposedCheckout,
+  /if \(!isAutomaticTrialBusinessVerificationAvailable\(\)\)[\s\S]*?status: 409[\s\S]*?stripe\.checkout\.sessions\.create/,
+  "unverified business trial checkout stops before a Stripe session is created",
+);
 
 assert.match(paymentSetup, /const authResult = await resolveAuthUser\(\)/);
 assert.match(

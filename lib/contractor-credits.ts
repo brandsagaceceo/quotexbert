@@ -14,6 +14,7 @@ import {
   validateUniversalCreditPurchaseAllocation,
   type UniversalCreditPurpose,
 } from "@/lib/universal-credit-allocation";
+import { isAutomaticTrialBusinessVerificationAvailable } from "@/lib/proposed-contractor-plans";
 
 type LeadCreditKind = "purchase" | "lead_unlock" | "refund" | "adjustment";
 type AiCreditKind = "purchase" | "usage" | "refund" | "adjustment";
@@ -622,6 +623,12 @@ export async function grantContractorCreditAllowance(
 ): Promise<{ lead: CreditEntryResult; ai: CreditEntryResult }> {
   if (!isSubscriptionCreditGrantsEnabled()) {
     throw new Error("SUBSCRIPTION_CREDIT_GRANTS_DISABLED");
+  }
+  if (
+    input.source === "trial" &&
+    !isAutomaticTrialBusinessVerificationAvailable()
+  ) {
+    throw new Error("TRIAL_BUSINESS_ELIGIBILITY_REVIEW_REQUIRED");
   }
   if (!input.grantId.trim() || !input.planId.trim()) {
     throw new Error("SUBSCRIPTION_CREDIT_GRANT_REFERENCE_REQUIRED");

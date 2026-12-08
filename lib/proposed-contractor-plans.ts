@@ -118,6 +118,11 @@ export const PROPOSED_TRIAL = {
   aiCredits: 500,
 } as const;
 
+export function isAutomaticTrialBusinessVerificationAvailable(): boolean {
+  // Keep this closed until verified business identity, uniqueness, and legacy trial reconciliation exist.
+  return false;
+}
+
 export function hasExactProposedTrialDuration(
   trialStartSeconds: number,
   trialEndSeconds: number,

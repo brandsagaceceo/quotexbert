@@ -35,12 +35,11 @@ import {
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET!;
 
 export async function POST(request: NextRequest) {
+  let event: any; // Using any to access Stripe event properties
   try {
     const body = await request.text();
     const headersList = await headers();
     const signature = headersList.get("stripe-signature")!;
-
-    let event: any; // Using any to access Stripe event properties
 
     try {
       event = stripe.webhooks.constructEvent(
