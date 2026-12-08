@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
 import { NextRequest } from "next/server";
 import { createJobsGetHandler } from "../lib/jobs-api";
 
@@ -147,6 +149,62 @@ async function testAcceptanceFlagUsesAuthenticatedContractor() {
   assert.equal(payload.jobs[1].acceptedByCurrentContractor, true);
 }
 
+async function testDatabaseFailuresAreNotReportedAsEmptyJobs() {
+  const source = ts.createSourceFile(
+    "subscription-access.ts",
+    fs.readFileSync("lib/subscription-access.ts", "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const names = ["getActiveSubscriptionCategories", "getAllOpenLeads", "getVisibleLeads"];
+  const functions = new Map<string, string>();
+  for (const statement of source.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name && names.includes(statement.name.text)) {
+      functions.set(statement.name.text, ts.transpileModule(`(${statement.getText(source).replace(/^export\s+/, "")})`, {
+        compilerOptions: { target: ts.ScriptTarget.ES2020 },
+      }).outputText);
+    }
+  }
+  assert.equal(functions.size, names.length);
+  let failingQuery = "";
+  const context = vm.createContext({
+    resolveContractorDbId: async () => "db-contractor-1",
+    prisma: {
+      user: { findUnique: async () => ({ email: "test@example.com" }) },
+      contractorSubscription: { findMany: async () => {
+        if (failingQuery === "subscriptions") throw new Error("subscription database unavailable");
+        return [];
+      } },
+      lead: { findMany: async () => {
+        if (failingQuery === "leads") throw new Error("lead database unavailable");
+        return [];
+      } },
+    },
+    marketplaceTestLeadWhereForContractor: () => null,
+    uniqueNormalizedCategories: (categories: string[]) => categories,
+    getLeadCreditUnlockedLeadIds: async () => new Set(),
+    canAccessLeadGod: () => false,
+    console: { error: () => {} },
+  });
+  for (const name of names) {
+    context[name] = vm.runInContext(functions.get(name)!, context);
+  }
+  const handler = createJobsGetHandler({
+    resolveAuthUserFn: async () => ({
+      user: { dbUserId: "db-contractor-1", clerkUserId: "user_c1", email: "c1@example.com", name: "C1" },
+    }),
+    findActorFn: async () => ({ id: "db-contractor-1", role: "contractor", isActive: true }),
+    getVisibleLeadsFn: context.getVisibleLeads,
+  });
+  const request = makeRequest("https://example.com/api/jobs");
+  assert.equal((await handler(request)).status, 200, "a successful empty database result is valid");
+  for (const query of ["leads", "subscriptions"]) {
+    failingQuery = query;
+    const response = await handler(request);
+    assert.equal(response.status, 500, `${query} database failures must not look like empty jobs`);
+  }
+}
+
 async function testWrongCategoryContractorRemainsLocked() {
   const handler = createJobsGetHandler({
     resolveAuthUserFn: async () => ({
@@ -209,6 +267,7 @@ async function run() {
   await testLockedPayloadStripsSensitiveFields();
   await testMatchingPaidContractorGetsFullDetails();
   await testAcceptanceFlagUsesAuthenticatedContractor();
+  await testDatabaseFailuresAreNotReportedAsEmptyJobs();
   await testWrongCategoryContractorRemainsLocked();
   await testUnauthorizedRoleGets403();
   await testContractorNotFoundGets404();

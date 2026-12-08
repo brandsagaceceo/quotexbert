@@ -231,7 +231,7 @@ export async function getActiveSubscriptionCategories(contractorId: string): Pro
     );
   } catch (error) {
     console.error('Error fetching active subscriptions:', error);
-    return [];
+    throw error;
   }
 }
 
@@ -336,7 +336,7 @@ export async function getAccessibleLeads(contractorId: string) {
 export async function getVisibleLeads(contractorId: string) {
   try {
     const dbContractorId = await resolveContractorDbId(contractorId);
-    if (!dbContractorId) return [];
+    if (!dbContractorId) throw new Error('Contractor record not found');
 
     const [activeCategories, leads, user] = await Promise.all([
       getActiveSubscriptionCategories(dbContractorId),
@@ -363,7 +363,7 @@ export async function getVisibleLeads(contractorId: string) {
     }));
   } catch (error) {
     console.error('Error fetching visible leads:', error);
-    return [];
+    throw error;
   }
 }
 
@@ -419,7 +419,7 @@ export async function getAllOpenLeads(contractorId?: string) {
     return availableLeads;
   } catch (error) {
     console.error('Error fetching all open leads:', error);
-    return [];
+    throw error;
   }
 }
 

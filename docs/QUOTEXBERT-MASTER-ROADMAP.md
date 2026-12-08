@@ -8,7 +8,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 - The existing category subscriptions, Job Board and private marketplace test
   workflow are deployed on `live`; the exact Production deployment for
-  `c207f4d` reported success. Runtime flag and Production migration states,
+  `481e459` was independently confirmed READY. Runtime flag and Production migration states,
   and authenticated founder access and acceptance on the website, have not
   been independently verified.
 - The proposed subscription, trial, credit purchase, wallet spending and refund
@@ -25,10 +25,17 @@ This is the single development checklist for the existing QuoteXbert platform.
   contractor's acceptance flag rather than another contractor's job status.
   Existing browser-local checklist marks are preserved, including any previously
   incorrect marks; this change does not alter jobs or financial data.
+- Recent-job failures now show a retry or sign-in action rather than an empty
+  list. Database failures propagate through the existing jobs API instead of
+  being reported as successful empty results. No financial gates were changed.
 - The existing subscription page contains credit balances and transaction
   history, subject to credit feature and database-readiness gates. Paid unlocks
   reject seeded test jobs; the actual Production wallet, flag settings, and
   payment and unlock flows have not been verified.
+- Next nonfinancial workflow gap: job acceptance commits before conversation
+  creation; if the latter fails, retry can be rejected as already accepted.
+  Make recovery safe and idempotent before claiming the founder journey is
+  fully verified. This is a code-path finding, not a confirmed Production incident.
 - Next: verify the exact Production migration history and recoverability, finish
   isolated Stripe acceptance, resolve trial eligibility and refund policy, and
   obtain separate approval before any financial activation.

@@ -2,7 +2,7 @@
 // Contractor dashboard: overview, metrics, quick links.
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -38,6 +38,10 @@ export default function ContractorDashboard() {
   const [loading, setLoading] = useState(true);
   const [contractorProfile, setContractorProfile] = useState<any>(null);
   const [recentJobs, setRecentJobs] = useState<any[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(true);
+  const [jobsError, setJobsError] = useState("");
+  const [jobsAuthError, setJobsAuthError] = useState(false);
+  const jobsRequestId = useRef(0);
   const [unreadMessages, setUnreadMessages] = useState<number | null>(null);
   const [unreadError, setUnreadError] = useState("");
   const [pendingQuotes, setPendingQuotes] = useState(0);
@@ -55,8 +59,11 @@ export default function ContractorDashboard() {
       return;
     }
 
-    fetchDashboardData();
+    void Promise.all([fetchDashboardData(), fetchRecentJobs()]).then(() => setLoading(false));
     if (authUser) void fetchUnreadMessages(authUser.id);
+    return () => {
+      jobsRequestId.current++;
+    };
   }, [authUser, isSignedIn, authLoading]);
 
   // Rotate trust banner every 4 seconds
@@ -77,30 +84,52 @@ export default function ContractorDashboard() {
         setContractorProfile(profileData.contractor);
       }
 
-      // Fetch recent jobs (last 5)
-      const jobsRes = await fetch(`/api/jobs?contractorId=${authUser?.id}`);
-      const jobsData = await jobsRes.json();
-
-      if (jobsRes.ok) {
-        setRecentJobs(jobsData.jobs.slice(0, 5));
-      }
-
       setPendingQuotes(0);
+    } catch (error) {
+      console.error("Error fetching dashboard data:", error);
+    }
+  };
 
-      // Auto-mark onboarding checklist items from fetched data
-      if (typeof window !== "undefined") {
-        const hasAccepted = (jobsData.jobs || []).some(
-          (j: { acceptedByCurrentContractor?: boolean }) =>
-            j.acceptedByCurrentContractor === true,
-        );
-        if (hasAccepted) {
+  const fetchRecentJobs = async () => {
+    const requestId = ++jobsRequestId.current;
+    setJobsLoading(true);
+    setJobsError("");
+    setJobsAuthError(false);
+    let message = "We couldn't load jobs. Please try again.";
+    let authError = false;
+    try {
+      const response = await fetch(`/api/jobs?contractorId=${encodeURIComponent(authUser?.id || "")}`);
+      if (!response.ok) {
+        if (response.status === 401) {
+          message = "Your session may have expired. Please sign in again.";
+          authError = true;
+        } else if (response.status === 403) {
+          message = "This account can't access contractor jobs. Please check your account and try again.";
+        }
+        throw new Error(`Jobs request failed (HTTP ${response.status})`);
+      }
+      const data = await response.json();
+      if (!data || !Array.isArray(data.jobs)) throw new Error("Invalid jobs response");
+      if (requestId !== jobsRequestId.current) return;
+      setRecentJobs(data.jobs.slice(0, 5));
+      if (typeof window !== "undefined" && data.jobs.some(
+        (job: { acceptedByCurrentContractor?: boolean }) =>
+          job.acceptedByCurrentContractor === true,
+      )) {
+        try {
           localStorage.setItem("checklist_accepted_job", "1");
+        } catch (error) {
+          console.error("Error updating contractor checklist:", error);
         }
       }
     } catch (error) {
-      console.error("Error fetching dashboard data:", error);
+      if (requestId !== jobsRequestId.current) return;
+      console.error("Error fetching dashboard jobs:", error);
+      setRecentJobs([]);
+      setJobsError(message);
+      setJobsAuthError(authError);
     } finally {
-      setLoading(false);
+      if (requestId === jobsRequestId.current) setJobsLoading(false);
     }
   };
 
@@ -301,7 +330,7 @@ export default function ContractorDashboard() {
         </div>
 
         {/* Recent Jobs */}
-        {recentJobs.length > 0 && (
+        {!jobsLoading && !jobsError && recentJobs.length > 0 && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sm:p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-gray-900">Recent Jobs</h2>
@@ -377,7 +406,26 @@ export default function ContractorDashboard() {
         )}
 
         {/* Empty State */}
-        {recentJobs.length === 0 && (
+        {jobsLoading && (
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 text-center text-gray-600" role="status">
+            Loading jobs...
+          </div>
+        )}
+        {!jobsLoading && jobsError && (
+          <div role="alert" className="bg-white rounded-lg shadow-sm border border-red-200 p-6 text-center">
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">Jobs are unavailable</h3>
+            <p className="text-gray-600 mb-4">{jobsError}</p>
+            <button type="button" onClick={() => void fetchRecentJobs()} className="px-5 py-2 bg-brand text-white rounded-lg hover:bg-brand-dark font-semibold">
+              Try again
+            </button>
+            {jobsAuthError && (
+              <Link href="/sign-in" className="ml-4 font-semibold text-rose-700 underline">
+                Sign in
+              </Link>
+            )}
+          </div>
+        )}
+        {!jobsLoading && !jobsError && recentJobs.length === 0 && (
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 sm:p-8 text-center">
             <div className="w-16 h-16 bg-rose-50 rounded-full flex items-center justify-center mx-auto mb-4">
               <Briefcase className="h-8 w-8 text-rose-400" />

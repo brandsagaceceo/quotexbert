@@ -145,6 +145,7 @@ function makeLoader(initialFetch: () => Promise<Response>) {
     get user() { return user.current; },
     jobsRequestId: { current: 0 },
     setJobs: (jobs: unknown[]) => { state.jobs = jobs; },
+    setCreditUnlockEnabled: () => {},
     setMessage: (message: string) => { state.message = message; },
     setLoadError: (error: string | null) => { state.loadError = error; },
     setLoading: (loading: boolean) => { state.loading = loading; },
