@@ -8,8 +8,9 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 - The existing category subscriptions, Job Board and private marketplace test
   workflow are deployed on `live`; the exact Production deployment for
-  `e7248b0` reported success. Runtime flag and Production migration states
-  have not been independently verified.
+  `c207f4d` reported success. Runtime flag and Production migration states,
+  and authenticated founder access and acceptance on the website, have not
+  been independently verified.
 - The proposed subscription, trial, credit purchase, wallet spending and refund
   features are implemented behind their existing default-off gates. The trial
   still lacks verified business-level eligibility, and real Stripe checkout
@@ -18,8 +19,16 @@ This is the single development checklist for the existing QuoteXbert platform.
 - A small nonfinancial isolation fix keeps the designated test contractor's
   pending-acceptance limits separate for paired test jobs and real jobs. It
   uses the existing private test-account configuration and requires no schema
-  or Stripe changes. Verify and release this change before enabling any test
-  accounts; configure Production test IDs only with separate owner approval.
+  or Stripe changes. Configure Production test IDs only with separate owner
+  approval.
+- The contractor dashboard's first-job checklist now uses the authenticated
+  contractor's acceptance flag rather than another contractor's job status.
+  Existing browser-local checklist marks are preserved, including any previously
+  incorrect marks; this change does not alter jobs or financial data.
+- The existing subscription page contains credit balances and transaction
+  history, subject to credit feature and database-readiness gates. Paid unlocks
+  reject seeded test jobs; the actual Production wallet, flag settings, and
+  payment and unlock flows have not been verified.
 - Next: verify the exact Production migration history and recoverability, finish
   isolated Stripe acceptance, resolve trial eligibility and refund policy, and
   obtain separate approval before any financial activation.

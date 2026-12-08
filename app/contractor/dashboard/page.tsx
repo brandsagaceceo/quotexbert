@@ -90,7 +90,8 @@ export default function ContractorDashboard() {
       // Auto-mark onboarding checklist items from fetched data
       if (typeof window !== "undefined") {
         const hasAccepted = (jobsData.jobs || []).some(
-          (j: any) => j.status === "claimed" || j.status === "completed",
+          (j: { acceptedByCurrentContractor?: boolean }) =>
+            j.acceptedByCurrentContractor === true,
         );
         if (hasAccepted) {
           localStorage.setItem("checklist_accepted_job", "1");

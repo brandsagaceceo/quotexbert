@@ -129,6 +129,24 @@ async function testMatchingPaidContractorGetsFullDetails() {
   assert.equal(job.photos, baseLead.photos);
 }
 
+async function testAcceptanceFlagUsesAuthenticatedContractor() {
+  const handler = createJobsGetHandler({
+    resolveAuthUserFn: async () => ({
+      user: { dbUserId: "db-contractor-1", clerkUserId: "user_c1", email: "c1@example.com", name: "C1" },
+    }),
+    findActorFn: async () => ({ id: "db-contractor-1", role: "contractor", isActive: true }),
+    getVisibleLeadsFn: async () => [
+      { ...baseLead, hasAccess: true, acceptedContractors: '["other-contractor"]' },
+      { ...baseLead, id: "lead_2", hasAccess: true, acceptedContractors: '["db-contractor-1"]' },
+    ],
+  });
+
+  const response = await handler(makeRequest("https://example.com/api/jobs?contractorId=other-contractor"));
+  const payload = await json(response);
+  assert.equal(payload.jobs[0].acceptedByCurrentContractor, false);
+  assert.equal(payload.jobs[1].acceptedByCurrentContractor, true);
+}
+
 async function testWrongCategoryContractorRemainsLocked() {
   const handler = createJobsGetHandler({
     resolveAuthUserFn: async () => ({
@@ -190,6 +208,7 @@ async function run() {
   await testAuthenticatedIdentityComesFromClerk();
   await testLockedPayloadStripsSensitiveFields();
   await testMatchingPaidContractorGetsFullDetails();
+  await testAcceptanceFlagUsesAuthenticatedContractor();
   await testWrongCategoryContractorRemainsLocked();
   await testUnauthorizedRoleGets403();
   await testContractorNotFoundGets404();
