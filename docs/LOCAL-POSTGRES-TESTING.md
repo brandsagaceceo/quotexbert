@@ -22,6 +22,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-te
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-blog
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-feed
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-finance
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-stripe-offline
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action rehearse-hq
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action stop
 ```
@@ -55,6 +56,54 @@ is established leaves the database in place and reports its name for inspection.
 
 The finance test exercises application ledger services, not Stripe webhooks,
 checkout, authenticated routes, actual trial issuance or production data.
+
+`test-stripe-offline` uses the same disposable-database safeguards and migration
+sequence, plus `20261207210000_add_contractor_monthly_credit_topups`. It
+invokes the actual webhook route using fictional, locally signed events and
+mock subscription retrievals. HTTP and fetch calls are blocked; it does not
+connect to Stripe, run checkout, prove Stripe event formats, or test real
+payments. The Stripe API key in the test is a deliberately invalid fixture,
+and its signing secret exists only in the test process. The database is
+identified and dropped using the same guarded cleanup as `test-finance`.
+
+## Preparing real Stripe test-mode acceptance
+
+Real Stripe acceptance remains blocked until all of these are available:
+
+1. A dedicated Stripe **test-mode** account or sandbox, with access to
+   Dashboard test data and a restricted test secret key permitting the
+   customer, Checkout, subscription and invoice operations used by these
+   routes. Configure any test-mode Stripe Tax requirements for monthly top-ups.
+   Never use a live key or a real customer.
+2. Stripe CLI installed and authenticated to that test account, and a local
+   webhook signing secret for the CLI listener forwarding to
+   `http://localhost:3000/api/webhooks/stripe`. Keep secrets out of chat,
+   commands' displayed output, source control and logs; place the test key and
+   listener secret in an access-restricted, git-ignored local environment file
+   via a private editor or secure secret manager. The CLI's `stripe listen
+   --print-secret` output can be captured directly to a private variable/file
+   instead of displayed. The listener also prints its signing secret at
+   startup, so redirect its output to a protected location or suppress it.
+3. A guarded real-Stripe test runner that keeps a newly created and identified
+   disposable database alive for the local application and listener, sets
+   `DATABASE_URL` to that database only, uses fictional authenticated
+   contractors, and checks all connected Stripe keys are test-mode before any
+   network call. The current offline runner drops its database on exit and is
+   **not** that runner. Never reuse the preserved local database or a Production
+   database as a substitute.
+4. Local-only feature flags and `NEXT_PUBLIC_URL=http://localhost:3000`; never
+   copy these settings to Production. Proposed trial checkout and automatic
+   promotional grants intentionally remain blocked pending approved
+   business-level eligibility. Refund events are not currently reconciled by
+   the Stripe webhook and require a reviewed partial-refund/spent-credit
+   policy before billing activation.
+
+After those prerequisites, test successful and failed test-card checkouts,
+paid and failed invoices, authorized recurring top-ups and cancellation,
+duplicate deliveries, and full/partial refunds with separate fictional
+contractors. Verify Stripe's test Dashboard, webhook deliveries and database
+ledger together. These steps do not authorize any live billing, migration or
+feature enablement.
 
 The Feed test substitutes fictional identities and a mocked image storage
 adapter; it does not verify actual object storage or browser rendering. The

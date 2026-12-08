@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { Prisma } from "@prisma/client";
 import { stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
@@ -38,8 +37,7 @@ export async function POST(request: NextRequest) {
   let event: any; // Using any to access Stripe event properties
   try {
     const body = await request.text();
-    const headersList = await headers();
-    const signature = headersList.get("stripe-signature")!;
+    const signature = request.headers.get("stripe-signature")!;
 
     try {
       event = stripe.webhooks.constructEvent(
@@ -490,6 +488,16 @@ function getStripeId(value: unknown): string | null {
   return null;
 }
 
+function getInvoiceSubscriptionId(invoice: {
+  subscription?: unknown;
+  parent?: { subscription_details?: { subscription?: unknown } | null } | null;
+}): string | null {
+  return (
+    getStripeId(invoice.subscription) ??
+    getStripeId(invoice.parent?.subscription_details?.subscription)
+  );
+}
+
 function getStripeSubscriptionPeriodEnd(subscription: any): Date | null {
   const timestamp =
     subscription?.current_period_end ??
@@ -701,7 +709,7 @@ async function handleMonthlyCreditTopUpCheckoutExpired(session: any) {
 }
 
 async function resolveMonthlyCreditTopUpForInvoice(invoice: any) {
-  const subscriptionId = getStripeId(invoice.subscription);
+  const subscriptionId = getInvoiceSubscriptionId(invoice);
   const customerId = getStripeId(invoice.customer);
   if (!subscriptionId || !customerId) return null;
 
@@ -1403,14 +1411,15 @@ async function handleInvoicePaymentSucceeded(invoice: any) {
 
   try {
     console.log("Invoice payment succeeded:", invoice.id);
+    const subscriptionId = getInvoiceSubscriptionId(invoice);
 
-    if (invoice.subscription) {
+    if (subscriptionId) {
       // Create a transaction record
       const subscription = await prisma.contractorSubscription.findFirst({
-        where: { stripeSubscriptionId: invoice.subscription },
+        where: { stripeSubscriptionId: subscriptionId },
       });
       const entitlementRows = await prisma.contractorSubscription.findMany({
-        where: { stripeSubscriptionId: invoice.subscription },
+        where: { stripeSubscriptionId: subscriptionId },
         select: { id: true },
       });
 
@@ -1433,7 +1442,7 @@ async function handleInvoicePaymentSucceeded(invoice: any) {
 
         // Reset monthly lead count for the new billing period
         await prisma.contractorSubscription.updateMany({
-          where: { stripeSubscriptionId: invoice.subscription },
+          where: { stripeSubscriptionId: subscriptionId },
           data: {
             leadsThisMonth: 0,
             status: "active",
@@ -1445,7 +1454,7 @@ async function handleInvoicePaymentSucceeded(invoice: any) {
           },
         });
         console.log(
-          `[STRIPE WEBHOOK] Renewed ${entitlementRows.length} entitlement rows for subscription ${invoice.subscription}`,
+          `[STRIPE WEBHOOK] Renewed ${entitlementRows.length} entitlement rows for subscription ${subscriptionId}`,
         );
 
         // AFFILIATE COMMISSION: 20% recurring
@@ -1455,7 +1464,7 @@ async function handleInvoicePaymentSucceeded(invoice: any) {
             where: {
               OR: [
                 { stripeCustomerId: invoice.customer as string },
-                { stripeSubscriptionId: invoice.subscription as string },
+                { stripeSubscriptionId: subscriptionId },
               ],
             },
             select: { id: true, referredByAffiliateId: true },
@@ -1546,11 +1555,8 @@ async function grantProposedPlanCreditsForPaidInvoice(invoice: any) {
     return;
   }
 
-  const stripeSubscriptionId =
-    typeof invoice.subscription === "string"
-      ? invoice.subscription
-      : invoice.subscription?.id;
-  if (typeof stripeSubscriptionId !== "string" || !stripeSubscriptionId) return;
+  const stripeSubscriptionId = getInvoiceSubscriptionId(invoice);
+  if (!stripeSubscriptionId) return;
 
   const subscription =
     await stripe.subscriptions.retrieve(stripeSubscriptionId);
@@ -1586,13 +1592,14 @@ async function handleInvoicePaymentFailed(invoice: any) {
   await handleMonthlyCreditTopUpInvoiceFailed(invoice);
   try {
     console.log("Invoice payment failed:", invoice.id);
+    const subscriptionId = getInvoiceSubscriptionId(invoice);
 
-    if (invoice.subscription) {
+    if (subscriptionId) {
       const subscription = await prisma.contractorSubscription.findFirst({
-        where: { stripeSubscriptionId: invoice.subscription },
+        where: { stripeSubscriptionId: subscriptionId },
       });
       const entitlementRows = await prisma.contractorSubscription.findMany({
-        where: { stripeSubscriptionId: invoice.subscription },
+        where: { stripeSubscriptionId: subscriptionId },
         select: { id: true },
       });
 
@@ -1612,14 +1619,14 @@ async function handleInvoicePaymentFailed(invoice: any) {
 
         // Update subscription status to past_due
         await prisma.contractorSubscription.updateMany({
-          where: { stripeSubscriptionId: invoice.subscription },
+          where: { stripeSubscriptionId: subscriptionId },
           data: {
             status: "past_due",
             canClaimLeads: false, // Restrict access until payment is resolved
           },
         });
         console.log(
-          `[STRIPE WEBHOOK] Marked ${entitlementRows.length} entitlement rows past_due for subscription ${invoice.subscription}`,
+          `[STRIPE WEBHOOK] Marked ${entitlementRows.length} entitlement rows past_due for subscription ${subscriptionId}`,
         );
 
         // Send payment-failed email to contractor

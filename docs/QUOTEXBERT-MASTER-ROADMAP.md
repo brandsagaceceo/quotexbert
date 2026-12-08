@@ -4,6 +4,13 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Stripe offline webhook checkpoint — 2026-12-08
+
+- The existing webhook route was exercised against a new disposable PostgreSQL database using locally signed fictional events and mocked subscription retrievals, with outbound HTTP blocked. Verified invalid-signature rejection; unpaid and wrong-customer purchase rejection; one-time purchase allocation and duplicate-event idempotency; paid subscription allowance amounts and invoice retries; and monthly top-up paid-invoice retries, failed-payment status and subscription-deletion status. These are simulations, not Stripe-originated events or completed checkouts; cancellation of future Stripe billing was not exercised.
+- Fixed invoice subscription lookup for both legacy `subscription` and the installed Stripe SDK's `parent.subscription_details.subscription` format. A parent-only paid invoice previously returned success without granting its allowance; the isolated regression test reproduced the failure and now passes for both formats.
+- No Stripe test key, listener secret, CLI configuration or safe long-lived disposable app/test runner was available. Real checkout, Stripe delivery and retries, actual billing failure, cancellation, refund and recurring charging remain unverified. Setup prerequisites are in `LOCAL-POSTGRES-TESTING.md`. The webhook currently has no Stripe refund event reconciliation; a reviewed partial-refund and spent-credit policy is required before billing activation.
+- Trial grants remain blocked; the existing Pending Verification queue is the appropriate manual review entry point, but company name and phone matches alone are not proof or grounds for automatic rejection. Production migrations, credit deductions, billing, top-ups and outgoing AutoPilot were not enabled.
+
 ## Disposable finance test checkpoint — 2026-12-08
 
 - On a new, empty, identified local database, the existing ledger services passed: duplicate and concurrent subscription-invoice grants; trial-grant refusal; split universal purchase retry, concurrency and cross-account key rejection; one-time lead unlock, concurrent unlock, category-included bypass and same-source refund; and AI reservation, concurrent duplicate/competing reservations, actual settlement, duplicate settlement rejection, release and mixed-source settlement. Fixtures were fictional and the disposable database was dropped. These are service/database tests, not Stripe checkout, webhook, Job Board route or admin-refund end-to-end tests.

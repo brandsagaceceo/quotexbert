@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-finance', 'stop')]
+  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-finance', 'test-stripe-offline', 'stop')]
   [string]$Action
 )
 
@@ -115,7 +115,7 @@ try {
     Set-LocalPassword
     Assert-LocalDatabase
     Write-Output 'Isolated local test database is running on loopback.'
-  } elseif ($Action -eq 'test-finance') {
+  } elseif ($Action -eq 'test-finance' -or $Action -eq 'test-stripe-offline') {
     & $pgCtl status -D $data *> $null
     if ($LASTEXITCODE -eq 0) { throw 'The local cluster is already running; do not interrupt another session.' }
     $financeId = [guid]::NewGuid().ToString('N')
@@ -149,6 +149,9 @@ try {
         '20261207140000_add_contractor_introductory_trials',
         '20261207150000_support_universal_lead_credit_refunds'
       )
+      if ($Action -eq 'test-stripe-offline') {
+        $migrations += '20261207210000_add_contractor_monthly_credit_topups'
+      }
       foreach ($migration in $migrations) {
         $file = Join-Path $repository "prisma\migrations\$migration\migration.sql"
         & $psql -X -q -w -h 127.0.0.1 -p $port -U $user -d $financeDatabase -v ON_ERROR_STOP=1 --single-transaction -f $file
@@ -159,8 +162,9 @@ try {
       $env:QX_FINANCE_TEST_MARKER = $financeId
       Push-Location $repository
       try {
-        & npx.cmd --no-install tsx 'scripts\contractor-credits-postgres.test.ts'
-        if ($LASTEXITCODE -ne 0) { throw 'Disposable PostgreSQL financial test failed.' }
+        $testScript = if ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
+        & npx.cmd --no-install tsx $testScript
+        if ($LASTEXITCODE -ne 0) { throw "Disposable PostgreSQL test failed: $Action" }
       } finally { Pop-Location }
     } finally {
       Remove-Item Env:\DATABASE_URL -ErrorAction SilentlyContinue
