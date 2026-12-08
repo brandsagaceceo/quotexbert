@@ -35,8 +35,6 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Invalid contractor ID' }, { status: 403 });
     }
 
-    console.log(`FETCH contractor accepted-jobs: clerkId=${userId}, resolvedDbIds=[${contractorDbIds.join(', ')}]`);
-
     // Fetch all applications where this contractor was accepted
     const acceptedApplications = await prisma.jobApplication.findMany({
       where: {

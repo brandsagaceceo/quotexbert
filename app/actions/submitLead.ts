@@ -188,33 +188,6 @@ export async function submitLead(formData: FormData) {
     // Use provided budget if available and valid, otherwise use generated estimate
     const finalBudget = data.budget && data.budget.trim() !== "" ? data.budget : estimate;
 
-    // Handle affiliate tracking
-    let affiliateId: string | null = null;
-    if (rawData.affiliateCode) {
-      try {
-        const affiliate = await prisma.affiliate.findUnique({
-          where: { referralCode: rawData.affiliateCode },
-        });
-
-        if (affiliate) {
-          affiliateId = affiliate.id;
-
-          // Create referral
-          await prisma.referral.create({
-            data: {
-              affiliateId: affiliate.id,
-              visitorIp: ip,
-              userAgent: userAgent?.slice(0, 100),
-            },
-          });
-          console.log(`[submitLead:${requestId}] Affiliate tracked: ${affiliateId}`);
-        }
-      } catch (affiliateError) {
-        console.error(`[submitLead:${requestId}] Affiliate tracking error:`, affiliateError);
-        // Don't fail the request if affiliate tracking fails
-      }
-    }
-
     // Get authenticated user ID from Clerk
     const { userId } = await auth();
     
@@ -230,7 +203,7 @@ export async function submitLead(formData: FormData) {
       };
     }
 
-    console.log(`[submitLead:${requestId}] Authenticated user: ${userId}`);
+    console.log(`[submitLead:${requestId}] User authenticated`);
 
     // Verify user exists in database, create if not
     // Try clerkUserId first (webhook-created users), then id directly
@@ -247,12 +220,12 @@ export async function submitLead(formData: FormData) {
         select: { role: true, id: true, email: true, name: true }
       });
       if (user) {
-        console.log(`[submitLead:${requestId}] Found user by id fallback: ${userId}`);
+        console.log(`[submitLead:${requestId}] Found user by id fallback`);
       }
     }
 
     if (!user) {
-      console.log(`[submitLead:${requestId}] User not found in database, creating user: ${userId}`);
+      console.log(`[submitLead:${requestId}] User not found in database, creating user`);
       
       // Get user info from Clerk
       const client = await clerkClient();
@@ -284,7 +257,7 @@ export async function submitLead(formData: FormData) {
       
       const name = `${clerkUser.firstName || ''} ${clerkUser.lastName || ''}`.trim() || clerkUser.username || 'User';
       
-      console.log(`[submitLead:${requestId}] Creating user with email: ${email}`);
+      console.log(`[submitLead:${requestId}] Creating user`);
       
       // Try upsert first
       try {
@@ -299,7 +272,7 @@ export async function submitLead(formData: FormData) {
           },
           select: { role: true, id: true, email: true, name: true }
         });
-        console.log(`[submitLead:${requestId}] User created: ${user.id}`);
+        console.log(`[submitLead:${requestId}] User created`);
       } catch (upsertError: any) {
         console.error(`[submitLead:${requestId}] Upsert failed, trying to find existing user:`, upsertError?.message);
         
@@ -359,6 +332,8 @@ export async function submitLead(formData: FormData) {
       };
     }
 
+    const isTestHomeowner = isMarketplaceTestHomeowner(user.id);
+
     if (!privatePhotosBelongTo(data.photos, user.id)) {
       return {
         success: false,
@@ -381,11 +356,32 @@ export async function submitLead(formData: FormData) {
       };
     }
 
-    console.log(`[submitLead:${requestId}] Creating lead for user: ${user.id}`);
-    console.log(`CREATED JOB homeownerId: ${user.id} (clerkUserId: ${userId})`);
+    let affiliateId: string | null = null;
+    if (!isTestHomeowner && rawData.affiliateCode) {
+      try {
+        const affiliate = await prisma.affiliate.findUnique({
+          where: { referralCode: rawData.affiliateCode },
+        });
+
+        if (affiliate) {
+          affiliateId = affiliate.id;
+          await prisma.referral.create({
+            data: {
+              affiliateId: affiliate.id,
+              visitorIp: ip,
+              userAgent: userAgent?.slice(0, 100),
+            },
+          });
+          console.log(`[submitLead:${requestId}] Affiliate tracked: ${affiliateId}`);
+        }
+      } catch (affiliateError) {
+        console.error(`[submitLead:${requestId}] Affiliate tracking error:`, affiliateError);
+      }
+    }
+
+    console.log(`[submitLead:${requestId}] Creating lead`);
 
     // Save lead to database
-    const isTestHomeowner = isMarketplaceTestHomeowner(user.id);
     let lead;
     try {
       lead = await prisma.lead.create({
@@ -416,7 +412,6 @@ export async function submitLead(formData: FormData) {
           title: data.title,
           category: data.projectType,
           zipCode: data.postalCode,
-          homeownerId: user.id,
         }
       });
       
@@ -487,7 +482,7 @@ export async function submitLead(formData: FormData) {
           imageCount: (data.photos || []).length,
           images: JSON.stringify(data.photos || []),
           status: 'posted',
-          isPublic: true,
+          isPublic: !isTestHomeowner,
           leadId: lead.id,
         },
       });

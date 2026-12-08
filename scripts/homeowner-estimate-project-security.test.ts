@@ -404,6 +404,17 @@ async function main() {
     "utf8",
   );
   const createLeadPage = fs.readFileSync("app/create-lead/page.tsx", "utf8");
+  const submitLeadAction = fs.readFileSync("app/actions/submitLead.ts", "utf8");
+  assert.match(
+    submitLeadAction,
+    /isPublic:\s*!isTestHomeowner/,
+    "a test job's linked estimate must not be public",
+  );
+  assert.match(
+    submitLeadAction,
+    /if \(!isTestHomeowner && rawData\.affiliateCode\)/,
+    "test jobs must not create or attach affiliate referrals",
+  );
   const estimateDetailPage = fs.readFileSync(
     "app/homeowner/estimates/[id]/page.tsx",
     "utf8",

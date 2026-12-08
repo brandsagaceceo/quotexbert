@@ -211,9 +211,9 @@ export async function POST(request: NextRequest) {
           console.log(
             `[JOB ALERT] Homeowner confirmation email attempted — success: ${confirmResult.success}`,
           );
-        } else {
+        } else if (!homeownerUser) {
           console.warn(
-            `[JOB ALERT] Homeowner user not found for authenticated user ${identity.user.dbUserId}, skipping confirmation email`,
+            "[JOB ALERT] Homeowner user not found, skipping confirmation email",
           );
         }
       } catch (homeownerEmailError) {
