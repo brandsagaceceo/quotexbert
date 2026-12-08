@@ -265,7 +265,7 @@ export async function POST(
     }
 
     // Update contractor response time metrics if contractor sent the message
-    if (senderRole === 'contractor') {
+    if (senderRole === 'contractor' && !conversation.job.isSeeded) {
       try {
         // Run asynchronously without blocking the response
         updateContractorResponseTime(dbUserId).catch(err => {

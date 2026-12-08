@@ -94,6 +94,7 @@ const routeContracts = [
     /requestedSender\.id !== dbUserId/,
     /isConversationMessagePair/,
     /senderId: dbUserId/,
+    /senderRole === 'contractor' && !conversation\.job\.isSeeded/,
   ],
   [
     "app/api/messages/route.ts",
@@ -157,6 +158,50 @@ for (const [path, ...checks] of routeContracts) {
     );
   }
 }
+
+const responseTime = source("lib/responseTime.ts");
+test("response-time calculations exclude test acceptances and conversations", async () => {
+  const start = new Date("2026-01-01T00:00:00Z");
+  const atMinute = (minutes: number) => new Date(start.getTime() + minutes * 60_000);
+  const acceptance = (minutes: number, isSeeded: boolean) => ({
+    createdAt: atMinute(minutes),
+    lead: { createdAt: start, isSeeded },
+  });
+  const conversation = (minutes: number, isSeeded: boolean) => ({
+    job: { isSeeded },
+    messages: [
+      { senderRole: "homeowner", createdAt: start },
+      { senderRole: "contractor", senderId: contractor, createdAt: atMinute(minutes) },
+    ],
+  });
+  const acceptances = [acceptance(10, false), acceptance(1, true)];
+  const conversations = [conversation(30, false), conversation(1, true)];
+  const database = {
+    jobAcceptance: {
+      findMany: async (args: { where: { lead?: { isSeeded: boolean } } }) =>
+        acceptances.filter((item) => args.where.lead ? item.lead.isSeeded === args.where.lead.isSeeded : true),
+    },
+    conversation: {
+      findMany: async (args: { where: { job?: { isSeeded: boolean } } }) =>
+        conversations.filter((item) => args.where.job ? item.job.isSeeded === args.where.job.isSeeded : true),
+    },
+  };
+  const context = vm.createContext({
+    exports: {},
+    require: (name: string) => {
+      assert.equal(name, "@prisma/client");
+      return { PrismaClient: class { constructor() { return database; } } };
+    },
+    console,
+  });
+  const compiled = ts.transpileModule(responseTime, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  vm.runInContext(compiled, context);
+  const result = await context.exports.calculateContractorResponseTime(contractor);
+  assert.equal(result.avgResponseTimeMinutes, 20);
+  assert.equal(result.totalResponses, 2);
+});
 
 const serverAuth = source("lib/server-auth.ts");
 assert.match(

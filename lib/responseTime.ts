@@ -25,7 +25,7 @@ export async function calculateContractorResponseTime(contractorUserId: string):
     // DATA SOURCE 1: Job acceptance times
     // Measures how quickly contractor accepts job leads
     const jobAcceptances = await prisma.jobAcceptance.findMany({
-      where: { contractorId: contractorUserId },
+      where: { contractorId: contractorUserId, lead: { isSeeded: false } },
       select: {
         createdAt: true,
         lead: {
@@ -56,6 +56,7 @@ export async function calculateContractorResponseTime(contractorUserId: string):
     const conversations = await prisma.conversation.findMany({
       where: {
         contractorId: contractorUserId,
+        job: { isSeeded: false },
       },
       include: {
         messages: {
