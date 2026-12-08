@@ -152,6 +152,8 @@ that seeded job, even when the source record belongs to a linked legacy ID.
 Test-job email notifications and daily digests are suppressed, and the main
 paid estimator plus the alternate estimate endpoint block the signed-in test
 homeowner. The test quote flow uses the existing manual quote builder.
+For the configured test contractor, pending acceptance limits are separate for
+the paired test jobs and real jobs. Other contractors retain the normal limit.
 
 Test jobs, quotes, conversations, projects, estimates and photos are retained
 until cleanup is explicitly approved. Test-job/project photo edits that would

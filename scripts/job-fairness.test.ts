@@ -3,6 +3,7 @@ import fs from "node:fs";
 import {
   canRequestMoreQuotes,
   canWithdrawFromJob,
+  isPendingAcceptanceInScope,
   isPendingAcceptedLead,
   MAX_PENDING_ACCEPTED_LEADS_PER_CONTRACTOR,
 } from "../lib/job-acceptance";
@@ -37,6 +38,34 @@ assert.equal(isPendingAcceptedLead("reviewing", null, false), true);
 assert.equal(isPendingAcceptedLead("reviewing", null, true), false, "submitting a quote frees the pending slot");
 assert.equal(isPendingAcceptedLead("assigned", "selected-contractor", false), false);
 assert.equal(isPendingAcceptedLead("completed", null, false), false);
+
+const oldTestHomeowner = process.env.MARKETPLACE_TEST_HOMEOWNER_USER_ID;
+const oldTestContractor = process.env.MARKETPLACE_TEST_CONTRACTOR_USER_ID;
+try {
+  process.env.MARKETPLACE_TEST_HOMEOWNER_USER_ID = "test-homeowner-db-id";
+  process.env.MARKETPLACE_TEST_CONTRACTOR_USER_ID = "test-contractor-db-id";
+  const testLead = {
+    homeownerId: "test-homeowner-db-id",
+    isSeeded: true,
+    title: "[QX TEST] Test project",
+  };
+  const realLead = { homeownerId: "real-homeowner", isSeeded: false, title: "Real project" };
+  const otherSeededLead = { ...testLead, homeownerId: "other-homeowner" };
+
+  assert.equal(isPendingAcceptanceInScope(testLead, "test-contractor-db-id", true), true);
+  assert.equal(isPendingAcceptanceInScope(realLead, "test-contractor-db-id", true), false);
+  assert.equal(isPendingAcceptanceInScope(otherSeededLead, "test-contractor-db-id", true), false);
+  assert.equal(isPendingAcceptanceInScope(testLead, "test-contractor-db-id", false), false);
+  assert.equal(isPendingAcceptanceInScope(realLead, "test-contractor-db-id", false), true);
+  assert.equal(isPendingAcceptanceInScope(testLead, "ordinary-contractor", false), true);
+  delete process.env.MARKETPLACE_TEST_HOMEOWNER_USER_ID;
+  assert.equal(isPendingAcceptanceInScope(testLead, "test-contractor-db-id", false), true);
+} finally {
+  if (oldTestHomeowner === undefined) delete process.env.MARKETPLACE_TEST_HOMEOWNER_USER_ID;
+  else process.env.MARKETPLACE_TEST_HOMEOWNER_USER_ID = oldTestHomeowner;
+  if (oldTestContractor === undefined) delete process.env.MARKETPLACE_TEST_CONTRACTOR_USER_ID;
+  else process.env.MARKETPLACE_TEST_CONTRACTOR_USER_ID = oldTestContractor;
+}
 
 assert.equal(canRequestMoreQuotes("open", null), true);
 assert.equal(canRequestMoreQuotes("reviewing", null), true);

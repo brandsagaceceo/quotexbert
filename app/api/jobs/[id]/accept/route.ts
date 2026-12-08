@@ -118,7 +118,7 @@ export async function POST(
       }
     }
 
-    const pendingAcceptedLeads = await countPendingAcceptedLeads(dbContractorId);
+    const pendingAcceptedLeads = await countPendingAcceptedLeads(dbContractorId, isTestJob);
     if (pendingAcceptedLeads >= MAX_PENDING_ACCEPTED_LEADS_PER_CONTRACTOR) {
       return NextResponse.json(
         {

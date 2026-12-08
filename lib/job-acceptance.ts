@@ -1,5 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { isActiveQuoteStatus } from "@/lib/quote-limits";
+import {
+  getMarketplaceTestAccounts,
+  isMarketplaceTestLead,
+  type MarketplaceTestLead,
+} from "@/lib/marketplace-test-isolation";
 
 export const MAX_PENDING_ACCEPTED_LEADS_PER_CONTRACTOR = 3;
 
@@ -27,11 +32,20 @@ export function isPendingAcceptedLead(
   return ACTIVE_LEAD_STATUSES.has(leadStatus.toLowerCase()) && !acceptedById && !hasActiveQuote;
 }
 
+export function isPendingAcceptanceInScope(
+  lead: MarketplaceTestLead,
+  contractorId: string,
+  isTestJob: boolean,
+): boolean {
+  if (getMarketplaceTestAccounts()?.contractorUserId !== contractorId) return true;
+  return isTestJob ? isMarketplaceTestLead(lead) : !lead.isSeeded;
+}
+
 /**
  * Pending accepted leads = contractor accepted/interested, lead still active,
  * and contractor has not submitted an active quote on that project yet.
  */
-export async function countPendingAcceptedLeads(contractorId: string): Promise<number> {
+export async function countPendingAcceptedLeads(contractorId: string, isTestJob: boolean): Promise<number> {
   const acceptances = await prisma.jobAcceptance.findMany({
     where: {
       contractorId,
@@ -43,6 +57,9 @@ export async function countPendingAcceptedLeads(contractorId: string): Promise<n
         select: {
           status: true,
           acceptedById: true,
+          homeownerId: true,
+          isSeeded: true,
+          title: true,
         },
       },
     },
@@ -50,6 +67,7 @@ export async function countPendingAcceptedLeads(contractorId: string): Promise<n
 
   const activeLeadIds = acceptances
     .filter((acceptance) => {
+      if (!isPendingAcceptanceInScope(acceptance.lead, contractorId, isTestJob)) return false;
       const leadStatus = (acceptance.lead.status || "").toLowerCase();
       if (!ACTIVE_LEAD_STATUSES.has(leadStatus)) return false;
       if (acceptance.lead.acceptedById) return false;
@@ -75,6 +93,7 @@ export async function countPendingAcceptedLeads(contractorId: string): Promise<n
   );
 
   return acceptances.filter((acceptance) =>
+    isPendingAcceptanceInScope(acceptance.lead, contractorId, isTestJob) &&
     isPendingAcceptedLead(
       acceptance.lead.status,
       acceptance.lead.acceptedById,

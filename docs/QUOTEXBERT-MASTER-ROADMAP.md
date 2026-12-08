@@ -4,6 +4,26 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Contractor rollout checkpoint — 2026-12-08
+
+- The existing category subscriptions, Job Board and private marketplace test
+  workflow are deployed on `live`; the exact Production deployment for
+  `e7248b0` reported success. Runtime flag and Production migration states
+  have not been independently verified.
+- The proposed subscription, trial, credit purchase, wallet spending and refund
+  features are implemented behind their existing default-off gates. The trial
+  still lacks verified business-level eligibility, and real Stripe checkout
+  and authenticated webhook acceptance remain unverified. Keep the financial
+  and automatic AI gates off; do not change existing prices or subscriptions.
+- A small nonfinancial isolation fix keeps the designated test contractor's
+  pending-acceptance limits separate for paired test jobs and real jobs. It
+  uses the existing private test-account configuration and requires no schema
+  or Stripe changes. Verify and release this change before enabling any test
+  accounts; configure Production test IDs only with separate owner approval.
+- Next: verify the exact Production migration history and recoverability, finish
+  isolated Stripe acceptance, resolve trial eligibility and refund policy, and
+  obtain separate approval before any financial activation.
+
 ## Stripe agent setup checkpoint — 2026-12-08
 
 - Stripe CLI 1.56.1 is installed through WinGet. Stripe's agent setup does not support a VS Code Copilot plugin, so its official skills were installed to Copilot's personal skill directory and the documented Stripe MCP endpoint was configured with a read-only tool allowlist. This is local user configuration, not a Production feature change.
