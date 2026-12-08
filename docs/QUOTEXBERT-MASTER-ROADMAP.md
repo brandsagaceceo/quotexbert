@@ -32,18 +32,20 @@ This is the single development checklist for the existing QuoteXbert platform.
   history, subject to credit feature and database-readiness gates. Paid unlocks
   reject seeded test jobs; the actual Production wallet, flag settings, and
   payment and unlock flows have not been verified.
-- Job acceptance, conversation, welcome messages and in-app notification now
+- Job acceptance, conversation, any contractor message and in-app notification now
   commit together. Retrying an existing active acceptance restores an incomplete
   conversation without another acceptance or email. The Job Board offers an
   Open Conversation action. The guarded disposable PostgreSQL test covers
   rollback, retry and concurrent slot limits; signed-in Production acceptance
   has not been independently verified.
-- The optional acceptance message now appears in the conversation; blank
-  messages use the existing greeting. Recovery uses the saved message and
-  retries do not duplicate it. Signed-in Production behavior remains unverified.
-- Next nonfinancial gap: the acceptance route also creates a canned message
-  attributed to the homeowner, even though the homeowner did not send it.
-  This is a code-path finding, not a confirmed Production incident.
+- The optional acceptance message appears in the conversation; blank messages
+  leave the conversation empty until someone writes. Acceptance no longer
+  creates canned messages attributed to either participant. Recovery uses the
+  saved message and retries do not duplicate it. Historical messages are
+  unchanged; signed-in Production behavior remains unverified.
+- Next nonfinancial gap: accepting a quote can also create a canned message
+  attributed to the homeowner. This is a code-path finding, not a confirmed
+  Production incident.
 - Next: verify the exact Production migration history and recoverability, finish
   isolated Stripe acceptance, resolve trial eligibility and refund policy, and
   obtain separate approval before any financial activation.

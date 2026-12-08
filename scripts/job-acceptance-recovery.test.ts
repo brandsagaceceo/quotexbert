@@ -217,7 +217,7 @@ test("failed handoffs roll back and retries and duplicates create one acceptance
     assert.equal((await f.run("contractor-a")).status, 200);
     assert.equal(f.state.acceptances.length, 1);
     assert.equal(f.state.conversations.length, 1);
-    assert.equal(f.state.messages.length, 2);
+    assert.equal(f.state.messages.length, 1);
     assert.equal(f.state.notices.length, 1);
     assert.equal(f.emails, 1);
   }
@@ -242,13 +242,13 @@ test("old incomplete acceptance recovers at the pending limit without changing i
   assert.equal(f.state.acceptances.length, 1);
   assert.equal(f.state.acceptances[0]?.message, "Original");
   assert.equal(f.state.conversations.length, 1);
-  assert.equal(f.state.messages.length, 2);
+  assert.equal(f.state.messages.length, 1);
   assert.equal(f.state.messages[0]?.content, "Original");
   assert.equal(f.state.notices.length, 1);
   assert.equal(f.emails, 0);
 });
 
-test("personalized messages and empty fallback retain participant identity on retries", async () => {
+test("only a contractor's actual message is created, with its identity retained on retries", async () => {
   const f = fixture();
   assert.equal((await f.run("contractor-a", { message: "  I can visit Tuesday.\nThanks!  " })).status, 200);
   assert.equal(f.state.acceptances[0]?.message, "I can visit Tuesday.\nThanks!");
@@ -258,21 +258,42 @@ test("personalized messages and empty fallback retain participant identity on re
   assert.equal(f.state.messages[0]?.receiverId, "homeowner");
   assert.equal(f.state.messages[0]?.receiverRole, "homeowner");
   assert.equal((await f.run("contractor-a", { message: "Changed on retry" })).status, 200);
-  assert.equal(f.state.messages.length, 2);
+  assert.equal(f.state.messages.length, 1);
   assert.equal(f.state.messages[0]?.content, "I can visit Tuesday.\nThanks!");
 
   for (const payload of [{}, { message: "" }, { message: " \n " }, { message: null }]) {
     const empty = fixture();
     assert.equal((await empty.run("contractor-a", payload)).status, 200);
     assert.equal(empty.state.acceptances[0]?.message, null);
-    assert.equal(
-      empty.state.messages[0]?.content,
-      `Hello! I've accepted your project "Test project". I'm interested in providing you with a quote. Let's discuss the details so I can give you an accurate estimate.`,
-    );
+    const retries = await Promise.all([
+      empty.run("contractor-a", { message: "Not the original" }),
+      empty.run("contractor-a", { message: "Not the original" }),
+    ]);
+    assert.ok(retries.every((response) => response.status === 200));
+    assert.equal(empty.state.messages.length, 0);
+    assert.equal(empty.state.conversations.length, 1);
+    assert.equal(empty.state.notices.length, 1);
+    assert.equal(empty.emails, 1);
   }
   const invalid = fixture();
   assert.equal((await invalid.run("contractor-a", { message: 123 })).status, 400);
   assert.equal(invalid.state.acceptances.length, 0);
+});
+
+test("retry leaves existing historical conversation messages untouched", async () => {
+  const f = fixture();
+  assert.equal((await f.run("contractor-a")).status, 200);
+  f.state.messages.push({
+    conversationId: f.state.conversations[0]!.id,
+    senderId: "homeowner",
+    senderRole: "homeowner",
+    receiverId: "contractor-a",
+    receiverRole: "contractor",
+    content: "Existing historical message",
+  });
+  const before = structuredClone(f.state.messages);
+  assert.equal((await f.run("contractor-a")).status, 200);
+  assert.deepEqual(f.state.messages, before);
 });
 
 test("the job board sends an empty optional message without substituting its example", async () => {
@@ -314,7 +335,7 @@ test("concurrent contractors respect three slots and duplicate requests do not c
   assert.equal(responses.filter((response) => response.status === 409).length, 1);
   assert.equal(f.state.acceptances.length, 3);
   assert.equal(f.state.conversations.length, 3);
-  assert.equal(f.state.messages.length, 6);
+  assert.equal(f.state.messages.length, 3);
   assert.equal(f.state.notices.length, 3);
   assert.equal(f.emails, 3);
   assert.equal(JSON.parse(f.state.lead.acceptedContractors).length, 3);

@@ -105,10 +105,10 @@ async function main() {
       Promise<{ status: number; body: { redirectUrl?: string } }>;
     return handler({ json: async () => ({ message }) }, { params: Promise.resolve({ id: jobId }) });
   };
-  const assertCounts = async (jobId: string, expected: number) => {
+  const assertCounts = async (jobId: string, expected: number, messages = expected) => {
     assert.equal(await prisma.jobAcceptance.count({ where: { leadId: jobId } }), expected);
     assert.equal(await prisma.conversation.count({ where: { jobId } }), expected);
-    assert.equal(await prisma.conversationMessage.count({ where: { conversation: { jobId } } }), expected * 2);
+    assert.equal(await prisma.conversationMessage.count({ where: { conversation: { jobId } } }), messages);
     assert.equal(await prisma.notification.count({ where: { relatedId: jobId, type: "JOB_ACCEPTED" } }), expected);
   };
 
@@ -157,10 +157,12 @@ async function main() {
   const emptyJob = `empty-${suffix}`;
   await createJob(emptyJob);
   assert.equal((await run(contractors[0], emptyJob, 0, "  ")).status, 200);
-  await assertCounts(emptyJob, 1);
-  assert.equal((await prisma.conversationMessage.findFirstOrThrow({
-    where: { conversation: { jobId: emptyJob }, senderId: contractors[0] },
-  })).content, `Hello! I've accepted your project "Fictional project". I'm interested in providing you with a quote. Let's discuss the details so I can give you an accurate estimate.`);
+  const emptyRetries = await Promise.all([
+    run(contractors[0], emptyJob, 3, "Not the original"),
+    run(contractors[0], emptyJob, 3, "Not the original"),
+  ]);
+  assert.ok(emptyRetries.every((response) => response.status === 200));
+  await assertCounts(emptyJob, 1, 0);
 
   const partialJob = `partial-${suffix}`;
   await createJob(partialJob);
@@ -176,7 +178,7 @@ async function main() {
     data: { userId: homeowner, type: "JOB_ACCEPTED", title: "Test", message: "Test", relatedId: partialJob, payload: { conversationId: partialConversation.id } },
   });
   assert.equal((await run(contractors[0], partialJob, 3)).status, 200);
-  await assertCounts(partialJob, 1);
+  await assertCounts(partialJob, 1, 0);
 
   const raceJob = `race-${suffix}`;
   await createJob(raceJob);

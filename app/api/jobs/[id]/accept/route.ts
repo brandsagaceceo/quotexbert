@@ -282,7 +282,8 @@ export async function POST(
         where: { conversationId: conversation.id },
         select: { id: true },
       });
-      if (!existingConversationMessage) {
+      const savedMessage = acceptance.message?.trim();
+      if (!existingConversationMessage && savedMessage) {
         await tx.conversationMessage.createMany({
           data: [
             {
@@ -291,16 +292,7 @@ export async function POST(
               senderRole: "contractor",
               receiverId: latestLead.homeownerId,
               receiverRole: "homeowner",
-              content: acceptance.message?.trim() || `Hello! I've accepted your project "${currentLead.title}". I'm interested in providing you with a quote. Let's discuss the details so I can give you an accurate estimate.`,
-              type: "text",
-            },
-            {
-              conversationId: conversation.id,
-              senderId: latestLead.homeownerId,
-              senderRole: "homeowner",
-              receiverId: dbContractorId,
-              receiverRole: "contractor",
-              content: `Thank you for accepting my project! I look forward to discussing the details and receiving your quote for "${currentLead.title}".`,
+              content: savedMessage,
               type: "text",
             },
           ],
