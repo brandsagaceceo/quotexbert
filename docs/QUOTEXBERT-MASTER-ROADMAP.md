@@ -4,6 +4,35 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Contractor continuation checkpoint — 2026-12-08
+
+- The existing Draft Only conversation panel can refresh after a draft finishes, without reopening the conversation. It will not replace an unsent message, and conversation changes remount the panel so old drafts are not shown in another conversation. This does not enable AI processing or sending.
+- The proposed subscription checkout and one-time universal-credit purchase APIs still have no purchase controls in the subscriptions preview. Do not expose them until trial/business eligibility, payment acceptance, taxes and activation are approved and tested. In particular, the introductory-trial reservation is unique by contractor account, not independently verified business identity; one trial per business is **not established**.
+- Focused financial policy and gate tests passed, but they are not end-to-end proof of the eleven requested financial flows. Stripe test-mode configuration and isolated application-to-PostgreSQL financial tests remain unverified. Do not use real accounts or interpret mocked policy tests as payment, concurrency, refund, or cross-account isolation acceptance.
+- Production migration status remains unknown: this worktree is not linked to Vercel and its process has no `DATABASE_URL`. Securely match the Production connection to the exact database without printing its value, inspect `_prisma_migrations` read-only, compare against the migration order below, verify a restorable backup, and obtain approval for the exact batch. `20261206190000_add_job_appointments` is independent of the credit chain; determine whether it belongs in the rollout rather than blindly applying all pending migrations.
+- Stripe activation remains blocked on a verified test-mode account/webhook and isolated fixtures, approved trial/business eligibility and transition rules, pricing/tax/FX and AI-meter decisions, recoverability and migration approval. First exercise checkout, invoice retry, refunds, cancellation and duplicate events in test mode; then seek separate authorization for a small Production cohort. Do not set enablement or database-ready flags as part of this checkpoint.
+
+### AI economics comparison — illustrative, not approved
+
+The following scenarios use standard, uncached text-token rates, USD/CAD **1.4239** on December 7, 2026, and the previous 3x provider-cost scenario rounded up to whole credits. Purchased-credit value is modeled as CAD $0.01/credit; included subscription credits are **not** separately sold revenue. No charge, rate, model routing, or allowance is activated by this analysis. Reasoning tokens must be included in actual billed output; image tokens, retries, taxes, payment fees and overhead are excluded.
+
+Sources: [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) ($1 input / $5 output per million USD), [GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra) ($10 / $50), and [Bank of Canada USD/CAD](https://www.bankofcanada.ca/valet/fx_rss/FXUSDCAD).
+
+| Scenario | Model | Input / output tokens | Provider CAD | Scenario credits | Gross margin on purchased-credit proxy |
+| --- | --- | --- | ---: | ---: | ---: |
+| Routine reply | Terra | 1,000 / 250 | $0.0032 | 1 | 68.0% |
+| Qualification | Terra | 2,500 / 400 | $0.0064 | 2 | 68.0% |
+| Preliminary estimate | Astra | 5,000 / 900 | $0.1353 | 41 | 67.0% |
+| Complex task | Astra | 20,000 / 900 | $0.3489 | 105 | 66.8% |
+
+| Illustrative monthly usage | Replies / qualifications / estimates / complex | Provider CAD | Scenario credits |
+| --- | --- | ---: | ---: |
+| Low | 20 / 5 / 1 / 0 | $0.23 | 71 |
+| Average | 100 / 25 / 5 / 1 | $1.51 | 460 |
+| Heavy | 500 / 125 / 25 / 5 | $7.53 | 2,300 |
+
+Recommendation: evaluate Terra for routine work and Astra for approved complex tasks, with human-reviewed quality and measured token usage before any routing or rate approval. The modeled average fits the 500-credit allowance narrowly; the heavy example requires at least 2,300 credits and does not fit every existing 500–4,500 allowance. At these hypothetical rates, consuming 500–4,500 credits would cap modeled provider cost at approximately $1.67–$15.00, but this does not establish actual subscription margin or sustainability: workload, unsuccessful calls, reasoning, exchange rates and the allocated subscription revenue remain unmeasured.
+
 ## Contractor billing and AI activation checkpoint — 2026-12-07
 
 - Status: Code remains gated; no Production migration, Stripe billing, paid AutoPilot, or customer message was activated in this phase.

@@ -1043,8 +1043,10 @@ export default function ConversationsPage() {
                     )}
                     {user?.role === "contractor" && selectedConversation && (
                       <AutoPilotDraftPanel
+                        key={selectedConversation.id}
                         conversationId={selectedConversation.id}
                         onUseDraft={setNewMessage}
+                        composerOccupied={Boolean(newMessage.trim()) || sending}
                       />
                     )}
                     {user?.role === "contractor" && selectedConversation && (
