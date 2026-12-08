@@ -30,7 +30,11 @@ export async function POST(
     }
 
     const contractorId = authResult.user.dbUserId;
-    const { message } = await request.json();
+    const { message }: { message?: unknown } = await request.json();
+    if (message != null && typeof message !== "string") {
+      return NextResponse.json({ error: "Message must be text" }, { status: 400 });
+    }
+    const acceptanceMessage = message?.trim() || null;
     const resolvedParams = await params;
     const jobId = resolvedParams.id;
 
@@ -242,7 +246,7 @@ export async function POST(
         ? await tx.jobAcceptance.update({
             where: { id: existingAcceptance.id },
             data: {
-              message: message || null,
+              message: acceptanceMessage,
               status: 'accepted',
               quoteAmount: null,
               estimatedDays: null,
@@ -252,7 +256,7 @@ export async function POST(
             data: {
               leadId: jobId,
               contractorId: dbContractorId,
-              message: message || null,
+              message: acceptanceMessage,
               status: "accepted",
             },
           });
@@ -287,7 +291,7 @@ export async function POST(
               senderRole: "contractor",
               receiverId: latestLead.homeownerId,
               receiverRole: "homeowner",
-              content: `Hello! I've accepted your project "${currentLead.title}". I'm interested in providing you with a quote. Let's discuss the details so I can give you an accurate estimate.`,
+              content: acceptance.message?.trim() || `Hello! I've accepted your project "${currentLead.title}". I'm interested in providing you with a quote. Let's discuss the details so I can give you an accurate estimate.`,
               type: "text",
             },
             {

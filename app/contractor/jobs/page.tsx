@@ -437,7 +437,7 @@ function ContractorJobsContent() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          message: acceptanceData?.message || `I'm interested in this project and would like to provide you with a quote. Let's discuss the details!`
+          message: acceptanceData?.message,
         })
       });
 
@@ -1131,7 +1131,7 @@ function ContractorJobsContent() {
                     name="message"
                     rows={3}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-rose-500 focus:border-rose-500"
-                    defaultValue="I'm interested in this project and would like to provide you with a quote. Let's discuss the details!"
+                    placeholder="I'm interested in this project and would like to provide you with a quote. Let's discuss the details!"
                   />
                 </div>
 

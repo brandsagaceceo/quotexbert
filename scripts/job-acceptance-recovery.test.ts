@@ -52,7 +52,14 @@ type Acceptance = {
   createdAt: Date;
 };
 type Conversation = { id: string; jobId: string; homeownerId: string; contractorId: string };
-type Message = { conversationId: string; content: string };
+type Message = {
+  conversationId: string;
+  content: string;
+  senderId: string;
+  senderRole: string;
+  receiverId: string;
+  receiverRole: string;
+};
 type Notice = { userId: string; type: string; relatedId: string; payload: { conversationId: string } };
 type State = { lead: Lead; acceptances: Acceptance[]; conversations: Conversation[]; messages: Message[]; notices: Notice[] };
 
@@ -179,7 +186,8 @@ function fixture() {
     Promise<{ status: number; body: { redirectUrl?: string; pendingAcceptedLeads?: number } }>;
 
   return {
-    run: (id: string) => post(id)({ json: async () => ({ message: "Hello" }) }, { params: Promise.resolve({ id: "job" }) }),
+    run: (id: string, payload: { message?: unknown } = { message: "Hello" }) =>
+      post(id)({ json: async () => payload }, { params: Promise.resolve({ id: "job" }) }),
     get state() { return state; },
     get emails() { return emails; },
     setFailure: (value: string) => { failure = value; },
@@ -226,14 +234,77 @@ test("old incomplete acceptance recovers at the pending limit without changing i
     status: "accepted", message: "Original", createdAt: new Date(),
   });
   f.setPending(3);
-  const responses = await Promise.all([f.run("contractor-a"), f.run("contractor-a")]);
+  const responses = await Promise.all([
+    f.run("contractor-a", { message: "Replacement" }),
+    f.run("contractor-a", { message: "Replacement" }),
+  ]);
   assert.deepEqual(responses.map((response) => response.status), [200, 200]);
   assert.equal(f.state.acceptances.length, 1);
   assert.equal(f.state.acceptances[0]?.message, "Original");
   assert.equal(f.state.conversations.length, 1);
   assert.equal(f.state.messages.length, 2);
+  assert.equal(f.state.messages[0]?.content, "Original");
   assert.equal(f.state.notices.length, 1);
   assert.equal(f.emails, 0);
+});
+
+test("personalized messages and empty fallback retain participant identity on retries", async () => {
+  const f = fixture();
+  assert.equal((await f.run("contractor-a", { message: "  I can visit Tuesday.\nThanks!  " })).status, 200);
+  assert.equal(f.state.acceptances[0]?.message, "I can visit Tuesday.\nThanks!");
+  assert.equal(f.state.messages[0]?.content, "I can visit Tuesday.\nThanks!");
+  assert.equal(f.state.messages[0]?.senderId, "contractor-a");
+  assert.equal(f.state.messages[0]?.senderRole, "contractor");
+  assert.equal(f.state.messages[0]?.receiverId, "homeowner");
+  assert.equal(f.state.messages[0]?.receiverRole, "homeowner");
+  assert.equal((await f.run("contractor-a", { message: "Changed on retry" })).status, 200);
+  assert.equal(f.state.messages.length, 2);
+  assert.equal(f.state.messages[0]?.content, "I can visit Tuesday.\nThanks!");
+
+  for (const payload of [{}, { message: "" }, { message: " \n " }, { message: null }]) {
+    const empty = fixture();
+    assert.equal((await empty.run("contractor-a", payload)).status, 200);
+    assert.equal(empty.state.acceptances[0]?.message, null);
+    assert.equal(
+      empty.state.messages[0]?.content,
+      `Hello! I've accepted your project "Test project". I'm interested in providing you with a quote. Let's discuss the details so I can give you an accurate estimate.`,
+    );
+  }
+  const invalid = fixture();
+  assert.equal((await invalid.run("contractor-a", { message: 123 })).status, 400);
+  assert.equal(invalid.state.acceptances.length, 0);
+});
+
+test("the job board sends an empty optional message without substituting its example", async () => {
+  const boardSource = ts.createSourceFile("page.tsx", board, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let action: ts.Expression | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(boardSource) === "acceptJob") action = node.initializer;
+    ts.forEachChild(node, visit);
+  };
+  visit(boardSource);
+  assert.ok(action);
+  const actionCode = ts.transpileModule(`(${action.getText(boardSource)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  let payload: { message?: string } = {};
+  const accept = vm.runInNewContext(actionCode, {
+    jobs: [{ id: "job", category: "Painting", hasAccess: true }],
+    user: { id: "contractor-a", email: "fictional@example.test" },
+    canAcceptJob: () => true,
+    setAccepting: () => {},
+    fetch: async (_url: string, options: { body: string }) => {
+      payload = JSON.parse(options.body);
+      return { ok: false, json: async () => ({ error: "Test response" }) };
+    },
+    toast: { error: () => {}, warning: () => {} },
+    console: { error: () => {} },
+  }) as (id: string, data?: { message?: string }) => Promise<void>;
+  await accept("job", { message: "" });
+  assert.equal(payload.message, "");
+  await accept("job", { message: "Personal note" });
+  assert.equal(payload.message, "Personal note");
+  assert.match(board, /placeholder="I'm interested in this project/);
 });
 
 test("concurrent contractors respect three slots and duplicate requests do not create extra records", async () => {

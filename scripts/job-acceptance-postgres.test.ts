@@ -88,7 +88,7 @@ async function main() {
         },
       }))),
   };
-  const run = (id: string, jobId: string, pending = 0) => {
+  const run = (id: string, jobId: string, pending = 0, message: string | null = "Fictional") => {
     const handler = vm.runInNewContext(code, {
       prisma: facade,
       resolveAuthUser: async () => ({ user: { dbUserId: id } }),
@@ -103,7 +103,7 @@ async function main() {
       console: { error: () => {} },
     }) as (request: { json: () => Promise<object> }, options: { params: Promise<{ id: string }> }) =>
       Promise<{ status: number; body: { redirectUrl?: string } }>;
-    return handler({ json: async () => ({ message: "Fictional" }) }, { params: Promise.resolve({ id: jobId }) });
+    return handler({ json: async () => ({ message }) }, { params: Promise.resolve({ id: jobId }) });
   };
   const assertCounts = async (jobId: string, expected: number) => {
     assert.equal(await prisma.jobAcceptance.count({ where: { leadId: jobId } }), expected);
@@ -122,9 +122,16 @@ async function main() {
     assert.equal(lead.status, "open");
     assert.equal(lead.acceptedContractors, "[]");
     failure = "";
-    assert.equal((await run(contractors[0], jobId)).status, 200);
-    assert.equal((await run(contractors[0], jobId, 3)).status, 200);
+    assert.equal((await run(contractors[0], jobId, 0, "  I can visit Tuesday.  ")).status, 200);
+    assert.equal((await run(contractors[0], jobId, 3, "Changed on retry")).status, 200);
     await assertCounts(jobId, 1);
+    const sent = await prisma.conversationMessage.findFirstOrThrow({
+      where: { conversation: { jobId }, senderId: contractors[0] },
+    });
+    assert.equal(sent.content, "I can visit Tuesday.");
+    assert.equal(sent.senderRole, "contractor");
+    assert.equal(sent.receiverId, homeowner);
+    assert.equal(sent.receiverRole, "homeowner");
   }
 
   const legacyJob = `legacy-${suffix}`;
@@ -143,6 +150,17 @@ async function main() {
   assert.ok(legacyResults.every((response) => response.status === 200));
   await assertCounts(legacyJob, 1);
   assert.equal((await prisma.jobAcceptance.findFirstOrThrow({ where: { leadId: legacyJob } })).message, "Original");
+  assert.equal((await prisma.conversationMessage.findFirstOrThrow({
+    where: { conversation: { jobId: legacyJob }, senderId: contractors[0] },
+  })).content, "Original");
+
+  const emptyJob = `empty-${suffix}`;
+  await createJob(emptyJob);
+  assert.equal((await run(contractors[0], emptyJob, 0, "  ")).status, 200);
+  await assertCounts(emptyJob, 1);
+  assert.equal((await prisma.conversationMessage.findFirstOrThrow({
+    where: { conversation: { jobId: emptyJob }, senderId: contractors[0] },
+  })).content, `Hello! I've accepted your project "Fictional project". I'm interested in providing you with a quote. Let's discuss the details so I can give you an accurate estimate.`);
 
   const partialJob = `partial-${suffix}`;
   await createJob(partialJob);
@@ -169,7 +187,7 @@ async function main() {
   await assertCounts(raceJob, 3);
   const raceLead = await prisma.lead.findUniqueOrThrow({ where: { id: raceJob } });
   assert.equal(new Set(JSON.parse(raceLead.acceptedContractors)).size, 3);
-  assert.equal(emails, 6);
+  assert.equal(emails, 7);
   console.log("job acceptance PostgreSQL rollback and concurrency tests passed");
 }
 
