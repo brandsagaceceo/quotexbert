@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { stripe } from "@/lib/stripe";
+import { rejectsLiveStripeAcceptanceEvent, stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import {
   grantContractorCreditAllowance,
@@ -50,6 +50,11 @@ export async function POST(request: NextRequest) {
     } catch (err) {
       console.error("Webhook signature verification failed:", err);
       return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+    }
+
+    if (rejectsLiveStripeAcceptanceEvent(event.livemode)) {
+      console.error("Live-mode Stripe event rejected by acceptance-test guard");
+      return NextResponse.json({ error: "Test-mode events only" }, { status: 400 });
     }
 
     // Log webhook event for admin dashboard (using raw SQL to avoid schema sync issues)

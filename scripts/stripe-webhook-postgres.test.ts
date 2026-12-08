@@ -49,6 +49,7 @@ async function main() {
   const { getStripe } = await import("../lib/stripe");
   const stripe = getStripe();
   const { POST } = await import("../app/api/webhooks/stripe/route");
+  const { POST: legacyPOST } = await import("../app/api/stripe/webhook/route");
 
   const contractorId = `contractor-${randomUUID()}`;
   const otherId = `contractor-${randomUUID()}`;
@@ -132,11 +133,13 @@ async function main() {
     object: object,
     eventId: string,
     validSignature = true,
+    livemode = false,
+    handler: typeof POST = POST,
   ) {
     const body = JSON.stringify({
       id: eventId,
       object: "event",
-      livemode: false,
+      livemode,
       type,
       data: { object },
     });
@@ -144,7 +147,7 @@ async function main() {
       payload: body,
       secret: validSignature ? process.env.STRIPE_WEBHOOK_SECRET! : "invalid",
     });
-    return POST(
+    return handler(
       new NextRequest("http://localhost/api/webhooks/stripe", {
         method: "POST",
         headers: { "stripe-signature": signature },
@@ -170,6 +173,33 @@ async function main() {
       aiCredits: "500",
     },
   };
+  process.env.QX_STRIPE_ACCEPTANCE_TEST = "true";
+  assert.equal(
+    (
+      await send(
+        "checkout.session.completed",
+        purchase,
+        "evt_live_rejected",
+        true,
+        true,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await send(
+        "payment_intent.succeeded",
+        { id: "pi_live_rejected" },
+        "evt_legacy_live_rejected",
+        true,
+        true,
+        legacyPOST,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(await prisma.universalCreditWallet.count(), 0);
   assert.equal(
     (
       await send(
@@ -207,6 +237,7 @@ async function main() {
     (await send("checkout.session.completed", purchase, "evt_purchase")).status,
     200,
   );
+  delete process.env.QX_STRIPE_ACCEPTANCE_TEST;
   assert.equal(
     (await send("checkout.session.completed", purchase, "evt_purchase")).status,
     200,

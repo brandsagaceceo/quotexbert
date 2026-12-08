@@ -4,6 +4,12 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Stripe test-mode readiness checkpoint — 2026-12-08
+
+- Extended the existing guarded PostgreSQL runner with a temporary loopback-only acceptance session, two fictional Clerk-test contractor fixtures, test-key preflight and a clean child-process environment. The actual webhook rejects live-mode events in this session. The runner was exercised with deliberately invalid offline fixtures; the server responded and the identified disposable database was removed. This is not a real Stripe or Clerk acceptance test.
+- Stripe CLI, sandbox API key and a Clerk test instance remain unavailable locally. Secure Windows setup and the real test sequence are in `LOCAL-POSTGRES-TESTING.md`. Actual checkout, signed Stripe delivery, recurring payment, cancellation and refund acceptance remain unverified. Proposed trial checkout stays blocked and no Production flag or migration was changed.
+- Purchased balances are pooled by purpose, so exact per-purchase consumption cannot currently be proven. The local testing guide describes a prospective allocation link to the existing ledger, not a new wallet; policy and migration approval are required before implementation.
+
 ## Stripe reversal review checkpoint — 2026-12-08
 
 - Added default-off signed-event review using the existing Stripe webhook log and admin entitlements page. Full and partial refund, failed refund, charge failure, dispute and dispute reversal events record their reported amount, status, references and any candidate purchased-credit ledger entries. Review notes are audited; duplicate delivery of the same event cannot reopen a reviewed item. No customer credit is deducted and no debt or charge is created.

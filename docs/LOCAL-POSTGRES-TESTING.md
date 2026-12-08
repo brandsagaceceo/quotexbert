@@ -23,6 +23,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-te
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-feed
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-finance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-stripe-offline
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-stripe-acceptance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action rehearse-hq
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action stop
 ```
@@ -82,21 +83,21 @@ Real Stripe acceptance remains blocked until all of these are available:
    Never use a live key or a real customer.
 2. Stripe CLI installed and authenticated to that test account, and a local
    webhook signing secret for the CLI listener forwarding to
-   `http://localhost:3000/api/webhooks/stripe`. Keep secrets out of chat,
-   commands' displayed output, source control and logs; place the test key and
-   listener secret in an access-restricted, git-ignored local environment file
-   via a private editor or secure secret manager. The CLI's `stripe listen
+   `http://127.0.0.1:3039/api/webhooks/stripe`. Keep secrets out of chat,
+   commands' displayed output, source control and logs; enter them into
+   process-scoped variables or use a secure secret manager. The CLI's `stripe listen
    --print-secret` output can be captured directly to a private variable/file
    instead of displayed. The listener also prints its signing secret at
    startup, so redirect its output to a protected location or suppress it.
-3. A guarded real-Stripe test runner that keeps a newly created and identified
-   disposable database alive for the local application and listener, sets
-   `DATABASE_URL` to that database only, uses fictional authenticated
-   contractors, and checks all connected Stripe keys are test-mode before any
-   network call. The current offline runner drops its database on exit and is
-   **not** that runner. Never reuse the preserved local database or a Production
-   database as a substitute.
-4. Local-only feature flags and `NEXT_PUBLIC_URL=http://localhost:3000`; never
+3. A separate Clerk test instance and two fictional test users. The guarded
+   `test-stripe-acceptance` runner creates two fictional contractor rows for
+   those test-user IDs in a new, identified disposable database. It refuses
+   live-format Stripe or Clerk keys and Next.js environment files, launches
+   the application on loopback with a clean environment and that database
+   only, and drops the identified database when the session ends. It does not
+   authenticate users or verify the external Stripe/Clerk configuration.
+   Never reuse the preserved local database or a Production database.
+4. Local-only feature flags and `NEXT_PUBLIC_URL=http://127.0.0.1:3039`; never
    copy these settings to Production. Proposed trial checkout and automatic
    promotional grants intentionally remain blocked pending approved
    business-level eligibility. Reversal review requires both
@@ -114,10 +115,11 @@ ledger together. These steps do not authorize any live billing, migration or
 feature enablement.
 
 For the Stripe-specific setup, install the
-[Stripe CLI](https://docs.stripe.com/cli) and use `stripe login` to authorize
-only the intended sandbox. Select that sandbox with `stripe switch`; never
-use `--live`. In a private PowerShell session, enter the restricted test key
-without echoing it and bind both the application and CLI to that key:
+[Stripe CLI](https://docs.stripe.com/cli) using `winget install Stripe.StripeCLI`,
+then open a new PowerShell terminal. Use `stripe login` to authorize only the
+intended sandbox and select it with `stripe switch`; never use `--live`. In a
+private PowerShell session, enter the restricted test key without echoing it
+and bind both the application and CLI to that key:
 
 ```powershell
 $secureKey = Read-Host 'Stripe restricted test key' -AsSecureString
@@ -135,19 +137,77 @@ if ($LASTEXITCODE -ne 0 -or $env:STRIPE_WEBHOOK_SECRET -notmatch '^whsec_') {
 Remove-Variable secureKey, credential
 ```
 
-Do not echo these variables or share them with an assistant. Do not launch
-the application against the preserved database. Once a guarded real-Stripe
-runner and a fictional Clerk **test-instance** identity are available, it
-must pass these process-scoped values into the isolated application; the
-listener can then be started in a second private test-key-only session with
-`stripe listen --all-snapshot --forward-to
-http://127.0.0.1:3000/api/webhooks/stripe`, suppressing or privately
-protecting its output because it displays the signing secret. Verify test
-Dashboard webhook delivery and application processing before testing checkout.
-Stop the listener and app, remove process-scoped secrets, and verify guarded
-disposable-database cleanup afterward. The present runner does not yet
-provide this long-lived application environment, so these steps alone do
-not make actual acceptance testing safe or ready.
+Do not echo these variables or share them with an assistant. In the same
+private session, securely enter the Clerk test-instance secret; enter its
+test publishable key and two fictional test-user IDs from the Clerk Dashboard:
+
+```powershell
+$secureClerk = Read-Host 'Clerk test-instance secret key' -AsSecureString
+$credential = New-Object System.Management.Automation.PSCredential('test', $secureClerk)
+$env:CLERK_SECRET_KEY = $credential.GetNetworkCredential().Password
+$env:NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY = Read-Host 'Clerk test publishable key'
+$env:QX_STRIPE_TEST_CLERK_USER_IDS = Read-Host 'Two fictional Clerk test user IDs, comma-separated'
+Remove-Variable secureClerk, credential
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-stripe-acceptance
+```
+
+Keep that session open. It refuses to run if another client has already
+started the local cluster, port 3039 is occupied, or a Next.js environment
+file could be loaded. Do not add environment files while it runs. The runner
+checks the listener belongs to its own process tree and waits for an HTTP
+response before reporting readiness. It permits only test-format API keys,
+passes only explicitly selected variables to the application, and rejects
+signed live-mode webhook events. Trial, lead-credit spending, AI spending
+and AutoPilot remain off; credit-purchase, top-up and reversal-review flags
+are enabled only in that isolated child process. The runner does not start
+Stripe CLI or make a Stripe payment.
+
+After the runner reports readiness, open a **second** private PowerShell
+session, enter the same Stripe test key without echoing it, and start the
+listener. The key must belong to the same sandbox used for `--print-secret`:
+
+```powershell
+$secureKey = Read-Host 'Stripe restricted test key' -AsSecureString
+$credential = New-Object System.Management.Automation.PSCredential('test', $secureKey)
+$env:STRIPE_API_KEY = $credential.GetNetworkCredential().Password
+if ($env:STRIPE_API_KEY -notmatch '^(sk|rk)_test_') {
+  Remove-Item Env:\STRIPE_API_KEY -ErrorAction SilentlyContinue
+  throw 'A Stripe test-mode API key is required.'
+}
+Remove-Variable secureKey, credential
+stripe listen --all-snapshot --events-from '@self' --forward-to http://127.0.0.1:3039/api/webhooks/stripe *> $null
+```
+
+The listener output is suppressed because it includes the signing secret.
+Sign in at `http://127.0.0.1:3039/sign-in` with one of the two Clerk **test**
+users. The existing purchase controls are intentionally not exposed yet;
+from that authenticated browser session, a tester can call the existing
+checkout route from the browser console:
+
+```javascript
+const response = await fetch("/api/contractor/universal-credit-purchases/checkout", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ priceCad: 25, leadCredits: 2000, aiCredits: 500 }),
+});
+const result = await response.json();
+if (!response.ok || !result.checkoutUrl) throw new Error(result.error || "Checkout failed");
+window.location.assign(result.checkoutUrl);
+```
+
+Use a Stripe test card. Verify the resulting test payment,
+webhook delivery and `/api/contractor/universal-credits` balance; repeat
+using the other test user to check isolation. The existing monthly top-up
+route can be tested separately with explicit consent and sandbox Stripe Tax
+configuration. Proposed subscription checkout and promotional trial grants
+remain intentionally blocked; do not bypass their eligibility safeguard.
+
+Stop the CLI listener first, then press Enter in the runner to stop the
+application and remove the identified database. Remove process-scoped keys
+from both terminals or close them. If a crash prevents cleanup, inspect the
+reported local database and process identity before any manual action; do
+not reset the preserved cluster. Real test-mode checkout and delivery remain
+unverified until the sandbox credentials and test users are connected.
 
 The review path stores selected event details in the existing Stripe webhook
 log. The admin entitlements page lists pending review events and records the
@@ -160,6 +220,15 @@ invoice payments, or events arriving before their purchase may remain
 unmatched. Candidate matches and exact spent-credit exposure require manual
 verification. Disabled review events require a separately planned replay;
 turning the flag on does not backfill them.
+
+For purchase-level attribution, the smallest prospective extension is an
+allocation record linking each existing purchase credit entry to each
+existing debit or reservation by purpose and amount. Update those links
+atomically with the authoritative ledger, including settlement, release and
+refund restoration. Historical pooled spending cannot be reconstructed
+confidently without additional evidence and must remain unresolved. This
+would require an approved allocation policy, migration and backfill plan; it
+is not another wallet and is not implemented or activated here.
 
 The Feed test substitutes fictional identities and a mocked image storage
 adapter; it does not verify actual object storage or browser rendering. The

@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { stripe } from "@/lib/stripe";
+import { rejectsLiveStripeAcceptanceEvent, stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import { completeCharge } from "@/lib/billing";
 import { logEventServer } from "@/lib/analytics";
@@ -30,6 +30,11 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error("Webhook signature verification failed:", error.message);
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+  }
+
+  if (rejectsLiveStripeAcceptanceEvent(event.livemode)) {
+    console.error("Live-mode Stripe event rejected by acceptance-test guard");
+    return NextResponse.json({ error: "Test-mode events only" }, { status: 400 });
   }
 
   try {

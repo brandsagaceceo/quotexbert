@@ -3,6 +3,10 @@ import { isFoundingOfferEnabled } from "@/lib/founding-contractor-config";
 
 export { isFoundingOfferEnabled } from "@/lib/founding-contractor-config";
 
+export function rejectsLiveStripeAcceptanceEvent(livemode: unknown): boolean {
+  return process.env.QX_STRIPE_ACCEPTANCE_TEST === "true" && livemode !== false;
+}
+
 const STRIPE_API_VERSION = "2025-08-27.basil";
 
 let stripeSingleton: Stripe | null = null;

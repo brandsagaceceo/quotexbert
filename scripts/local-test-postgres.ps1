@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-finance', 'test-stripe-offline', 'stop')]
+  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-finance', 'test-stripe-offline', 'test-stripe-acceptance', 'stop')]
   [string]$Action
 )
 
@@ -66,6 +66,133 @@ function Assert-LocalDatabase {
   if ($actual -ne $marker) { throw 'Local database identity mismatch; refusing to run migrations.' }
 }
 
+function Assert-StripeAcceptanceConfiguration {
+  if ($env:STRIPE_SECRET_KEY -notmatch '^(sk|rk)_test_[A-Za-z0-9]+$') {
+    throw 'A Stripe test-mode secret or restricted key is required.'
+  }
+  if ($env:STRIPE_WEBHOOK_SECRET -notmatch '^whsec_[A-Za-z0-9]+$') {
+    throw 'A test-mode Stripe CLI webhook signing secret is required.'
+  }
+  if ($env:CLERK_SECRET_KEY -notmatch '^sk_test_[A-Za-z0-9]+$' -or
+      $env:NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY -notmatch '^pk_test_[A-Za-z0-9_+=/-]+$') {
+    throw 'Clerk test-instance keys are required.'
+  }
+  $ids = @($env:QX_STRIPE_TEST_CLERK_USER_IDS -split ',' | ForEach-Object { $_.Trim() })
+  if ($ids.Count -ne 2 -or $ids[0] -eq $ids[1] -or
+      @($ids | Where-Object { $_ -notmatch '^user_[A-Za-z0-9]{10,64}$' }).Count -ne 0) {
+    throw 'Provide two distinct fictional Clerk test user IDs.'
+  }
+  foreach ($file in @('.env', '.env.local', '.env.development', '.env.development.local')) {
+    if (Test-Path -LiteralPath (Join-Path $repository $file)) {
+      throw "Refusing acceptance test while $file can be loaded by Next.js."
+    }
+  }
+  if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) {
+    throw 'Node.js is required for the local acceptance server.'
+  }
+  $next = Join-Path $repository 'node_modules\next\dist\bin\next'
+  if (-not (Test-Path -LiteralPath $next)) { throw 'The existing Next.js dependency is missing.' }
+}
+
+function Test-ProcessDescendant {
+  param([int]$ProcessId, [int]$RootId)
+  $current = $ProcessId
+  for ($depth = 0; $depth -lt 16 -and $current -gt 0; $depth++) {
+    if ($current -eq $RootId) { return $true }
+    $process = Get-CimInstance Win32_Process -Filter "ProcessId = $current" -ErrorAction SilentlyContinue
+    if (-not $process) { return $false }
+    $current = [int]$process.ParentProcessId
+  }
+  return $false
+}
+
+function Stop-AcceptanceChildren {
+  param([int]$ParentId, [int]$Depth = 0)
+  if ($Depth -ge 16) { throw 'Unexpected acceptance-server process depth.' }
+  $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $ParentId")
+  foreach ($child in $children) {
+    Stop-AcceptanceChildren -ParentId $child.ProcessId -Depth ($Depth + 1)
+    $current = Get-CimInstance Win32_Process -Filter "ProcessId = $($child.ProcessId)" -ErrorAction SilentlyContinue
+    if ($current -and $current.ParentProcessId -eq $ParentId) {
+      Stop-Process -Id $child.ProcessId -ErrorAction SilentlyContinue
+      Wait-Process -Id $child.ProcessId -Timeout 5 -ErrorAction SilentlyContinue
+    }
+  }
+}
+
+function Start-StripeAcceptanceServer {
+  $appPort = 3039
+  $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $appPort)
+  try { $listener.Start() } catch { throw 'The acceptance-test port is already in use.' } finally { $listener.Stop() }
+  $next = Join-Path $repository 'node_modules\next\dist\bin\next'
+  $start = New-Object System.Diagnostics.ProcessStartInfo
+  $start.FileName = (Get-Command node.exe).Source
+  $start.Arguments = "`"$next`" dev --hostname 127.0.0.1 --port $appPort"
+  $start.WorkingDirectory = $repository
+  $start.UseShellExecute = $false
+  $start.EnvironmentVariables.Clear()
+  foreach ($name in @('SystemRoot', 'WINDIR', 'PATH', 'PATHEXT', 'COMSPEC', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA')) {
+    $value = [Environment]::GetEnvironmentVariable($name, 'Process')
+    if ($value) { $start.EnvironmentVariables[$name] = $value }
+  }
+  foreach ($name in @('STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'CLERK_SECRET_KEY', 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', 'DATABASE_URL')) {
+    $start.EnvironmentVariables[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+  }
+  foreach ($name in @('UNIVERSAL_CREDITS_ENABLED', 'UNIVERSAL_CREDITS_DATABASE_READY', 'UNIVERSAL_CREDIT_PURCHASES_ENABLED', 'UNIVERSAL_CREDIT_PURCHASES_DATABASE_READY', 'CONTRACTOR_MONTHLY_CREDIT_TOPUPS_ENABLED', 'CONTRACTOR_MONTHLY_CREDIT_TOPUPS_DATABASE_READY', 'CONTRACTOR_MONTHLY_CREDIT_TOPUPS_TAX_READY', 'STRIPE_CREDIT_REVERSAL_REVIEW_ENABLED', 'STRIPE_CREDIT_REVERSAL_REVIEW_DATABASE_READY', 'QX_STRIPE_ACCEPTANCE_TEST')) {
+    $start.EnvironmentVariables[$name] = 'true'
+  }
+  foreach ($name in @('PROPOSED_SUBSCRIPTIONS_ENABLED', 'CONTRACTOR_TRIALS_ENABLED', 'SUBSCRIPTION_CREDIT_GRANTS_ENABLED', 'LEAD_CREDITS_ENABLED', 'LEAD_CREDIT_REFUNDS_ENABLED', 'AI_PREPAID_CREDITS_ENABLED', 'CONTRACTOR_AI_CREDIT_SPENDING_ENABLED', 'UNIVERSAL_AI_CREDIT_FALLBACK_ENABLED', 'UNIVERSAL_LEAD_CREDIT_REFUNDS_ENABLED', 'CONTRACTOR_AUTOPILOT_ENABLED', 'QUOTEXBERT_AI_ENABLED')) {
+    $start.EnvironmentVariables[$name] = 'false'
+  }
+  foreach ($name in @('RESEND_API_KEY', 'OPENAI_API_KEY', 'SEO_DRAFT_OPENAI_API_KEY')) {
+    $start.EnvironmentVariables[$name] = ''
+  }
+  $start.EnvironmentVariables['NEXT_PUBLIC_URL'] = "http://127.0.0.1:$appPort"
+  $start.EnvironmentVariables['NEXT_TELEMETRY_DISABLED'] = '1'
+  $server = [System.Diagnostics.Process]::Start($start)
+  if (-not $server) { throw 'Could not start the acceptance-test server.' }
+  try {
+    $ready = $false
+    for ($i = 0; $i -lt 60; $i++) {
+      if ($server.HasExited) { throw 'The acceptance-test server exited before becoming ready.' }
+      $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $appPort -ErrorAction SilentlyContinue)
+      if ($listeners.Count -gt 0) {
+        if ($listeners.Count -ne 1 -or $listeners[0].LocalAddress -ne '127.0.0.1' -or
+            -not (Test-ProcessDescendant -ProcessId $listeners[0].OwningProcess -RootId $server.Id)) {
+          throw 'Acceptance-test port is not owned by the expected loopback server.'
+        }
+        $status = $null
+        try {
+          $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$appPort/favicon.ico" -TimeoutSec 2
+          $status = [int]$response.StatusCode
+        } catch {
+          if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+        }
+        if ($status -eq 200) {
+          $ready = $true
+          break
+        }
+      }
+      Start-Sleep -Seconds 1
+    }
+    if (-not $ready) { throw 'The acceptance-test server did not become ready.' }
+    Write-Output "Acceptance server responds on 127.0.0.1:$appPort. Start the sandbox CLI listener only now."
+    Read-Host 'Press Enter to stop the server and remove the disposable database' | Out-Null
+  } finally {
+    try {
+      if (-not $server.HasExited) {
+        Stop-AcceptanceChildren -ParentId $server.Id
+      }
+    } finally {
+      if (-not $server.HasExited) {
+        Stop-Process -Id $server.Id -ErrorAction SilentlyContinue
+        $server.WaitForExit(5000) | Out-Null
+      }
+      $server.Dispose()
+    }
+  }
+}
+
 if (-not (Test-Path -LiteralPath $pgCtl) -or -not (Test-Path -LiteralPath $psql)) {
   throw 'Portable PostgreSQL 17 binaries are missing from the dedicated local test directory.'
 }
@@ -115,7 +242,8 @@ try {
     Set-LocalPassword
     Assert-LocalDatabase
     Write-Output 'Isolated local test database is running on loopback.'
-  } elseif ($Action -eq 'test-finance' -or $Action -eq 'test-stripe-offline') {
+  } elseif ($Action -eq 'test-finance' -or $Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
+    if ($Action -eq 'test-stripe-acceptance') { Assert-StripeAcceptanceConfiguration }
     & $pgCtl status -D $data *> $null
     if ($LASTEXITCODE -eq 0) { throw 'The local cluster is already running; do not interrupt another session.' }
     $financeId = [guid]::NewGuid().ToString('N')
@@ -149,7 +277,7 @@ try {
         '20261207140000_add_contractor_introductory_trials',
         '20261207150000_support_universal_lead_credit_refunds'
       )
-      if ($Action -eq 'test-stripe-offline') {
+      if ($Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
         $migrations += '20261207210000_add_contractor_monthly_credit_topups'
       }
       foreach ($migration in $migrations) {
@@ -162,9 +290,19 @@ try {
       $env:QX_FINANCE_TEST_MARKER = $financeId
       Push-Location $repository
       try {
-        $testScript = if ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
-        & npx.cmd --no-install tsx $testScript
-        if ($LASTEXITCODE -ne 0) { throw "Disposable PostgreSQL test failed: $Action" }
+        if ($Action -eq 'test-stripe-acceptance') {
+          $ids = @($env:QX_STRIPE_TEST_CLERK_USER_IDS -split ',' | ForEach-Object { $_.Trim() })
+          for ($i = 0; $i -lt $ids.Count; $i++) {
+            $fixtureId = "qx_fixture_${financeId}_$i"
+            $fixtureEmail = "qx-fixture-${financeId}-$i@example.invalid"
+            Invoke-Pg $financeDatabase "DO `$qx`$ BEGIN EXECUTE format('INSERT INTO public.users (id, email, role, %I, %I, %I) VALUES (%L, %L, %L, %L, now(), false)', 'clerkUserId', 'updatedAt', 'notifyMessageInApp', '$fixtureId', '$fixtureEmail', 'contractor', '$($ids[$i])'); END `$qx`$;" | Out-Null
+          }
+          Start-StripeAcceptanceServer
+        } else {
+          $testScript = if ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
+          & npx.cmd --no-install tsx $testScript
+          if ($LASTEXITCODE -ne 0) { throw "Disposable PostgreSQL test failed: $Action" }
+        }
       } finally { Pop-Location }
     } finally {
       Remove-Item Env:\DATABASE_URL -ErrorAction SilentlyContinue
