@@ -86,21 +86,6 @@ export async function POST(
         contractorId: quote.conversation.contractorId,
         afterAcceptance: async (tx) => {
           await notifyContractor(tx);
-          await tx.conversationMessage.create({
-            data: {
-              conversationId: quote.conversation.id,
-              senderId: homeowner.id,
-              senderRole: "homeowner",
-              receiverId: quote.contractorId,
-              receiverRole: "contractor",
-              content: `Great! I've accepted your quote for $${quote.totalCost.toLocaleString()}. Looking forward to working with you!`,
-              type: "text",
-            },
-          });
-          await tx.conversation.update({
-            where: { id: quote.conversation.id },
-            data: { lastMessageAt: new Date() },
-          });
         },
       });
       if (!updatedQuote) {

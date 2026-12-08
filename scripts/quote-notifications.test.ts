@@ -40,11 +40,6 @@ assert.match(
   /relatedType: "quote",[\s\S]*quoteId,[\s\S]*conversationId: quote\.conversation\.id/,
   "homeowner quote decisions include enough metadata to open the affected contractor quote",
 );
-assert.match(
-  homeownerActionRoute,
-  /tx\.conversationMessage\.create[\s\S]*tx\.conversation\.update[\s\S]*lastMessageAt: new Date\(\)/,
-  "accepting a quote must move its new conversation message to the top of the inbox",
-);
 
 // No duplicates: exactly one notification.create per action branch in action/route.ts.
 const acceptBranch = actionRoute.slice(actionRoute.indexOf("if (action === 'accept')"), actionRoute.indexOf("// action === 'request_changes'"));
@@ -69,7 +64,7 @@ test("homeowner quote decisions roll back if their in-app follow-up fails", asyn
     }).outputText;
   };
   type State = { quoteStatus: string; leadStatus: string; notifications: number; messages: number };
-  const run = async (action: "accept" | "reject", failure?: "notification" | "message") => {
+  const run = async (action: "accept" | "reject", failure?: "notification") => {
     let state: State = { quoteStatus: "sent", leadStatus: "open", notifications: 0, messages: 0 };
     const quote = {
       id: "quote", jobId: "job", contractorId: "contractor", totalCost: 100,
@@ -92,7 +87,7 @@ test("homeowner quote decisions roll back if their in-app follow-up fails", asyn
             findUniqueOrThrow: async () => ({ ...quote, status: draft.quoteStatus }),
           },
           notification: { create: async () => { if (failure === "notification") throw new Error("notification failed"); draft.notifications++; } },
-          conversationMessage: { create: async () => { if (failure === "message") throw new Error("message failed"); draft.messages++; } },
+          conversationMessage: { create: async () => { draft.messages++; } },
           conversation: { update: async () => ({}) },
         };
         const result = await callback(tx);
@@ -116,9 +111,8 @@ test("homeowner quote decisions roll back if their in-app follow-up fails", asyn
   };
   const unchanged = { quoteStatus: "sent", leadStatus: "open", notifications: 0, messages: 0 };
   assert.deepEqual(await run("accept", "notification"), { status: 500, state: unchanged });
-  assert.deepEqual(await run("accept", "message"), { status: 500, state: unchanged });
   assert.deepEqual(await run("reject", "notification"), { status: 500, state: unchanged });
-  assert.deepEqual(await run("accept"), { status: 200, state: { quoteStatus: "accepted", leadStatus: "in_progress", notifications: 1, messages: 1 } });
+  assert.deepEqual(await run("accept"), { status: 200, state: { quoteStatus: "accepted", leadStatus: "in_progress", notifications: 1, messages: 0 } });
   assert.deepEqual(await run("reject"), { status: 200, state: { quoteStatus: "rejected", leadStatus: "open", notifications: 1, messages: 0 } });
 });
 
@@ -183,7 +177,9 @@ test("quote actions deliver to the contractor conversation atomically", async ()
     return { status: response.status, state };
   };
   for (const action of ["accept", "request_changes"] as const) {
-    for (const failure of ["message", "notification"] as const) {
+    const failures: Array<"message" | "notification"> =
+      action === "accept" ? ["notification"] : ["message", "notification"];
+    for (const failure of failures) {
       const result = await run(action, failure);
       assert.equal(result.status, 500);
       assert.equal(result.state.quoteStatus, "sent");
@@ -194,10 +190,12 @@ test("quote actions deliver to the contractor conversation atomically", async ()
     assert.equal(result.status, 200);
     assert.equal(result.state.quoteStatus, action === "accept" ? "accepted" : "revision_requested");
     assert.equal(result.state.notifications, 1);
-    assert.equal(result.state.messages.length, 1);
-    assert.equal(result.state.messages[0]?.conversationId, "conversation");
-    assert.equal(result.state.messages[0]?.receiverId, "contractor");
-    if (action === "request_changes") assert.match(result.state.messages[0]?.content ?? "", /Please revise/);
+    assert.equal(result.state.messages.length, action === "accept" ? 0 : 1);
+    if (action === "request_changes") {
+      assert.equal(result.state.messages[0]?.conversationId, "conversation");
+      assert.equal(result.state.messages[0]?.receiverId, "contractor");
+      assert.match(result.state.messages[0]?.content ?? "", /Please revise/);
+    }
   }
 });
 

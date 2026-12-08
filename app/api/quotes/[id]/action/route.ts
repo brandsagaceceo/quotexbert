@@ -152,7 +152,6 @@ export async function POST(
               payload: { leadId: quote.conversation.job.id },
             },
           });
-          await writeConversationMessage(tx, `✅ Quote accepted: $${quote.totalCost.toLocaleString()}`);
         },
       });
       if (!updated) {

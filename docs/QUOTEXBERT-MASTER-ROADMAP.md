@@ -43,9 +43,10 @@ This is the single development checklist for the existing QuoteXbert platform.
   creates canned messages attributed to either participant. Recovery uses the
   saved message and retries do not duplicate it. Historical messages are
   unchanged; signed-in Production behavior remains unverified.
-- Next nonfinancial gap: accepting a quote can also create a canned message
-  attributed to the homeowner. This is a code-path finding, not a confirmed
-  Production incident.
+- Quote acceptance no longer creates canned messages attributed to the
+  homeowner; the existing contractor notifications and quote status remain.
+  Existing messages are unchanged. Next, run the founder-only end-to-end
+  homeowner-to-contractor journey after verifying Production test isolation.
 - Next: verify the exact Production migration history and recoverability, finish
   isolated Stripe acceptance, resolve trial eligibility and refund policy, and
   obtain separate approval before any financial activation.
