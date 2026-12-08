@@ -114,6 +114,14 @@ export function isUniversalCreditPurchasesEnabled(): boolean {
   );
 }
 
+export function isStripeCreditReversalReviewEnabled(): boolean {
+  return (
+    process.env.STRIPE_CREDIT_REVERSAL_REVIEW_ENABLED === "true" &&
+    process.env.STRIPE_CREDIT_REVERSAL_REVIEW_DATABASE_READY === "true" &&
+    process.env.UNIVERSAL_CREDITS_DATABASE_READY === "true"
+  );
+}
+
 export function isContractorMonthlyCreditTopUpsEnabled(): boolean {
   return (
     process.env.CONTRACTOR_MONTHLY_CREDIT_TOPUPS_ENABLED === "true" &&

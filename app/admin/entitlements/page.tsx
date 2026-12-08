@@ -16,6 +16,13 @@ interface WebhookLog {
   createdAt: string;
 }
 
+interface ReversalReview {
+  eventId: string;
+  type: string;
+  data: string | null;
+  createdAt: string;
+}
+
 interface UserEntitlements {
   userId: string;
   email: string;
@@ -43,6 +50,10 @@ export default function EntitlementsDebugPage() {
   const [loading, setLoading] = useState(true);
   const [entitlements, setEntitlements] = useState<UserEntitlements | null>(null);
   const [webhookLogs, setWebhookLogs] = useState<WebhookLog[]>([]);
+  const [reversalReviews, setReversalReviews] = useState<ReversalReview[]>([]);
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [reviewError, setReviewError] = useState('');
+  const [reviewingEventId, setReviewingEventId] = useState<string | null>(null);
   const [searchUserId, setSearchUserId] = useState('');
   const [searchEmail, setSearchEmail] = useState('');
 
@@ -88,9 +99,37 @@ export default function EntitlementsDebugPage() {
       if (response.ok) {
         const data = await response.json();
         setWebhookLogs(data.logs || []);
+        setReversalReviews(data.reversalReviews || []);
       }
     } catch (error) {
       console.error('Failed to load webhook logs:', error);
+    }
+  }
+
+  async function markReviewed(eventId: string) {
+    const note = reviewNotes[eventId]?.trim();
+    if (!note) {
+      setReviewError('Add a review note before marking this event reviewed.');
+      return;
+    }
+    setReviewError('');
+    setReviewingEventId(eventId);
+    try {
+      const response = await fetch('/api/admin/webhook-logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventId, note }),
+      });
+      if (!response.ok) {
+        setReviewError('Could not record this review. Refresh and try again.');
+        return;
+      }
+      await loadWebhookLogs();
+    } catch (error) {
+      console.error('Failed to record payment review:', error);
+      setReviewError('Could not record this review. Refresh and try again.');
+    } finally {
+      setReviewingEventId(null);
     }
   }
 
@@ -284,6 +323,43 @@ export default function EntitlementsDebugPage() {
         ) : (
           <div className="bg-white rounded-xl shadow-lg p-12 text-center">
             <p className="text-gray-600">Search for a user to view their entitlements</p>
+          </div>
+        )}
+
+        {reversalReviews.length > 0 && (
+          <div className="bg-white rounded-xl shadow-lg p-6">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">Payment reversals requiring review</h2>
+            <p className="text-sm text-gray-600 mb-4">
+              Verify each event in Stripe and the credit ledger. Amounts can overlap or be cumulative; do not add them together.
+              Purchase matches are candidates only. Spent-credit exposure is unknown. Marking reviewed does not change credits or payments.
+            </p>
+            {reviewError && <p role="alert" className="text-sm text-red-700 mb-4">{reviewError}</p>}
+            <div className="space-y-4">
+              {reversalReviews.map((review) => (
+                <div key={review.eventId} className="border rounded p-3">
+                  <p className="text-sm font-medium">{review.type} · {new Date(review.createdAt).toLocaleString()}</p>
+                  <p className="text-xs font-mono break-all">{review.eventId}</p>
+                  <pre className="mt-2 text-xs whitespace-pre-wrap break-all">{review.data}</pre>
+                  <label className="block text-sm mt-3">
+                    Review note
+                    <textarea
+                      className="block w-full border rounded p-2 mt-1"
+                      maxLength={1000}
+                      value={reviewNotes[review.eventId] || ''}
+                      onChange={(event) => setReviewNotes({ ...reviewNotes, [review.eventId]: event.target.value })}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="mt-2 rounded bg-[#800020] px-3 py-2 text-white disabled:opacity-50"
+                    disabled={reviewingEventId !== null}
+                    onClick={() => markReviewed(review.eventId)}
+                  >
+                    Mark reviewed
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

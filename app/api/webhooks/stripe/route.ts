@@ -10,7 +10,9 @@ import {
 import {
   isContractorTrialsEnabled,
   isSubscriptionCreditGrantsEnabled,
+  isStripeCreditReversalReviewEnabled,
 } from "@/lib/credit-flags";
+import { recordStripeCreditReversalReview } from "@/lib/stripe-credit-reversal-review";
 import {
   getProposedPlanCategoryIds,
   hasExactProposedTrialDuration,
@@ -64,6 +66,22 @@ export async function POST(request: NextRequest) {
 
     // Handle the event
     switch (event.type) {
+      case "charge.refunded":
+      case "charge.failed":
+      case "refund.created":
+      case "refund.updated":
+      case "refund.failed":
+      case "charge.dispute.created":
+      case "charge.dispute.updated":
+      case "charge.dispute.closed":
+      case "charge.dispute.funds_withdrawn":
+      case "charge.dispute.funds_reinstated":
+        if (isStripeCreditReversalReviewEnabled()) {
+          await recordStripeCreditReversalReview(event);
+          return NextResponse.json({ received: true });
+        }
+        break;
+
       case "checkout.session.completed":
         if (event.data.object.metadata?.qxbMonthlyCreditTopUp === "true") {
           await handleMonthlyCreditTopUpCheckoutCompleted(event.data.object);
@@ -470,12 +488,16 @@ async function handleUniversalCreditPurchaseSession(session: any) {
     throw new Error("UNIVERSAL_CREDIT_CHECKOUT_OWNER_INVALID");
   }
 
+  const paymentIntentId = getStripeId(session.payment_intent);
   await purchaseUniversalCreditBundle({
     contractorId,
     purchaseId: session.id,
     totalCredits,
     leadCredits,
     aiCredits,
+    metadata: {
+      ...(paymentIntentId ? { paymentIntentId } : {}),
+    },
   });
 }
 
@@ -496,6 +518,24 @@ function getInvoiceSubscriptionId(invoice: {
     getStripeId(invoice.subscription) ??
     getStripeId(invoice.parent?.subscription_details?.subscription)
   );
+}
+
+function getInvoicePaymentIntentId(invoice: {
+  payment_intent?: unknown;
+  payments?: {
+    has_more?: boolean;
+    data?: Array<{ payment?: { type?: string; payment_intent?: unknown } }>;
+  } | null;
+}): string | null {
+  const legacy = getStripeId(invoice.payment_intent);
+  if (legacy) return legacy;
+  if (invoice.payments?.has_more || invoice.payments?.data?.length !== 1) {
+    return null;
+  }
+  const payment = invoice.payments.data[0]?.payment;
+  return payment?.type === "payment_intent"
+    ? getStripeId(payment.payment_intent)
+    : null;
 }
 
 function getStripeSubscriptionPeriodEnd(subscription: any): Date | null {
@@ -808,6 +848,7 @@ async function handleMonthlyCreditTopUpInvoicePaid(invoice: any) {
     throw new Error("MONTHLY_TOP_UP_INVOICE_OWNER_INVALID");
   }
 
+  const paymentIntentId = getInvoicePaymentIntentId(invoice);
   await purchaseUniversalCreditBundle({
     contractorId: topUp.contractorId,
     purchaseId: invoice.id,
@@ -820,6 +861,7 @@ async function handleMonthlyCreditTopUpInvoicePaid(invoice: any) {
       invoiceId: invoice.id,
       subscriptionId,
       billingReason: invoice.billing_reason ?? "unknown",
+      ...(paymentIntentId ? { paymentIntentId } : {}),
       ...(isStripeInvoiceUrl(invoice.hosted_invoice_url)
         ? { receiptUrl: invoice.hosted_invoice_url }
         : {}),

@@ -65,6 +65,9 @@ connect to Stripe, run checkout, prove Stripe event formats, or test real
 payments. The Stripe API key in the test is a deliberately invalid fixture,
 and its signing secret exists only in the test process. The database is
 identified and dropped using the same guarded cleanup as `test-finance`.
+The runner enables reversal-review flags only inside its test process. It
+tests refund and dispute review records without deducting credits or
+calculating an exact spent-credit loss.
 
 ## Preparing real Stripe test-mode acceptance
 
@@ -94,9 +97,12 @@ Real Stripe acceptance remains blocked until all of these are available:
 4. Local-only feature flags and `NEXT_PUBLIC_URL=http://localhost:3000`; never
    copy these settings to Production. Proposed trial checkout and automatic
    promotional grants intentionally remain blocked pending approved
-   business-level eligibility. Refund events are not currently reconciled by
-   the Stripe webhook and require a reviewed partial-refund/spent-credit
-   policy before billing activation.
+   business-level eligibility. Reversal review requires both
+   `STRIPE_CREDIT_REVERSAL_REVIEW_ENABLED` and
+   `STRIPE_CREDIT_REVERSAL_REVIEW_DATABASE_READY`, plus
+   `UNIVERSAL_CREDITS_DATABASE_READY`, in the isolated process only.
+   Neither review nor marking an event reviewed deducts credits. Actual
+   deductions require an approved partial-refund and spent-credit policy.
 
 After those prerequisites, test successful and failed test-card checkouts,
 paid and failed invoices, authorized recurring top-ups and cancellation,
@@ -104,6 +110,18 @@ duplicate deliveries, and full/partial refunds with separate fictional
 contractors. Verify Stripe's test Dashboard, webhook deliveries and database
 ledger together. These steps do not authorize any live billing, migration or
 feature enablement.
+
+The review path stores selected event details in the existing Stripe webhook
+log. The admin entitlements page lists pending review events and records the
+reviewer and note when one is marked reviewed. Same-event redelivery does not
+reopen it. Different events concerning the same refund or dispute remain
+separate: their amounts can overlap or be cumulative and must not be summed.
+Purchase matches use a payment-intent ID captured on new purchase ledger
+entries when supplied by Stripe; missing IDs, earlier purchases, multiple
+invoice payments, or events arriving before their purchase may remain
+unmatched. Candidate matches and exact spent-credit exposure require manual
+verification. Disabled review events require a separately planned replay;
+turning the flag on does not backfill them.
 
 The Feed test substitutes fictional identities and a mocked image storage
 adapter; it does not verify actual object storage or browser rendering. The

@@ -160,6 +160,7 @@ async function main() {
     currency: "cad",
     amount_total: 2500,
     customer: customerId,
+    payment_intent: "pi_offline_purchase",
     metadata: {
       qxbCreditPurchase: "true",
       contractorId,
@@ -333,6 +334,17 @@ async function main() {
     parent: { subscription_details: { subscription: topUpSubscriptionId } },
     amount_paid: 2500,
     subtotal: 2500,
+    payments: {
+      has_more: false,
+      data: [
+        {
+          payment: {
+            type: "payment_intent",
+            payment_intent: "pi_offline_topup",
+          },
+        },
+      ],
+    },
   };
   assert.equal(
     (await send("invoice.payment_succeeded", topUpInvoice, "evt_topup_paid"))
@@ -403,8 +415,249 @@ async function main() {
   );
   assert.equal(await prisma.universalCreditTransaction.count(), 4);
 
+  const { postUniversalCreditEntry } = await import(
+    "../lib/contractor-credits"
+  );
+  delete process.env.STRIPE_CREDIT_REVERSAL_REVIEW_ENABLED;
+  delete process.env.STRIPE_CREDIT_REVERSAL_REVIEW_DATABASE_READY;
+  const refund = {
+    id: "re_offline_full",
+    amount: 2500,
+    currency: "cad",
+    payment_intent: "pi_offline_purchase",
+    charge: "ch_offline_purchase",
+    status: "succeeded",
+  };
+  assert.equal(
+    (await send("refund.created", refund, "evt_review_disabled")).status,
+    200,
+  );
+  assert.equal(
+    (
+      await prisma.stripeWebhookLog.findUniqueOrThrow({
+        where: { eventId: "evt_review_disabled" },
+      })
+    ).data,
+    null,
+  );
+  process.env.STRIPE_CREDIT_REVERSAL_REVIEW_ENABLED = "true";
+  assert.equal(
+    (await send("refund.created", refund, "evt_database_not_ready")).status,
+    200,
+  );
+  assert.equal(
+    (
+      await prisma.stripeWebhookLog.findUniqueOrThrow({
+        where: { eventId: "evt_database_not_ready" },
+      })
+    ).data,
+    null,
+  );
+  process.env.STRIPE_CREDIT_REVERSAL_REVIEW_DATABASE_READY = "true";
+  assert.equal(
+    (await send("refund.created", refund, "evt_full_refund")).status,
+    200,
+  );
+  assert.equal(
+    (await send("refund.created", refund, "evt_full_refund")).status,
+    200,
+  );
+  assert.equal(
+    await prisma.stripeWebhookLog.count({
+      where: { eventId: "evt_full_refund" },
+    }),
+    1,
+  );
+  const fullReview = await prisma.stripeWebhookLog.findUniqueOrThrow({
+    where: { eventId: "evt_full_refund" },
+  });
+  assert.equal(fullReview.processed, false);
+  assert.equal(fullReview.error, "STRIPE_CREDIT_REVERSAL_REVIEW_REQUIRED");
+  assert.ok(fullReview.data);
+  const fullDetails = JSON.parse(fullReview.data);
+  assert.equal(fullDetails.reportedAmountCents, 2500);
+  assert.equal(fullDetails.attribution, "candidate_only");
+  assert.equal(fullDetails.spentCreditExposure, "unknown");
+  assert.deepEqual(
+    fullDetails.candidates.map(
+      (candidate: { contractorId: string }) => candidate.contractorId,
+    ),
+    [contractorId, contractorId],
+  );
+
+  const spent = await postUniversalCreditEntry({
+    contractorId,
+    kind: "ai_usage",
+    usageId: "offline-spent-credits",
+    creditsDelta: -300,
+    idempotencyKey: "offline-spent-credits",
+  });
+  assert.equal(spent.status, "applied");
+  const otherPurchase = {
+    ...purchase,
+    id: "cs_offline_other",
+    customer: "cus_other_offline_fixture",
+    payment_intent: "pi_offline_other",
+    metadata: { ...purchase.metadata, contractorId: otherId },
+  };
+  assert.equal(
+    (
+      await send(
+        "checkout.session.completed",
+        otherPurchase,
+        "evt_other_purchase",
+      )
+    ).status,
+    200,
+  );
+  const cases = [
+    {
+      type: "refund.created",
+      id: "evt_partial",
+      object: { ...refund, id: "re_partial", amount: 1000 },
+    },
+    {
+      type: "refund.failed",
+      id: "evt_refund_failed",
+      object: { ...refund, id: "re_partial", amount: 1000, status: "failed" },
+    },
+    {
+      type: "charge.refunded",
+      id: "evt_charge_refunded",
+      object: {
+        id: "ch_offline_purchase",
+        amount_refunded: 2500,
+        currency: "cad",
+        payment_intent: "pi_offline_purchase",
+      },
+    },
+    {
+      type: "charge.dispute.created",
+      id: "evt_dispute",
+      object: {
+        id: "dp_offline",
+        amount: 2500,
+        currency: "cad",
+        charge: "ch_offline_purchase",
+        payment_intent: "pi_offline_purchase",
+        status: "needs_response",
+      },
+    },
+    {
+      type: "charge.dispute.funds_reinstated",
+      id: "evt_dispute_reinstated",
+      object: {
+        id: "dp_offline",
+        amount: 2500,
+        currency: "cad",
+        charge: "ch_offline_purchase",
+        payment_intent: "pi_offline_purchase",
+        status: "won",
+      },
+    },
+    {
+      type: "charge.failed",
+      id: "evt_charge_failed",
+      object: {
+        id: "ch_failed",
+        amount: 2500,
+        currency: "cad",
+        payment_intent: "pi_unknown",
+        status: "failed",
+      },
+    },
+    {
+      type: "refund.created",
+      id: "evt_topup_refund",
+      object: { ...refund, id: "re_topup", payment_intent: "pi_offline_topup" },
+    },
+  ];
+  for (const item of cases) {
+    assert.equal((await send(item.type, item.object, item.id)).status, 200);
+    const log = await prisma.stripeWebhookLog.findUniqueOrThrow({
+      where: { eventId: item.id },
+    });
+    assert.equal(log.error, "STRIPE_CREDIT_REVERSAL_REVIEW_REQUIRED");
+    assert.ok(log.data);
+    const details = JSON.parse(log.data);
+    assert.equal(details.spentCreditExposure, "unknown");
+    if (item.id === "evt_charge_failed") {
+      assert.equal(details.attribution, "unresolved");
+    } else {
+      assert.ok(details.candidates.length > 0);
+      assert.ok(
+        details.candidates.every(
+          (candidate: { contractorId: string }) =>
+            candidate.contractorId === contractorId,
+        ),
+      );
+    }
+    if (item.id === "evt_charge_refunded")
+      assert.equal(details.amountIsCumulative, true);
+  }
+  assert.equal(
+    (
+      await send(
+        "refund.created",
+        { ...refund, id: "re_invalid", amount: -1 },
+        "evt_invalid_refund",
+      )
+    ).status,
+    500,
+  );
+  wallet = await prisma.universalCreditWallet.findUniqueOrThrow({
+    where: { contractorId },
+  });
+  assert.deepEqual(
+    [wallet.leadBalanceCredits, wallet.aiBalanceCredits],
+    [4000, 700],
+  );
+  const otherWallet = await prisma.universalCreditWallet.findUniqueOrThrow({
+    where: { contractorId: otherId },
+  });
+  assert.deepEqual(
+    [otherWallet.leadBalanceCredits, otherWallet.aiBalanceCredits],
+    [2000, 500],
+  );
+  assert.equal(await prisma.universalCreditTransaction.count(), 7);
+
+  const { markStripeCreditReversalReviewed } = await import(
+    "../lib/stripe-credit-reversal-review"
+  );
+  const reviews = await Promise.all([
+    markStripeCreditReversalReviewed({
+      eventId: "evt_full_refund",
+      adminId: "admin_offline_fixture",
+      note: "Reviewed without changing credits",
+    }),
+    markStripeCreditReversalReviewed({
+      eventId: "evt_full_refund",
+      adminId: "admin_offline_fixture",
+      note: "Reviewed without changing credits",
+    }),
+  ]);
+  assert.deepEqual(reviews.sort(), ["not_pending", "reviewed"]);
+  assert.equal(
+    (await send("refund.created", refund, "evt_full_refund")).status,
+    200,
+  );
+  const reviewedLog = await prisma.stripeWebhookLog.findUniqueOrThrow({
+    where: { eventId: "evt_full_refund" },
+  });
+  assert.equal(reviewedLog.processed, true);
+  assert.equal(reviewedLog.error, null);
+  assert.ok(reviewedLog.data);
+  assert.equal(
+    JSON.parse(reviewedLog.data).reviewedByAdminId,
+    "admin_offline_fixture",
+  );
+  assert.equal(
+    JSON.parse(reviewedLog.data).reviewNote,
+    "Reviewed without changing credits",
+  );
+
   console.log(
-    "Offline signed webhook fixtures passed: signature rejection, purchase ownership/payment, duplicate grants, subscription invoice, top-up paid/failure/cancellation.",
+    "Offline signed webhook fixtures passed: purchase, duplicate events, refund/dispute review, spent-credit safeguards, isolation, top-up paid/failure/cancellation.",
   );
 }
 

@@ -4,6 +4,13 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Stripe reversal review checkpoint — 2026-12-08
+
+- Added default-off signed-event review using the existing Stripe webhook log and admin entitlements page. Full and partial refund, failed refund, charge failure, dispute and dispute reversal events record their reported amount, status, references and any candidate purchased-credit ledger entries. Review notes are audited; duplicate delivery of the same event cannot reopen a reviewed item. No customer credit is deducted and no debt or charge is created.
+- The ledger pools purchased credits by purpose, not by individual purchase. Therefore exact spent-credit exposure is unknown; payment-intent matches are candidates only and missing or early events can be unmatched. Events for the same refund/dispute can overlap and must not be summed. Separately identify and replay events missed while review was disabled before any activation.
+- Founder decisions needed: full and partial refund allocation/rounding across lead and AI credits (including tax); how to attribute pooled spending to purchases; treatment of spent credits without automatic debt or recharging; dispute holds, fees, wins/losses and reversals; and the administrative review/appeal and historical reconciliation policy. Do not enable deductions or billing until decisions and live-test acceptance are approved.
+- Disposable PostgreSQL and locally signed simulated webhook tests cover purchase and duplicate payment, full/partial refund review, duplicate event and reviewed-event retry, a refund after simulated credit use, dispute/reinstatement, recurring top-up, cancellation event, failed payment, and two-contractor balance isolation. These do not establish actual Stripe payment, refund or cancellation behavior. Stripe test credentials, CLI and a guarded live-test runner remain unavailable.
+
 ## Stripe offline webhook checkpoint — 2026-12-08
 
 - The existing webhook route was exercised against a new disposable PostgreSQL database using locally signed fictional events and mocked subscription retrievals, with outbound HTTP blocked. Verified invalid-signature rejection; unpaid and wrong-customer purchase rejection; one-time purchase allocation and duplicate-event idempotency; paid subscription allowance amounts and invoice retries; and monthly top-up paid-invoice retries, failed-payment status and subscription-deletion status. These are simulations, not Stripe-originated events or completed checkouts; cancellation of future Stripe billing was not exercised.
