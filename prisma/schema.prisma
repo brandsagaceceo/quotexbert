@@ -952,6 +952,7 @@ model ContractorAutoPilotRun {
   requestId        String             @unique
   status           String             @default("processing")
   handoffReason    String?
+  draftContent     String?
   creditsCharged   Int                @default(0)
   qualificationQuestionsCount Int     @default(0)
   quoteId          String?

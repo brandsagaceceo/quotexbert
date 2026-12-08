@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { resolveAutoPilotMode } from "@/lib/contractor-autopilot/policy";
 
 type AutoPilotDashboardState = {
   featureReady: boolean;
@@ -30,6 +31,7 @@ type AutoPilotDashboardState = {
     universalAiFallbackEnabled: boolean;
     autoPilotUsage: {
       responses: number;
+      draftsPrepared: number;
       qualificationConversations: number;
       estimatesPrepared: number;
     } | null;
@@ -102,7 +104,7 @@ export default function AutoPilotDashboardControl() {
     };
   }, []);
 
-  const setEnabled = async (enabled: boolean) => {
+  const setMode = async (mode: "off" | "draft_only" | "on") => {
     if (!state || saving) return;
     setSaving(true);
     setError(null);
@@ -110,7 +112,10 @@ export default function AutoPilotDashboardControl() {
       const response = await fetch("/api/contractor/autopilot", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
+        body: JSON.stringify({
+          enabled: mode !== "off",
+          autoReplyEnabled: mode === "on",
+        }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -144,7 +149,12 @@ export default function AutoPilotDashboardControl() {
     state?.recentActivity.filter((item) => item.status === "processing")
       .length ?? 0;
   const operational = state?.featureReady === true;
-  const active = operational && state?.settings.enabled === true;
+  const mode = state
+    ? resolveAutoPilotMode(
+        state.settings.enabled,
+        state.settings.autoReplyEnabled,
+      )
+    : "off";
   const canEnable = operational && state?.creditStatus?.canEnable === true;
 
   return (
@@ -160,7 +170,7 @@ export default function AutoPilotDashboardControl() {
         <div className="flex items-center gap-3">
           <span
             className={`text-sm font-semibold ${
-              active ? "text-emerald-700" : "text-slate-600"
+              mode !== "off" ? "text-emerald-700" : "text-slate-600"
             }`}
             aria-live="polite"
           >
@@ -168,32 +178,33 @@ export default function AutoPilotDashboardControl() {
               ? "Loading status"
               : !operational
                 ? "Unavailable"
-                : active
-                  ? "On"
-                  : "Off"}
+                : mode === "draft_only"
+                  ? "Draft Only"
+                  : mode === "on"
+                    ? "On"
+                    : "Off"}
           </span>
-          <button
-            type="button"
-            role="switch"
-            aria-label="AutoPilot"
-            aria-checked={active}
-            disabled={
-              loading ||
-              saving ||
-              !state ||
-              (!state.settings.enabled && !canEnable)
+          <label className="sr-only" htmlFor="autopilot-mode">
+            AutoPilot mode
+          </label>
+          <select
+            id="autopilot-mode"
+            aria-label="AutoPilot mode"
+            value={mode}
+            disabled={loading || saving || !state}
+            onChange={(event) =>
+              void setMode(event.target.value as "off" | "draft_only" | "on")
             }
-            onClick={() => void setEnabled(!state?.settings.enabled)}
-            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-              active ? "bg-emerald-600" : "bg-slate-300"
-            }`}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-50"
           >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${
-                active ? "translate-x-6" : "translate-x-1"
-              }`}
-            />
-          </button>
+            <option value="off">Off</option>
+            <option value="draft_only" disabled={!canEnable}>
+              Draft Only
+            </option>
+            <option value="on" disabled={!canEnable}>
+              On
+            </option>
+          </select>
         </div>
       </div>
 
@@ -268,6 +279,12 @@ export default function AutoPilotDashboardControl() {
                 AutoPilot replies:{" "}
                 <strong>
                   {state.usage.autoPilotUsage.responses.toLocaleString()}
+                </strong>
+              </p>
+              <p className="rounded-lg bg-slate-50 p-3">
+                AI replies drafted:{" "}
+                <strong>
+                  {state.usage.autoPilotUsage.draftsPrepared.toLocaleString()}
                 </strong>
               </p>
               <p className="rounded-lg bg-slate-50 p-3">

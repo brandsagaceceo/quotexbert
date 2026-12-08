@@ -1,7 +1,19 @@
-import {
-  PROPOSED_UNIVERSAL_CREDIT_PACKAGES,
-} from "@/lib/proposed-contractor-plans";
+import { createHash } from "node:crypto";
+import { PROPOSED_UNIVERSAL_CREDIT_PACKAGES } from "@/lib/proposed-contractor-plans";
 import { validateUniversalCreditPurchaseAllocation } from "@/lib/universal-credit-allocation";
+
+export function getMonthlyCreditTopUpNotificationId(
+  eventType: "success" | "payment-failed" | "canceled",
+  eventId: string,
+): string {
+  if (!/^[a-z0-9_:-]{1,255}$/i.test(eventId)) {
+    throw new Error("MONTHLY_TOP_UP_NOTIFICATION_EVENT_INVALID");
+  }
+  const digest = createHash("sha256")
+    .update(`${eventType}:${eventId}`)
+    .digest("hex");
+  return `monthly-credit-top-up-${digest}`;
+}
 
 export function resolveMonthlyCreditTopUp(input: {
   priceCad: number;

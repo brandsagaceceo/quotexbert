@@ -4,9 +4,31 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Contractor billing and AI activation checkpoint — 2026-12-07
+
+- Status: Code remains gated; no Production migration, Stripe billing, paid AutoPilot, or customer message was activated in this phase.
+- Production migration inventory: NOT VERIFIED. `prisma migrate status` could not run because this worktree has no `DATABASE_URL`; do not call the local migration list a Production-pending list. Compare Production history against the local order below before scheduling anything.
+- Local migration order to compare: `0_init` → `20261104130000_add_seo_article_workflow` → `20261206180000_add_contractor_credit_ledgers` → `20261207100000_add_credit_ledger_sources` → `20261207110000_add_universal_credit_wallet` → `20261207120000_split_universal_credit_allocations` → `20261207130000_add_lead_credit_refund_reviews` → `20261207140000_add_contractor_introductory_trials` → `20261207150000_support_universal_lead_credit_refunds` → `20261207160000_add_contractor_autopilot` → `20261207170000_add_autopilot_settings_revision` → `20261207180000_track_autopilot_usage_stats` → `20261207190000_add_ai_credit_balance_alerts` → `20261207200000_add_contractor_ai_task_approvals` → `20261207210000_add_contractor_monthly_credit_topups` → `20261207220000_add_contractor_autopilot_drafts`. `20261206190000_add_job_appointments` is separate; include it only if the appointment feature is part of the rollout. Confirm actual dependencies and migration history before applying.
+- Backup/recovery: Before any Production DDL, take a provider-native recoverable backup, verify a restore to an isolated database, record the migration table/schema snapshot, and obtain explicit approval for the exact migration batch. Never reset Production or blindly apply unrelated migrations.
+- Stripe inventory: Existing legacy $49/$99/$149 subscription pricing is dynamic checkout pricing; the visualizer uses its own configured price. No Production Dashboard inventory was available, so existing product/price objects are unverified. Proposed 11-plan and credit checkout code supplies inline `price_data`; those proposed objects are not verified pre-existing Stripe products. Keep all live billing disabled.
+- Pricing decisions: The existing master specification remains authoritative for the 11 proposed prices, allowances, seven-day trial, lead-unlock prices, and credit packages. Still obtain approval for live billing/transition policy, AI credit conversion, FX refresh policy, taxes, and top-up amounts. AI meter values and revenue attribution remain unset.
+- AI economics recommendation (modeled, not observed): For `gpt-6-astra` at $10/M uncached input, $1/M cached input, and $50/M output, and USD/CAD 1.4239, use a provisional 3× provider-cost credit charge for purchased AI credits only: `AI_PREPAID_INPUT_CREDITS_PER_MILLION=4272`, `AI_PREPAID_CACHED_INPUT_CREDITS_PER_MILLION=428`, `AI_PREPAID_OUTPUT_CREDITS_PER_MILLION=21359`. This assumes 100 purchased credits = CAD $1 and rounds each operation's charge up to whole credits; it is not approved or configured and excludes tax, payment fees, subscription allowance subsidy, and support.
+  - Rate sources: [OpenAI gpt-6-astra pricing](https://developers.openai.com/api/docs/models/gpt-6-astra) and [Bank of Canada USD/CAD rate feed](https://www.bankofcanada.ca/valet/fx_rss/FXUSDCAD); FX input used here is 1.4239 CAD per USD.
+  - Routine message (1,000 input / 250 output tokens): provider cost CAD $0.0320; recommend 10 credits (CAD $0.10); modeled gross margin 68.0%.
+  - Qualification (2,500 / 400 tokens): CAD $0.0641; 20 credits (CAD $0.20); 68.0%.
+  - Preliminary estimate (5,000 / 900 tokens): CAD $0.1353; 41 credits (CAD $0.41); 67.0%.
+  - Photo analysis (8,000 input tokens including the image / 900 output): CAD $0.1780; 54 credits (CAD $0.54); 67.0%. Image token usage varies; this capability/workload is not measured in Production.
+  - Complex task (20,000 / 900 tokens): CAD $0.3489; 105 credits (CAD $1.05); 66.8%. This is a scenario, not an observed task distribution.
+- Required gates: Keep all enablement and `*_DATABASE_READY` flags unset until migrations, recovery, pricing, and website acceptance are approved. Relevant gates include `PROPOSED_SUBSCRIPTIONS_*`, `CONTRACTOR_TRIALS_*`, `SUBSCRIPTION_CREDIT_GRANTS_*`, `LEAD_CREDITS_*`, `LEAD_CREDIT_REFUNDS_*`, `UNIVERSAL_CREDITS_*`, `UNIVERSAL_CREDIT_PURCHASES_*`, `UNIVERSAL_LEAD_CREDIT_REFUNDS_*`, `AI_PREPAID_CREDITS_*`, `CONTRACTOR_AI_CREDIT_SPENDING_*`, `AI_CREDIT_BALANCE_ALERTS_*`, `UNIVERSAL_AI_CREDIT_FALLBACK_*`, `CONTRACTOR_AI_TASK_APPROVALS_*`, `CONTRACTOR_AUTOPILOT_*`, and `CONTRACTOR_MONTHLY_CREDIT_TOPUPS_*` (including `CONTRACTOR_MONTHLY_CREDIT_TOPUPS_TAX_READY`), plus `QUOTEXBERT_AI_ENABLED`. Draft-only data requires `CONTRACTOR_AUTOPILOT_DRAFTS_DATABASE_READY`.
+- Controlled activation order: (1) verify migration history and recoverability; (2) approve exact migrations and pricing; (3) apply only that batch; (4) verify schema and set only database-ready flags; (5) exercise Stripe test-mode checkout, invoice, refund, retry, and payment-failure flows; (6) enable a small owner-approved cohort and monitor ledger balance, duplicate grants, failed payments, and support; (7) enable AutoPilot last, starting with private Draft Only and human review. Do not enable paid AutoPilot or send customer messages without explicit authorization.
+- Rollback/recovery: Turn off the relevant feature gates first, stop new checkouts/top-ups, reconcile Stripe events against idempotent ledgers, preserve audit records, and restore only from the verified recovery point if forward repair is not safe. Prefer reviewed forward fixes; do not reverse/drop financial ledgers or run destructive reset commands.
+- Real website acceptance: Verify owner and contractor isolation; existing subscriber entitlements; trial/renewal/cancellation disclosures; exact lead pricing and one-time unlock; dead-lead refund restoration once; prepaid reservation/settlement/release and top-up grant once under retries; failed-payment status and notices; task approval/decline and credit restoration; private draft review in the normal composer without automatic send; low-balance deduplication; and human handoff. Run on a controlled Preview/test account before any production cohort.
+- Validation limitation: Focused policy/security tests, TypeScript, schema validation/generation, and isolated PostgreSQL-compatible migration/uniqueness checks pass. Full application-to-PostgreSQL integration and Production isolation/payment-failure acceptance remain blocked until an isolated database and safe test Stripe configuration are available.
+
 ## Batch A - Business Model Foundation
 
 ### 30-day contractor free trial removal
+
 - Feature/task: Remove automatic 30-day trial access for new contractor signups and subscriptions.
 - Existing code: `app/api/subscriptions/create-checkout/route.ts`, `app/api/subscriptions/activate/route.ts`, `lib/subscription-entitlements.ts`, `app/api/webhooks/stripe/route.ts`, `lib/subscription-access.ts`.
 - Status: DONE
@@ -21,6 +43,7 @@ This is the single development checklist for the existing QuoteXbert platform.
   - Existing `trialing` records remain readable and preserve contractual entitlements; they are not cancelled or overwritten.
 
 ### Contractor category subscriptions
+
 - Feature/task: Subscription tiers, category entitlements, checkout and webhook handling.
 - Existing code: `app/contractor/subscriptions/page.tsx`, `app/api/subscriptions/create-checkout/route.ts`, `app/api/subscriptions/activate/route.ts`, `lib/subscription-plans.ts`, `lib/categories.ts`.
 - Status: PARTIAL
@@ -32,6 +55,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Acceptance criteria: Existing paid subscribers keep access; category grants are server-verified; excluded categories do not unlock leads.
 
 ### Lead-credit ledger
+
 - Feature/task: Separate lead-credit balance, purchases, transaction history, unlock deductions and refunds.
 - Existing code: `lib/billing.ts`, `lib/subscription-access.ts`, `app/api/claim-lead/route.ts`, `app/api/jobs/[id]/accept/route.ts`, `app/api/admin/lead-pricing/route.ts`, `components/ClaimLeadButton.tsx`, `prisma/schema.prisma`.
 - Status: PARTIAL
@@ -43,6 +67,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Acceptance criteria: Separate authoritative ledger; ordinary subscribed-category leads bypass credit deduction; exact-lead unlocks are transactionally idempotent; insufficient balance is rejected; refunds restore credits once and revoke that unlock. Retrying an unlocked lead after refund is supported by linking each refund to its source transaction.
 
 ### Prepaid AI credits
+
 - Feature/task: Contractor-specific prepaid AI wallet and usage ledger.
 - Existing code: `lib/ai-usage-budget.ts`, existing analytics-based usage budgets, plus the new separate AI wallet/ledger models, transaction helper and read API.
 - Status: PARTIAL
@@ -56,6 +81,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Admin AI economics report: implementation commit `ab6890e` and refunded-operation cost accounting commit `de78cd6` are pushed to `live`. The exact Vercel Production deployment containing this code is Ready at commit `0fdc318` (`8SCk9kLbMzWyviW1amorWyXofQJU`). The existing Admin Insights page shows aggregate token counts, settled/refunded/reserved credit accounting, funding-source grouping, and provider cost from configured token rates. Mixed AI/universal allocations are grouped by contractor and request to avoid double-counting operations. Missing provider-cost records on both completed and refunded operations are surfaced. Focused aggregate tests, TypeScript and Production build passed. The exact SQL ran successfully against an isolated PGlite PostgreSQL-compatible database with mixed-funding, refunded-cost, missing-cost and pending-reservation fixtures; no Production database was used. Revenue and margin are not calculated, and provider costs are not reconciled against provider invoices. Production migration, rate approval and financial activation remain out of scope.
 
 ### Contractor AI AutoPilot
+
 - Feature/task: Default-off AI replies for authorized homeowner-to-contractor QuoteXbert conversations.
 - Existing code: Unified QuoteXbert assistant, Conversation messaging, contractor profile, notification, appointment and Quote draft workflows, and prepaid AI-credit meter.
 - Status: GATED; AutoPilot dashboard/settings, usage reporting, and task-specific estimate approvals are pushed to `live`; latest exact Production deployment is pending; not enabled or final-tested.
@@ -67,6 +93,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Acceptance criteria: A homeowner inquiry receives at most one permitted AI response; AI failure, stale conversation, permission changes, limit exhaustion and unsafe output do not charge credits or send a response; universal purchased credits are never used without both global activation and contractor consent.
 
 ### Proposed premium contractor categories
+
 - Feature/task: Prepare the discussed Major Renovations, Renovation Specialists and High-Value Specialized Trades grouping.
 - Existing code: `lib/categories.ts`, `lib/subscription-plans.ts`, existing contractor subscription records and entitlement checks.
 - Status: BLOCKED (business taxonomy/pricing approval)
@@ -76,6 +103,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 - Acceptance criteria: Preserve all current category IDs and paid access until migration/entitlement plan is approved.
 
 ### Contractor rewards
+
 - Feature/task: Verified profile, response, quote and completion rewards with abuse caps.
 - Existing code: Search existing reward and metric implementations.
 - Status: PARTIAL

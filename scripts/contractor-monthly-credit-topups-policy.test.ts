@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  getMonthlyCreditTopUpNotificationId,
   isAuthorizedMonthlyTopUpInvoice,
   resolveMonthlyCreditTopUp,
 } from "../lib/contractor-monthly-credit-topups/policy";
@@ -68,6 +69,33 @@ assert.equal(
     billingReason: "subscription_update",
   }),
   false,
+);
+const successNotificationId = getMonthlyCreditTopUpNotificationId(
+  "success",
+  "in_123",
+);
+assert.equal(
+  getMonthlyCreditTopUpNotificationId("success", "in_123"),
+  successNotificationId,
+  "Stripe retries resolve to the same success notification key",
+);
+assert.notEqual(
+  getMonthlyCreditTopUpNotificationId("payment-failed", "in_123"),
+  successNotificationId,
+  "notification categories have separate idempotency keys",
+);
+assert.notEqual(
+  getMonthlyCreditTopUpNotificationId("success", "in_456"),
+  successNotificationId,
+  "separate billing events have separate notification keys",
+);
+assert.throws(
+  () => getMonthlyCreditTopUpNotificationId("success", ""),
+  /MONTHLY_TOP_UP_NOTIFICATION_EVENT_INVALID/,
+);
+assert.throws(
+  () => getMonthlyCreditTopUpNotificationId("success", "invoice/unsafe"),
+  /MONTHLY_TOP_UP_NOTIFICATION_EVENT_INVALID/,
 );
 
 const flagNames = [

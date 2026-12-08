@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { resolveAutoPilotMode } from "@/lib/contractor-autopilot/policy";
 
 const DAYS = [
   ["monday", "Monday"],
@@ -45,6 +46,7 @@ type Activity = {
   jobTitle: string;
   status: string;
   handoffReason: string | null;
+  draftContent: string | null;
   creditsCharged: number;
   createdAt: string;
 };
@@ -288,18 +290,31 @@ export default function AutoPilotSettingsPanel() {
       )}
 
       <div className="divide-y divide-slate-100">
-        <Toggle
-          label="Enable AutoPilot"
-          description="Allow the assistant to respond to eligible incoming homeowner messages."
-          checked={settings.enabled}
-          onChange={(value) => update("enabled", value)}
-        />
-        <Toggle
-          label="Automatic replies"
-          description="Send a response only in the existing authorized QuoteXbert conversation."
-          checked={settings.autoReplyEnabled}
-          onChange={(value) => update("autoReplyEnabled", value)}
-        />
+        <label className="block py-3 text-sm font-medium text-slate-800">
+          AutoPilot mode
+          <select
+            value={resolveAutoPilotMode(
+              settings.enabled,
+              settings.autoReplyEnabled,
+            )}
+            onChange={(event) => {
+              const mode = event.target.value;
+              update("enabled", mode !== "off");
+              update("autoReplyEnabled", mode === "on");
+            }}
+            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2.5"
+          >
+            <option value="off">Off — no AI response processing</option>
+            <option value="draft_only">
+              Draft Only — prepare private replies for my review
+            </option>
+            <option value="on">On — send permitted routine replies</option>
+          </select>
+          <span className="mt-1 block font-normal text-slate-600">
+            Draft generation uses eligible AI credits. Drafts remain private
+            until you review, edit and send them.
+          </span>
+        </label>
         <Toggle
           label="Ask qualification questions"
           description="Ask up to three relevant questions about project scope."
@@ -545,11 +560,13 @@ export default function AutoPilotSettingsPanel() {
                 <p className="mt-1 text-sm text-slate-600">
                   {item.status === "replied"
                     ? "Reply sent"
-                    : item.status === "processing"
-                      ? "Response in progress; settings are checked again before sending"
-                      : item.status === "handoff"
-                        ? "Human review requested"
-                        : "Operation stopped"}
+                    : item.status === "drafted"
+                      ? "Private reply draft ready"
+                      : item.status === "processing"
+                        ? "Response in progress; settings are checked again before sending"
+                        : item.status === "handoff"
+                          ? "Human review requested"
+                          : "Operation stopped"}
                   {item.creditsCharged > 0
                     ? ` · ${item.creditsCharged.toLocaleString()} AI credits`
                     : ""}
@@ -559,6 +576,11 @@ export default function AutoPilotSettingsPanel() {
                 {item.handoffReason && (
                   <p className="mt-1 text-sm text-slate-600">
                     {item.handoffReason}
+                  </p>
+                )}
+                {item.status === "drafted" && item.draftContent && (
+                  <p className="mt-1 whitespace-pre-wrap rounded-md bg-amber-50 p-2 text-sm text-slate-700">
+                    {item.draftContent}
                   </p>
                 )}
               </li>

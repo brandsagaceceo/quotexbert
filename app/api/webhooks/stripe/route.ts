@@ -20,7 +20,10 @@ import {
   PROPOSED_UNIVERSAL_CREDIT_PACKAGES,
 } from "@/lib/proposed-contractor-plans";
 import { resolvePaidSubscriptionCreditGrant } from "@/lib/proposed-subscription-credit-grants";
-import { isAuthorizedMonthlyTopUpInvoice } from "@/lib/contractor-monthly-credit-topups/policy";
+import {
+  getMonthlyCreditTopUpNotificationId,
+  isAuthorizedMonthlyTopUpInvoice,
+} from "@/lib/contractor-monthly-credit-topups/policy";
 import { parseSubscriptionMetadataCategories } from "@/lib/subscription-categories";
 import {
   sendSubscriptionCreatedEmail,
@@ -816,7 +819,6 @@ async function handleMonthlyCreditTopUpInvoicePaid(invoice: any) {
     },
   });
 
-  const previousLatestInvoiceId = topUp.latestInvoiceId;
   await prisma.contractorMonthlyCreditTopUp.updateMany({
     where: {
       id: topUp.id,
@@ -830,25 +832,26 @@ async function handleMonthlyCreditTopUpInvoicePaid(invoice: any) {
       lastPaymentFailedAt: null,
     },
   });
-  if (
-    previousLatestInvoiceId !== invoice.id &&
-    contractor?.notifyMessageInApp !== false
-  ) {
-    await prisma.notification.create({
-      data: {
-        userId: topUp.contractorId,
-        type: "MONTHLY_CREDIT_TOP_UP_SUCCESS",
-        title: "Monthly credit top-up successful",
-        message: `${topUp.totalCredits.toLocaleString("en-CA")} universal credits were added to your account after a successful $${topUp.priceCad} CAD payment.`,
-        payload: {
-          actionUrl: "/contractor/subscriptions",
-          topUpId: topUp.id,
-          invoiceId: invoice.id,
-          totalCredits: topUp.totalCredits,
+  if (contractor?.notifyMessageInApp !== false) {
+    await prisma.notification.createMany({
+      skipDuplicates: true,
+      data: [
+        {
+          id: getMonthlyCreditTopUpNotificationId("success", invoice.id),
+          userId: topUp.contractorId,
+          type: "MONTHLY_CREDIT_TOP_UP_SUCCESS",
+          title: "Monthly credit top-up successful",
+          message: `${topUp.totalCredits.toLocaleString("en-CA")} universal credits were added to your account after a successful $${topUp.priceCad} CAD payment.`,
+          payload: {
+            actionUrl: "/contractor/subscriptions",
+            topUpId: topUp.id,
+            invoiceId: invoice.id,
+            totalCredits: topUp.totalCredits,
+          },
+          relatedId: topUp.id,
+          relatedType: "monthly_credit_top_up",
         },
-        relatedId: topUp.id,
-        relatedType: "monthly_credit_top_up",
-      },
+      ],
     });
   }
 }
@@ -869,11 +872,7 @@ function isStripeInvoiceUrl(value: unknown): value is string {
 async function handleMonthlyCreditTopUpInvoiceFailed(invoice: any) {
   const resolved = await resolveMonthlyCreditTopUpForInvoice(invoice);
   if (!resolved) return;
-  const previousFailure = resolved.topUp.lastPaymentFailedAt;
   const now = new Date();
-  const isDuplicateFailure =
-    previousFailure instanceof Date &&
-    now.getTime() - previousFailure.getTime() < 24 * 60 * 60 * 1000;
   await prisma.contractorMonthlyCreditTopUp.updateMany({
     where: {
       id: resolved.topUp.id,
@@ -884,27 +883,30 @@ async function handleMonthlyCreditTopUpInvoiceFailed(invoice: any) {
       lastPaymentFailedAt: now,
     },
   });
-  if (!isDuplicateFailure) {
-    const contractor = await prisma.user.findUnique({
-      where: { id: resolved.topUp.contractorId },
-      select: { notifyMessageInApp: true },
-    });
-    if (contractor?.notifyMessageInApp === false) return;
-    await prisma.notification.create({
-      data: {
-        userId: resolved.topUp.contractorId,
-        type: "MONTHLY_CREDIT_TOP_UP_PAYMENT_FAILED",
-        title: "Monthly credit top-up payment failed",
-        message:
-          "Your recurring credit top-up payment failed. No credits were added. Update or verify your payment method.",
-        payload: {
-          actionUrl: "/contractor/subscriptions",
-          topUpId: resolved.topUp.id,
-          invoiceId: invoice.id,
+  const contractor = await prisma.user.findUnique({
+    where: { id: resolved.topUp.contractorId },
+    select: { notifyMessageInApp: true },
+  });
+  if (contractor?.notifyMessageInApp !== false) {
+    await prisma.notification.createMany({
+      skipDuplicates: true,
+      data: [
+        {
+          id: getMonthlyCreditTopUpNotificationId("payment-failed", invoice.id),
+          userId: resolved.topUp.contractorId,
+          type: "MONTHLY_CREDIT_TOP_UP_PAYMENT_FAILED",
+          title: "Monthly credit top-up payment failed",
+          message:
+            "Your recurring credit top-up payment failed. No credits were added. Update or verify your payment method.",
+          payload: {
+            actionUrl: "/contractor/subscriptions",
+            topUpId: resolved.topUp.id,
+            invoiceId: invoice.id,
+          },
+          relatedId: resolved.topUp.id,
+          relatedType: "monthly_credit_top_up",
         },
-        relatedId: resolved.topUp.id,
-        relatedType: "monthly_credit_top_up",
-      },
+      ],
     });
   }
 }
@@ -1323,6 +1325,7 @@ async function handleSubscriptionDeleted(subscription: any) {
     if (notifyTopUps.length) {
       await prisma.notification.createMany({
         data: notifyTopUps.map((topUp) => ({
+          id: getMonthlyCreditTopUpNotificationId("canceled", topUp.id),
           userId: topUp.contractorId,
           type: "MONTHLY_CREDIT_TOP_UP_CANCELED",
           title: "Monthly credit top-ups canceled",
@@ -1335,6 +1338,7 @@ async function handleSubscriptionDeleted(subscription: any) {
           relatedId: topUp.id,
           relatedType: "monthly_credit_top_up",
         })),
+        skipDuplicates: true,
       });
     }
   }

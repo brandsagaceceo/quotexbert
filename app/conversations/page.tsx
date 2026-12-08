@@ -1,11 +1,11 @@
-'use client';
+"use client";
 
-import { useState, useEffect, useRef } from 'react';
-import { useAuth } from '@/lib/hooks/useAuth';
-import { useMessageNotifications } from '@/lib/hooks/useMessageNotifications';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { 
+import { useState, useEffect, useRef } from "react";
+import { useAuth } from "@/lib/hooks/useAuth";
+import { useMessageNotifications } from "@/lib/hooks/useMessageNotifications";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
   ChatBubbleLeftRightIcon,
   MagnifyingGlassIcon,
   PaperAirplaneIcon,
@@ -21,10 +21,15 @@ import {
   SparklesIcon,
   LightBulbIcon,
   DocumentTextIcon,
-} from '@heroicons/react/24/outline';
-import LiveQuoteBuilder, { type QuoteData } from '@/components/LiveQuoteBuilder';
-import QuoteMessageCard, { type QuoteCardPayload } from '@/components/QuoteMessageCard';
-import ContractorAiEstimateApprovalPanel from '@/components/contractor/ContractorAiEstimateApprovalPanel';
+} from "@heroicons/react/24/outline";
+import LiveQuoteBuilder, {
+  type QuoteData,
+} from "@/components/LiveQuoteBuilder";
+import QuoteMessageCard, {
+  type QuoteCardPayload,
+} from "@/components/QuoteMessageCard";
+import ContractorAiEstimateApprovalPanel from "@/components/contractor/ContractorAiEstimateApprovalPanel";
+import AutoPilotDraftPanel from "@/components/contractor/AutoPilotDraftPanel";
 
 interface Conversation {
   id: string;
@@ -80,13 +85,14 @@ export default function ConversationsPage() {
   const { authUser: user } = useAuth();
   const router = useRouter();
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  const [selectedConversation, setSelectedConversation] =
+    useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [newMessage, setNewMessage] = useState('');
+  const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previousMessageCount, setPreviousMessageCount] = useState(0);
@@ -98,23 +104,25 @@ export default function ConversationsPage() {
   // Phase 4 — quote versioning
   const [reviseQuoteId, setReviseQuoteId] = useState<string | null>(null);
   // Map of quoteId → current DB status; used to drive QuoteMessageCard display
-  const [conversationQuotes, setConversationQuotes] = useState<Record<string, string>>({});
+  const [conversationQuotes, setConversationQuotes] = useState<
+    Record<string, string>
+  >({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  
+
   // Initialize message notifications
-  const { 
-    notifyNewMessage, 
-    notificationPermission, 
-    requestNotificationPermission 
+  const {
+    notifyNewMessage,
+    notificationPermission,
+    requestNotificationPermission,
   } = useMessageNotifications({
     enabled: true,
     soundEnabled: true,
-    browserNotificationsEnabled: true
+    browserNotificationsEnabled: true,
   });
 
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
   useEffect(() => {
@@ -143,7 +151,7 @@ export default function ConversationsPage() {
     if (!user) {
       return;
     }
-    
+
     try {
       const response = await fetch(`/api/conversations?userId=${user.id}`);
       if (response.ok) {
@@ -151,10 +159,10 @@ export default function ConversationsPage() {
         setConversations(data);
       } else {
         const error = await response.json();
-        console.error('[Conversations] Failed to fetch conversations:', error);
+        console.error("[Conversations] Failed to fetch conversations:", error);
       }
     } catch (error) {
-      console.error('[Conversations] Error fetching conversations:', error);
+      console.error("[Conversations] Error fetching conversations:", error);
     } finally {
       setLoading(false);
     }
@@ -162,28 +170,34 @@ export default function ConversationsPage() {
 
   const fetchMessages = async (conversationId: string) => {
     try {
-      const response = await fetch(`/api/conversations/${conversationId}/messages`);
+      const response = await fetch(
+        `/api/conversations/${conversationId}/messages`,
+      );
       if (response.ok) {
         const data = await response.json();
-        
+
         // Check for new messages and notify
-        if (data.length > previousMessageCount && previousMessageCount > 0 && user) {
+        if (
+          data.length > previousMessageCount &&
+          previousMessageCount > 0 &&
+          user
+        ) {
           const newMessages = data.slice(previousMessageCount);
           const lastNewMessage = newMessages[newMessages.length - 1];
-          
+
           // Only notify if the new message is from the other person
           if (lastNewMessage && lastNewMessage.senderId !== user.id) {
-            const senderName = lastNewMessage.sender?.name || 'Someone';
+            const senderName = lastNewMessage.sender?.name || "Someone";
             const messagePreview = lastNewMessage.content.substring(0, 100);
             notifyNewMessage(senderName, messagePreview, conversationId);
           }
         }
-        
+
         setPreviousMessageCount(data.length);
         setMessages(data);
       }
     } catch (error) {
-      console.error('Error fetching messages:', error);
+      console.error("Error fetching messages:", error);
     }
   };
 
@@ -209,14 +223,21 @@ export default function ConversationsPage() {
 
     setSending(true);
     setSendError(null);
-    
+
     const messageContent = newMessage.trim();
     const tempId = `temp-${Date.now()}`;
-    
+
     // Determine sender role (homeowner or contractor) based on conversation participants
-    const senderRole = user.id === selectedConversation.homeowner.id ? 'homeowner' : 'contractor';
-    const receiverRole = selectedConversation.otherParticipant.id === selectedConversation.homeowner.id ? 'homeowner' : 'contractor';
-    
+    const senderRole =
+      user.id === selectedConversation.homeowner.id
+        ? "homeowner"
+        : "contractor";
+    const receiverRole =
+      selectedConversation.otherParticipant.id ===
+      selectedConversation.homeowner.id
+        ? "homeowner"
+        : "contractor";
+
     // Optimistic UI - add message immediately
     const optimisticMessage = {
       id: tempId,
@@ -229,50 +250,63 @@ export default function ConversationsPage() {
       sender: {
         id: user.id,
         name: user.name || user.email,
-        email: user.email
-      }
+        email: user.email,
+      },
     };
-    setMessages(prev => [...prev, optimisticMessage]);
-    setNewMessage('');
-    
+    setMessages((prev) => [...prev, optimisticMessage]);
+    setNewMessage("");
+
     try {
-      const response = await fetch(`/api/conversations/${selectedConversation.id}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          senderId: user.id,
-          receiverId: selectedConversation.otherParticipant.id,
-          content: messageContent
-        })
-      });
+      const response = await fetch(
+        `/api/conversations/${selectedConversation.id}/messages`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            senderId: user.id,
+            receiverId: selectedConversation.otherParticipant.id,
+            content: messageContent,
+          }),
+        },
+      );
 
       if (!response.ok) {
         const error = await response.json();
-        console.error('[Conversations] Send message failed:', error);
-        setSendError(error.error || 'Failed to send message. Please try again.');
+        console.error("[Conversations] Send message failed:", error);
+        setSendError(
+          error.error || "Failed to send message. Please try again.",
+        );
         // Remove optimistic message on failure
-        setMessages(prev => prev.filter(m => m.id !== tempId));
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
         setNewMessage(messageContent); // Restore message content
       } else {
         const sentMessage = await response.json();
         setImagePreview(null);
         setImageFile(null);
         // Replace optimistic message with real one
-        setMessages(prev => prev.map(m => m.id === tempId ? {
-          ...sentMessage,
-          sender: {
-            id: user.id,
-            name: user.name || user.email,
-            email: user.email
-          }
-        } : m));
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === tempId
+              ? {
+                  ...sentMessage,
+                  sender: {
+                    id: user.id,
+                    name: user.name || user.email,
+                    email: user.email,
+                  },
+                }
+              : m,
+          ),
+        );
         fetchConversations();
       }
     } catch (error) {
-      console.error('[Conversations] Error sending message:', error);
-      setSendError('Network error. Please check your connection and try again.');
+      console.error("[Conversations] Error sending message:", error);
+      setSendError(
+        "Network error. Please check your connection and try again.",
+      );
       // Remove optimistic message on failure
-      setMessages(prev => prev.filter(m => m.id !== tempId));
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
       setNewMessage(messageContent); // Restore message content
     } finally {
       setSending(false);
@@ -281,7 +315,7 @@ export default function ConversationsPage() {
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file && file.type.startsWith('image/')) {
+    if (file && file.type.startsWith("image/")) {
       setImageFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -295,7 +329,7 @@ export default function ConversationsPage() {
     setImagePreview(null);
     setImageFile(null);
     if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      fileInputRef.current.value = "";
     }
   };
 
@@ -305,15 +339,15 @@ export default function ConversationsPage() {
     setAiEnhancing(true);
     setAiEnhanceError(null);
     try {
-      const response = await fetch('/api/ai/enhance-message', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/ai/enhance-message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: newMessage,
           conversationId: selectedConversation.id,
-          role: user?.role ?? 'homeowner',
+          role: user?.role ?? "homeowner",
           jobTitle: selectedConversation.job.title,
-        })
+        }),
       });
 
       const data = await response.json();
@@ -321,17 +355,17 @@ export default function ConversationsPage() {
         setNewMessage(data.improvedMessage);
         setAiEnhanced(true);
       } else {
-        setAiEnhanceError(data.error || 'Could not improve your message. Please try again.');
+        setAiEnhanceError(
+          data.error || "Could not improve your message. Please try again.",
+        );
       }
     } catch (error) {
-      console.error('Error enhancing message:', error);
-      setAiEnhanceError('Connection error. Please try again.');
+      console.error("Error enhancing message:", error);
+      setAiEnhanceError("Connection error. Please try again.");
     } finally {
       setAiEnhancing(false);
     }
   };
-
-
 
   // Called by LiveQuoteBuilder after a quote is sent
   const handleQuoteSent = (_quote: QuoteData) => {
@@ -348,9 +382,9 @@ export default function ConversationsPage() {
   const handleQuoteAccept = async (quoteId: string) => {
     if (!user) return;
     await fetch(`/api/quotes/${quoteId}/action`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'accept', userId: user.id }),
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "accept", userId: user.id }),
     });
     if (selectedConversation) fetchConversationQuotes(selectedConversation.id);
   };
@@ -359,9 +393,13 @@ export default function ConversationsPage() {
   const handleQuoteRequestChanges = async (quoteId: string, note: string) => {
     if (!user) return;
     await fetch(`/api/quotes/${quoteId}/action`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'request_changes', note, userId: user.id }),
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "request_changes",
+        note,
+        userId: user.id,
+      }),
     });
     // Refresh messages to show the system message
     if (selectedConversation) {
@@ -381,23 +419,26 @@ export default function ConversationsPage() {
     setShowQuickReplies(false);
   };
 
-  const quickReplies = user?.role === 'contractor' ? [
-    "Thank you for considering me for this project. I'm confident I can deliver excellent results that meet your expectations.",
-    "I'd be happy to provide a detailed quote. Could you share more details about your project requirements?",
-    "I have extensive experience with similar projects. When would be a good time to discuss the specifics?",
-    "I'm flexible with scheduling and can start as early as next week. Does that timeline work for you?",
-    "I appreciate the opportunity. My expertise makes me a great fit for this project. Let's connect soon!",
-    "Thank you for reaching out! I'd love to bring your vision to life. What are the next steps?"
-  ] : [
-    "Thank you for your interest in my project. I'd like to discuss the details further.",
-    "Could you provide an estimated timeline for completion?",
-    "What would be your estimated quote for this project?",
-    "I'd appreciate it if we could schedule a time to discuss this in more detail.",
-    "Thank you for your quick response. I look forward to working with you!",
-    "Do you have examples of similar projects you've completed?"
-  ];
+  const quickReplies =
+    user?.role === "contractor"
+      ? [
+          "Thank you for considering me for this project. I'm confident I can deliver excellent results that meet your expectations.",
+          "I'd be happy to provide a detailed quote. Could you share more details about your project requirements?",
+          "I have extensive experience with similar projects. When would be a good time to discuss the specifics?",
+          "I'm flexible with scheduling and can start as early as next week. Does that timeline work for you?",
+          "I appreciate the opportunity. My expertise makes me a great fit for this project. Let's connect soon!",
+          "Thank you for reaching out! I'd love to bring your vision to life. What are the next steps?",
+        ]
+      : [
+          "Thank you for your interest in my project. I'd like to discuss the details further.",
+          "Could you provide an estimated timeline for completion?",
+          "What would be your estimated quote for this project?",
+          "I'd appreciate it if we could schedule a time to discuss this in more detail.",
+          "Thank you for your quick response. I look forward to working with you!",
+          "Do you have examples of similar projects you've completed?",
+        ];
 
-  const filteredConversations = conversations.filter(conv => {
+  const filteredConversations = conversations.filter((conv) => {
     if (!searchQuery) return true;
     const search = searchQuery.toLowerCase();
     return (
@@ -413,10 +454,14 @@ export default function ConversationsPage() {
         <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full">
           <div className="text-center">
             <ChatBubbleLeftRightIcon className="w-16 h-16 text-rose-700 mx-auto mb-4" />
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Sign In Required</h2>
-            <p className="text-gray-600 mb-6">Please sign in to view your conversations.</p>
-            <Link 
-              href="/sign-in" 
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">
+              Sign In Required
+            </h2>
+            <p className="text-gray-600 mb-6">
+              Please sign in to view your conversations.
+            </p>
+            <Link
+              href="/sign-in"
               className="inline-block w-full bg-brand text-white px-6 py-3 rounded-xl font-semibold hover:bg-brand-dark transition-all"
             >
               Sign In
@@ -437,10 +482,10 @@ export default function ConversationsPage() {
               <ChatBubbleLeftRightIcon className="w-8 h-8 text-rose-700" />
               <h1 className="text-2xl font-bold text-gray-900">Messages</h1>
             </div>
-            
+
             <div className="flex items-center gap-3">
               {/* Notification Permission Banner */}
-              {notificationPermission === 'default' && (
+              {notificationPermission === "default" && (
                 <button
                   onClick={requestNotificationPermission}
                   className="flex items-center gap-2 bg-rose-100 text-rose-800 px-4 py-2 rounded-lg hover:bg-rose-200 transition-colors text-sm font-medium"
@@ -449,8 +494,8 @@ export default function ConversationsPage() {
                   Enable Notifications
                 </button>
               )}
-              
-              <Link 
+
+              <Link
                 href="/profile"
                 className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
               >
@@ -466,7 +511,8 @@ export default function ConversationsPage() {
             {/* Conversations Sidebar */}
             <div className="bg-white border-r border-gray-200 flex flex-col h-full">
               {/* Search */}
-              <div className="p-4">{/* Search */}
+              <div className="p-4">
+                {/* Search */}
                 <div className="relative">
                   <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
                   <input
@@ -503,11 +549,13 @@ export default function ConversationsPage() {
                     <div className="bg-rose-50 rounded-full p-6 mb-4">
                       <ChatBubbleLeftRightIcon className="w-12 h-12 text-rose-700" />
                     </div>
-                    <p className="text-gray-900 font-semibold mb-2">No conversations yet</p>
+                    <p className="text-gray-900 font-semibold mb-2">
+                      No conversations yet
+                    </p>
                     <p className="text-sm text-gray-500">
-                      {user.role === 'contractor' 
-                        ? 'Accept a job to start messaging homeowners'
-                        : 'Post a job to start receiving quotes'}
+                      {user.role === "contractor"
+                        ? "Accept a job to start messaging homeowners"
+                        : "Post a job to start receiving quotes"}
                     </p>
                   </div>
                 ) : (
@@ -517,17 +565,22 @@ export default function ConversationsPage() {
                         key={conv.id}
                         onClick={() => setSelectedConversation(conv)}
                         className={`w-full p-4 text-left hover:bg-orange-50 transition-colors ${
-                          selectedConversation?.id === conv.id ? 'bg-orange-50' : ''
+                          selectedConversation?.id === conv.id
+                            ? "bg-orange-50"
+                            : ""
                         }`}
                       >
                         <div className="flex items-start gap-3">
                           <div className="w-12 h-12 rounded-full bg-brand flex items-center justify-center text-white font-semibold text-lg flex-shrink-0">
-                            {conv.otherParticipant.name?.[0] || conv.otherParticipant.email?.[0]?.toUpperCase() || '?'}
+                            {conv.otherParticipant.name?.[0] ||
+                              conv.otherParticipant.email?.[0]?.toUpperCase() ||
+                              "?"}
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between mb-1">
                               <h3 className="font-semibold text-gray-900 truncate">
-                                {conv.otherParticipant.name || conv.otherParticipant.email}
+                                {conv.otherParticipant.name ||
+                                  conv.otherParticipant.email}
                               </h3>
                               {conv.unreadCount > 0 && (
                                 <span className="bg-orange-600 text-white text-xs font-bold px-2 py-1 rounded-full">
@@ -563,20 +616,21 @@ export default function ConversationsPage() {
                         <div className="relative">
                           {/* Profile Picture */}
                           <div className="w-14 h-14 rounded-full bg-brand flex items-center justify-center text-white font-bold text-xl shadow-lg ring-2 ring-white">
-                            {selectedConversation.otherParticipant.name?.[0] || selectedConversation.otherParticipant.email?.[0]?.toUpperCase() || '?'}
+                            {selectedConversation.otherParticipant.name?.[0] ||
+                              selectedConversation.otherParticipant.email?.[0]?.toUpperCase() ||
+                              "?"}
                           </div>
                           {/* Online Indicator */}
                           <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-3 border-white rounded-full shadow-md"></div>
                         </div>
                         <div>
                           <h2 className="font-bold text-gray-900 text-lg">
-                            {selectedConversation.otherParticipant.name || selectedConversation.otherParticipant.email}
+                            {selectedConversation.otherParticipant.name ||
+                              selectedConversation.otherParticipant.email}
                           </h2>
                           <div className="flex items-center gap-2 mt-1">
                             <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                            <p className="text-sm text-gray-600">
-                              Active now
-                            </p>
+                            <p className="text-sm text-gray-600">Active now</p>
                           </div>
                           <p className="text-xs text-gray-500 mt-0.5">
                             {selectedConversation.job.title}
@@ -585,29 +639,31 @@ export default function ConversationsPage() {
                       </div>
                       <div className="flex items-center gap-1">
                         {/* Generate Quote button — contractor only */}
-                        {user?.role === 'contractor' && (
+                        {user?.role === "contractor" && (
                           <button
                             type="button"
                             onClick={() => setShowQuoteBuilder(true)}
                             className="flex items-center gap-1.5 bg-brand text-white px-3 py-2 rounded-xl text-sm font-semibold hover:bg-brand-dark transition-all shadow-sm hover:shadow-md mr-1"
                           >
                             <DocumentTextIcon className="w-4 h-4" />
-                            <span className="hidden sm:inline">Generate Quote</span>
+                            <span className="hidden sm:inline">
+                              Generate Quote
+                            </span>
                           </button>
                         )}
-                        <button 
+                        <button
                           className="p-2.5 hover:bg-gray-50 rounded-xl transition-all hover:scale-105"
                           title="Call"
                         >
                           <PhoneIcon className="w-5 h-5 text-gray-600" />
                         </button>
-                        <button 
+                        <button
                           className="p-2.5 hover:bg-gray-50 rounded-xl transition-all hover:scale-105"
                           title="Video Call"
                         >
                           <VideoCameraIcon className="w-5 h-5 text-gray-600" />
                         </button>
-                        <button 
+                        <button
                           className="p-2.5 hover:bg-gray-50 rounded-xl transition-all hover:scale-105"
                           title="More Options"
                         >
@@ -621,54 +677,88 @@ export default function ConversationsPage() {
                   <div className="flex-1 overflow-y-auto p-6 space-y-3 bg-gradient-to-b from-slate-50 via-white to-slate-50">
                     {messages.map((message, index) => {
                       const isOwn = message.senderId === user.id;
-                      const showAvatar = index === 0 || messages[index - 1]?.senderId !== message.senderId;
-                      const isLastInGroup = index === messages.length - 1 || messages[index + 1]?.senderId !== message.senderId;
-                      
+                      const showAvatar =
+                        index === 0 ||
+                        messages[index - 1]?.senderId !== message.senderId;
+                      const isLastInGroup =
+                        index === messages.length - 1 ||
+                        messages[index + 1]?.senderId !== message.senderId;
+
                       // ── Quote message card ──────────────────────────────
-                      if (message.type === 'quote') {
+                      if (message.type === "quote") {
                         let payload: QuoteCardPayload | null = null;
-                        try { payload = JSON.parse(message.content) as QuoteCardPayload; } catch { /* ignore */ }
+                        try {
+                          payload = JSON.parse(
+                            message.content,
+                          ) as QuoteCardPayload;
+                        } catch {
+                          /* ignore */
+                        }
                         if (payload) {
                           return (
                             <div
                               key={message.id}
-                              className={`flex items-end gap-2.5 animate-fadeIn ${isOwn ? 'justify-end' : 'justify-start'}`}
+                              className={`flex items-end gap-2.5 animate-fadeIn ${isOwn ? "justify-end" : "justify-start"}`}
                             >
                               {!isOwn && (
                                 <div className="flex-shrink-0">
                                   {showAvatar ? (
                                     <div className="w-9 h-9 rounded-full bg-brand flex items-center justify-center text-white font-bold text-sm shadow-md ring-2 ring-white">
-                                      {message.sender.name?.[0] || message.sender.email?.[0]?.toUpperCase() || '?'}
+                                      {message.sender.name?.[0] ||
+                                        message.sender.email?.[0]?.toUpperCase() ||
+                                        "?"}
                                     </div>
-                                  ) : <div className="w-9" />}
+                                  ) : (
+                                    <div className="w-9" />
+                                  )}
                                 </div>
                               )}
-                              <div className={`max-w-[85%] flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
+                              <div
+                                className={`max-w-[85%] flex flex-col ${isOwn ? "items-end" : "items-start"}`}
+                              >
                                 {!isOwn && showAvatar && (
                                   <span className="text-xs text-gray-500 font-medium mb-1 px-2">
-                                    {message.sender.name || message.sender.email}
+                                    {message.sender.name ||
+                                      message.sender.email}
                                   </span>
                                 )}
                                 <QuoteMessageCard
                                   payload={payload}
                                   isOwn={isOwn}
-                                  viewerRole={user.id === selectedConversation.homeowner.id ? 'homeowner' : 'contractor'}
-                                  quoteStatus={conversationQuotes[payload.quoteId] ?? 'sent'}
+                                  viewerRole={
+                                    user.id ===
+                                    selectedConversation.homeowner.id
+                                      ? "homeowner"
+                                      : "contractor"
+                                  }
+                                  quoteStatus={
+                                    conversationQuotes[payload.quoteId] ??
+                                    "sent"
+                                  }
                                   onAccept={handleQuoteAccept}
                                   onRequestChanges={handleQuoteRequestChanges}
                                   onRevise={handleQuoteRevise}
                                 />
                                 <span className="text-[11px] text-gray-400 mt-1 px-1">
-                                  {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                  {new Date(
+                                    message.createdAt,
+                                  ).toLocaleTimeString([], {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
                                 </span>
                               </div>
                               {isOwn && (
                                 <div className="flex-shrink-0">
                                   {showAvatar ? (
                                     <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-bold text-sm shadow-md ring-2 ring-white">
-                                      {user.name?.[0] || user.email?.[0]?.toUpperCase() || '?'}
+                                      {user.name?.[0] ||
+                                        user.email?.[0]?.toUpperCase() ||
+                                        "?"}
                                     </div>
-                                  ) : <div className="w-9" />}
+                                  ) : (
+                                    <div className="w-9" />
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -680,64 +770,77 @@ export default function ConversationsPage() {
                         <div
                           key={message.id}
                           className={`flex items-end gap-2.5 animate-fadeIn ${
-isOwn ? 'justify-end' : 'justify-start'}`}
+                            isOwn ? "justify-end" : "justify-start"
+                          }`}
                         >
                           {/* Other person's avatar */}
                           {!isOwn && (
                             <div className="flex-shrink-0">
                               {showAvatar ? (
                                 <div className="w-9 h-9 rounded-full bg-brand flex items-center justify-center text-white font-bold text-sm shadow-md ring-2 ring-white">
-                                  {message.sender.name?.[0] || message.sender.email?.[0]?.toUpperCase() || '?'}
+                                  {message.sender.name?.[0] ||
+                                    message.sender.email?.[0]?.toUpperCase() ||
+                                    "?"}
                                 </div>
                               ) : (
                                 <div className="w-9" />
                               )}
                             </div>
                           )}
-                          
-                          <div className={`max-w-[75%] flex flex-col ${isOwn ? 'items-end' : 'items-start'}`}>
+
+                          <div
+                            className={`max-w-[75%] flex flex-col ${isOwn ? "items-end" : "items-start"}`}
+                          >
                             {/* Show sender name for first message in group */}
                             {!isOwn && showAvatar && (
                               <span className="text-xs text-gray-500 font-medium mb-1 px-2">
                                 {message.sender.name || message.sender.email}
                               </span>
                             )}
-                            
+
                             {/* Message Bubble */}
                             <div
                               className={`group relative ${
                                 isOwn
-                                  ? 'bg-brand text-white shadow-md hover:shadow-lg'
-                                  : 'bg-white text-gray-900 shadow-sm hover:shadow-md border border-gray-100'
+                                  ? "bg-brand text-white shadow-md hover:shadow-lg"
+                                  : "bg-white text-gray-900 shadow-sm hover:shadow-md border border-gray-100"
                               } px-4 py-2.5 transition-all duration-200 ${
                                 isOwn
                                   ? isLastInGroup
-                                    ? 'rounded-[20px] rounded-br-md'
-                                    : 'rounded-[20px]'
+                                    ? "rounded-[20px] rounded-br-md"
+                                    : "rounded-[20px]"
                                   : isLastInGroup
-                                    ? 'rounded-[20px] rounded-bl-md'
-                                    : 'rounded-[20px]'
+                                    ? "rounded-[20px] rounded-bl-md"
+                                    : "rounded-[20px]"
                               }`}
                             >
-                              <p className="break-words leading-relaxed text-[15px]">{message.content}</p>
-                              
+                              <p className="break-words leading-relaxed text-[15px]">
+                                {message.content}
+                              </p>
+
                               {/* Timestamp on hover */}
-                              <div className={`absolute ${isOwn ? 'right-full mr-2' : 'left-full ml-2'} top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none`}>
+                              <div
+                                className={`absolute ${isOwn ? "right-full mr-2" : "left-full ml-2"} top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none`}
+                              >
                                 <span className="text-xs text-gray-400 whitespace-nowrap bg-gray-900/80 text-white px-2 py-1 rounded-lg">
-                                  {new Date(message.createdAt).toLocaleTimeString([], {
-                                    hour: '2-digit',
-                                    minute: '2-digit'
+                                  {new Date(
+                                    message.createdAt,
+                                  ).toLocaleTimeString([], {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
                                   })}
                                 </span>
                               </div>
                             </div>
-                            
+
                             {/* Delivery Status */}
                             {isOwn && isLastInGroup && (
                               <div className="flex items-center gap-1 mt-1 px-1">
                                 <CheckIcon className="w-3.5 h-3.5 text-rose-600" />
                                 <CheckIcon className="w-3.5 h-3.5 text-rose-600 -ml-2" />
-                                <span className="text-[11px] text-gray-500 ml-1">Delivered</span>
+                                <span className="text-[11px] text-gray-500 ml-1">
+                                  Delivered
+                                </span>
                               </div>
                             )}
                           </div>
@@ -747,7 +850,9 @@ isOwn ? 'justify-end' : 'justify-start'}`}
                             <div className="flex-shrink-0">
                               {showAvatar ? (
                                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-bold text-sm shadow-md ring-2 ring-white">
-                                  {user.name?.[0] || user.email?.[0]?.toUpperCase() || '?'}
+                                  {user.name?.[0] ||
+                                    user.email?.[0]?.toUpperCase() ||
+                                    "?"}
                                 </div>
                               ) : (
                                 <div className="w-9" />
@@ -761,11 +866,17 @@ isOwn ? 'justify-end' : 'justify-start'}`}
                   </div>
 
                   {/* Input Area */}
-                  <form onSubmit={sendMessage} className="p-4 bg-white flex-shrink-0 overflow-y-auto" style={{maxHeight: '55vh'}}>
+                  <form
+                    onSubmit={sendMessage}
+                    className="p-4 bg-white flex-shrink-0 overflow-y-auto"
+                    style={{ maxHeight: "55vh" }}
+                  >
                     {/* Error Message */}
                     {sendError && (
                       <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
-                        <span className="text-red-600 text-sm flex-1">{sendError}</span>
+                        <span className="text-red-600 text-sm flex-1">
+                          {sendError}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setSendError(null)}
@@ -780,7 +891,9 @@ isOwn ? 'justify-end' : 'justify-start'}`}
                     {aiEnhanceError && (
                       <div className="mb-3 bg-red-50 border border-red-200 rounded-xl p-3 flex items-center gap-2">
                         <SparklesIcon className="w-4 h-4 text-red-500 flex-shrink-0" />
-                        <span className="text-sm text-red-700 flex-1">{aiEnhanceError}</span>
+                        <span className="text-sm text-red-700 flex-1">
+                          {aiEnhanceError}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setAiEnhanceError(null)}
@@ -795,8 +908,15 @@ isOwn ? 'justify-end' : 'justify-start'}`}
                     {aiEnhanced && (
                       <div className="mb-2 flex items-center gap-2 text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded-lg px-3 py-1.5">
                         <SparklesIcon className="w-3.5 h-3.5 flex-shrink-0" />
-                        <span className="flex-1">✨ AI enhanced — edit the message below as needed, then send</span>
-                        <button type="button" onClick={() => setAiEnhanced(false)} className="text-purple-400 hover:text-purple-700">
+                        <span className="flex-1">
+                          ✨ AI enhanced — edit the message below as needed,
+                          then send
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setAiEnhanced(false)}
+                          className="text-purple-400 hover:text-purple-700"
+                        >
                           <XMarkIcon className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -805,9 +925,9 @@ isOwn ? 'justify-end' : 'justify-start'}`}
                     {/* Image Preview */}
                     {imagePreview && (
                       <div className="mb-3 relative inline-block">
-                        <img 
-                          src={imagePreview} 
-                          alt="Preview" 
+                        <img
+                          src={imagePreview}
+                          alt="Preview"
                           className="max-w-[200px] max-h-[200px] rounded-lg border-2 border-gray-200"
                         />
                         <button
@@ -846,7 +966,7 @@ isOwn ? 'justify-end' : 'justify-start'}`}
                             setAiEnhanceError(null);
                           }}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.shiftKey) {
+                            if (e.key === "Enter" && !e.shiftKey) {
                               e.preventDefault();
                               sendMessage(e as unknown as React.FormEvent);
                             }
@@ -888,12 +1008,14 @@ isOwn ? 'justify-end' : 'justify-start'}`}
                     </div>
 
                     {/* Quick Reply Suggestions - Only for contractors */}
-                    {showQuickReplies && user?.role === 'contractor' && (
+                    {showQuickReplies && user?.role === "contractor" && (
                       <div className="mt-4 pt-4 border-t border-gray-100">
                         <div className="flex items-center justify-between mb-3">
                           <div className="flex items-center gap-2">
                             <LightBulbIcon className="w-4 h-4 text-amber-600" />
-                            <span className="text-xs font-semibold text-gray-700">💼 Quick Professional Replies</span>
+                            <span className="text-xs font-semibold text-gray-700">
+                              💼 Quick Professional Replies
+                            </span>
                           </div>
                           <button
                             type="button"
@@ -911,13 +1033,21 @@ isOwn ? 'justify-end' : 'justify-start'}`}
                               onClick={() => useQuickReply(reply)}
                               className="text-left text-sm text-gray-700 bg-gradient-to-r from-gray-50 to-slate-50 hover:from-rose-50 hover:to-orange-50 border border-gray-200 hover:border-rose-300 px-4 py-3 rounded-xl transition-all hover:shadow-md group"
                             >
-                              <span className="line-clamp-2 group-hover:text-rose-900">{reply}</span>
+                              <span className="line-clamp-2 group-hover:text-rose-900">
+                                {reply}
+                              </span>
                             </button>
                           ))}
                         </div>
                       </div>
                     )}
-                    {user?.role === 'contractor' && selectedConversation && (
+                    {user?.role === "contractor" && selectedConversation && (
+                      <AutoPilotDraftPanel
+                        conversationId={selectedConversation.id}
+                        onUseDraft={setNewMessage}
+                      />
+                    )}
+                    {user?.role === "contractor" && selectedConversation && (
                       <ContractorAiEstimateApprovalPanel
                         conversationId={selectedConversation.id}
                       />
@@ -938,26 +1068,31 @@ isOwn ? 'justify-end' : 'justify-start'}`}
                     </p>
                   </div>
                 </div>
-)}
+              )}
             </div>
           </div>
         </div>
       </div>
 
       {/* Live Quote Builder — contractor only, slide-in panel */}
-      {showQuoteBuilder && selectedConversation && user?.role === 'contractor' && (
-        <LiveQuoteBuilder
-          conversationId={selectedConversation.id}
-          contractorId={user.id}
-          jobTitle={selectedConversation.job.title}
-          jobId={selectedConversation.jobId}
-          homeownerId={selectedConversation.homeowner.id}
-          isMarketplaceTestJob={selectedConversation.job.isSeeded === true}
-          reviseQuoteId={reviseQuoteId ?? undefined}
-          onClose={() => { setShowQuoteBuilder(false); setReviseQuoteId(null); }}
-          onQuoteSent={handleQuoteSent}
-        />
-      )}
+      {showQuoteBuilder &&
+        selectedConversation &&
+        user?.role === "contractor" && (
+          <LiveQuoteBuilder
+            conversationId={selectedConversation.id}
+            contractorId={user.id}
+            jobTitle={selectedConversation.job.title}
+            jobId={selectedConversation.jobId}
+            homeownerId={selectedConversation.homeowner.id}
+            isMarketplaceTestJob={selectedConversation.job.isSeeded === true}
+            reviseQuoteId={reviseQuoteId ?? undefined}
+            onClose={() => {
+              setShowQuoteBuilder(false);
+              setReviseQuoteId(null);
+            }}
+            onQuoteSent={handleQuoteSent}
+          />
+        )}
     </div>
   );
 }

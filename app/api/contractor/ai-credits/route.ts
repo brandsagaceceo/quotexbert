@@ -110,70 +110,82 @@ export async function GET() {
     autoPilotUsage,
     latestAllowanceGrant,
   ] = await Promise.all([
-      universalWallet
-        ? prisma.universalCreditTransaction.findMany({
+    universalWallet
+      ? prisma.universalCreditTransaction.findMany({
+          where: {
+            walletId: universalWallet.id,
+            purpose: "ai",
+            kind: { in: ["ai_usage", "refund", "adjustment"] },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+          select: {
+            id: true,
+            kind: true,
+            source: true,
+            purpose: true,
+            creditsDelta: true,
+            usageId: true,
+            note: true,
+            metadata: true,
+            createdAt: true,
+          },
+        })
+      : Promise.resolve([]),
+    getContractorAiLifetimeSpentCredits(authResult.user.dbUserId),
+    isContractorAutoPilotDatabaseReady()
+      ? Promise.all([
+          prisma.contractorAutoPilotRun.count({
             where: {
-              walletId: universalWallet.id,
-              purpose: "ai",
-              kind: { in: ["ai_usage", "refund", "adjustment"] },
+              contractorId: authResult.user.dbUserId,
+              status: "replied",
             },
-            orderBy: { createdAt: "desc" },
-            take: 50,
-            select: {
-              id: true,
-              kind: true,
-              source: true,
-              purpose: true,
-              creditsDelta: true,
-              usageId: true,
-              note: true,
-              metadata: true,
-              createdAt: true,
-            },
-          })
-        : Promise.resolve([]),
-      getContractorAiLifetimeSpentCredits(authResult.user.dbUserId),
-      isContractorAutoPilotDatabaseReady()
-        ? Promise.all([
-            prisma.contractorAutoPilotRun.count({
-              where: {
-                contractorId: authResult.user.dbUserId,
-                status: "replied",
-              },
-            }),
-            prisma.contractorAutoPilotRun.count({
-              where: {
-                contractorId: authResult.user.dbUserId,
-                status: "replied",
-                qualificationQuestionsCount: { gt: 0 },
-              },
-            }),
-            prisma.contractorAutoPilotRun.count({
-              where: {
-                contractorId: authResult.user.dbUserId,
-                quoteId: { not: null },
-              },
-            }),
-          ]).then(
-            ([responses, qualificationConversations, estimatesPrepared]) => ({
-              responses,
-              qualificationConversations,
-              estimatesPrepared,
-            }),
-          )
-        : Promise.resolve(null),
-      wallet
-        ? prisma.aiCreditTransaction.findFirst({
+          }),
+          prisma.contractorAutoPilotRun.count({
             where: {
-              walletId: wallet.id,
-              kind: "purchase",
-              source: { in: ["subscription", "trial"] },
+              contractorId: authResult.user.dbUserId,
+              status: "drafted",
             },
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            select: { metadata: true },
-          })
-        : Promise.resolve(null),
-    ]);
+          }),
+          prisma.contractorAutoPilotRun.count({
+            where: {
+              contractorId: authResult.user.dbUserId,
+              status: "replied",
+              qualificationQuestionsCount: { gt: 0 },
+            },
+          }),
+          prisma.contractorAutoPilotRun.count({
+            where: {
+              contractorId: authResult.user.dbUserId,
+              quoteId: { not: null },
+            },
+          }),
+        ]).then(
+          ([
+            responses,
+            draftsPrepared,
+            qualificationConversations,
+            estimatesPrepared,
+          ]) => ({
+            responses,
+            draftsPrepared,
+            qualificationConversations,
+            estimatesPrepared,
+          }),
+        )
+      : Promise.resolve(null),
+    wallet
+      ? prisma.aiCreditTransaction.findFirst({
+          where: {
+            walletId: wallet.id,
+            kind: "purchase",
+            source: { in: ["subscription", "trial"] },
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: { metadata: true },
+        })
+      : Promise.resolve(null),
+  ]);
   const configuredMeter = isContractorAiCreditSpendingEnabled()
     ? getAiCreditMeterConfig(OPENAI_MODELS.homeownerAssistant)
     : null;

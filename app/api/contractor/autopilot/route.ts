@@ -93,15 +93,13 @@ async function getAutoPilotCreditStatus(input: {
     dailyRemainingCredits,
     monthlyRemainingCredits,
   });
-  const reason = !input.settings.autoReplyEnabled
-    ? "Enable automatic replies in AutoPilot settings first."
-    : !hasProfile
-      ? "Complete your company profile and select at least one service category."
-      : budgetBlockReason === "credits"
-        ? "AutoPilot needs eligible AI credits before it can be enabled."
-        : budgetBlockReason
-          ? "Your AI spending limit has been reached for this period."
-          : null;
+  const reason = !hasProfile
+    ? "Complete your company profile and select at least one service category."
+    : budgetBlockReason === "credits"
+      ? "AutoPilot needs eligible AI credits before it can be enabled."
+      : budgetBlockReason
+        ? "Your AI spending limit has been reached for this period."
+        : null;
 
   return {
     availableCredits,
@@ -177,7 +175,7 @@ async function getActiveContractor() {
   return { contractor };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const actorResult = await getActiveContractor();
   if ("response" in actorResult) return actorResult.response;
   if (!isContractorAutoPilotDatabaseReady()) {
@@ -188,6 +186,13 @@ export async function GET() {
   }
 
   try {
+    const conversationId = request.nextUrl.searchParams.get("conversationId");
+    if (conversationId && conversationId.length > 200) {
+      return NextResponse.json(
+        { error: "Invalid conversation." },
+        { status: 400 },
+      );
+    }
     const [settings, profile, recentRuns] = await Promise.all([
       prisma.contractorAutoPilotSettings.findUnique({
         where: { contractorId: actorResult.contractor.id },
@@ -203,7 +208,10 @@ export async function GET() {
         },
       }),
       prisma.contractorAutoPilotRun.findMany({
-        where: { contractorId: actorResult.contractor.id },
+        where: {
+          contractorId: actorResult.contractor.id,
+          ...(conversationId ? { conversationId } : {}),
+        },
         orderBy: { createdAt: "desc" },
         take: 20,
         select: {
@@ -211,6 +219,7 @@ export async function GET() {
           conversationId: true,
           status: true,
           handoffReason: true,
+          draftContent: true,
           creditsCharged: true,
           createdAt: true,
           conversation: {
@@ -259,6 +268,7 @@ export async function GET() {
         jobTitle: run.conversation.job.title,
         status: run.status,
         handoffReason: run.handoffReason,
+        draftContent: run.draftContent,
         creditsCharged: run.creditsCharged,
         createdAt: run.createdAt,
       })),
@@ -357,7 +367,6 @@ export async function PATCH(request: NextRequest) {
       const effectiveTimeZone =
         parsed.data.timeZone ?? current?.timeZone ?? "America/Toronto";
       if (
-        !(parsed.data.autoReplyEnabled ?? current?.autoReplyEnabled ?? false) ||
         !parseAutoPilotSchedule(effectiveBusinessHours) ||
         !isValidAutoPilotTimeZone(effectiveTimeZone) ||
         !profile?.companyName.trim() ||
@@ -366,7 +375,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "Add business hours, a company name and at least one service category, then enable automatic replies before turning on AutoPilot.",
+              "Add business hours, a company name and at least one service category before enabling AutoPilot.",
           },
           { status: 400 },
         );

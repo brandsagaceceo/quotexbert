@@ -12,12 +12,20 @@ import {
   parseAutoPilotSchedule,
   parseAutoPilotSettingsPatch,
   parseContractorCategories,
+  resolveAutoPilotMode,
 } from "@/lib/contractor-autopilot/policy";
-import { isContractorAutoPilotEnabled } from "@/lib/contractor-autopilot/flags";
+import {
+  isContractorAutoPilotDatabaseReady,
+  isContractorAutoPilotEnabled,
+} from "@/lib/contractor-autopilot/flags";
 import { isAiCreditBalanceAlertsEnabled } from "@/lib/credit-flags";
 
 assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.enabled, false);
 assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.allowUniversalCreditFallback, false);
+assert.equal(resolveAutoPilotMode(false, false), "off");
+assert.equal(resolveAutoPilotMode(false, true), "off");
+assert.equal(resolveAutoPilotMode(true, false), "draft_only");
+assert.equal(resolveAutoPilotMode(true, true), "on");
 assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.notifyLowCreditAt25, true);
 assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.notifyLowCreditAt10, true);
 assert.equal(DEFAULT_AUTO_PILOT_SETTINGS.notifyLowCreditAtZero, true);
@@ -202,6 +210,7 @@ assert.equal(
 const flagNames = [
   "CONTRACTOR_AUTOPILOT_ENABLED",
   "CONTRACTOR_AUTOPILOT_DATABASE_READY",
+  "CONTRACTOR_AUTOPILOT_DRAFTS_DATABASE_READY",
   "CONTRACTOR_AI_CREDIT_SPENDING_ENABLED",
   "CONTRACTOR_AI_CREDIT_SPENDING_DATABASE_READY",
   "AI_PREPAID_CREDITS_ENABLED",
@@ -216,6 +225,7 @@ const originalFlags = new Map(
 try {
   for (const name of flagNames) delete process.env[name];
   assert.equal(isContractorAutoPilotEnabled(), false);
+  assert.equal(isContractorAutoPilotDatabaseReady(), false);
   assert.equal(isAiCreditBalanceAlertsEnabled(), false);
   process.env.CONTRACTOR_AUTOPILOT_ENABLED = "true";
   process.env.CONTRACTOR_AUTOPILOT_DATABASE_READY = "true";
@@ -223,7 +233,10 @@ try {
   process.env.CONTRACTOR_AI_CREDIT_SPENDING_DATABASE_READY = "true";
   process.env.AI_PREPAID_CREDITS_ENABLED = "true";
   process.env.AI_PREPAID_CREDITS_DATABASE_READY = "true";
+  assert.equal(isContractorAutoPilotDatabaseReady(), false);
   assert.equal(isContractorAutoPilotEnabled(), false);
+  process.env.CONTRACTOR_AUTOPILOT_DRAFTS_DATABASE_READY = "true";
+  assert.equal(isContractorAutoPilotDatabaseReady(), true);
   assert.equal(isAiCreditBalanceAlertsEnabled(), false);
   process.env.QUOTEXBERT_AI_ENABLED = "true";
   assert.equal(isContractorAutoPilotEnabled(), true);

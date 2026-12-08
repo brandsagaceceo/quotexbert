@@ -22,6 +22,7 @@ import {
 } from "@/lib/ai-assistant";
 import { getOpenAIClient, OPENAI_MODELS } from "@/lib/openai-client";
 import {
+  resolveAutoPilotMode,
   isAutoPilotCategoryEligible,
   isAutoPilotReplySafe,
   isWithinAutoPilotBusinessHours,
@@ -218,7 +219,13 @@ export async function processContractorAutoPilotMessage(input: {
   const settings = await prisma.contractorAutoPilotSettings.findUnique({
     where: { contractorId: inbound.conversation.contractorId },
   });
-  if (!settings?.enabled || !settings.autoReplyEnabled) return;
+  if (!settings) return;
+  const mode = resolveAutoPilotMode(
+    settings.enabled,
+    settings.autoReplyEnabled,
+  );
+  if (mode === "off") return;
+  const shouldSendReply = mode === "on";
 
   const latestMessage = await prisma.conversationMessage.findFirst({
     where: { conversationId: input.conversationId },
@@ -284,7 +291,7 @@ export async function processContractorAutoPilotMessage(input: {
           where: {
             contractorId: inbound.conversation.contractorId,
             conversationId: inbound.conversationId,
-            status: "replied",
+            status: { in: ["replied", "drafted"] },
             createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
           },
         }),
@@ -725,7 +732,7 @@ export async function processContractorAutoPilotMessage(input: {
             where: {
               contractorId: inbound.conversation.contractorId,
               conversationId: inbound.conversationId,
-              status: "replied",
+              status: { in: ["replied", "drafted"] },
               createdAt: {
                 gte: new Date(Date.now() - 24 * 60 * 60 * 1000),
               },
@@ -766,7 +773,7 @@ export async function processContractorAutoPilotMessage(input: {
           currentProfile.categories !== profile.categories ||
           latestMessage?.id !== inbound.id ||
           !currentSettings?.enabled ||
-          !currentSettings.autoReplyEnabled ||
+          currentSettings.autoReplyEnabled !== shouldSendReply ||
           currentSettings.settingsRevision !== settings.settingsRevision ||
           !currentSchedule ||
           !isWithinAutoPilotBusinessHours(
@@ -815,23 +822,27 @@ export async function processContractorAutoPilotMessage(input: {
               select: { id: true },
             })
           : null;
-        const replyMessage = await tx.conversationMessage.create({
-          data: {
-            conversationId: inbound.conversationId,
-            senderId: inbound.conversation.contractorId,
-            senderRole: "contractor",
-            receiverId: inbound.conversation.homeownerId,
-            receiverRole: "homeowner",
-            content,
-            type: "text",
-            attachments: "[]",
-          },
-          select: { id: true },
-        });
-        await tx.conversation.update({
-          where: { id: inbound.conversationId },
-          data: { lastMessageAt: new Date() },
-        });
+        const replyMessage = shouldSendReply
+          ? await tx.conversationMessage.create({
+              data: {
+                conversationId: inbound.conversationId,
+                senderId: inbound.conversation.contractorId,
+                senderRole: "contractor",
+                receiverId: inbound.conversation.homeownerId,
+                receiverRole: "homeowner",
+                content,
+                type: "text",
+                attachments: "[]",
+              },
+              select: { id: true },
+            })
+          : null;
+        if (replyMessage) {
+          await tx.conversation.update({
+            where: { id: inbound.conversationId },
+            data: { lastMessageAt: new Date() },
+          });
+        }
         const settlement = await settleContractorAiCredits(
           {
             reservation: activeReservation,
@@ -844,34 +855,60 @@ export async function processContractorAutoPilotMessage(input: {
         await tx.contractorAutoPilotRun.update({
           where: { id: run.id },
           data: {
-            status: "replied",
-            replyMessageId: replyMessage.id,
+            status: shouldSendReply ? "replied" : "drafted",
+            replyMessageId: replyMessage?.id ?? null,
+            draftContent: shouldSendReply ? null : content,
             creditsCharged: actualCredits!,
             qualificationQuestionsCount: parsed.qualificationQuestions.length,
             quoteId: quote?.id ?? null,
           },
         });
-        const homeowner = await tx.user.findUnique({
-          where: { id: inbound.conversation.homeownerId },
-          select: { notifyMessageInApp: true },
-        });
-        if (homeowner?.notifyMessageInApp !== false) {
-          await tx.notification.create({
-            data: {
-              userId: inbound.conversation.homeownerId,
-              type: "NEW_MESSAGE",
-              title: `New message from ${profile.companyName}`,
-              message: content.slice(0, 100),
-              relatedId: inbound.conversationId,
-              relatedType: "conversation",
-              payload: {
-                conversationId: inbound.conversationId,
-                messageId: replyMessage.id,
-                senderId: inbound.conversation.contractorId,
-                autoGenerated: true,
-              },
-            },
+        if (replyMessage) {
+          const homeowner = await tx.user.findUnique({
+            where: { id: inbound.conversation.homeownerId },
+            select: { notifyMessageInApp: true },
           });
+          if (homeowner?.notifyMessageInApp !== false) {
+            await tx.notification.create({
+              data: {
+                userId: inbound.conversation.homeownerId,
+                type: "NEW_MESSAGE",
+                title: `New message from ${profile.companyName}`,
+                message: content.slice(0, 100),
+                relatedId: inbound.conversationId,
+                relatedType: "conversation",
+                payload: {
+                  conversationId: inbound.conversationId,
+                  messageId: replyMessage.id,
+                  senderId: inbound.conversation.contractorId,
+                  autoGenerated: true,
+                },
+              },
+            });
+          }
+        } else {
+          const contractorPreferences = await tx.user.findUnique({
+            where: { id: inbound.conversation.contractorId },
+            select: { notifyMessageInApp: true },
+          });
+          if (contractorPreferences?.notifyMessageInApp !== false) {
+            await tx.notification.create({
+              data: {
+                userId: inbound.conversation.contractorId,
+                type: "AUTOPILOT_DRAFT_READY",
+                title: "AI reply draft is ready",
+                message:
+                  "A private AI reply draft is ready for your review. Nothing was sent to the homeowner.",
+                relatedId: inbound.conversationId,
+                relatedType: "conversation",
+                payload: {
+                  actionUrl: "/conversations",
+                  conversationId: inbound.conversationId,
+                  autoPilotRunId: run.id,
+                },
+              },
+            });
+          }
         }
         return settlement;
       },
@@ -880,15 +917,16 @@ export async function processContractorAutoPilotMessage(input: {
     reservation = null;
     if (result.includedAiCreditsCharged) {
       try {
-        await processAiCreditBalanceAlerts(
-          inbound.conversation.contractorId,
-        );
+        await processAiCreditBalanceAlerts(inbound.conversation.contractorId);
       } catch (alertError) {
-        console.error("[AI CREDIT ALERT] Failed to dispatch AutoPilot reminder", {
-          runId: run.id,
-          errorType:
-            alertError instanceof Error ? alertError.name : "UnknownError",
-        });
+        console.error(
+          "[AI CREDIT ALERT] Failed to dispatch AutoPilot reminder",
+          {
+            runId: run.id,
+            errorType:
+              alertError instanceof Error ? alertError.name : "UnknownError",
+          },
+        );
       }
     }
     if (

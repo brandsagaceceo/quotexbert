@@ -5,7 +5,10 @@ import { stripe } from "@/lib/stripe";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { isContractorMonthlyCreditTopUpsEnabled } from "@/lib/credit-flags";
 import { PROPOSED_UNIVERSAL_CREDIT_PACKAGES } from "@/lib/proposed-contractor-plans";
-import { resolveMonthlyCreditTopUp } from "@/lib/contractor-monthly-credit-topups/policy";
+import {
+  getMonthlyCreditTopUpNotificationId,
+  resolveMonthlyCreditTopUp,
+} from "@/lib/contractor-monthly-credit-topups/policy";
 import {
   resolveOwnedStripeCustomerId,
   StripeCustomerOwnershipError,
@@ -36,19 +39,23 @@ async function createTopUpCanceledNotification(
     select: { notifyMessageInApp: true },
   });
   if (contractor?.notifyMessageInApp === false) return;
-  await prisma.notification.create({
-    data: {
-      userId: contractorId,
-      type: "MONTHLY_CREDIT_TOP_UP_CANCELED",
-      title: "Monthly credit top-ups canceled",
-      message,
-      payload: {
-        actionUrl: "/contractor/subscriptions",
-        topUpId,
+  await prisma.notification.createMany({
+    skipDuplicates: true,
+    data: [
+      {
+        id: getMonthlyCreditTopUpNotificationId("canceled", topUpId),
+        userId: contractorId,
+        type: "MONTHLY_CREDIT_TOP_UP_CANCELED",
+        title: "Monthly credit top-ups canceled",
+        message,
+        payload: {
+          actionUrl: "/contractor/subscriptions",
+          topUpId,
+        },
+        relatedId: topUpId,
+        relatedType: "monthly_credit_top_up",
       },
-      relatedId: topUpId,
-      relatedType: "monthly_credit_top_up",
-    },
+    ],
   });
 }
 

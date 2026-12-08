@@ -32,6 +32,16 @@ export interface AutoPilotResponse {
   quoteDraft: AutoPilotQuoteDraft | null;
 }
 
+export type AutoPilotMode = "off" | "draft_only" | "on";
+
+export function resolveAutoPilotMode(
+  enabled: boolean,
+  autoReplyEnabled: boolean,
+): AutoPilotMode {
+  if (!enabled) return "off";
+  return autoReplyEnabled ? "on" : "draft_only";
+}
+
 export function getAutoPilotBudgetBlockReason(input: {
   availableCredits: number;
   dailyRemainingCredits: number;
