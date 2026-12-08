@@ -104,7 +104,12 @@ assert.match(
 assert.match(
   contractorAccept,
   /acceptedContractors\.includes\(dbContractorId\)/,
-  "replayed acceptance is rejected",
+  "stale accepted-list membership is not counted twice",
+);
+assert.match(
+  contractorAccept,
+  /const alreadyAccepted = Boolean\([\s\S]*existingAcceptance\.status\.toLowerCase\(\)/,
+  "an existing active acceptance can recover its conversation",
 );
 assert.match(
   contractorAccept,

@@ -399,7 +399,7 @@ function ContractorJobsContent() {
     }
   });
 
-  const acceptJob = async (jobId: string, acceptanceData?: {message?: string}) => {
+  const acceptJob = async (jobId: string, acceptanceData?: {message?: string}, resume = false) => {
     setAccepting(jobId);
     
     // Find the job to check its category
@@ -450,13 +450,17 @@ function ContractorJobsContent() {
         
         // Show success toast
         toast.success('You can now send quotes through messages. Redirecting to conversation...', {
-          title: '✅ Job Accepted Successfully!',
+          title: resume ? 'Opening Conversation' : '✅ Job Accepted Successfully!',
           duration: 4000
         });
 
         // Mark onboarding checklist: accepted first job
         if (typeof window !== 'undefined') {
-          localStorage.setItem('checklist_accepted_job', '1');
+          try {
+            localStorage.setItem('checklist_accepted_job', '1');
+          } catch (error) {
+            console.error('Error updating contractor checklist:', error);
+          }
         }
         
         // Redirect to messages page with specific thread
@@ -467,13 +471,13 @@ function ContractorJobsContent() {
       } else {
         console.error('Job acceptance failed:', result);
         toast.error(result.error || 'An unknown error occurred. Please try again.', {
-          title: 'Failed to Accept Job',
+          title: resume ? 'Could Not Open Conversation' : 'Failed to Accept Job',
           duration: 6000
         });
       }
     } catch (error) {
       console.error('Error accepting job:', error);
-      toast.error('Failed to accept job. Please check your connection and try again.', {
+      toast.error(resume ? 'Could not open the conversation. Please check your connection and try again.' : 'Failed to accept job. Please check your connection and try again.', {
         title: 'Error',
         duration: 5000
       });
@@ -1048,13 +1052,22 @@ function ContractorJobsContent() {
                       // Access already computed per card above as _hasAccess
                       return _hasAccess ? (
                         job.acceptedByCurrentContractor ? (
-                          <button
-                            onClick={() => withdrawFromJob(job.id)}
-                            disabled={withdrawing === job.id}
-                            className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 transition-colors"
-                          >
-                            {withdrawing === job.id ? 'Withdrawing...' : 'Withdraw From Job'}
-                          </button>
+                          <>
+                            <button
+                              onClick={() => acceptJob(job.id, undefined, true)}
+                              disabled={accepting === job.id || withdrawing === job.id}
+                              className="bg-brand hover:bg-brand-dark text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 transition-colors"
+                            >
+                              {accepting === job.id ? 'Opening...' : 'Open Conversation'}
+                            </button>
+                            <button
+                              onClick={() => withdrawFromJob(job.id)}
+                              disabled={withdrawing === job.id || accepting === job.id}
+                              className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 transition-colors"
+                            >
+                              {withdrawing === job.id ? 'Withdrawing...' : 'Withdraw From Job'}
+                            </button>
+                          </>
                         ) : (
                           <button
                             onClick={() => openAcceptanceModal(job.id, job.title)}
@@ -1084,15 +1097,6 @@ function ContractorJobsContent() {
                         </div>
                       );
                     })()}
-                    {/* Message Homeowner CTA for claimed jobs */}
-                    {job.status === 'claimed' && job.claimedBy === user?.id && (
-                      <Link
-                        href="/messages"
-                        className="bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-700 hover:to-violet-700 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
-                      >
-                        Message Homeowner
-                      </Link>
-                    )}
                   </div>
                 </div>
               </div>

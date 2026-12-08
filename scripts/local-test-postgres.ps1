@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-finance', 'test-stripe-offline', 'test-stripe-acceptance', 'stop')]
+  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-job-acceptance', 'test-finance', 'test-stripe-offline', 'test-stripe-acceptance', 'stop')]
   [string]$Action
 )
 
@@ -242,12 +242,14 @@ try {
     Set-LocalPassword
     Assert-LocalDatabase
     Write-Output 'Isolated local test database is running on loopback.'
-  } elseif ($Action -eq 'test-finance' -or $Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
+  } elseif ($Action -eq 'test-job-acceptance' -or $Action -eq 'test-finance' -or $Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
     if ($Action -eq 'test-stripe-acceptance') { Assert-StripeAcceptanceConfiguration }
     & $pgCtl status -D $data *> $null
     if ($LASTEXITCODE -eq 0) { throw 'The local cluster is already running; do not interrupt another session.' }
     $financeId = [guid]::NewGuid().ToString('N')
-    $financeDatabase = "qx_finance_$financeId"
+    $jobTest = $Action -eq 'test-job-acceptance'
+    $financeDatabase = if ($jobTest) { "qx_job_$financeId" } else { "qx_finance_$financeId" }
+    $guardSchema = if ($jobTest) { 'qx_job_guard' } else { 'qx_finance_guard' }
     $started = $false
     $created = $false
     $identified = $false
@@ -263,12 +265,12 @@ try {
       if ((Invoke-Pg $financeDatabase 'SELECT current_database()') -ne $financeDatabase) { throw 'Unexpected disposable database connection.' }
       $empty = Invoke-Pg $financeDatabase "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')"
       if ($empty -ne '0') { throw 'New database is not empty; refusing to migrate it.' }
-      Invoke-Pg $financeDatabase "CREATE SCHEMA qx_finance_guard; CREATE TABLE qx_finance_guard.identity (identity text NOT NULL); INSERT INTO qx_finance_guard.identity VALUES ('$financeId')" | Out-Null
-      $actual = Invoke-Pg $financeDatabase 'SELECT identity FROM qx_finance_guard.identity'
+      Invoke-Pg $financeDatabase "CREATE SCHEMA $guardSchema; CREATE TABLE $guardSchema.identity (identity text NOT NULL); INSERT INTO $guardSchema.identity VALUES ('$financeId')" | Out-Null
+      $actual = Invoke-Pg $financeDatabase "SELECT identity FROM $guardSchema.identity"
       if ($actual -ne $financeId) { throw 'Disposable database identity mismatch.' }
       $identified = $true
-      $migrations = @(
-        '0_init',
+      $migrations = @('0_init')
+      if (-not $jobTest) { $migrations += @(
         '20261206180000_add_contractor_credit_ledgers',
         '20261207100000_add_credit_ledger_sources',
         '20261207110000_add_universal_credit_wallet',
@@ -276,7 +278,7 @@ try {
         '20261207130000_add_lead_credit_refund_reviews',
         '20261207140000_add_contractor_introductory_trials',
         '20261207150000_support_universal_lead_credit_refunds'
-      )
+      ) }
       if ($Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
         $migrations += '20261207210000_add_contractor_monthly_credit_topups'
       }
@@ -287,7 +289,7 @@ try {
       }
       $escapedPassword = [Uri]::EscapeDataString($env:PGPASSWORD)
       $env:DATABASE_URL = "postgresql://${user}:${escapedPassword}@127.0.0.1:${port}/${financeDatabase}?schema=public"
-      $env:QX_FINANCE_TEST_MARKER = $financeId
+      if ($jobTest) { $env:QX_JOB_TEST_MARKER = $financeId } else { $env:QX_FINANCE_TEST_MARKER = $financeId }
       Push-Location $repository
       try {
         if ($Action -eq 'test-stripe-acceptance') {
@@ -299,7 +301,7 @@ try {
           }
           Start-StripeAcceptanceServer
         } else {
-          $testScript = if ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
+          $testScript = if ($jobTest) { 'scripts\job-acceptance-postgres.test.ts' } elseif ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
           & npx.cmd --no-install tsx $testScript
           if ($LASTEXITCODE -ne 0) { throw "Disposable PostgreSQL test failed: $Action" }
         }
@@ -307,15 +309,17 @@ try {
     } finally {
       Remove-Item Env:\DATABASE_URL -ErrorAction SilentlyContinue
       Remove-Item Env:\QX_FINANCE_TEST_MARKER -ErrorAction SilentlyContinue
+      Remove-Item Env:\QX_JOB_TEST_MARKER -ErrorAction SilentlyContinue
       try {
         if ($identified) {
           Assert-LocalServer
-          $actual = Invoke-Pg $financeDatabase 'SELECT identity FROM qx_finance_guard.identity'
-          if ($financeDatabase -notmatch '^qx_finance_[0-9a-f]{32}$' -or $actual -ne $financeId) {
+          $actual = Invoke-Pg $financeDatabase "SELECT identity FROM $guardSchema.identity"
+          $expectedDatabase = if ($jobTest) { "^qx_job_$financeId$" } else { "^qx_finance_$financeId$" }
+          if ($financeDatabase -notmatch $expectedDatabase -or $actual -ne $financeId) {
             throw 'Disposable database identity mismatch; refusing cleanup.'
           }
           Invoke-Pg 'postgres' "DROP DATABASE `"$financeDatabase`"" | Out-Null
-          Write-Output 'Removed the identified disposable financial test database.'
+          Write-Output 'Removed the identified disposable test database.'
           Assert-LocalDatabase
         } elseif ($created) {
           Write-Warning "Disposable database $financeDatabase was not identified; it was not removed."

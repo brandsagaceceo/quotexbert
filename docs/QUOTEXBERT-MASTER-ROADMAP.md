@@ -8,7 +8,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 - The existing category subscriptions, Job Board and private marketplace test
   workflow are deployed on `live`; the exact Production deployment for
-  `481e459` was independently confirmed READY. Runtime flag and Production migration states,
+  `5052bbd` was confirmed READY. Runtime flag and Production migration states,
   and authenticated founder access and acceptance on the website, have not
   been independently verified.
 - The proposed subscription, trial, credit purchase, wallet spending and refund
@@ -32,10 +32,15 @@ This is the single development checklist for the existing QuoteXbert platform.
   history, subject to credit feature and database-readiness gates. Paid unlocks
   reject seeded test jobs; the actual Production wallet, flag settings, and
   payment and unlock flows have not been verified.
-- Next nonfinancial workflow gap: job acceptance commits before conversation
-  creation; if the latter fails, retry can be rejected as already accepted.
-  Make recovery safe and idempotent before claiming the founder journey is
-  fully verified. This is a code-path finding, not a confirmed Production incident.
+- Job acceptance, conversation, welcome messages and in-app notification now
+  commit together. Retrying an existing active acceptance restores an incomplete
+  conversation without another acceptance or email. The Job Board offers an
+  Open Conversation action. The guarded disposable PostgreSQL test covers
+  rollback, retry and concurrent slot limits; signed-in Production acceptance
+  has not been independently verified.
+- Next nonfinancial gap: the optional message entered on acceptance is saved
+  with the acceptance but the conversation currently receives a canned greeting
+  instead. This is a code-path finding, not a confirmed Production incident.
 - Next: verify the exact Production migration history and recoverability, finish
   isolated Stripe acceptance, resolve trial eligibility and refund policy, and
   obtain separate approval before any financial activation.

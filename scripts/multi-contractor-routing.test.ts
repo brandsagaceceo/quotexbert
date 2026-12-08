@@ -30,7 +30,7 @@ const sentBlock = putRoute.slice(putRoute.indexOf('if (requestedStatus === "sent
 assert.match(sentBlock, /contractorId: updatedQuote\.contractorId/, "quote_received notification payload identifies the sending contractor");
 
 // 3. Job-accepted notification identifies WHICH contractor just accepted.
-assert.match(acceptRoute, /type: "JOB_ACCEPTED"[\s\S]{0,400}contractorId: dbContractorId/, "JOB_ACCEPTED notification payload identifies the accepting contractor");
+assert.match(acceptRoute, /type: "JOB_ACCEPTED"[\s\S]{0,800}contractorId: dbContractorId/, "JOB_ACCEPTED notification payload identifies the accepting contractor");
 
 // 4. Messages page reads ?contractorId= and threads it through thread selection to Chat.
 assert.match(messagesPage, /url\.searchParams\.get\('contractorId'\)/, "messages page reads the contractorId deep-link param");

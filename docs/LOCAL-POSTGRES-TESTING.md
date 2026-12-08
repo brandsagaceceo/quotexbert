@@ -21,6 +21,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-te
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-budget
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-blog
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-feed
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-job-acceptance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-finance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-stripe-offline
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-stripe-acceptance
@@ -35,6 +36,12 @@ a restricted state directory, and SCRAM authentication. The runner constructs
 its own local connection, checks the listener's process and a database identity
 marker before migrations or tests, and ignores inherited `DATABASE_URL` values.
 Never pass a production connection or real customer data to these tests.
+
+`test-job-acceptance` starts only the dedicated local cluster, creates and
+identifies an empty disposable database, applies only the baseline schema, and
+tests fictional acceptance rollback, retries and concurrent requests. It
+contacts neither Stripe nor Clerk. The identified database is removed and the
+cluster is stopped unless another local client is connected.
 
 `migrate` applies only migrations currently in this checkout. `rehearse-feed`
 checks the three preserved PR #31 migration blob hashes, then applies their

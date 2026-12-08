@@ -119,16 +119,6 @@ export async function POST(
     }
 
     const pendingAcceptedLeads = await countPendingAcceptedLeads(dbContractorId, isTestJob);
-    if (pendingAcceptedLeads >= MAX_PENDING_ACCEPTED_LEADS_PER_CONTRACTOR) {
-      return NextResponse.json(
-        {
-          error:
-            "You already have 3 pending accepted leads without submitted quotes. Submit a quote or withdraw from one of them to accept another job.",
-        },
-        { status: 400 }
-      );
-    }
-
     const acceptanceResult = await prisma.$transaction(async (tx) => {
       const latestLead = await tx.lead.findUnique({
         where: { id: jobId },
@@ -151,6 +141,7 @@ export async function POST(
       if (
         !latestLead ||
         latestLead.isSeeded !== currentLead.isSeeded ||
+        latestLead.homeownerId !== currentLead.homeownerId ||
         (latestLead.isSeeded &&
           !canDiscoverMarketplaceTestLead(latestLead, dbContractorId))
       ) {
@@ -162,41 +153,42 @@ export async function POST(
       }
 
       const acceptedContractors = parseAcceptedContractors(latestLead.acceptedContractors);
-      if (acceptedContractors.includes(dbContractorId)) {
-        return { ok: false as const, error: "You have already accepted this job", status: 400 as const };
-      }
-      if (acceptedContractors.length >= latestLead.maxContractors) {
-        return {
-          ok: false as const,
-          error: "This job has reached its contractor limit.",
-          status: 409 as const,
-        };
-      }
-      const activeAcceptanceCount = await tx.jobAcceptance.count({
-        where: {
-          leadId: jobId,
-          status: { in: ["accepted", "quoted", "selected"] },
-        },
-      });
-      if (Math.max(acceptedContractors.length, activeAcceptanceCount) >= latestLead.maxContractors) {
-        return {
-          ok: false as const,
-          error: "This job has reached its contractor limit.",
-          status: 409 as const,
-        };
-      }
-
       const existingAcceptance = await tx.jobAcceptance.findUnique({
         where: {
           leadId_contractorId: { leadId: jobId, contractorId: dbContractorId },
         },
-        select: { id: true, status: true },
       });
-      if (existingAcceptance && ['accepted', 'quoted', 'selected'].includes((existingAcceptance.status || '').toLowerCase())) {
-        return { ok: false as const, error: "You have already accepted this job", status: 400 as const };
+      const alreadyAccepted = Boolean(
+        existingAcceptance &&
+        ['accepted', 'quoted', 'selected'].includes(existingAcceptance.status.toLowerCase()),
+      );
+      if (!alreadyAccepted) {
+        if (acceptedContractors.includes(dbContractorId)) {
+          return { ok: false as const, error: "You have already accepted this job", status: 400 as const };
+        }
+        if (pendingAcceptedLeads >= MAX_PENDING_ACCEPTED_LEADS_PER_CONTRACTOR) {
+          return {
+            ok: false as const,
+            error: "You already have 3 pending accepted leads without submitted quotes. Submit a quote or withdraw from one of them to accept another job.",
+            status: 400 as const,
+          };
+        }
+        const activeAcceptanceCount = await tx.jobAcceptance.count({
+          where: {
+            leadId: jobId,
+            status: { in: ["accepted", "quoted", "selected"] },
+          },
+        });
+        if (Math.max(acceptedContractors.length, activeAcceptanceCount) >= latestLead.maxContractors) {
+          return {
+            ok: false as const,
+            error: "This job has reached its contractor limit.",
+            status: 409 as const,
+          };
+        }
       }
 
-      const isFirstClaim = !latestLead.claimed && acceptedContractors.length === 0;
+      const isFirstClaim = !alreadyAccepted && !latestLead.claimed && acceptedContractors.length === 0;
       const newStatus = latestLead.status === 'open' || latestLead.status === 'claimed'
         ? 'reviewing'
         : latestLead.status;
@@ -208,9 +200,11 @@ export async function POST(
         claimedAt?: Date;
         contractorId?: string;
       } = {
-        acceptedContractors: JSON.stringify([...acceptedContractors, dbContractorId]),
-        claimed: true,
-        status: newStatus,
+        acceptedContractors: alreadyAccepted
+          ? latestLead.acceptedContractors
+          : JSON.stringify([...acceptedContractors, dbContractorId]),
+        claimed: alreadyAccepted ? latestLead.claimed : true,
+        status: alreadyAccepted ? latestLead.status : newStatus,
       };
 
       if (isFirstClaim) {
@@ -227,6 +221,8 @@ export async function POST(
           status: latestLead.status,
           published: true,
           isSeeded: latestLead.isSeeded,
+          homeownerId: latestLead.homeownerId,
+          maxContractors: latestLead.maxContractors,
           title: latestLead.title,
           acceptedContractors: latestLead.acceptedContractors,
           claimed: latestLead.claimed,
@@ -240,7 +236,9 @@ export async function POST(
         return { ok: false as const, error: "This job was updated by another request. Refresh and try again.", status: 409 as const };
       }
 
-      const acceptance = existingAcceptance
+      const acceptance = alreadyAccepted && existingAcceptance
+        ? existingAcceptance
+        : existingAcceptance
         ? await tx.jobAcceptance.update({
             where: { id: existingAcceptance.id },
             data: {
@@ -259,7 +257,82 @@ export async function POST(
             },
           });
 
-      return { ok: true as const, acceptance, isFirstClaim };
+      const conversation = await tx.conversation.upsert({
+        where: {
+          jobId_homeownerId_contractorId: {
+            jobId,
+            homeownerId: latestLead.homeownerId,
+            contractorId: dbContractorId,
+          },
+        },
+        update: {},
+        create: {
+          jobId,
+          homeownerId: latestLead.homeownerId,
+          contractorId: dbContractorId,
+          status: "active",
+        },
+      });
+
+      const existingConversationMessage = await tx.conversationMessage.findFirst({
+        where: { conversationId: conversation.id },
+        select: { id: true },
+      });
+      if (!existingConversationMessage) {
+        await tx.conversationMessage.createMany({
+          data: [
+            {
+              conversationId: conversation.id,
+              senderId: dbContractorId,
+              senderRole: "contractor",
+              receiverId: latestLead.homeownerId,
+              receiverRole: "homeowner",
+              content: `Hello! I've accepted your project "${currentLead.title}". I'm interested in providing you with a quote. Let's discuss the details so I can give you an accurate estimate.`,
+              type: "text",
+            },
+            {
+              conversationId: conversation.id,
+              senderId: latestLead.homeownerId,
+              senderRole: "homeowner",
+              receiverId: dbContractorId,
+              receiverRole: "contractor",
+              content: `Thank you for accepting my project! I look forward to discussing the details and receiving your quote for "${currentLead.title}".`,
+              type: "text",
+            },
+          ],
+        });
+      }
+
+      const existingNotification = alreadyAccepted && !existingConversationMessage
+        ? await tx.notification.findFirst({
+            where: {
+              userId: latestLead.homeownerId,
+              type: "JOB_ACCEPTED",
+              relatedId: jobId,
+              payload: { path: ["conversationId"], equals: conversation.id },
+            },
+            select: { id: true },
+          })
+        : null;
+      if ((!alreadyAccepted || !existingConversationMessage) && !existingNotification) {
+        await tx.notification.create({
+          data: {
+            userId: latestLead.homeownerId,
+            type: "JOB_ACCEPTED",
+            title: "Contractor Accepted Your Project!",
+            message: `A professional contractor has accepted your project: "${currentLead.title}". Check your messages to discuss details and receive quotes.`,
+            relatedId: jobId,
+            relatedType: "job",
+            payload: {
+              conversationId: conversation.id,
+              jobId,
+              jobTitle: currentLead.title,
+              contractorId: dbContractorId,
+            }
+          }
+        });
+      }
+      return { ok: true as const, acceptance, conversation, alreadyAccepted };
     });
 
     if (!acceptanceResult.ok) {
@@ -269,79 +342,10 @@ export async function POST(
       );
     }
 
-    const { acceptance, isFirstClaim } = acceptanceResult;
-
-    // Conversation identity is homeowner + job + authenticated contractor.
-    // The compound unique key makes retries idempotent while allowing another
-    // contractor to accept the same job in a separate conversation.
-    const conversation = await prisma.conversation.upsert({
-      where: {
-        jobId_homeownerId_contractorId: {
-          jobId,
-          homeownerId: currentLead.homeownerId,
-          contractorId: dbContractorId,
-        },
-      },
-      update: {},
-      create: {
-        jobId,
-        homeownerId: currentLead.homeownerId,
-        contractorId: dbContractorId,
-        status: "active",
-      },
-    });
-
-    // Seed the welcome exchange only for a newly-created conversation.
-    const existingConversationMessage = await prisma.conversationMessage.findFirst({
-      where: { conversationId: conversation.id },
-      select: { id: true },
-    });
-    if (!existingConversationMessage) {
-      await prisma.conversationMessage.createMany({
-        data: [
-          {
-            conversationId: conversation.id,
-            senderId: dbContractorId,
-            senderRole: "contractor",
-            receiverId: currentLead.homeownerId,
-            receiverRole: "homeowner",
-            content: `Hello! I've accepted your project "${currentLead.title}". I'm interested in providing you with a quote. Let's discuss the details so I can give you an accurate estimate.`,
-            type: "text",
-          },
-          {
-            conversationId: conversation.id,
-            senderId: currentLead.homeownerId,
-            senderRole: "homeowner",
-            receiverId: dbContractorId,
-            receiverRole: "contractor",
-            content: `Thank you for accepting my project! I look forward to discussing the details and receiving your quote for "${currentLead.title}".`,
-            type: "text",
-          },
-        ],
-      });
-    }
-
-    // Create notification for homeowner — conversationId identifies the exact
-    // contractor-specific conversation.
-    await prisma.notification.create({
-      data: {
-        userId: currentLead.homeownerId,
-        type: "JOB_ACCEPTED",
-        title: "Contractor Accepted Your Project!",
-        message: `A professional contractor has accepted your project: "${currentLead.title}". Check your messages to discuss details and receive quotes.`,
-        relatedId: jobId,
-        relatedType: "job",
-        payload: {
-          conversationId: conversation.id,
-          jobId,
-          jobTitle: currentLead.title,
-          contractorId: dbContractorId,
-        }
-      }
-    });
+    const { acceptance, conversation, alreadyAccepted } = acceptanceResult;
 
     // Send email notification to homeowner using new email template
-    if (!isTestJob) {
+    if (!isTestJob && !alreadyAccepted) {
       try {
         const contractorProfile = await prisma.contractorProfile.findUnique({
           where: { userId: dbContractorId },
@@ -386,7 +390,7 @@ export async function POST(
       },
       thread: { id: conversation.id },
       budget: currentLead.budget,
-      pendingAcceptedLeads: pendingAcceptedLeads + 1,
+      pendingAcceptedLeads: pendingAcceptedLeads + (alreadyAccepted ? 0 : 1),
       redirectUrl: `/messages?conversationId=${conversation.id}`
     });
 
