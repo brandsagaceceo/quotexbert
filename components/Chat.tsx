@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useMessageNotifications } from "@/lib/hooks/useMessageNotifications";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import { getAutoDraftQuoteState, type AutoDraftState } from "@/lib/quote-context";
 import { ReviewModal } from "@/components/ReviewModal";
 import { HomeownerRatingModal } from "@/components/HomeownerRatingModal";
@@ -384,10 +385,10 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
   }, [messages, shouldScrollToBottom, scrollToBottom]);
   useEffect(() => {
     const msgInterval = setInterval(fetchMessages, 3000);
-    const typingInterval = setInterval(checkTyping, 2000);
+    const stopTypingPoll = startVisiblePolling(checkTyping, 2000);
     return () => {
       clearInterval(msgInterval);
-      clearInterval(typingInterval);
+      stopTypingPoll();
       // Clear any active typing indicator so the other user doesn't see a stale "typing…" after unmount
       sendTyping("stop");
       if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);

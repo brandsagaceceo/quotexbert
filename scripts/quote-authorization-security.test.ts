@@ -157,7 +157,7 @@ assert.match(
 
 assert.match(
   acceptJob,
-  /acceptedContractors\.length >= latestLead\.maxContractors/,
+  /Math\.max\(acceptedContractors\.length, activeAcceptanceCount\) >= latestLead\.maxContractors/,
   "job acceptance must enforce the configured contractor cap",
 );
 assert.match(

@@ -73,8 +73,11 @@ for (const endpoint of ["/api/notifications", "/api/threads"]) {
       },
       setUnreadCount: () => {},
       setUnreadMessageCount: () => {},
-      setInterval: (callback: () => void) => { interval = callback; return 1; },
-      clearInterval: () => { interval = undefined; },
+      document: { visibilityState: "visible" },
+      startVisiblePolling: (callback: () => void) => {
+        interval = callback;
+        return () => { interval = undefined; };
+      },
       window: {
         addEventListener: (name: string, callback: () => void) => listeners.set(name, callback),
         removeEventListener: (name: string) => listeners.delete(name),
@@ -97,6 +100,13 @@ for (const endpoint of ["/api/notifications", "/api/threads"]) {
     cleanup();
     assert.equal(interval, undefined);
     assert.equal(listeners.size, 0);
+    context.document.visibilityState = "hidden";
+    const cleanupHidden = effect();
+    assert.equal(requests, 2);
+    listeners.get("messages:read")?.();
+    assert.equal(requests, 2);
+    assert.ok(cleanupHidden);
+    cleanupHidden();
     await new Promise<void>(resolve => setImmediate(resolve));
   });
 }

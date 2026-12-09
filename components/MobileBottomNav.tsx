@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import {
   Home,
   Search,
@@ -52,15 +53,15 @@ export default function MobileBottomNav() {
         .catch(() => {});
     };
 
-    fetchUnread();
-    const interval = setInterval(fetchUnread, 30000);
+    if (document.visibilityState === "visible") fetchUnread();
+    const stopPolling = startVisiblePolling(fetchUnread, 30000);
 
     // Clear badge immediately when the notifications page marks all as read
     const handleAllRead = () => setUnreadCount(0);
     window.addEventListener('notifications:allRead', handleAllRead);
 
     return () => {
-      clearInterval(interval);
+      stopPolling();
       window.removeEventListener('notifications:allRead', handleAllRead);
     };
   }, [isMobile, isSignedIn, authUser?.id]);
@@ -79,13 +80,16 @@ export default function MobileBottomNav() {
         })
         .catch(() => {});
     };
-    fetchMessageUnread();
-    const interval = setInterval(fetchMessageUnread, 30000);
+    if (document.visibilityState === "visible") fetchMessageUnread();
+    const stopPolling = startVisiblePolling(fetchMessageUnread, 30000);
     // Refresh immediately when a thread is marked read so the badge clears without a 30s wait.
-    window.addEventListener('messages:read', fetchMessageUnread);
+    const handleMessagesRead = () => {
+      if (document.visibilityState === "visible") fetchMessageUnread();
+    };
+    window.addEventListener('messages:read', handleMessagesRead);
     return () => {
-      clearInterval(interval);
-      window.removeEventListener('messages:read', fetchMessageUnread);
+      stopPolling();
+      window.removeEventListener('messages:read', handleMessagesRead);
     };
   }, [isMobile, isSignedIn, authUser?.id]);
 

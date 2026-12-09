@@ -2,6 +2,7 @@
 
 import { useUser, useClerk } from '@clerk/nextjs';
 import { useState, useEffect, useRef } from 'react';
+import { fetchUserRole } from './fetchUserRole';
 
 interface User {
   id: string;
@@ -21,7 +22,8 @@ export function useAuth() {
   const prevClerkIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const fetchUserRole = async () => {
+    let cancelled = false;
+    const loadUserRole = async () => {
       if (isLoaded && clerkUser) {
         // Detect account switch — clear stale authUser immediately
         if (prevClerkIdRef.current && prevClerkIdRef.current !== clerkUser.id) {
@@ -36,8 +38,7 @@ export function useAuth() {
         // Always fetch server-side role to pick up updates made during onboarding
         setRoleLoading(true);
         try {
-          const response = await fetch('/api/user/role');
-          const data = await response.json();
+          const data = await fetchUserRole(clerkUser.id);
           // Use API role if available, otherwise fall back to Clerk metadata
           // This ensures we get the most up-to-date role from the database
           if (data.role) {
@@ -52,8 +53,9 @@ export function useAuth() {
           console.error('Error fetching user role:', error);
           // On error, keep the Clerk role if available
         } finally {
-          setRoleLoading(false);
+          if (!cancelled) setRoleLoading(false);
         }
+        if (cancelled) return;
         
         // Generate proper name with fallback logic (consistent with backend)
         const email = clerkUser.primaryEmailAddress?.emailAddress || '';
@@ -94,7 +96,8 @@ export function useAuth() {
       }
     };
     
-    fetchUserRole();
+    loadUserRole();
+    return () => { cancelled = true; };
   }, [clerkUser, isLoaded]);
 
   const signInWithGoogle = async () => {

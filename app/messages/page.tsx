@@ -8,6 +8,7 @@ import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { startVisiblePolling } from "@/lib/visible-polling";
 import Chat from "@/components/Chat";
 import LiveQuoteBuilder from "@/components/LiveQuoteBuilder";
 import type { QuoteCardPayload } from "@/components/QuoteMessageCard";
@@ -137,11 +138,7 @@ export default function MessagesPage() {
   // Phase A: Staleness guard — tracks which thread the in-flight bridge/quote fetch belongs to.
   // If the user switches threads before the async call completes, we discard stale results.
   const currentBridgeThreadIdRef = useRef<string | null>(null);
-  // Quote polling — clears when bridge conversation changes or thread is deselected
-  const quotePollRef = useRef<NodeJS.Timeout | null>(null);
-  // Thread-list polling — keeps ordering/unread state current without a full page reload
-  const threadsPollRef = useRef<NodeJS.Timeout | null>(null);
-
+  const quoteFetchVersionRef = useRef(0);
   // Keyboard-aware shell sizing — keeps header/composer visible when the mobile keyboard opens.
   const shellRef = useRef<HTMLDivElement>(null);
   const [shellHeight, setShellHeight] = useState<string>(
@@ -206,14 +203,10 @@ export default function MessagesPage() {
   // message/quote activity moves its thread to the top without a full reload.
   // Silent — never triggers the full-page loading state or disturbs an open chat.
   useEffect(() => {
-    if (threadsPollRef.current) clearInterval(threadsPollRef.current);
     if (!user) return;
-    threadsPollRef.current = setInterval(() => {
+    return startVisiblePolling(() => {
       fetchThreads({ silent: true });
     }, 15000);
-    return () => {
-      if (threadsPollRef.current) clearInterval(threadsPollRef.current);
-    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -377,14 +370,17 @@ export default function MessagesPage() {
   const fetchLatestQuotes = async (conversationId: string, expectedThreadId?: string) => {
     const threadId = expectedThreadId ?? currentBridgeThreadIdRef.current;
     if (!threadId) return;
+    const fetchVersion = ++quoteFetchVersionRef.current;
+    const isCurrent = () =>
+      currentBridgeThreadIdRef.current === threadId && quoteFetchVersionRef.current === fetchVersion;
     setIsFetchingQuotes(true);
     try {
       const res = await fetch(`/api/quotes?conversationId=${encodeURIComponent(conversationId)}`);
       // Phase A guard: discard if thread changed
-      if (currentBridgeThreadIdRef.current !== threadId) return;
+      if (!isCurrent()) return;
       if (!res.ok) throw new Error(`Loading quotes failed (HTTP ${res.status})`);
       const data = await res.json();
-      if (currentBridgeThreadIdRef.current !== threadId) return;
+      if (!isCurrent()) return;
       if (!Array.isArray(data.quotes)) throw new Error('Invalid quotes response');
       // Homeowners only see sent/accepted/revision_requested quotes — drafts are private to contractor
       const isHomeowner = user?.role === 'homeowner';
@@ -397,29 +393,25 @@ export default function MessagesPage() {
       setLoadedQuotesConversationId(conversationId);
       setQuotesError(null);
     } catch (error) {
-      if (currentBridgeThreadIdRef.current === threadId) {
+      if (isCurrent()) {
         console.error('Error fetching quotes:', error);
         setQuotesError('Could not load quotes. Please try again.');
       }
     } finally {
-      if (currentBridgeThreadIdRef.current === threadId) setIsFetchingQuotes(false);
+      if (isCurrent()) setIsFetchingQuotes(false);
     }
   };
 
   // Quote polling — re-fetches every 8s when bridge is resolved so homeowner sees sent quotes
   // without needing to navigate away and back to trigger the bridge effect.
   useEffect(() => {
-    if (quotePollRef.current) clearInterval(quotePollRef.current);
     if (!bridgeConversationId) return;
     const convId = bridgeConversationId; // capture for closure safety
     const threadId = currentBridgeThreadIdRef.current;
     if (!threadId) return;
-    quotePollRef.current = setInterval(() => {
+    return startVisiblePolling(() => {
       fetchLatestQuotes(convId, threadId);
     }, 8000);
-    return () => {
-      if (quotePollRef.current) clearInterval(quotePollRef.current);
-    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bridgeConversationId]);
 

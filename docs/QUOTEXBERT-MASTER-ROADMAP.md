@@ -4,6 +4,36 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Cost optimization and quote investigation — 2026-12-09
+
+- Inbox thread/quote polling, chat typing checks and mobile navigation badge
+  polling pause while the tab is hidden and refresh on return. Message polling
+  and the notification bell remain active in the background to preserve
+  existing message and sound alerts. Auth hooks share only simultaneous role
+  requests for the same Clerk user; results are not cached after completion,
+  and stale hook responses are ignored after an account switch.
+- Removed the scheduled SEO-draft invocation because
+  `isSeoDraftAutomationEnabled()` currently always returns false. The endpoint
+  and draft feature remain intact. Restore the schedule as part of any separately
+  approved enablement, after the required spending cap is implemented. Other
+  scheduled jobs retain their existing cadences and behavior.
+- Four existing cron routes require the bearer secret only when `CRON_SECRET`
+  is configured. Its Production configuration was not checked; verify that it
+  is present and address the fail-open behavior without disclosing the secret.
+- The renovation-cost pages use local content and `generateStaticParams`, but
+  the shared root forces dynamic rendering, wraps the site in Clerk, and the
+  global headers request revalidation. Removing that root setting would affect
+  all routes, not only public SEO pages. Static/ISR conversion and public CDN
+  caching remain deferred until a production-equivalent preview can verify
+  metadata, structured data, auth hydration, private routes and cache headers.
+  No private data was placed in a shared cache.
+- Focused mocked quote GET tests confirm 401 for a missing Clerk session, 404
+  for a missing DB user, participant scoping, and 500 for a simulated database
+  error. These do not identify the historical Production failures. Fresh
+  runtime logs and the full quote journey still require restored Production.
+- Local TypeScript and focused polling, role, cron and quote regressions passed.
+  Production CPU savings and customer-facing behavior remain unverified.
+
 ## Production CPU and marketplace QA checkpoint — 2026-12-09
 
 - Production remained paused for exceeding the Hobby Fluid Active CPU limit;

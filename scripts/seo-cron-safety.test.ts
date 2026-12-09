@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
+import { readFileSync } from "node:fs";
 
 let generationCount = 0;
 let publicationCount = 0;
@@ -41,6 +42,10 @@ async function callCron(authorization?: string) {
 }
 
 async function main() {
+  const config = JSON.parse(readFileSync("vercel.json", "utf8")) as {
+    crons: Array<{ path: string }>;
+  };
+  assert.equal(config.crons.some((cron) => cron.path === "/api/cron/seo-drafts"), false);
   const originalSecret = process.env.CRON_SECRET;
   const originalFlag = process.env.SEO_DRAFT_AUTOMATION_ENABLED;
   const originalAutoPublishFlag = process.env.SEO_AUTO_PUBLISH_ENABLED;

@@ -76,9 +76,12 @@ test("quote loading reports failures, recovers, and ignores a different thread",
   const getQuotes = () => state.quotes;
   const load = vm.runInNewContext(code, {
     user: { role: "contractor" }, currentBridgeThreadIdRef: currentThread,
+    quoteFetchVersionRef: { current: 0 },
     fetch: async () => {
+      const requestStatus = status;
+      const requestPayload = payload;
       if (delayRequest) await new Promise<void>(resolve => { releaseRequest = resolve; });
-      return { ok: status === 200, status, json: async () => payload };
+      return { ok: requestStatus === 200, status: requestStatus, json: async () => requestPayload };
     },
     setIsFetchingQuotes: () => {},
     setQuotesError: (value: string | null) => { error = value; },
@@ -108,6 +111,19 @@ test("quote loading reports failures, recovers, and ignores a different thread",
   releaseRequest();
   await staleRequest;
   assert.equal(error, null);
+  currentThread.current = "thread-1";
+  status = 500;
+  const olderRequest = load("conversation-1", "thread-1");
+  assert.ok(releaseRequest);
+  const releaseOlder = releaseRequest;
+  delayRequest = false;
+  status = 200;
+  payload = { quotes: [{ id: "newer", status: "sent" }] };
+  await load("conversation-1", "thread-1");
+  releaseOlder();
+  await olderRequest;
+  assert.equal(error, null);
+  assert.equal(getQuotes()?.[0]?.id, "newer");
   assert.match(source, /loadedQuotesConversationId === bridgeConversationId && !quotesError/);
   assert.match(source, /disabled=\{bridgeLoading \|\| showQuoteBuilder \|\| !!quotesError/);
 });
