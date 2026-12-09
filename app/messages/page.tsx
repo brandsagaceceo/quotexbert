@@ -116,6 +116,8 @@ export default function MessagesPage() {
   const [bridgeError, setBridgeError] = useState<string | null>(null);
   const [latestQuotes, setLatestQuotes] = useState<QuoteResult[]>([]);
   const [isFetchingQuotes, setIsFetchingQuotes] = useState(false);
+  const [quotesError, setQuotesError] = useState<string | null>(null);
+  const [loadedQuotesConversationId, setLoadedQuotesConversationId] = useState<string | null>(null);
   const [reviseQuoteId, setReviseQuoteId] = useState<string | undefined>(undefined);
   // editDraftQuoteId: when set, LiveQuoteBuilder loads this existing draft instead of generating new
   const [editDraftQuoteId, setEditDraftQuoteId] = useState<string | undefined>(undefined);
@@ -182,6 +184,7 @@ export default function MessagesPage() {
       setThreads([]);
       setSelectedThread(null);
       setBridgeConversationId(null);
+      setIsFetchingQuotes(false);
       setBridgeHomeownerId(null);
       setBridgeContractorId(null);
       setBridgeJobId(null);
@@ -291,11 +294,16 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!selectedThread) {
       // Clear all bridge + quote state when no thread is selected
+      currentBridgeThreadIdRef.current = null;
       setBridgeConversationId(null);
       setBridgeHomeownerId(null);
       setBridgeContractorId(null);
       setBridgeJobId(null);
       setBridgeError(null);
+      setBridgeLoading(false);
+      setIsFetchingQuotes(false);
+      setQuotesError(null);
+      setLoadedQuotesConversationId(null);
       setLatestQuotes([]);
       setShowQuoteSheet(false);
       setEditDraftQuoteId(undefined);
@@ -307,6 +315,11 @@ export default function MessagesPage() {
       // No contractor assigned yet — bridge not needed
       currentBridgeThreadIdRef.current = null;
       setBridgeConversationId(null);
+      setBridgeError(null);
+      setBridgeLoading(false);
+      setIsFetchingQuotes(false);
+      setQuotesError(null);
+      setLoadedQuotesConversationId(null);
       setLatestQuotes([]);
       setShowQuoteSheet(false);
       setEditDraftQuoteId(undefined);
@@ -317,6 +330,11 @@ export default function MessagesPage() {
     // Stamp which thread this fetch belongs to BEFORE the async call fires
     currentBridgeThreadIdRef.current = selectedThread.id;
     // Clear stale quotes from previous thread immediately so no old data shows
+    setBridgeConversationId(null);
+    setBridgeError(null);
+    setIsFetchingQuotes(false);
+    setQuotesError(null);
+    setLoadedQuotesConversationId(null);
     setLatestQuotes([]);
     callBridge(selectedThread.id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -357,14 +375,17 @@ export default function MessagesPage() {
   // Phase 2: Fetch the latest non-superseded quotes for a conversation.
   // expectedThreadId is set by callBridge so we can discard stale results on fast thread switching.
   const fetchLatestQuotes = async (conversationId: string, expectedThreadId?: string) => {
+    const threadId = expectedThreadId ?? currentBridgeThreadIdRef.current;
+    if (!threadId) return;
     setIsFetchingQuotes(true);
     try {
       const res = await fetch(`/api/quotes?conversationId=${encodeURIComponent(conversationId)}`);
       // Phase A guard: discard if thread changed
-      if (expectedThreadId && currentBridgeThreadIdRef.current !== expectedThreadId) return;
-      if (!res.ok) return;
+      if (currentBridgeThreadIdRef.current !== threadId) return;
+      if (!res.ok) throw new Error(`Loading quotes failed (HTTP ${res.status})`);
       const data = await res.json();
-      if (expectedThreadId && currentBridgeThreadIdRef.current !== expectedThreadId) return;
+      if (currentBridgeThreadIdRef.current !== threadId) return;
+      if (!Array.isArray(data.quotes)) throw new Error('Invalid quotes response');
       // Homeowners only see sent/accepted/revision_requested quotes — drafts are private to contractor
       const isHomeowner = user?.role === 'homeowner';
       const active = (data.quotes as QuoteResult[]).filter(q => {
@@ -373,10 +394,15 @@ export default function MessagesPage() {
         return true;
       });
       setLatestQuotes(active);
-    } catch {
-      // Non-critical — quote panel simply won't show
+      setLoadedQuotesConversationId(conversationId);
+      setQuotesError(null);
+    } catch (error) {
+      if (currentBridgeThreadIdRef.current === threadId) {
+        console.error('Error fetching quotes:', error);
+        setQuotesError('Could not load quotes. Please try again.');
+      }
     } finally {
-      setIsFetchingQuotes(false);
+      if (currentBridgeThreadIdRef.current === threadId) setIsFetchingQuotes(false);
     }
   };
 
@@ -386,8 +412,10 @@ export default function MessagesPage() {
     if (quotePollRef.current) clearInterval(quotePollRef.current);
     if (!bridgeConversationId) return;
     const convId = bridgeConversationId; // capture for closure safety
+    const threadId = currentBridgeThreadIdRef.current;
+    if (!threadId) return;
     quotePollRef.current = setInterval(() => {
-      fetchLatestQuotes(convId);
+      fetchLatestQuotes(convId, threadId);
     }, 8000);
     return () => {
       if (quotePollRef.current) clearInterval(quotePollRef.current);
@@ -399,7 +427,8 @@ export default function MessagesPage() {
   // If a draft already exists in the panel, open it for editing instead of generating a new one.
   // Guard: prevent double-open and opening while bridge is still resolving.
   const handleGenerateQuote = async () => {
-    if (!selectedThread || showQuoteBuilder) return;
+    if (!selectedThread || showQuoteBuilder || !bridgeConversationId || quotesError ||
+        loadedQuotesConversationId !== bridgeConversationId) return;
     // Reuse existing draft rather than generating a second one
     const existingDraft = latestQuotes.find(q => q.status === 'draft');
     if (existingDraft) {
@@ -407,9 +436,6 @@ export default function MessagesPage() {
       setReviseQuoteId(undefined);
       setShowQuoteBuilder(true);
       return;
-    }
-    if (!bridgeConversationId) {
-      await callBridge(selectedThread.id);
     }
     setEditDraftQuoteId(undefined);
     setReviseQuoteId(undefined);
@@ -855,13 +881,11 @@ export default function MessagesPage() {
                       {isFetchingQuotes && (
                         <div className="w-3 h-3 border border-slate-300 border-t-transparent rounded-full animate-spin" />
                       )}
-                      {bridgeError && (
-                        <span className="text-xs text-red-500">{bridgeError}</span>
-                      )}
                     </div>
                     <button
                       onClick={handleGenerateQuote}
-                      disabled={bridgeLoading || showQuoteBuilder}
+                      disabled={bridgeLoading || showQuoteBuilder || !!quotesError ||
+                        !bridgeConversationId || loadedQuotesConversationId !== bridgeConversationId}
                       className="flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-brand-dark disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold rounded-lg transition-all shadow-sm"
                     >
                       {bridgeLoading ? (
@@ -876,8 +900,23 @@ export default function MessagesPage() {
                   </div>
                 )}
 
+                {(bridgeError || quotesError) && (
+                  <div role="alert" className="flex-shrink-0 border-b border-gray-100 bg-slate-50 px-3 py-1.5 text-center text-xs text-red-600">
+                    {bridgeError || quotesError}{' '}
+                    <button
+                      onClick={() => bridgeError
+                        ? callBridge(selectedThread.id)
+                        : bridgeConversationId && fetchLatestQuotes(bridgeConversationId)}
+                      disabled={bridgeLoading || isFetchingQuotes}
+                      className="font-medium underline disabled:opacity-50"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                )}
+
                 {/* Phase A: Empty quote state — bridge resolved, no quotes yet */}
-                {bridgeConversationId && !bridgeLoading && !isFetchingQuotes && latestQuotes.length === 0 && selectedThread?.lead?.contractor?.id && (
+                {bridgeConversationId && loadedQuotesConversationId === bridgeConversationId && !quotesError && !bridgeLoading && !isFetchingQuotes && latestQuotes.length === 0 && selectedThread?.lead?.contractor?.id && (
                   <div className="flex-shrink-0 border-b border-gray-100 bg-slate-50 px-3 py-1.5">
                     <p className="text-xs text-slate-400 text-center">
                       {user?.role === 'contractor'

@@ -11,8 +11,13 @@ This is the single development checklist for the existing QuoteXbert platform.
   remain unverified. Isolation has code-level coverage; no authenticated
   non-test contractor live check was available.
 - The approved manual test quote attempt returned "Authentication required";
-  no draft was confirmed. The cause is not yet established. Reauthenticate the
-  existing contractor session before investigating or retrying.
+  no draft was confirmed. A later same-origin profile request returned 200 and
+  Clerk reported an active session, so current expiry does not explain the
+  earlier failure. Its historical cause remains unverified.
+- Quote polling also returned HTTP 500 separately. Runtime logs were unavailable,
+  so its server-side cause is unknown. The inbox now reports quote-load failures,
+  offers retry and avoids presenting a failed load as an empty quote list or
+  allowing the normal Generate Quote action before a successful load.
 - The job-posting page claimed all contractors were background-checked and
   rated, although job acceptance does not enforce that requirement. Its copy
   now invites homeowners to review profiles and available ratings instead;

@@ -52,4 +52,64 @@ test("inbox refresh validates responses and updates the open conversation", asyn
   assert.equal(selected.lead.status, "completed");
 });
 
+test("quote loading reports failures, recovers, and ignores a different thread", async () => {
+  const source = fs.readFileSync("app/messages/page.tsx", "utf8");
+  const ast = ts.createSourceFile("page.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let loader: ts.Expression | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "fetchLatestQuotes") loader = node.initializer;
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  assert.ok(loader);
+  const code = ts.transpileModule(`(${loader.getText(ast)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const currentThread = { current: "thread-1" };
+  let status = 500;
+  let payload: unknown = { quotes: [] };
+  let releaseRequest: (() => void) | undefined;
+  let delayRequest = false;
+  let error: string | null = null;
+  let loaded: string | null = null;
+  const state: { quotes: Array<{ id: string }> | null } = { quotes: null };
+  const getQuotes = () => state.quotes;
+  const load = vm.runInNewContext(code, {
+    user: { role: "contractor" }, currentBridgeThreadIdRef: currentThread,
+    fetch: async () => {
+      if (delayRequest) await new Promise<void>(resolve => { releaseRequest = resolve; });
+      return { ok: status === 200, status, json: async () => payload };
+    },
+    setIsFetchingQuotes: () => {},
+    setQuotesError: (value: string | null) => { error = value; },
+    setLoadedQuotesConversationId: (value: string) => { loaded = value; },
+    setLatestQuotes: (value: Array<{ id: string }>) => { state.quotes = value; },
+    console: { error: () => {} },
+  }) as (conversationId: string, threadId?: string) => Promise<void>;
+
+  await load("conversation-1");
+  assert.match(error ?? "", /Could not load quotes/);
+  assert.equal(loaded, null);
+  assert.equal(getQuotes(), null);
+  status = 200;
+  payload = { quotes: "invalid" };
+  await load("conversation-1");
+  assert.match(error ?? "", /Could not load quotes/);
+  payload = { quotes: [{ id: "draft", status: "draft" }] };
+  await load("conversation-1");
+  assert.equal(error, null);
+  assert.equal(loaded, "conversation-1");
+  assert.equal(getQuotes()?.[0]?.id, "draft");
+  status = 401;
+  delayRequest = true;
+  const staleRequest = load("conversation-1", "thread-1");
+  currentThread.current = "thread-2";
+  assert.ok(releaseRequest);
+  releaseRequest();
+  await staleRequest;
+  assert.equal(error, null);
+  assert.match(source, /loadedQuotesConversationId === bridgeConversationId && !quotesError/);
+  assert.match(source, /disabled=\{bridgeLoading \|\| showQuoteBuilder \|\| !!quotesError/);
+});
+
 console.log("inbox-loading regression tests passed");
