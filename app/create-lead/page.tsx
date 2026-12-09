@@ -662,7 +662,7 @@ export default function CreateLeadPage() {
                 Post Your Project
               </h1>
               <p className="text-sm sm:text-base text-rose-800 font-medium mt-1">
-                Get matched with verified contractors
+                Connect with local contractors
               </p>
             </div>
           </div>
@@ -675,7 +675,7 @@ export default function CreateLeadPage() {
             </div>
             <div className="flex items-center gap-2 bg-white p-3 rounded-lg shadow-md border-2 border-rose-200">
               <CheckCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />
-              <span className="text-sm font-semibold text-gray-800">Verified Contractors</span>
+              <span className="text-sm font-semibold text-gray-800">Local Contractors</span>
             </div>
             <div className="flex items-center gap-2 bg-white p-3 rounded-lg shadow-md border-2 border-rose-200">
               <CheckCircle className="w-5 h-5 text-rose-600 flex-shrink-0" />
@@ -1106,7 +1106,7 @@ export default function CreateLeadPage() {
             </li>
             <li className="flex items-start gap-2">
               <span className="text-green-500 font-bold">✓</span>
-              <span><strong>Verified Contractors:</strong> All contractors are background-checked and rated</span>
+              <span><strong>Contractor Profiles:</strong> Review profiles and available ratings before choosing</span>
             </li>
             <li className="flex items-start gap-2">
               <span className="text-green-500 font-bold">✓</span>

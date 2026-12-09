@@ -4,6 +4,18 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Marketplace QA checkpoint — 2026-12-08
+
+- The existing test job was accepted and the contractor's test message appeared
+  in the conversation. Homeowner receipt, quote response and dashboard updates
+  remain unverified. Isolation has code-level coverage; no authenticated
+  non-test contractor live check was available.
+- The job-posting page claimed all contractors were background-checked and
+  rated, although job acceptance does not enforce that requirement. Its copy
+  now invites homeowners to review profiles and available ratings instead.
+- Real Stripe sandbox checkout and webhook delivery remain unverified; the
+  earlier isolated sign-in and webhook attempts failed or timed out.
+
 ## Proposed subscription invoice safety checkpoint — 2026-12-08
 
 - Paid proposed-plan invoices now require a matching activated trial,
