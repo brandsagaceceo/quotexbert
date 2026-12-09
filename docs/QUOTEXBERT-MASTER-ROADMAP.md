@@ -10,9 +10,13 @@ This is the single development checklist for the existing QuoteXbert platform.
   in the conversation. Homeowner receipt, quote response and dashboard updates
   remain unverified. Isolation has code-level coverage; no authenticated
   non-test contractor live check was available.
+- The approved manual test quote attempt returned "Authentication required";
+  no draft was confirmed. The cause is not yet established. Reauthenticate the
+  existing contractor session before investigating or retrying.
 - The job-posting page claimed all contractors were background-checked and
   rated, although job acceptance does not enforce that requirement. Its copy
-  now invites homeowners to review profiles and available ratings instead.
+  now invites homeowners to review profiles and available ratings instead;
+  Production deployment `30757be` was confirmed READY.
 - Real Stripe sandbox checkout and webhook delivery remain unverified; the
   earlier isolated sign-in and webhook attempts failed or timed out.
 
