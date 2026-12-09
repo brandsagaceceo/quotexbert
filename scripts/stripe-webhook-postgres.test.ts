@@ -442,6 +442,37 @@ async function main() {
     [4000, 1000],
   );
   assert.equal(await prisma.universalCreditTransaction.count(), 4);
+  await prisma.user.update({
+    where: { id: contractorId },
+    data: { notifyMessageInApp: true },
+  });
+  assert.equal(
+    (
+      await send(
+        "invoice.payment_failed",
+        { ...topUpInvoice, status: "open", paid: false },
+        "evt_topup_stale_failure",
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await prisma.contractorMonthlyCreditTopUp.findUniqueOrThrow({
+        where: { id: topUp.id },
+      })
+    ).status,
+    "active",
+  );
+  assert.equal(
+    await prisma.notification.count({
+      where: {
+        userId: contractorId,
+        type: "MONTHLY_CREDIT_TOP_UP_PAYMENT_FAILED",
+      },
+    }),
+    0,
+  );
   assert.equal(
     (
       await send(
@@ -487,6 +518,38 @@ async function main() {
     "canceled",
   );
   assert.equal(await prisma.universalCreditTransaction.count(), 4);
+  assert.equal(
+    (
+      await send(
+        "invoice.payment_failed",
+        {
+          ...topUpInvoice,
+          id: "in_offline_after_cancel",
+          status: "open",
+          paid: false,
+        },
+        "evt_topup_failure_after_cancel",
+      )
+    ).status,
+    200,
+  );
+  assert.equal(
+    (
+      await prisma.contractorMonthlyCreditTopUp.findUniqueOrThrow({
+        where: { id: topUp.id },
+      })
+    ).status,
+    "canceled",
+  );
+  assert.equal(
+    await prisma.notification.count({
+      where: {
+        userId: contractorId,
+        type: "MONTHLY_CREDIT_TOP_UP_PAYMENT_FAILED",
+      },
+    }),
+    1,
+  );
 
   const { postUniversalCreditEntry } = await import(
     "../lib/contractor-credits"

@@ -945,17 +945,22 @@ function isStripeInvoiceUrl(value: unknown): value is string {
 async function handleMonthlyCreditTopUpInvoiceFailed(invoice: any) {
   const resolved = await resolveMonthlyCreditTopUpForInvoice(invoice);
   if (!resolved) return;
+  if (typeof invoice.id !== "string" || !invoice.id) {
+    throw new Error("MONTHLY_TOP_UP_INVOICE_ID_REQUIRED");
+  }
   const now = new Date();
-  await prisma.contractorMonthlyCreditTopUp.updateMany({
+  const updated = await prisma.contractorMonthlyCreditTopUp.updateMany({
     where: {
       id: resolved.topUp.id,
       status: { notIn: ["canceled", "checkout_failed"] },
+      OR: [{ latestInvoiceId: null }, { latestInvoiceId: { not: invoice.id } }],
     },
     data: {
       status: "past_due",
       lastPaymentFailedAt: now,
     },
   });
+  if (updated.count === 0) return;
   const contractor = await prisma.user.findUnique({
     where: { id: resolved.topUp.contractorId },
     select: { notifyMessageInApp: true },

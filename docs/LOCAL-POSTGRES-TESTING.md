@@ -78,6 +78,10 @@ tests refund and dispute review records without deducting credits or
 calculating an exact spent-credit loss. The one-time purchase fixtures also
 cover delayed payment success, failure and duplicate delivery; these locally
 signed events do not prove actual Stripe delivery.
+Monthly top-up fixtures also check that a late failure for the latest paid
+invoice does not reverse its active status or send a failure notification, and
+that a failure after cancellation does not notify the contractor. This does
+not verify ordering across different invoices or concurrent webhook delivery.
 
 ## Preparing real Stripe test-mode acceptance
 

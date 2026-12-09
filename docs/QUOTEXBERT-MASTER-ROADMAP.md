@@ -4,6 +4,14 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Monthly top-up failure ordering checkpoint — 2026-12-08
+
+- The existing webhook ignores a late failure for the latest successfully
+  recorded top-up invoice and does not send a failure notification after
+  cancellation. Locally signed, isolated PostgreSQL fixtures cover these
+  cases; real Stripe delivery, cross-invoice ordering and concurrent events
+  remain unverified. No billing gates or pricing were enabled.
+
 ## Credit checkout delayed-payment checkpoint — 2026-12-08
 
 - The existing one-time credit purchase webhook now waits for payment when a
