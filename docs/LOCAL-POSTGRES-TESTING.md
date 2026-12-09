@@ -82,6 +82,10 @@ Monthly top-up fixtures also check that a late failure for the latest paid
 invoice does not reverse its active status or send a failure notification, and
 that a failure after cancellation does not notify the contractor. This does
 not verify ordering across different invoices or concurrent webhook delivery.
+Proposed-plan fixtures reject a paid invoice before its trial reservation is
+activated or when the Stripe customer does not match; retrying the same
+locally signed invoice after activation grants the allowance once. The
+activation record in this fixture is prepared directly, not through Checkout.
 
 ## Preparing real Stripe test-mode acceptance
 

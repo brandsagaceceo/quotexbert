@@ -1643,18 +1643,49 @@ async function grantProposedPlanCreditsForPaidInvoice(invoice: any) {
     subscription.metadata,
   );
   if (grant) {
-    await grantPaidSubscriptionCredits(grant);
     const reservationId = subscription.metadata.qxbTrialReservationId;
-    if (reservationId) {
-      await prisma.contractorIntroductoryTrial.updateMany({
-        where: {
-          id: reservationId,
-          stripeSubscriptionId: stripeSubscriptionId,
-          status: "trialing",
-        },
-        data: { status: "converted" },
-      });
+    if (!reservationId) {
+      throw new Error("PROPOSED_SUBSCRIPTION_RESERVATION_REQUIRED");
     }
+    const trial = await prisma.contractorIntroductoryTrial.findUnique({
+      where: { id: reservationId },
+      include: {
+        contractor: {
+          select: {
+            stripeCustomerId: true,
+            billing: { select: { stripeCustomerId: true } },
+          },
+        },
+      },
+    });
+    const customerId = getStripeId(subscription.customer);
+    const linkedCustomerIds = [
+      trial?.contractor.stripeCustomerId,
+      trial?.contractor.billing?.stripeCustomerId,
+    ].filter((value): value is string => Boolean(value));
+    if (
+      !trial ||
+      trial.contractorId !== grant.contractorId ||
+      trial.proposedPlanId !== grant.planId ||
+      trial.stripeSubscriptionId !== stripeSubscriptionId ||
+      !["trialing", "converted", "canceled"].includes(trial.status) ||
+      !trial.trialStart ||
+      !customerId ||
+      getStripeId(invoice.customer) !== customerId ||
+      new Set(linkedCustomerIds).size !== 1 ||
+      !linkedCustomerIds.includes(customerId)
+    ) {
+      throw new Error("PROPOSED_SUBSCRIPTION_INVOICE_OWNER_OR_ACTIVATION_INVALID");
+    }
+    await grantPaidSubscriptionCredits(grant);
+    await prisma.contractorIntroductoryTrial.updateMany({
+      where: {
+        id: reservationId,
+        stripeSubscriptionId: stripeSubscriptionId,
+        status: "trialing",
+      },
+      data: { status: "converted" },
+    });
   }
 }
 

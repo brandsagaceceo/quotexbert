@@ -4,6 +4,15 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Proposed subscription invoice safety checkpoint — 2026-12-08
+
+- Paid proposed-plan invoices now require a matching activated trial,
+  subscription, contractor, plan and Stripe customer before granting credits.
+  An invoice arriving before activation fails for Stripe retry rather than
+  granting prematurely. Local signed fixtures cover the retry, customer
+  mismatch and duplicate grant; actual Stripe checkout and activation remain
+  unverified. No pricing or billing gates were enabled.
+
 ## Monthly top-up failure ordering checkpoint — 2026-12-08
 
 - The existing webhook ignores a late failure for the latest successfully

@@ -75,6 +75,13 @@ async function main() {
 
   const subscriptionId = "sub_offline_plan";
   const topUpSubscriptionId = "sub_offline_topup";
+  const trial = await prisma.contractorIntroductoryTrial.create({
+    data: {
+      contractorId,
+      proposedPlanId: "basic-services",
+      status: "pending",
+    },
+  });
   const topUp = await prisma.contractorMonthlyCreditTopUp.create({
     data: {
       contractorId,
@@ -90,7 +97,11 @@ async function main() {
     [subscriptionId]: {
       id: subscriptionId,
       customer: customerId,
-      metadata: { contractorId, qxbProposedPlanId: "basic-services" },
+      metadata: {
+        contractorId,
+        qxbProposedPlanId: "basic-services",
+        qxbTrialReservationId: trial.id,
+      },
     },
     [topUpSubscriptionId]: {
       id: topUpSubscriptionId,
@@ -317,8 +328,58 @@ async function main() {
     period_end: 1800000000,
   };
   assert.equal(
-    (await send("invoice.payment_succeeded", invoice, "evt_plan")).status,
+    (await send("invoice.payment_succeeded", invoice, "evt_plan_before_activation"))
+      .status,
+    500,
+  );
+  assert.equal(
+    await prisma.leadCreditTransaction.count({
+      where: { source: "subscription" },
+    }),
+    0,
+  );
+  await prisma.contractorIntroductoryTrial.update({
+    where: { id: trial.id },
+    data: {
+      status: "trialing",
+      stripeSubscriptionId: subscriptionId,
+      trialStart: new Date("2026-01-01T00:00:00Z"),
+      trialEnd: new Date("2026-01-08T00:00:00Z"),
+    },
+  });
+  assert.equal(
+    (
+      await send(
+        "invoice.payment_succeeded",
+        { ...invoice, customer: "cus_other_offline_fixture" },
+        "evt_plan_wrong_customer",
+      )
+    ).status,
+    500,
+  );
+  assert.equal(
+    await prisma.leadCreditTransaction.count({
+      where: { source: "subscription" },
+    }),
+    0,
+  );
+  assert.equal(
+    (
+      await send(
+        "invoice.payment_succeeded",
+        invoice,
+        "evt_plan_before_activation",
+      )
+    ).status,
     200,
+  );
+  assert.equal(
+    (
+      await prisma.contractorIntroductoryTrial.findUniqueOrThrow({
+        where: { id: trial.id },
+      })
+    ).status,
+    "converted",
   );
   assert.equal(
     (
