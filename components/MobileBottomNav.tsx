@@ -24,6 +24,15 @@ export default function MobileBottomNav() {
   const [showPostChoice, setShowPostChoice] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const updateViewport = () => setIsMobile(!desktop.matches);
+    updateViewport();
+    desktop.addEventListener("change", updateViewport);
+    return () => desktop.removeEventListener("change", updateViewport);
+  }, []);
 
   // Close the post-job choice sheet whenever navigation happens
   useEffect(() => {
@@ -31,7 +40,7 @@ export default function MobileBottomNav() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!isSignedIn || !authUser?.id) return;
+    if (!isMobile || !isSignedIn || !authUser?.id) return;
 
     const fetchUnread = () => {
       fetch(`/api/notifications?userId=${authUser.id}`)
@@ -54,10 +63,10 @@ export default function MobileBottomNav() {
       clearInterval(interval);
       window.removeEventListener('notifications:allRead', handleAllRead);
     };
-  }, [isSignedIn, authUser?.id]);
+  }, [isMobile, isSignedIn, authUser?.id]);
 
   useEffect(() => {
-    if (!isSignedIn || !authUser?.id) return;
+    if (!isMobile || !isSignedIn || !authUser?.id) return;
     const fetchMessageUnread = () => {
       fetch(`/api/threads?userId=${authUser.id}`)
         .then((r) => r.json())
@@ -78,7 +87,7 @@ export default function MobileBottomNav() {
       clearInterval(interval);
       window.removeEventListener('messages:read', fetchMessageUnread);
     };
-  }, [isSignedIn, authUser?.id]);
+  }, [isMobile, isSignedIn, authUser?.id]);
 
   if (!isSignedIn || !authUser) {
     return null;

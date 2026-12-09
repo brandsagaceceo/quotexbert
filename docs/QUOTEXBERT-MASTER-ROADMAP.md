@@ -4,6 +4,32 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Production CPU and marketplace QA checkpoint — 2026-12-09
+
+- Production remained paused for exceeding the Hobby Fluid Active CPU limit;
+  the public site returned HTTP 402 `DEPLOYMENT_DISABLED`. Vercel displayed a
+  pause ending January 8, 2027. Fresh runtime logs and the live quote journey
+  could not be checked while paused; the quote 500 and authentication failure
+  remain undiagnosed.
+- The displayed November 9–December 9 usage was about 336,000 function
+  invocations and 3h 47m Fluid Active CPU. The available recent 12-hour
+  breakdown ranked `/renovation-cost/[city]/[type]` first at 459 invocations
+  and 10s CPU, followed by `/toronto/[neighbourhood]/[service]` at 27 and
+  3.06s, and `/contractor-leads/[city]` at 128 and 2.11s. This short window
+  does not establish the top routes or cause over the full billing period.
+- The root layout forces dynamic rendering; SEO pages, middleware and Clerk
+  authentication need a compatibility review before changing shared caching.
+  Chat polls messages and typing, the inbox polls threads and quotes, and the
+  header and mobile navigation separately poll notifications. Multiple auth
+  hooks also request the user role. Scheduled jobs include per-user database
+  queries, but the available metrics do not establish their full-period CPU
+  contribution. The health indicator is mounted only in development.
+- Mobile navigation now polls its notification and conversation badges only
+  below the existing `md` breakpoint, fetching immediately when returning to
+  mobile. Focused local polling and inbox regressions cover the change; the
+  production effect remains unmeasured. Message notifications and private
+  response caching are unchanged.
+
 ## Marketplace QA checkpoint — 2026-12-08
 
 - The existing test job was accepted and the contractor's test message appeared
