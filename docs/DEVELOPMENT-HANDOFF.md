@@ -1,5 +1,21 @@
 # QuoteXbert development handoff
 
+## Development continuation — 2026-12-10
+
+- Continued from `fee15f8` on `live` while preserving the unrelated unstaged
+  `scripts/marketplace-test-isolation.test.ts` edit documented below.
+- Implemented the missing manual SEO/blog editorial-image upload in the
+  existing Blog Studio. It uses shared browser and server optimization,
+  produces bounded WebP display images, requires alt text and a public image
+  credit, and renders only trusted QuoteXbert public-Blob image URLs.
+- Focused image tests, TypeScript and the Next.js production build passed.
+  No database migration, paid generation, scheduler, billing or feature flag
+  was enabled. The change is not yet Production-deployed or live-verified.
+- Remaining image work includes dedicated thumbnails, additional eligible
+  display-photo paths, legacy image conversion decisions and deployed visual
+  verification. Amazon image permissions and dependable affiliate reporting
+  remain external/unfinished; do not scrape or rehost restricted imagery.
+
 ## End-of-night checkpoint — 2026-12-09
 
 This section supersedes the older snapshots below. The

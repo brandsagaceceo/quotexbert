@@ -4,6 +4,26 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Development continuation — 2026-12-10
+
+- Added an admin-only SEO editorial-image upload to the existing Blog Studio.
+  The browser and server share the established photo-optimization pipeline;
+  eligible JPEG, PNG and WebP files are normalized to bounded WebP display
+  images before public Blob storage. The editor requires descriptive alt text
+  and a public image credit and inserts the image into the existing article
+  Markdown. The public renderer only displays images from QuoteXbert's trusted
+  public Blob host, with lazy loading and asynchronous decoding.
+- This closes the missing manual blog-photo upload path without a schema
+  change, migration, paid generation or automatic publication. It does not
+  select images automatically, license third-party images, authorize Amazon
+  product-image use or retroactively optimize existing files.
+- `scripts/seo-content-images.test.ts`, `npm run typecheck` and the Next.js
+  production build passed locally. No environment setting or scheduler was
+  enabled, and Production deployment/runtime behavior is not yet verified.
+- Next: add dedicated thumbnail handling to another eligible existing display
+  path, then continue rights-reviewed Feed content and approved affiliate
+  imagery/reporting. Preserve original evidence and analysis photos.
+
 ## End-of-night checkpoint — 2026-12-09
 
 - The [development handoff](./DEVELOPMENT-HANDOFF.md#end-of-night-checkpoint--2026-12-09)
@@ -39,7 +59,9 @@ This is the single development checklist for the existing QuoteXbert platform.
   Sharp is a production dependency. Existing stored images are not
   retroactively converted. Blog photo uploads, other photo inputs, dedicated
   thumbnails, broader responsive-image work and a production image audit remain
-  outstanding. A local size scan found several legacy profile
+  outstanding. The existing Blog Studio now supports manually adding optimized,
+  credited editorial images to SEO article Markdown; automatic image selection
+  and retroactive conversion remain outstanding. A local size scan found several legacy profile
   PNGs around 1.7 MiB; they were not replaced or recompressed. Private Feed images remain `private, no-store` so
   moderation and revocation are not undermined. Browser support, storage and
   actual image size/quality require deployed verification.
@@ -74,7 +96,7 @@ This is the single development checklist for the existing QuoteXbert platform.
   the preferred weekly limit; the weekly limit is not a hard restriction on
   concurrent manual publication. Existing local topics, internal links and
   sitemap behavior remain in place. Paid generation remains hard-disabled;
-  image selection and production verification remain outstanding.
+  automatic image selection and production verification remain outstanding.
 - **SEO schema proposal:** The Prisma models `SeoPublishingSettings` and
   `SeoPublishingEvent` are present, but no repository migration creates their
   tables. [The proposed SQL](./proposals/seo-publishing-schema.sql) creates only

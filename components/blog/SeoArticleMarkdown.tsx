@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { APPROVED_AFFILIATE_PRODUCTS } from "@/lib/seo/affiliate-products";
+import { isApprovedSeoImageUrl } from "@/lib/seo/content-image-url";
 
 interface Props {
   content: string;
@@ -15,6 +16,25 @@ export default function SeoArticleMarkdown({ content }: Props) {
           .map((line) => line.trim())
           .filter(Boolean);
         if (!lines.length) return null;
+
+        const image = lines[0]?.match(/^!\[([^\]]+)\]\(([^)]+)\)$/);
+        if (
+          image?.[1] &&
+          image[2] &&
+          lines.length === 1 &&
+          isApprovedSeoImageUrl(image[2])
+        ) {
+          return (
+            <img
+              key={index}
+              src={image[2]}
+              alt={image[1]}
+              loading="lazy"
+              decoding="async"
+              className="h-auto w-full rounded-xl bg-slate-100 object-cover"
+            />
+          );
+        }
 
         const heading = lines[0]?.match(/^(#{2,3})\s+(.+)$/);
         const headingLevel = heading?.[1];

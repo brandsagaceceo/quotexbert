@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { APPROVED_AFFILIATE_PRODUCTS } from "@/lib/seo/affiliate-products";
 import SeoArticleMarkdown from "@/components/blog/SeoArticleMarkdown";
+import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
 
 interface SeoArticle {
   id: string;
@@ -61,6 +62,7 @@ export default function SeoArticleReviewPage() {
   const [autoPublish, setAutoPublish] = useState(false);
   const [schedulePaused, setSchedulePaused] = useState(false);
   const [articleSchedule, setArticleSchedule] = useState<Record<string, string>>({});
+  const [imageBusy, setImageBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -186,6 +188,51 @@ export default function SeoArticleReviewPage() {
           : "Draft saved.",
       );
     });
+  }
+
+  async function uploadArticleImage(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!edit) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const file = form.get("file");
+    if (!(file instanceof File) || !file.size) {
+      setError("Choose an editorial image to upload.");
+      return;
+    }
+    setImageBusy(true);
+    setError("");
+    try {
+      const optimized = await optimizeBrowserPhoto(file, {
+        width: 1920,
+        height: 1920,
+        maxUploadBytes: 10 * 1024 * 1024,
+      });
+      form.set("file", optimized);
+      const response = await fetch("/api/admin/seo-images", {
+        method: "POST",
+        body: form,
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw new Error(data.error || "Unable to upload editorial image.");
+      updateEdit(
+        "content",
+        `${edit.content.trim()}\n\n${data.markdown}`.trim(),
+      );
+      formElement.reset();
+      setMessage(
+        "Optimized image added to the draft. Save and reapprove the article before publishing.",
+      );
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to upload editorial image.",
+      );
+    } finally {
+      setImageBusy(false);
+    }
   }
 
   async function setArticleStatus(
@@ -506,6 +553,59 @@ export default function SeoArticleReviewPage() {
                     className="mt-1 w-full rounded border p-2 font-mono text-sm"
                   />
                 </label>
+                <form
+                  onSubmit={uploadArticleImage}
+                  className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2"
+                >
+                  <div className="sm:col-span-2">
+                    <p className="font-medium text-slate-900">
+                      Add an optimized editorial image
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600">
+                      Use only QuoteXbert-owned or licensed images. Do not upload
+                      Amazon product imagery unless its use is explicitly
+                      authorized.
+                    </p>
+                  </div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Image
+                    <input
+                      name="file"
+                      type="file"
+                      required
+                      accept="image/jpeg,image/png,image/webp"
+                      className="mt-1 block w-full rounded border bg-white p-2"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">
+                    Descriptive alt text
+                    <input
+                      name="alt"
+                      required
+                      minLength={3}
+                      maxLength={220}
+                      className="mt-1 w-full rounded border bg-white p-2"
+                    />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                    Public image credit
+                    <input
+                      name="credit"
+                      required
+                      minLength={3}
+                      maxLength={220}
+                      placeholder="QuoteXbert-owned image or licensed creator credit"
+                      className="mt-1 w-full rounded border bg-white p-2"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={busy || imageBusy}
+                    className="rounded bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:justify-self-start"
+                  >
+                    {imageBusy ? "Optimizing and uploading…" : "Add image to draft"}
+                  </button>
+                </form>
                 <details className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                   <summary className="cursor-pointer font-medium text-slate-900">
                     Preview unpublished article
