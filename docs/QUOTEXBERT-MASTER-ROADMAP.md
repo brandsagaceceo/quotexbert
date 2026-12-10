@@ -65,7 +65,9 @@ This is the single development checklist for the existing QuoteXbert platform.
   cards now request the existing authorized 480px thumbnail for private AI
   concept images as well as original photos. If the derivative fails, cards
   retry the original; external legacy URLs remain unchanged. The original
-  private image and AI-analysis data are not modified.
+  private image and AI-analysis data are not modified. The shared saved-project
+  list and existing-photo upload previews also use private thumbnails; local
+  previews stay local and full-detail views remain unchanged.
 - **Amazon — PARTIAL / GATED:** The existing content dashboard now has an
   administrator-only Canada tracking-ID setting and an opt-in way to prepare
   canonical direct product links for manual review. A supplied manual tagged

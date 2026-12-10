@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from 'react';
-import Image from 'next/image';
+import { PrivatePhotoThumbnail } from "@/components/PrivatePhotoThumbnail";
 import Link from 'next/link';
 import { Trash, Upload, CheckCircle2, Clock, ArrowUpCircle, X } from 'lucide-react';
 
@@ -277,7 +277,7 @@ export default function SavedProjectsList({ homeownerId }: SavedProjectsProps) {
                 {/* Image */}
                 <div className="relative h-48 bg-rose-50">
                   {allImages.length > 0 ? (
-                    <Image src={allImages[0]} alt={project.title} fill className="object-cover" unoptimized />
+                    <PrivatePhotoThumbnail src={allImages[0]} alt={project.title} sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-5xl">🏠</div>
                   )}

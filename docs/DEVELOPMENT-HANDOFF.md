@@ -18,6 +18,8 @@
 - Saved-project cards use private thumbnails for both before photos and AI
   concepts, retrying the original if thumbnail generation fails. Focused
   thumbnail, access and fallback checks passed; original images are unchanged.
+  The shared saved-project list and uploaded-photo previews also use these
+  thumbnails; local previews and full-detail views retain their existing paths.
 - Existing static blog Unsplash images with valid source dimensions now offer
   responsive aspect-ratio-preserving candidates; inline images load lazily.
   Existing sources and rights status are unchanged. Focused source-set and

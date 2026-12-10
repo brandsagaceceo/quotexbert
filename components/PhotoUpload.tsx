@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useRef } from "react";
-import Image from "next/image";
+import React, { useState, useRef } from "react";
+import { PrivatePhotoThumbnail } from "@/components/PrivatePhotoThumbnail";
 import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
 
 interface PhotoUploadProps {
@@ -192,13 +192,10 @@ export default function PhotoUpload({
           {photos.map((photo, index) => (
             <div key={index} className="relative group">
               <div className="aspect-square relative rounded-lg overflow-hidden border border-gray-200">
-                <Image
+                <PrivatePhotoThumbnail
                   src={photo}
                   alt={`Project photo ${index + 1}`}
-                  fill
-                  className="object-cover"
                   sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                  unoptimized
                 />
               </div>
               

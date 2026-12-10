@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { X, Upload, Image as ImageIcon, Check } from "lucide-react";
+import { privatePhotoThumbnailUrl } from "@/lib/private-photo-path";
 
 interface PhotoUploadProps {
   photos: string[];
@@ -377,9 +378,14 @@ export default function PhotoUploadFixed({
               <div className="aspect-square relative rounded-xl overflow-hidden border-2 border-gray-200 bg-gray-100">
                 {/* Preview Image */}
                 <img
-                  src={item.previewUrl}
+                  src={privatePhotoThumbnailUrl(item.previewUrl)}
                   alt={`Project photo ${index + 1}`}
                   className="w-full h-full object-cover"
+                  loading="lazy"
+                  onError={(event) => {
+                    if (event.currentTarget.getAttribute("src") !== item.previewUrl)
+                      event.currentTarget.src = item.previewUrl;
+                  }}
                 />
                 
                 {/* Uploading Overlay */}

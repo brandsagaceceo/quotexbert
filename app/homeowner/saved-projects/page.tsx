@@ -9,7 +9,7 @@ import { Plus, Sparkles, BookOpen, Upload, Trash2, ExternalLink, Pencil } from "
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 import BlogProductRecommendations from "@/components/BlogProductRecommendations";
 import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
-import { SavedProjectPhoto } from "@/components/SavedProjectPhoto";
+import { PrivatePhotoThumbnail } from "@/components/PrivatePhotoThumbnail";
 
 interface SavedProject {
   id: string;
@@ -344,7 +344,7 @@ export default function SavedProjectsPage() {
                         {originalPhoto && (
                           <div>
                             <div className="relative h-32 overflow-hidden rounded-lg bg-gray-100">
-                              <SavedProjectPhoto src={originalPhoto} alt={`Original photo for ${project.title}`} />
+                              <PrivatePhotoThumbnail src={originalPhoto} alt={`Original photo for ${project.title}`} />
                             </div>
                             <p className="mt-1 text-xs text-gray-500">Original photo</p>
                           </div>
@@ -352,7 +352,7 @@ export default function SavedProjectsPage() {
                         {visualizerImage && (
                           <div>
                             <div className="relative h-32 overflow-hidden rounded-lg bg-gray-100">
-                              <SavedProjectPhoto src={visualizerImage} alt={`AI concept for ${project.title}`} />
+                              <PrivatePhotoThumbnail src={visualizerImage} alt={`AI concept for ${project.title}`} />
                             </div>
                             <p className="mt-1 text-xs text-gray-500">AI concept</p>
                           </div>
