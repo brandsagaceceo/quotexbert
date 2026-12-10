@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { authorizeCron } from '@/lib/cron-auth';
 import { sendQuoteFollowUpReminders } from '@/lib/contractor-crm/quote-follow-up-reminders';
+import { sendCustomerFollowUpReminders } from '@/lib/contractor-crm/customer-follow-up-reminders';
 
 export async function POST(request: NextRequest) {
   const authError = authorizeCron(request);
@@ -112,19 +113,22 @@ export async function POST(request: NextRequest) {
     }
 
     let quoteReminders: { sent: number; failed: number } | null;
+    let customerReminders: { sent: number; failed: number } | null;
     try {
       quoteReminders = await sendQuoteFollowUpReminders();
+      customerReminders = await sendCustomerFollowUpReminders();
     } catch (error) {
-      console.error('[AutoFollow-Up] Quote reminder check failed', { errorType: error instanceof Error ? error.name : 'UnknownError' });
-      return NextResponse.json({ success: false, error: 'Quote reminder check failed; other follow-ups may already have completed.' }, { status: 500 });
+      console.error('[AutoFollow-Up] Reminder check failed', { errorType: error instanceof Error ? error.name : 'UnknownError' });
+      return NextResponse.json({ success: false, error: 'Reminder check failed; other follow-ups may already have completed.' }, { status: 500 });
     }
     return NextResponse.json({
-      success: !quoteReminders?.failed,
+      success: !quoteReminders?.failed && !customerReminders?.failed,
       noResponseJobs: jobsWithNoResponses.length,
       viewedNoBidJobs: jobsViewedNoBid.length,
       quoteReminders,
+      customerReminders,
       message: 'Contractor follow-up check completed'
-    }, { status: quoteReminders?.failed ? 207 : 200 });
+    }, { status: quoteReminders?.failed || customerReminders?.failed ? 207 : 200 });
 
   } catch (error) {
     console.error('[AutoFollow-Up] Error:', error);

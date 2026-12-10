@@ -50,6 +50,7 @@ export async function POST(request: Request) {
       if (consumed.count !== 1) return false;
       await tx.contractorCustomer.create({
         data: { ...input.customer, contractorId: link.contractorId, homeownerId: null, source: "external" },
+        select: { id: true },
       });
       return true;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

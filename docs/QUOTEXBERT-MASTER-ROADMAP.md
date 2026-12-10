@@ -15,7 +15,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours. An explicit Ontario city allowlist and manual handoff are prepared behind separate gates; the profile radius is not distance-verified or enforced. Retain existing credit and spending gates. |
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation manual takeover is prepared behind separate gates. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
-| Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status and follow-up dates are prepared; external-provider integration, note history, reminders and database-backed verification remain outstanding. |
+| Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status, follow-up dates and gated in-app contractor reminders are prepared; external-provider integration, note history and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates, private notes, a manually checked dashboard queue and scheduled in-app contractor reminders are prepared. Real database concurrency and scheduled delivery verification remain outstanding; no customer message is sent. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
@@ -209,6 +209,27 @@ mocked API, runner and browser checks, Prisma validation and TypeScript
 passed; real database locking/concurrency and production are unverified.
 Review schema and migration history, verify a recoverable backup and obtain
 explicit approval before any production schema change.
+
+### Private customer follow-up reminders — prepared, not enabled
+
+The existing daily contractor follow-up cron can create an in-app notification
+for an active contractor when a private customer's follow-up is due and the
+customer status is new or active. It processes at most 100 per run and claims
+each customer/date transactionally with the notification; the notification
+contains no customer name, contact details or private notes. It does not send
+email or customer messages. The CRM gates plus default-off
+`CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_ENABLED` and
+`CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_DATABASE_READY` are required.
+The [customer proposal](./proposals/contractor-customers.sql) is unapplied;
+an isolated database created from the older proposal also needs the
+[review-only upgrade](./proposals/contractor-customer-follow-up-reminders-upgrade.sql).
+One notification is created per stored follow-up timestamp: moving a date away
+and then back to the same timestamp will not create another reminder unless a
+different timestamp was reminded in between. The daily cron is not an
+exact-time delivery service. Focused mocked checks and TypeScript passed; real
+database concurrency, cron delivery and production remain unverified. Review
+schema and migration history, verify a recoverable backup and obtain explicit
+approval before any production schema change.
 
 ### Private job financial entries — prepared, not enabled
 

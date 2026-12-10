@@ -11,6 +11,7 @@ CREATE TABLE "contractor_customers" (
   "status" VARCHAR(24) NOT NULL DEFAULT 'new',
   "notes" TEXT NOT NULL DEFAULT '',
   "nextFollowUpAt" TIMESTAMP(3),
+  "followUpRemindedFor" TIMESTAMP(3),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "contractor_customers_pkey" PRIMARY KEY ("id"),

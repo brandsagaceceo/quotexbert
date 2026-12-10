@@ -75,6 +75,21 @@ authorization test fails on an unrelated expected scheduled-route list.
 Production schema changes require explicit approval, migration-history review
 and a verified recovery point.
 
+Private customer follow-up notifications are prepared in the existing daily
+cron behind the CRM gates and default-off
+`CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_ENABLED` and
+`CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_DATABASE_READY`. At most 100 due new
+or active customer follow-ups are processed per run, with an atomic claim and
+in-app notification; no customer message or email is sent. The reminder text
+contains no customer name, contact details or notes. A timestamp already
+reminded is not re-sent if moved away and then back to that same timestamp.
+The [customer proposal](./proposals/contractor-customers.sql) and
+[older-table upgrade](./proposals/contractor-customer-follow-up-reminders-upgrade.sql)
+are review-only and unapplied. Focused mocked tests, Prisma validation and
+TypeScript passed; actual cron delivery, database concurrency and production
+are unverified. Production schema changes require explicit approval,
+migration-history review and a verified recovery point.
+
 Manual private financial entries are prepared behind default-off
 `CONTRACTOR_FINANCES_ENABLED` and `CONTRACTOR_FINANCES_DATABASE_READY`
 flags, with isolated preview gates outside production. Existing accepted jobs

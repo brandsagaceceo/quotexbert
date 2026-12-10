@@ -972,6 +972,7 @@ model ContractorCustomer {
   status          String   @default("new") @db.VarChar(24)
   notes           String   @default("") @db.Text
   nextFollowUpAt  DateTime?
+  followUpRemindedFor DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   appointments    ContractorCustomerAppointment[]

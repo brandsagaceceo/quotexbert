@@ -39,6 +39,10 @@ export function getNotificationActionUrl(notification: NotificationLink) {
     return `/contractor/quotes?quoteId=${encodeURIComponent(notification.relatedId)}`;
   }
 
+  if (normalizedType === "customer_follow_up_due") {
+    return "/contractor/customers";
+  }
+
   const contractorId = payload.contractorId || payload.fromUserId;
   const contractorSuffix = contractorId
     ? `&contractorId=${encodeURIComponent(contractorId)}`
