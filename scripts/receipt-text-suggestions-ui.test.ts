@@ -15,7 +15,8 @@ async function main() {
     }).outputText;
     const policy = compile("lib\\contractor-finances\\receipt-text.ts");
     const component = compile("components\\contractor\\ReceiptTextSuggestions.tsx");
-    for (const supported of [false, true]) {
+    for (const mode of ["unsupported", "attached", "local"] as const) {
+      const supported = mode !== "unsupported";
       const page = await browser.newPage();
       try {
         await page.setContent('<div id="root"></div>');
@@ -37,8 +38,11 @@ async function main() {
             throw new Error("Unexpected import: " + name);
           };
           ${component}
-          ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.ReceiptTextSuggestions, { url: "/private-receipt", disabled: false, onApply: (value) => { window.applied = value; } }));
+          ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.ReceiptTextSuggestions, { ${mode === "local" ? "" : 'url: "/private-receipt",'} disabled: false, onApply: (value) => { window.applied = value; } }));
         ` });
+        if (mode === "local") {
+          await page.getByLabel("Receipt photo for local recognition").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("local") });
+        }
         await page.getByRole("button", { name: "Suggest receipt details" }).click();
         if (!supported) {
           await page.getByRole("alert").getByText("This browser does not support receipt text recognition.", { exact: false }).waitFor();
@@ -63,7 +67,7 @@ async function main() {
             const state = window as unknown as { calls: string[]; closedImage: boolean; applied: { merchant: string; total: string } };
             return { calls: state.calls, closedImage: state.closedImage, applied: state.applied };
           });
-          assert.deepEqual(result.calls, ["/private-receipt"]);
+          assert.deepEqual(result.calls, mode === "local" ? [] : ["/private-receipt"]);
           assert.equal(result.closedImage, true);
           assert.equal(result.applied.merchant, "Shop");
           assert.equal(result.applied.total, "11.30");

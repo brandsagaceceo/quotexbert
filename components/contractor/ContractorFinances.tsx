@@ -79,6 +79,7 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
   const [quoteError, setQuoteError] = useState("");
   const [quoteNotice, setQuoteNotice] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [receiptScanRevision, setReceiptScanRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -152,7 +153,7 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save the entry.");
-      setEditing(null); setForm(emptyForm()); setDirty(false); setNotice("Entry saved.");
+      setEditing(null); setForm(emptyForm()); setDirty(false); setReceiptScanRevision((current) => current + 1); setNotice("Entry saved.");
       try { await load(); } catch { setResult(null); setError("Entry saved, but the list could not be refreshed. Reload the page."); }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to save the entry."); }
     finally { setSaving(false); }
@@ -306,7 +307,7 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
             <input required type="date" className="mt-1 w-full rounded border p-2" value={form.occurredOn} onChange={(event) => setForm((current) => ({ ...current, occurredOn: event.target.value }))} />
           </label>
           {form.basis === "actual" && form.category !== "revenue" && <>
-            <p className="text-sm text-slate-600">Receipt details are optional and editable. Enter the total above; subtotal and taxes are not added to it. Browser text suggestions may be available after attaching a photo; paid AI extraction is not enabled.</p>
+            <p className="text-sm text-slate-600">Receipt details are optional and editable. Enter the total above; subtotal and taxes are not added to it. Paid AI extraction is not enabled.</p>
             <label className="block text-sm">Merchant (optional)
               <input maxLength={200} className="mt-1 w-full rounded border p-2" value={form.merchant} onChange={(event) => setForm((current) => ({ ...current, merchant: event.target.value }))} />
             </label>
@@ -316,6 +317,22 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
             <label className="block text-sm">Taxes (optional, CAD)
               <input inputMode="decimal" className="mt-1 w-full rounded border p-2" value={form.tax} onChange={(event) => setForm((current) => ({ ...current, tax: event.target.value }))} />
             </label>
+            <details><summary className="cursor-pointer text-sm font-semibold text-rose-700">Suggest details before saving</summary>
+              <ReceiptTextSuggestions key={`${editing ?? "new"}:${receiptScanRevision}`} disabled={saving} onApply={(suggestions) => {
+                const replacements = [
+                  [form.amount, suggestions.total], [form.occurredOn, suggestions.occurredOn],
+                  [form.merchant, suggestions.merchant], [form.subtotal, suggestions.subtotal], [form.tax, suggestions.tax],
+                ];
+                if (replacements.some(([current, suggested]) => current && suggested && current !== suggested) &&
+                  !window.confirm("Replace the existing receipt details with these suggestions? Review them before saving.")) return;
+                setForm((current) => ({
+                  ...current, amount: suggestions.total ?? current.amount, occurredOn: suggestions.occurredOn ?? current.occurredOn,
+                  merchant: suggestions.merchant ?? current.merchant, subtotal: suggestions.subtotal ?? current.subtotal,
+                  tax: suggestions.tax ?? current.tax,
+                }));
+                setDirty(true); setError(""); setNotice("Review the suggested details before saving.");
+              }} />
+            </details>
             <p className="text-sm text-slate-600">Save the expense before attaching a receipt photo.</p>
           </>}
           </fieldset>

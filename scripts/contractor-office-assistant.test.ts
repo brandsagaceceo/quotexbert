@@ -13,6 +13,7 @@ assert.match(prompt, /manually checked queue; when enabled, a scheduled check ca
 assert.match(prompt, /rescheduling a private customer appointment clears its recorded confirmation/i);
 assert.match(prompt, /manually share a short-lived customer confirmation link/i);
 assert.match(prompt, /browser text recognition may suggest labelled fields, but requires review/i);
+assert.match(prompt, /locally selected receipt photo can be read for suggestions before saving without uploading/i);
 assert.match(prompt, /paste text recognized by their device for local suggestions and review/i);
 assert.match(prompt, /dated private customer notes can be added or deleted/i);
 assert.match(prompt, /receipt photos are enabled for assigned jobs or private projects/i);

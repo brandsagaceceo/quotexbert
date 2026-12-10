@@ -401,7 +401,9 @@ the expense form. It omits ambiguous values, never saves automatically, and
 requires browser support for the experimental TextDetector API. Contractors
 can also paste text recognized by their device for local suggestions without
 calling a server; review remains mandatory and manual entry is always available.
-The receipt must first be saved and attached.
+The expense form also accepts a local photo for suggestions before saving;
+that photo is not uploaded or attached. Attaching the original remains a
+separate step after saving and requires the receipt-upload gates.
 Mocked browser and parser checks passed; actual device recognition accuracy
 and browser availability have not been verified. This is not paid AI receipt
 extraction, which is not implemented or enabled.

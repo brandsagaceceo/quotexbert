@@ -218,7 +218,9 @@ storage/API and browser checks passed; no real storage, database concurrency
 or production verification was performed. Experimental browser text recognition
 can suggest unambiguous labelled merchant, ISO date, subtotal, tax and total
 fields from an attached photo; the contractor must review and save them in
-the expense form. Contractors can alternatively paste device-recognized text
+the expense form. The expense form can also read a locally selected photo
+before saving without uploading it; attaching the original is a separate,
+gated step after saving. Contractors can alternatively paste device-recognized text
 for local suggestions; the text is not sent to a server. Manual entry remains
 available. Parser and mocked browser checks passed; real browser/device availability and
 recognition accuracy are unverified. This does not implement paid AI

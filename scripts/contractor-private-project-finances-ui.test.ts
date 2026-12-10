@@ -38,7 +38,7 @@ async function main() {
         if (name === "next/navigation") return { useRouter: () => router };
         if (name === "@/lib/hooks/useAuth") return { useAuth: () => ({ authUser: { id: "contractor", role: "contractor" }, isSignedIn: true, authLoading: false }) };
         if (name === "@/lib/contractor-finances/policy") return { FINANCIAL_CATEGORIES: ["revenue", "materials", "labour", "subcontractors", "other"] };
-        if (name === "@/components/contractor/ReceiptTextSuggestions") return { ReceiptTextSuggestions: () => null };
+        if (name === "@/components/contractor/ReceiptTextSuggestions") return { ReceiptTextSuggestions: ({ url, onApply }) => url ? null : React.createElement("button", { type: "button", onClick: () => onApply({ merchant: "Store", occurredOn: "2026-03-01", subtotal: "20.00", tax: "5.00", total: "25.00" }) }, "Apply local test suggestions") };
         if (name === "@/components/contractor/PreliminaryLaborCalculator") return { PreliminaryLaborCalculator: ({ onUse }) => React.createElement("button", { onClick: () => onUse(12500) }, "Use test labor amount") };
         throw new Error("Unexpected import: " + name);
       };
@@ -54,7 +54,10 @@ async function main() {
     await page.getByRole("button", { name: "Save quoted value" }).click();
     await page.getByText("Quoted value saved for planning. It is not received revenue.").waitFor();
     assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /210\.00/);
-    await page.getByLabel("Amount (CAD)").fill("25.00");
+    await page.getByText("Suggest details before saving").click();
+    await page.getByRole("button", { name: "Apply local test suggestions" }).click();
+    assert.equal(await page.getByLabel("Amount (CAD)").inputValue(), "25.00");
+    assert.equal(await page.getByLabel("Merchant (optional)").inputValue(), "Store");
     await page.getByLabel("Description").fill("Paint");
     await page.getByLabel("Date (incurred or planned)").fill("2026-03-01");
     await page.getByRole("button", { name: "Save entry" }).click();

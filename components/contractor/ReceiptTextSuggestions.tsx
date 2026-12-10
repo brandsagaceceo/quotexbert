@@ -7,14 +7,19 @@ type BrowserTextDetector = new () => {
   detect(image: ImageBitmap): Promise<Array<{ rawValue: string }>>;
 };
 
-export function ReceiptTextSuggestions({ url, onApply, disabled }: { url: string; onApply: (value: ReceiptSuggestions) => void; disabled: boolean }) {
+export function ReceiptTextSuggestions({ url, onApply, disabled }: { url?: string; onApply: (value: ReceiptSuggestions) => void; disabled: boolean }) {
   const [suggestions, setSuggestions] = useState<ReceiptSuggestions | null>(null);
   const [pastedText, setPastedText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const scan = async () => {
     if (busy) return;
+    if (!url && (!file || !["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024)) {
+      setError("Choose a JPEG, PNG or WebP photo up to 5 MB.");
+      return;
+    }
     const Detector = (window as Window & { TextDetector?: BrowserTextDetector }).TextDetector;
     if (!Detector || typeof createImageBitmap !== "function") {
       setError("This browser does not support receipt text recognition. Paste recognized text or enter receipt details manually.");
@@ -22,9 +27,15 @@ export function ReceiptTextSuggestions({ url, onApply, disabled }: { url: string
     }
     setBusy(true); setError(""); setSuggestions(null);
     try {
-      const response = await fetch(url, { cache: "no-store" });
-      if (!response.ok) throw new Error("Unable to load the private receipt.");
-      const blob = await response.blob();
+      let blob: Blob;
+      if (url) {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error("Unable to load the private receipt.");
+        blob = await response.blob();
+      } else {
+        if (!file) throw new Error("Choose a receipt photo.");
+        blob = file;
+      }
       const image = await createImageBitmap(blob);
       try {
         const detected = await new Detector().detect(image);
@@ -35,7 +46,15 @@ export function ReceiptTextSuggestions({ url, onApply, disabled }: { url: string
     finally { setBusy(false); }
   };
   return <div className="mt-2 text-sm">
-    <button type="button" disabled={busy || disabled} onClick={scan} className="font-semibold text-rose-700 underline disabled:opacity-50">{busy ? "Reading receipt..." : "Suggest receipt details"}</button>
+    {!url && <>
+      <label className="block">Receipt photo for local recognition
+        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || disabled} onChange={(event) => {
+          setFile(event.target.files?.[0] ?? null); setSuggestions(null); setError("");
+        }} className="mt-1 block w-full" />
+      </label>
+      <p className="mt-1 text-slate-600">This photo stays on your device. To attach it to the expense, save the entry and upload it separately when receipt uploads are available.</p>
+    </>}
+    <button type="button" disabled={busy || disabled || (!url && !file)} onClick={scan} className="font-semibold text-rose-700 underline disabled:opacity-50">{busy ? "Reading receipt..." : "Suggest receipt details"}</button>
     <p className="mt-1 text-slate-600">Uses your browser&apos;s optional text recognition, not a paid AI service. Results may be incomplete or wrong; review every field before saving.</p>
     <details className="mt-2">
       <summary className="cursor-pointer font-semibold text-rose-700">Paste recognized receipt text</summary>
