@@ -1,5 +1,7 @@
 import { isContractorCrmEnabled, parseCustomerInput } from "@/lib/contractor-crm/policy";
 
+export const INQUIRY_TIMEFRAMES = ["Not sure", "Flexible", "Within a month", "1 to 3 months", "More than 3 months"] as const;
+
 export function areCustomerInquiriesEnabled(): boolean {
   return isContractorCrmEnabled() &&
     process.env.CONTRACTOR_CUSTOMER_INQUIRIES_ENABLED === "true" &&
@@ -13,9 +15,22 @@ export function parseCustomerInquiry(value: unknown) {
   if (typeof input.token !== "string" || !/^[a-f0-9]{64}$/.test(input.token) ||
       typeof input.message !== "string" || !input.message.trim() || input.message.length > 5000 ||
       input.consent !== true || input.website !== "") return null;
+  const optionalText = (value: unknown) =>
+    value === undefined ? "" : typeof value === "string" && value.length <= 120 && !/[\r\n]/.test(value) ? value.trim() : null;
+  const trade = optionalText(input.trade);
+  const city = optionalText(input.city);
+  const timeframe = optionalText(input.timeframe);
+  if (trade === null || city === null || timeframe === null ||
+    (timeframe && !INQUIRY_TIMEFRAMES.some((item) => item === timeframe))) return null;
+  const details = [
+    ...(trade ? [`Requested trade: ${trade}`] : []),
+    ...(city ? [`Project municipality: ${city}`] : []),
+    ...(timeframe ? [`Preferred timing: ${timeframe}`] : []),
+  ];
+  const notes = details.length ? `${details.join("\n")}\n\nInquiry:\n${input.message.trim()}` : input.message;
   const customer = parseCustomerInput({
     name: input.name, email: input.email, phone: input.phone,
-    status: "new", notes: input.message, nextFollowUpAt: "",
+    status: "new", notes, nextFollowUpAt: "",
   });
   if (!customer || (!customer.email && !customer.phone)) return null;
   return { token: input.token, customer };

@@ -92,6 +92,14 @@ TypeScript passed; actual cron delivery, database concurrency and production
 are unverified. Production schema changes require explicit approval,
 migration-history review and a verified recovery point.
 
+The default-off external inquiry form can collect optional trade, project
+municipality and preferred timing into the existing private customer notes.
+These are customer-supplied and are not automatically verified or matched.
+The existing inquiry gates, including the operator-only rate-limit readiness
+flag, remain unchanged; distributed rate limiting and consent/retention review
+remain prerequisites. Focused mocked API/browser checks and TypeScript passed;
+production is unverified.
+
 Private customer note history is prepared in the existing CRM behind the CRM
 gates and default-off `CONTRACTOR_CUSTOMER_NOTES_ENABLED` and
 `CONTRACTOR_CUSTOMER_NOTES_DATABASE_READY`. Dated notes are separate from the

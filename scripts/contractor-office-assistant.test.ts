@@ -3,6 +3,7 @@ import { buildAssistantSystemPrompt } from "../lib/ai-assistant";
 
 const prompt = buildAssistantSystemPrompt("contractor");
 assert.match(prompt, /one-use, expire after 24 hours, and must be shared manually/);
+assert.match(prompt, /customer-provided trade, municipality and timing, which are not automatically verified or matched/i);
 assert.match(prompt, /private customer projects can be managed from the customer record/i);
 assert.match(prompt, /quoted value is a planning amount, not a quote document or received revenue/i);
 assert.match(prompt, /manually calculate a labor-only amount in private-project finances/i);

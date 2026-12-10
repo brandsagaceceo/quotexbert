@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { INQUIRY_TIMEFRAMES } from "@/lib/contractor-crm/inquiries";
 
 export default function CustomerInquiryPage() {
   const [token, setToken] = useState("");
@@ -8,6 +9,9 @@ export default function CustomerInquiryPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
+  const [trade, setTrade] = useState("");
+  const [city, setCity] = useState("");
+  const [timeframe, setTimeframe] = useState("");
   const [website, setWebsite] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,7 +31,7 @@ export default function CustomerInquiryPage() {
     try {
       const response = await fetch("/api/customer-inquiries", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, name, email, phone, message, website, consent }),
+        body: JSON.stringify({ token, name, email, phone, message, trade, city, timeframe, website, consent }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to submit the inquiry.");
@@ -46,6 +50,14 @@ export default function CustomerInquiryPage() {
         <label className="block text-sm">Name<input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} className="mt-1 w-full rounded border p-2" /></label>
         <label className="block text-sm">Email<input type="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} className="mt-1 w-full rounded border p-2" /></label>
         <label className="block text-sm">Phone<input type="tel" maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} className="mt-1 w-full rounded border p-2" /></label>
+        <label className="block text-sm">Trade or service needed (optional)<input maxLength={120} value={trade} onChange={(event) => setTrade(event.target.value)} className="mt-1 w-full rounded border p-2" /></label>
+        <label className="block text-sm">Project municipality (optional)<input maxLength={120} value={city} onChange={(event) => setCity(event.target.value)} className="mt-1 w-full rounded border p-2" /></label>
+        <label className="block text-sm">Preferred timing (optional)
+          <select value={timeframe} onChange={(event) => setTimeframe(event.target.value)} className="mt-1 w-full rounded border p-2">
+            <option value="">Choose if known</option>
+            {INQUIRY_TIMEFRAMES.map((item) => <option key={item} value={item}>{item}</option>)}
+          </select>
+        </label>
         <label className="block text-sm">Inquiry<textarea required maxLength={5000} value={message} onChange={(event) => setMessage(event.target.value)} className="mt-1 w-full rounded border p-2" /></label>
         <label className="hidden" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} /></label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" required checked={consent} onChange={(event) => setConsent(event.target.checked)} />I agree to share these details with the contractor for this inquiry.</label>

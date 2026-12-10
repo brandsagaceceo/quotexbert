@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { parseCustomerInquiry } from "../lib/contractor-crm/inquiries";
 
 const Module = require("node:module").Module as new (id: string) => NodeModule;
 function mock(name: string, exports: object) {
@@ -77,17 +78,21 @@ async function main() {
   assert.match(token, /^[a-f0-9]{64}$/);
   assert.notEqual(links[0]?.tokenHash, token);
   const inquiry = { token, name: "Customer", email: "customer@example.test", phone: "", message: "Kitchen inquiry", website: "", consent: true };
+  assert.equal(parseCustomerInquiry(inquiry)?.customer.notes, "Kitchen inquiry");
   assert.equal((await inbound.POST(request({ ...inquiry, consent: false }))).status, 400);
   assert.equal((await inbound.POST(request({ ...inquiry, email: "" }))).status, 400);
   assert.equal((await inbound.POST(request({ ...inquiry, website: "spam" }))).status, 400);
   assert.equal((await inbound.POST(request({ ...inquiry, message: "x".repeat(16000) }))).status, 400);
+  assert.equal((await inbound.POST(request({ ...inquiry, trade: "x".repeat(121) }))).status, 400);
+  assert.equal((await inbound.POST(request({ ...inquiry, city: "Toronto\nOther: invalid" }))).status, 400);
+  assert.equal((await inbound.POST(request({ ...inquiry, timeframe: "Immediately invented" }))).status, 400);
   active = false;
   assert.equal((await inbound.POST(request(inquiry))).status, 410);
   active = true;
-  assert.equal((await inbound.POST(request(inquiry))).status, 200);
+  assert.equal((await inbound.POST(request({ ...inquiry, trade: " Plumbing ", city: "Toronto", timeframe: "Within a month" }))).status, 200);
   assert.equal((await inbound.POST(request(inquiry))).status, 410);
   assert.deepEqual(customers.map(({ contractorId, notes, source }) => ({ contractorId, notes, source })), [
-    { contractorId: "contractor-1", notes: "Kitchen inquiry", source: "external" },
+    { contractorId: "contractor-1", notes: "Requested trade: Plumbing\nProject municipality: Toronto\nPreferred timing: Within a month\n\nInquiry:\nKitchen inquiry", source: "external" },
   ]);
   const second = await (await owner.POST(ownerRequest("POST"))).json();
   const secondLink = links.find((link) => link.tokenHash === createHash("sha256").update(second.token).digest("hex"));

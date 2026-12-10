@@ -73,7 +73,11 @@ explicit approval before production DDL.
 The existing private customer page can create a one-use, 24-hour link for a
 contractor to share manually. A consenting customer can submit contact details
 and an inquiry directly into that contractor's existing CRM as a new external
-record. No provider integration, duplicate matching, notification or automatic
+record. Optional trade, project municipality and preferred timing are saved
+with the inquiry in the customer's private notes; they are customer-provided,
+not verified or automatically matched to the contractor's service area.
+Focused mocked API/browser checks and TypeScript passed; production is
+unverified. No provider integration, duplicate matching, notification or automatic
 message is supplied. The contractor can revoke all unused links; creation is
 limited to 10 per contractor per rolling 24 hours. Links are bearer secrets,
 shown only once and stored as hashes; possession permits one submission.
