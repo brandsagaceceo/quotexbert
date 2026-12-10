@@ -50,6 +50,7 @@ export default function ContractorCustomersPage() {
   const [available, setAvailable] = useState(false);
   const [inquiriesEnabled, setInquiriesEnabled] = useState(false);
   const [privateProjectsEnabled, setPrivateProjectsEnabled] = useState(false);
+  const [privateProjectFinancesEnabled, setPrivateProjectFinancesEnabled] = useState(false);
   const [customerRemindersEnabled, setCustomerRemindersEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -66,6 +67,7 @@ export default function ContractorCustomersPage() {
     setCustomers(data.customers);
     setInquiriesEnabled(data.externalInquiryEnabled === true);
     setPrivateProjectsEnabled(data.privateProjectsEnabled === true);
+    setPrivateProjectFinancesEnabled(data.privateProjectFinancesEnabled === true);
     setCustomerRemindersEnabled(data.customerRemindersEnabled === true);
     setFollowUps(data.followUps);
     setHasMoreFollowUps(data.hasMoreFollowUps === true);
@@ -241,7 +243,7 @@ export default function ContractorCustomersPage() {
                       <Link href={`/conversations?conversationId=${encodeURIComponent(project.conversationId)}`} className="text-rose-700 underline">{project.job.title}</Link> <span className="text-slate-500">({project.job.status})</span>
                     </li>)}</ul>
                   </div>}
-                  {privateProjectsEnabled && <PrivateCustomerProjects customerId={customer.id} />}
+                  {privateProjectsEnabled && <PrivateCustomerProjects customerId={customer.id} financesEnabled={privateProjectFinancesEnabled} />}
                 </article>
               ))}
             </section>

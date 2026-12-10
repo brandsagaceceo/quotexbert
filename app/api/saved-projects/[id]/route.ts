@@ -23,7 +23,7 @@ export async function GET(
 
     const savedProject = await prisma.savedProject.findUnique({
       where: { id: projectId },
-      omit: { privateCustomerId: true },
+      omit: { privateCustomerId: true, contractorQuotedValueCents: true },
       include: {
         aiEstimate: { include: { items: true } },
         postedAsLead: { include: { applications: true, acceptances: true } },
@@ -128,7 +128,7 @@ export async function PUT(
         id: projectId,
         homeownerId: { in: resolved.homeownerIds },
       },
-      omit: { privateCustomerId: true },
+      omit: { privateCustomerId: true, contractorQuotedValueCents: true },
       include: { aiEstimate: { include: { items: true } }, postedAsLead: true },
     });
     if (!updatedProject)

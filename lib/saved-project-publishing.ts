@@ -50,7 +50,7 @@ export async function publishSavedProject(
   homeownerIds: string[],
   createLeadData: (
     project: Prisma.SavedProjectGetPayload<{
-      omit: { privateCustomerId: true };
+      omit: { privateCustomerId: true; contractorQuotedValueCents: true };
       include: {
         aiEstimate: { select: { homeownerId: true } };
         postedAsLead: true;
@@ -63,7 +63,7 @@ export async function publishSavedProject(
     return await client.$transaction(async (tx) => {
       const project = await tx.savedProject.findFirst({
         where: { id: projectId, homeownerId: { in: homeownerIds } },
-        omit: { privateCustomerId: true },
+        omit: { privateCustomerId: true, contractorQuotedValueCents: true },
         include: {
           aiEstimate: { select: { homeownerId: true } },
           postedAsLead: true,
@@ -137,7 +137,7 @@ export async function publishSavedProject(
 
       const savedProject = await tx.savedProject.findUniqueOrThrow({
         where: { id: project.id },
-        omit: { privateCustomerId: true },
+        omit: { privateCustomerId: true, contractorQuotedValueCents: true },
         include: {
           postedAsLead: true,
           aiEstimate: { include: { items: true } },

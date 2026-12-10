@@ -10,7 +10,7 @@ async function main() {
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
   });
   try {
-    const source = readFileSync(join(process.cwd(), "app", "contractor", "jobs", "[id]", "finances", "page.tsx"), "utf8");
+    const source = readFileSync(join(process.cwd(), "components", "contractor", "ContractorFinances.tsx"), "utf8");
     const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS } }).outputText;
     for (const enabled of [false, true]) {
       const page = await browser.newPage();
@@ -47,7 +47,7 @@ async function main() {
             throw new Error("Unexpected import: " + name);
           };
           ${compiled}
-          ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default));
+          ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { id: "job-1" }));
         ` });
         if (enabled) {
           await page.getByText("Recorded balance:", { exact: false }).waitFor();

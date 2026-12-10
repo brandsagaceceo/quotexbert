@@ -19,7 +19,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates, private notes, a manually checked dashboard queue and scheduled in-app contractor reminders are prepared. Real database concurrency and scheduled delivery verification remain outstanding; no customer message is sent. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
-| Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, an optionally saved planning quote, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
+| Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Assigned jobs have existing quote values and a saved planning selection; private customer projects have a manually entered planning value. Both support recorded revenue, actual and planned costs and separate recorded and estimated profit calculations behind gates. Complete actual profit remains missing; quoted amounts are never assumed received. |
 | Unified assistant and contractor dashboard | **PARTIAL** | The existing dashboard and QuoteXbert AI assistant provide gated office navigation and guidance, including inquiry links, manual quote follow-ups, private appointment rescheduling and manual receipt details; the assistant cannot operate these workflows. |
 
 Open draft PR #30 contains contractor credit/reward and subscription changes,
@@ -237,8 +237,9 @@ The existing saved-project model now supports contractor-owned CRM customer
 projects without inventing a homeowner account or creating a second project
 system. Contractors can privately create, edit and archive project descriptions
 for their own customers; the API does not publish to the job board. It lists
-up to 100 recently updated projects per customer. Photos, quotes, appointments,
-financial entries and external-project profitability are not linked yet.
+up to 100 recently updated projects per customer. Photos, quote documents and
+appointments are not linked yet. Separately gated financial entries and an
+independently entered planning value are described below.
 The existing CRM gates and default-off `CONTRACTOR_CUSTOMER_PROJECTS_ENABLED`
 and `CONTRACTOR_CUSTOMER_PROJECTS_DATABASE_READY` flags are required. The
 [SQL proposal](./proposals/contractor-private-saved-projects.sql) is unapplied;
@@ -274,10 +275,28 @@ passed, but real database concurrency and production remain unverified.
 Review schema and migration history, verify a recoverable backup and obtain
 explicit approval before production schema changes. Manual entries without receipt
 photos can be deleted after confirmation; entries with receipts are retained until
-safe receipt deletion and retention are implemented. It does not yet support external projects,
+safe receipt deletion and retention are implemented. It does not yet support
 automated extraction or a complete actual profit calculation.
 Actual expenses can include manually entered merchant, subtotal and tax values;
 the total is entered separately and is the only amount included in expenses.
+
+Private CRM projects can separately use the same financial-entry model and
+finance screen behind the finance and private-project gates plus default-off
+`CONTRACTOR_CUSTOMER_PROJECT_FINANCES_ENABLED` and
+`CONTRACTOR_CUSTOMER_PROJECT_FINANCES_DATABASE_READY`. Contractors can enter
+and edit revenue received and actual or planned expenses, delete entries and
+save a manual quoted value for estimated profit. The planning value is not a
+quote document, is not synchronized with one and is never recorded as revenue.
+Only recorded amounts contribute to actual profit. Private-project receipt
+photos remain unavailable, and the proposed constraint prevents attaching
+them until safe storage retention is implemented. The
+[SQL proposal](./proposals/contractor-private-project-finances.sql) is
+unapplied and depends on the customer, private-project and finance proposals.
+Existing homeowner queries omit the new quoted-value field before the upgrade.
+Focused mocked API/browser checks, existing job finance tests, Prisma
+validation and TypeScript passed; actual SQL execution, real database behavior
+and production are unverified. Review schema and migration history, verify a
+recoverable backup and obtain explicit approval before production DDL.
 Receipt information is editable before saving; the photo is attached after
 the expense is saved. One validated original JPEG, PNG or WebP (up to 5 MB)
 can be stored privately per expense, with owner/job checks on upload and read.

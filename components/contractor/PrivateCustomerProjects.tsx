@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 type Project = { id: string; title: string; description: string; category: string; status: "draft" | "archived" };
 type Form = Omit<Project, "id">;
 const emptyForm = (): Form => ({ title: "", description: "", category: "", status: "draft" });
 
-export function PrivateCustomerProjects({ customerId }: { customerId: string }) {
+export function PrivateCustomerProjects({ customerId, financesEnabled = false }: { customerId: string; financesEnabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -67,7 +68,7 @@ export function PrivateCustomerProjects({ customerId }: { customerId: string }) 
       {open ? "Close private projects" : "Manage private projects"}
     </button>
     {open && <div className="mt-2 space-y-3">
-      <p className="text-sm text-slate-600">These projects are private and are not posted to the job board. Financial entries and appointments are not linked to them yet.</p>
+      <p className="text-sm text-slate-600">These projects are private and are not posted to the job board. Appointments and quote documents are not linked to them yet.</p>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
       {loaded && hasMore && <p className="text-sm text-amber-800">Showing the 100 most recently updated private projects.</p>}
@@ -75,6 +76,7 @@ export function PrivateCustomerProjects({ customerId }: { customerId: string }) 
       {loaded && <><ul className="space-y-2">{projects.map((project) => <li key={project.id} className="rounded border p-2 text-sm">
         <p className="font-semibold">{project.title} ({project.status === "draft" ? "active" : "archived"})</p>
         <p>{project.category}</p><p className="whitespace-pre-wrap break-words">{project.description}</p>
+        {financesEnabled && <Link href={`/contractor/projects/${encodeURIComponent(project.id)}/finances`} className="mr-3 font-semibold text-rose-700 underline">Project finances</Link>}
         <button type="button" disabled={busy} className="font-semibold text-rose-700 underline" onClick={() => {
           if (dirty && !window.confirm("Discard your unsaved project changes?")) return;
           setForm({ title: project.title, description: project.description, category: project.category, status: project.status });

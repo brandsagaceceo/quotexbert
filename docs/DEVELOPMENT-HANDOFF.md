@@ -95,8 +95,8 @@ prepared behind the CRM gates and default-off
 `CONTRACTOR_CUSTOMER_PROJECTS_ENABLED` and
 `CONTRACTOR_CUSTOMER_PROJECTS_DATABASE_READY`. Contractors can create, edit
 and archive private customer project descriptions; they are not job-board
-posts. Photos, quotes, appointments and financial entries do not yet link to
-these projects. The [SQL proposal](./proposals/contractor-private-saved-projects.sql)
+posts. Photos, quote documents and appointments do not yet link to these
+projects. The [SQL proposal](./proposals/contractor-private-saved-projects.sql)
 is unapplied and changes the existing saved-project ownership schema; its
 constraints enforce a single owner and prevent publication. Existing homeowner
 queries omit the new column before the upgrade. Focused mocked API/browser,
@@ -104,6 +104,21 @@ homeowner access checks, Prisma validation and TypeScript passed; actual SQL
 execution, real database behavior and production remain unverified. Production
 schema changes require explicit approval, migration-history review and a
 verified recovery point.
+
+Private customer project finances reuse the same financial-entry model and
+finance screen behind the existing CRM, project and finance gates plus
+default-off `CONTRACTOR_CUSTOMER_PROJECT_FINANCES_ENABLED` and
+`CONTRACTOR_CUSTOMER_PROJECT_FINANCES_DATABASE_READY`. Manual quoted values
+are planning numbers, not quote documents or received revenue; the screen
+separates estimated profit from profit based on recorded revenue and expenses.
+Private-project receipt photos remain disabled. The
+[SQL proposal](./proposals/contractor-private-project-finances.sql) and its
+prerequisite proposals are unapplied; the proposed constraints require one
+job or project per entry and forbid receipts on private project entries.
+Focused mocked API/browser and existing finance tests, Prisma validation and
+TypeScript passed; actual SQL execution, real database behavior and production
+are unverified. Production schema changes require explicit approval,
+migration-history review and a verified recovery point.
 
 Manual private financial entries are prepared behind default-off
 `CONTRACTOR_FINANCES_ENABLED` and `CONTRACTOR_FINANCES_DATABASE_READY`

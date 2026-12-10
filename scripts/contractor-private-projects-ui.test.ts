@@ -27,10 +27,11 @@ async function main() {
       const exports = {};
       const require = (name) => {
         if (name === "react") return window.React;
+        if (name === "next/link") return { default: ({ children, ...props }) => React.createElement("a", props, children) };
         throw new Error("Unexpected import: " + name);
       };
       ${compiled}
-      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.PrivateCustomerProjects, { customerId: "customer-1" }));
+      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.PrivateCustomerProjects, { customerId: "customer-1", financesEnabled: true }));
     ` });
     await page.getByRole("button", { name: "Manage private projects" }).click();
     await page.getByLabel("Project title").fill("Kitchen");
@@ -39,6 +40,7 @@ async function main() {
     await page.getByRole("button", { name: "Save project" }).click();
     await page.getByText("Project saved privately.").waitFor();
     await page.getByText("Kitchen (active)").waitFor();
+    assert.equal(await page.getByRole("link", { name: "Project finances" }).getAttribute("href"), "/contractor/projects/p1/finances");
     await page.getByRole("button", { name: "Edit project" }).click();
     await page.getByLabel("Project status").selectOption("archived");
     await page.getByRole("button", { name: "Save project" }).click();

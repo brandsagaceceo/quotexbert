@@ -927,8 +927,10 @@ model ContractorJobFinancialEntry {
   id           String   @id @default(cuid())
   contractorId String
   contractor   User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
-  jobId        String
-  job          Lead     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  jobId        String?
+  job          Lead?    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  savedProjectId String?
+  savedProject SavedProject? @relation(fields: [savedProjectId], references: [id], onDelete: Cascade)
   basis        String   @default("actual") @db.VarChar(16)
   category     String   @db.VarChar(24)
   amountCents  Int
@@ -942,6 +944,7 @@ model ContractorJobFinancialEntry {
   updatedAt    DateTime @updatedAt
 
   @@index([contractorId, jobId, occurredOn])
+  @@index([contractorId, savedProjectId, occurredOn])
   @@map("contractor_job_financial_entries")
 }
 
@@ -1488,6 +1491,7 @@ model SavedProject {
   zipCode             String?          // Postal code (optional)
   location            String?          // Legacy free-text location field
   budget              String?          // Budget range or estimate
+  contractorQuotedValueCents Int?
   
   // Media
   photos              String           @default("[]") @db.Text // JSON array of uploaded photo URLs
@@ -1503,6 +1507,7 @@ model SavedProject {
   status              String           @default("draft") // "draft" | "posted" | "archived"
   postedAsLeadId      String?          @unique
   postedAsLead        Lead?            @relation("SavedProjectToLead", fields: [postedAsLeadId], references: [id], onDelete: SetNull)
+  financialEntries    ContractorJobFinancialEntry[]
   
   // Metadata
   createdAt           DateTime         @default(now())

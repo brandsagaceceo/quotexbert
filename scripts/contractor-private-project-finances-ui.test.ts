@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { chromium } from "@playwright/test";
+import ts from "typescript";
+
+async function main() {
+  const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<div id="root"></div>');
+    await page.addScriptTag({ path: join(dirname(require.resolve("react")), "umd", "react.development.js") });
+    await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
+    const source = readFileSync(join(process.cwd(), "components", "contractor", "ContractorFinances.tsx"), "utf8");
+    const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS } }).outputText;
+    await page.addScriptTag({ content: `
+      window.calls = [];
+      window.fetch = async (url, options) => {
+        const method = options?.method || "GET";
+        const body = typeof options?.body === "string" ? JSON.parse(options.body) : null;
+        window.calls.push({ url, method, body });
+        return { ok: true, json: async () => ({ job: { title: "Kitchen" }, entries: [], totals: [
+          { basis: "actual", category: "revenue", amountCents: 15000 },
+          { basis: "actual", category: "materials", amountCents: 5000 },
+          { basis: "estimated", category: "labour", amountCents: 4000 }
+        ], hasMore: false, quotes: [], hasMoreQuotes: false, receiptUploadsEnabled: false, quotedValueCents: 20000 }) };
+      };
+      const exports = {};
+      const router = { push: () => {} };
+      const require = (name) => {
+        if (name === "react") return window.React;
+        if (name === "next/link") return { default: ({ children, ...props }) => React.createElement("a", props, children) };
+        if (name === "next/navigation") return { useRouter: () => router };
+        if (name === "@/lib/hooks/useAuth") return { useAuth: () => ({ authUser: { id: "contractor", role: "contractor" }, isSignedIn: true, authLoading: false }) };
+        if (name === "@/lib/contractor-finances/policy") return { FINANCIAL_CATEGORIES: ["revenue", "materials", "labour", "subcontractors", "other"] };
+        if (name === "@/components/contractor/ReceiptTextSuggestions") return { ReceiptTextSuggestions: () => null };
+        throw new Error("Unexpected import: " + name);
+      };
+      ${compiled}
+      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { id: "project-1", isPrivateProject: true }));
+    ` });
+    await page.getByLabel("Quoted value (CAD)").waitFor();
+    assert.equal(await page.getByLabel("Quoted value (CAD)").inputValue(), "200.00");
+    assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /160\.00/);
+    assert.match(await page.getByText("Profit based on recorded amounts:", { exact: false }).innerText(), /100\.00/);
+    assert.equal(await page.getByText("Existing quotes").count(), 0);
+    await page.getByLabel("Quoted value (CAD)").fill("250.00");
+    await page.getByRole("button", { name: "Save quoted value" }).click();
+    await page.getByText("Quoted value saved for planning. It is not received revenue.").waitFor();
+    assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /210\.00/);
+    await page.getByLabel("Amount (CAD)").fill("25.00");
+    await page.getByLabel("Description").fill("Paint");
+    await page.getByLabel("Date (incurred or planned)").fill("2026-03-01");
+    await page.getByRole("button", { name: "Save entry" }).click();
+    await page.getByText("Entry saved.").waitFor();
+    const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string; body: { amountCents?: number } | null }> }).calls);
+    assert.ok(calls.every((call) => call.url === "/api/contractor/projects/project-1/finances" || call.url === "/api/contractor/projects/project-1/finances/quote"));
+    assert.equal(calls.find((call) => call.method === "POST")?.body?.amountCents, 2500);
+    console.log("Private project finance UI and recorded profit checks passed");
+  } finally { await browser.close(); }
+}
+main().catch((error) => { console.error(error); process.exitCode = 1; });
