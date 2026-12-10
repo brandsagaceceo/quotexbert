@@ -6,6 +6,14 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Pending private estimate approvals — IMPLEMENTED / GATED:** The contractor
+  dashboard shows up to ten unexpired pending requests from eligible active
+  conversations, linking to the existing approval workflow. Viewing the list
+  does not generate an estimate or reserve credits. Existing task approval,
+  database, AutoPilot, AI and spending gates remain unchanged; disabled
+  environments display an unavailable message. Mocked API and browser checks
+  and TypeScript passed; database-backed and production behavior remain
+  unverified. This does not complete the contractor virtual office.
 - **Curated draft worker concurrency — IMPLEMENTED / GATED:** Gated worker
   runs now acquire a PostgreSQL transaction advisory lock before checking
   eligibility, duplicate text and creating a bundle, so concurrent runs of

@@ -10,6 +10,7 @@ import LoadingState from "@/components/ui/LoadingState";
 import { ContractorMetricsCard } from "@/components/ContractorMetricsCard";
 import { ContractorOnboardingChecklist } from "@/components/ContractorOnboardingChecklist";
 import AutoPilotDashboardControl from "@/components/contractor/AutoPilotDashboardControl";
+import PendingEstimateApprovals from "@/components/contractor/PendingEstimateApprovals";
 import { formatDistanceToNow } from "date-fns";
 import { calculateUrgency } from "@/lib/urgency";
 import { countUnreadMessages } from "@/lib/homeowner-dashboard";
@@ -229,6 +230,7 @@ export default function ContractorDashboard() {
         </div>
 
         <AutoPilotDashboardControl />
+        <PendingEstimateApprovals />
 
         {unreadError && (
           <div

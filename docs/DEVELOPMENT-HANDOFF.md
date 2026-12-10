@@ -2,6 +2,14 @@
 
 ## Connected content continuation — 2026-12-10
 
+- The contractor dashboard now links to up to ten unexpired pending estimate
+  approvals in eligible active conversations. The authenticated summary
+  returns only the display fields needed and does not generate estimates or
+  reserve credits. Existing task approval, database, AutoPilot, AI and
+  spending gates remain unchanged, and the dashboard reports when unavailable.
+  Mocked API and browser checks and TypeScript passed; database-backed and
+  production behavior remain unverified. The private virtual office remains
+  incomplete.
 - The gated curated-draft worker now takes a transaction advisory lock before
   duplicate checks and creation, intended to serialize concurrent workers
   even across day slots. Mocked concurrency tests passed and the lock query

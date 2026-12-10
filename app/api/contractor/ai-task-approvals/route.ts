@@ -135,8 +135,53 @@ async function getActor() {
 }
 
 export async function GET(request: NextRequest) {
-  const actor = await getActor();
+  let actor: Awaited<ReturnType<typeof getActor>>;
+  try {
+    actor = await getActor();
+  } catch (error) {
+    console.error("[CONTRACTOR AI TASKS] Failed to verify contractor", {
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    });
+    return NextResponse.json({ error: "Unable to load estimate approvals." }, { status: 500 });
+  }
   if ("error" in actor) return actor.error;
+  if (request.nextUrl.searchParams.get("summary") === "1") {
+    try {
+      const tasks = await prisma.contractorAiTaskApproval.findMany({
+        where: {
+          contractorId: actor.contractorId,
+          status: "pending",
+          expiresAt: { gt: new Date() },
+          conversation: {
+            contractorId: actor.contractorId,
+            status: "active",
+            job: { isSeeded: false, status: { in: ["open", "claimed", "reviewing"] } },
+          },
+        },
+        orderBy: [{ expiresAt: "asc" }, { taskId: "asc" }],
+        take: 10,
+        select: {
+          taskId: true,
+          conversationId: true,
+          maxCredits: true,
+          expiresAt: true,
+          conversation: { select: { job: { select: { title: true } } } },
+        },
+      });
+      return NextResponse.json({ tasks: tasks.map((task) => ({
+        taskId: task.taskId,
+        conversationId: task.conversationId,
+        maxCredits: task.maxCredits,
+        expiresAt: task.expiresAt.toISOString(),
+        jobTitle: task.conversation.job.title,
+      })) });
+    } catch (error) {
+      console.error("[CONTRACTOR AI TASKS] Failed to load approval summary", {
+        errorType: error instanceof Error ? error.name : "UnknownError",
+      });
+      return NextResponse.json({ error: "Unable to load pending estimate approvals." }, { status: 500 });
+    }
+  }
   const conversationId = request.nextUrl.searchParams.get("conversationId");
   if (!conversationId || conversationId.length > 200) {
     return NextResponse.json(
