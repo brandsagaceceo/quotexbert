@@ -38,8 +38,8 @@ to the owning contractor; linked project history uses existing conversations.
 No messages or reminders are sent, and external inquiry intake is manual.
 The page shows up to 20 overdue or seven-day follow-ups for new and active
 customers; this is a manually checked list, not a notification scheduler or
-quote-specific reminder. The list includes customers outside the 100 most
-recent records, but those older records cannot yet be opened from this queue.
+quote-specific reminder. Customers outside the 100 most recent records can
+also be edited from this queue.
 The assistant provides navigation only and does not access customer records.
 
 The API requires `CONTRACTOR_CRM_ENABLED` and

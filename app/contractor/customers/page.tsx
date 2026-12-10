@@ -18,7 +18,7 @@ type Customer = {
   projects: Array<{ conversationId: string; job: { id: string; title: string; status: string } }>;
 };
 type Project = { id: string; job: { title: string }; otherParticipant: { name: string | null; email: string } };
-type FollowUp = { id: string; name: string; nextFollowUpAt: string };
+type FollowUp = Omit<Customer, "projects" | "nextFollowUpAt"> & { nextFollowUpAt: string };
 type Form = {
   name: string; email: string; phone: string; source: CustomerSource; status: CustomerStatus;
   notes: string; nextFollowUpAt: string; conversationId: string;
@@ -157,7 +157,8 @@ export default function ContractorCustomersPage() {
             {hasMoreFollowUps && <p className="mt-2 text-sm text-amber-800">Showing the first 20 follow-ups.</p>}
             {!followUps.length && <p className="mt-2 text-sm text-slate-600">No follow-ups due.</p>}
             <ul className="mt-2 space-y-1 text-sm">{followUps.map((followUp) => <li key={followUp.id}>
-              {followUp.name} — {new Date(followUp.nextFollowUpAt).toLocaleString()}
+              {followUp.name} — {new Date(followUp.nextFollowUpAt).toLocaleString()}{" "}
+              <button type="button" className="font-semibold text-rose-700 underline" onClick={() => startEditing({ ...followUp, projects: [] })}>Edit</button>
             </li>)}</ul>
           </section>
           <div className="grid gap-6 lg:grid-cols-2">

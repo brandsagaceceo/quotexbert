@@ -30,7 +30,10 @@ export async function GET() {
       },
       orderBy: [{ nextFollowUpAt: "asc" }, { id: "asc" }],
       take: 21,
-      select: { id: true, name: true, nextFollowUpAt: true },
+      select: {
+        id: true, name: true, email: true, phone: true, source: true,
+        status: true, notes: true, nextFollowUpAt: true,
+      },
     });
     const homeownerIds = visible.flatMap((customer) => customer.homeownerId ? [customer.homeownerId] : []);
     const conversations = homeownerIds.length ? await prisma.conversation.findMany({
