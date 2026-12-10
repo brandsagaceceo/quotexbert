@@ -84,8 +84,11 @@ record. Optional trade, project municipality and preferred timing are saved
 with the inquiry in the customer's private notes; they are customer-provided,
 not verified or automatically matched to the contractor's service area.
 Focused mocked API/browser checks and TypeScript passed; production is
-unverified. No provider integration, duplicate matching, notification or automatic
-message is supplied. The contractor can revoke all unused links; creation is
+unverified. No provider integration, duplicate matching or automatic customer
+message is supplied. An optional private in-app alert is prepared behind
+default-off `CONTRACTOR_CUSTOMER_INQUIRY_NOTIFICATIONS_ENABLED`; it is created
+in the same transaction as the customer record and contains no customer
+details. It sends no email or external message. The contractor can revoke all unused links; creation is
 limited to 10 per contractor per rolling 24 hours. Links are bearer secrets,
 shown only once and stored as hashes; possession permits one submission.
 The fragment is removed from the browser address on opening, so reloading

@@ -76,7 +76,12 @@ One-use 24-hour inquiry links are prepared in the existing private CRM.
 Contractors can create up to 10 links per rolling day, share them manually and
 revoke unused links. A consenting customer submits contact details and a
 message into a new external CRM record; there is no provider integration,
-deduplication, notification or automatic message. Token hashes are stored;
+deduplication or automatic customer message. Optional in-app contractor
+alerts are prepared behind default-off
+`CONTRACTOR_CUSTOMER_INQUIRY_NOTIFICATIONS_ENABLED`; they contain no customer
+details and are created in the same transaction without email or external
+messages. Focused mocked API checks passed; real transaction behavior and
+production remain unverified. Token hashes are stored;
 the browser removes the bearer token from the URL after opening. The CRM
 gates and default-off `CONTRACTOR_CUSTOMER_INQUIRIES_ENABLED`,
 `CONTRACTOR_CUSTOMER_INQUIRIES_DATABASE_READY` and

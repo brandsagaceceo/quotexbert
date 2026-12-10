@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { INQUIRY_CONSENT_VERSION, parseCustomerInquiry } from "../lib/contractor-crm/inquiries";
+import { getNotificationActionUrl } from "../lib/notification-action-url";
 
 const Module = require("node:module").Module as new (id: string) => NodeModule;
 function mock(name: string, exports: object) {
@@ -15,6 +16,7 @@ function mock(name: string, exports: object) {
 type Link = { tokenHash: string; contractorId: string; createdAt: Date; expiresAt: Date; consumedAt: Date | null };
 const links: Link[] = [];
 const customers: Array<{ contractorId: string; notes: string; source: string; inquiryConsentAt: Date; inquiryConsentVersion: string }> = [];
+const notifications: Array<{ userId: string; type: string; message: string; relatedId: string }> = [];
 let actor = "contractor-1";
 let role = "contractor";
 let active = true;
@@ -36,7 +38,11 @@ const linkStore = {
   },
 };
 const tx = { contractorCustomerInquiryLink: linkStore, contractorCustomer: {
-  create: async ({ data }: { data: { contractorId: string; notes: string; source: string; inquiryConsentAt: Date; inquiryConsentVersion: string } }) => { customers.push(data); },
+  create: async ({ data }: { data: { contractorId: string; notes: string; source: string; inquiryConsentAt: Date; inquiryConsentVersion: string } }) => {
+    customers.push(data); return { id: `customer-${customers.length}` };
+  },
+}, notification: {
+  create: async ({ data }: { data: { userId: string; type: string; message: string; relatedId: string } }) => { notifications.push(data); },
 } };
 mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: actor } }) });
 mock("@/lib/prisma", { prisma: {
@@ -101,6 +107,17 @@ async function main() {
   ]);
   assert.equal(customers[0]?.inquiryConsentVersion, INQUIRY_CONSENT_VERSION);
   assert.ok(customers[0]?.inquiryConsentAt instanceof Date);
+  assert.equal(notifications.length, 0);
+  process.env.CONTRACTOR_CUSTOMER_INQUIRY_NOTIFICATIONS_ENABLED = "true";
+  const notificationLink = await (await owner.POST(ownerRequest("POST"))).json();
+  assert.equal((await inbound.POST(request({ ...inquiry, token: notificationLink.token }))).status, 200);
+  assert.equal((await inbound.POST(request({ ...inquiry, token: notificationLink.token }))).status, 410);
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0]?.userId, "contractor-1");
+  assert.equal(notifications[0]?.type, "customer_inquiry_received");
+  assert.equal(notifications[0]?.relatedId, "customer-2");
+  assert.ok(!notifications[0]?.message.includes("Customer") && !notifications[0]?.message.includes("Kitchen"));
+  assert.equal(getNotificationActionUrl({ type: "customer_inquiry_received" }), "/contractor/customers");
   const second = await (await owner.POST(ownerRequest("POST"))).json();
   const secondLink = links.find((link) => link.tokenHash === createHash("sha256").update(second.token).digest("hex"));
   assert.ok(secondLink);
@@ -115,7 +132,7 @@ async function main() {
   assert.ok(expired);
   expired.expiresAt = new Date(Date.now() - 1);
   assert.equal((await inbound.POST(request({ ...inquiry, token: third.token }))).status, 410);
-  for (let i = 0; i < 7; i++) assert.equal((await owner.POST(ownerRequest("POST"))).status, 201);
+  for (let i = 0; i < 6; i++) assert.equal((await owner.POST(ownerRequest("POST"))).status, 201);
   assert.equal((await owner.POST(ownerRequest("POST"))).status, 429);
   console.log("Inquiry gate, single-use, ownership, validation and link limit checks passed");
 }

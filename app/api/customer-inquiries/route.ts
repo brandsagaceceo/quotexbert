@@ -48,11 +48,20 @@ export async function POST(request: Request) {
         where: { tokenHash, consumedAt: null, expiresAt: { gt: now } }, data: { consumedAt: now },
       });
       if (consumed.count !== 1) return false;
-      await tx.contractorCustomer.create({
+      const customer = await tx.contractorCustomer.create({
         data: { ...input.customer, contractorId: link.contractorId, homeownerId: null, source: "external",
           inquiryConsentAt: now, inquiryConsentVersion: INQUIRY_CONSENT_VERSION },
         select: { id: true },
       });
+      if (process.env.CONTRACTOR_CUSTOMER_INQUIRY_NOTIFICATIONS_ENABLED === "true") {
+        await tx.notification.create({
+          data: {
+            userId: link.contractorId, type: "customer_inquiry_received", title: "New private inquiry",
+            message: "A customer inquiry was added to your private customers. Open your customer list to review it.",
+            relatedId: customer.id, relatedType: "contractor_customer", read: false,
+          },
+        });
+      }
       return true;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!result) return NextResponse.json({ error: "This inquiry link is invalid, expired or already used." }, { status: 410 });
