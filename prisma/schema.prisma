@@ -1005,6 +1005,8 @@ model ContractorCustomerAppointment {
   contractor      User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
   customerId      String
   customer        ContractorCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  privateProjectId String?
+  privateProject  SavedProject? @relation(fields: [privateProjectId], references: [id], onDelete: SetNull)
   officeType      String   @db.VarChar(24)
   startsAt        DateTime
   timeZone        String   @default("America/Toronto")
@@ -1017,6 +1019,7 @@ model ContractorCustomerAppointment {
 
   @@index([contractorId, startsAt])
   @@index([customerId, startsAt])
+  @@index([privateProjectId])
   @@map("contractor_customer_appointments")
 }
 
@@ -1508,6 +1511,7 @@ model SavedProject {
   postedAsLeadId      String?          @unique
   postedAsLead        Lead?            @relation("SavedProjectToLead", fields: [postedAsLeadId], references: [id], onDelete: SetNull)
   financialEntries    ContractorJobFinancialEntry[]
+  privateAppointments ContractorCustomerAppointment[]
   
   // Metadata
   createdAt           DateTime         @default(now())

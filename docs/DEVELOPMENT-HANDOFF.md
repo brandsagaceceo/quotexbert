@@ -97,8 +97,8 @@ prepared behind the CRM gates and default-off
 `CONTRACTOR_CUSTOMER_PROJECTS_ENABLED` and
 `CONTRACTOR_CUSTOMER_PROJECTS_DATABASE_READY`. Contractors can create, edit
 and archive private customer project descriptions; they are not job-board
-posts. Photos, quote documents and appointments do not yet link to these
-projects. The [SQL proposal](./proposals/contractor-private-saved-projects.sql)
+posts. Photos and quote documents do not yet link to these projects.
+The [SQL proposal](./proposals/contractor-private-saved-projects.sql)
 is unapplied and changes the existing saved-project ownership schema; its
 constraints enforce a single owner and prevent publication. Existing homeowner
 queries omit the new column before the upgrade. Focused mocked API/browser,
@@ -106,6 +106,20 @@ homeowner access checks, Prisma validation and TypeScript passed; actual SQL
 execution, real database behavior and production remain unverified. Production
 schema changes require explicit approval, migration-history review and a
 verified recovery point.
+
+Private customer appointments can optionally link to the same customer's
+private project behind the existing appointment and project gates plus
+default-off `CONTRACTOR_CUSTOMER_PROJECT_APPOINTMENTS_ENABLED` and
+`CONTRACTOR_CUSTOMER_PROJECT_APPOINTMENTS_DATABASE_READY`. The calendar shows
+the project title; rescheduling retains the link and sends no message. The
+[SQL proposal](./proposals/contractor-private-project-appointments.sql) is
+unapplied and sets the link to null if the project is deleted. The API
+enforces same-customer ownership and rejects inconsistent stored links; the
+foreign key alone does not enforce that cross-customer invariant. Focused
+mocked API/browser, confirmation and conflict checks, Prisma validation and
+TypeScript passed; real database concurrency and production remain unverified.
+Production schema changes require explicit approval, migration-history review
+and a verified recovery point.
 
 Private customer project finances reuse the same financial-entry model and
 finance screen behind the existing CRM, project and finance gates plus

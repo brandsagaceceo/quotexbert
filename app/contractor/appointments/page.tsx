@@ -11,9 +11,10 @@ import { CustomerAppointmentConfirmationLink } from "@/components/contractor/Cus
 type CommonAppointment = { id: string; startsAt: string; durationMinutes: number; status: string };
 type Appointment = CommonAppointment & (
   | { kind: "job"; job: { id: string; title: string } }
-  | { kind: "customer"; customer: { id: string; name: string }; officeType: "site_visit" | "project" | "other"; note: string | null }
+  | { kind: "customer"; customer: { id: string; name: string }; officeType: "site_visit" | "project" | "other"; note: string | null; privateProject?: { id: string; title: string } | null }
 );
 type Customer = { id: string; name: string };
+type PrivateProject = { id: string; title: string; status: string };
 const types = { site_visit: "Site visit", project: "Project work", other: "Other appointment" } as const;
 function localDateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -26,6 +27,12 @@ export default function ContractorAppointmentsPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [externalEnabled, setExternalEnabled] = useState(false);
   const [confirmationLinksEnabled, setConfirmationLinksEnabled] = useState(false);
+  const [projectLinksEnabled, setProjectLinksEnabled] = useState(false);
+  const [privateProjects, setPrivateProjects] = useState<PrivateProject[]>([]);
+  const [privateProjectId, setPrivateProjectId] = useState("");
+  const [projectError, setProjectError] = useState("");
+  const [projectLimited, setProjectLimited] = useState(false);
+  const [projectsLoading, setProjectsLoading] = useState(false);
   const [customerLimited, setCustomerLimited] = useState(false);
   const [customerError, setCustomerError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -55,6 +62,7 @@ export default function ContractorAppointmentsPage() {
     setAppointments(data.appointments); setHasMore(data.hasMore === true); setAvailable(true);
     setExternalEnabled(data.externalSchedulingEnabled === true);
     setConfirmationLinksEnabled(data.confirmationLinksEnabled === true);
+    setProjectLinksEnabled(data.privateProjectAppointmentsEnabled === true);
     setCustomers([]); setCustomerLimited(false); setCustomerError("");
     if (data.externalSchedulingEnabled === true) {
       try {
@@ -75,12 +83,31 @@ export default function ContractorAppointmentsPage() {
     if (!isSignedIn) { router.push("/sign-in"); return; }
     if (authUser?.role !== "contractor") { router.push("/"); return; }
     const controller = new AbortController();
-    setLoading(true); setAvailable(false); setError(""); setAppointments([]); setCustomers([]); setExternalEnabled(false); setConfirmationLinksEnabled(false); setSelectedAppointmentId(null); setReschedulingId(null);
+    setLoading(true); setAvailable(false); setError(""); setAppointments([]); setCustomers([]); setExternalEnabled(false); setConfirmationLinksEnabled(false); setProjectLinksEnabled(false); setSelectedAppointmentId(null); setReschedulingId(null);
     load(controller.signal)
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load appointments."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [authLoading, isSignedIn, authUser?.role, authUser?.id, router]);
+
+  useEffect(() => {
+    setPrivateProjects([]); setPrivateProjectId(""); setProjectError(""); setProjectLimited(false);
+    if (!projectLinksEnabled || !customerId) { setProjectsLoading(false); return; }
+    const controller = new AbortController();
+    setProjectsLoading(true);
+    fetch(`/api/contractor/customers/${encodeURIComponent(customerId)}/projects`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || !Array.isArray(data.projects)) throw new Error(data.error || "Unable to load private projects.");
+        if (!controller.signal.aborted) {
+          setPrivateProjects(data.projects.filter((project: PrivateProject) => project.status === "draft"));
+          setProjectLimited(data.hasMore === true);
+        }
+      })
+      .catch((cause: unknown) => { if (!controller.signal.aborted) setProjectError(cause instanceof Error ? cause.message : "Unable to load private projects."); })
+      .finally(() => { if (!controller.signal.aborted) setProjectsLoading(false); });
+    return () => controller.abort();
+  }, [customerId, projectLinksEnabled]);
 
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -91,7 +118,7 @@ export default function ContractorAppointmentsPage() {
     try {
       const response = await fetch("/api/contractor/appointments", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customerId, officeType, startsAt: date.toISOString(), durationMinutes: duration, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Toronto", note }),
+        body: JSON.stringify({ customerId, officeType, startsAt: date.toISOString(), durationMinutes: duration, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Toronto", note, ...(privateProjectId ? { privateProjectId } : {}) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save the appointment.");
@@ -174,10 +201,20 @@ export default function ContractorAppointmentsPage() {
         <form onSubmit={create} className="mt-3 space-y-3">
           <fieldset disabled={busy || Boolean(customerError) || !customers.length} className="space-y-3">
             <label className="block text-sm">Customer
-              <select required value={customerId} onChange={(event) => setCustomerId(event.target.value)} className="mt-1 w-full rounded border p-2">
+              <select required value={customerId} onChange={(event) => { setPrivateProjectId(""); setPrivateProjects([]); setCustomerId(event.target.value); }} className="mt-1 w-full rounded border p-2">
                 <option value="">Choose a customer</option>{customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
               </select>
             </label>
+            {projectLinksEnabled && customerId && <>
+              <label className="block text-sm">Private project (optional)
+                <select disabled={projectsLoading || Boolean(projectError)} value={privateProjectId} onChange={(event) => setPrivateProjectId(event.target.value)} className="mt-1 w-full rounded border p-2">
+                  <option value="">No linked project</option>{privateProjects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
+                </select>
+              </label>
+              {projectsLoading && <p className="text-sm text-slate-600">Loading private projects...</p>}
+              {projectError && <p role="alert" className="text-sm text-red-700">{projectError} You can still schedule without a project.</p>}
+              {projectLimited && <p className="text-sm text-amber-800">Showing projects from the 100 most recently updated records.</p>}
+            </>}
             <label className="block text-sm">Type
               <select value={officeType} onChange={(event) => {
                 const type = Object.keys(types).find((key): key is keyof typeof types => key === event.target.value);
@@ -235,6 +272,7 @@ export default function ContractorAppointmentsPage() {
             </button>
             {selectedAppointmentId === appointment.id && <JobAppointments jobId={appointment.job.id} />}
           </> : <>
+            {appointment.privateProject && <p className="mt-1 text-sm">Project: {appointment.privateProject.title}</p>}
             {appointment.note && <p className="mt-1 whitespace-pre-wrap text-sm">{appointment.note}</p>}
             {confirmationLinksEnabled && appointment.status === "requested" && <CustomerAppointmentConfirmationLink appointmentId={appointment.id} />}
             <div className="mt-2 flex gap-4">

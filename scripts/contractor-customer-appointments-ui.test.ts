@@ -29,9 +29,10 @@ async function main() {
             if (!${enabled}) return { ok: false, json: async () => ({ error: "Appointment scheduling is unavailable." }) };
             if (method !== "GET") return { ok: true, json: async () => ({ success: true }) };
             if (url === "/api/contractor/customers") return { ok: true, json: async () => ({ customers: [{ id: "customer", name: "Customer" }], hasMoreCustomers: false }) };
+            if (url === "/api/contractor/customers/customer/projects") return { ok: true, json: async () => ({ projects: [{ id: "project", title: "Kitchen", status: "draft" }], hasMore: false }) };
             return { ok: true, json: async () => (${JSON.stringify({
-              appointments: [{ kind: "customer", id: "appointment", startsAt: tomorrow.toISOString(), durationMinutes: 60, status: "requested", officeType: "site_visit", note: "Visit", customer: { id: "customer", name: "Customer" } }],
-              hasMore: false, externalSchedulingEnabled: true,
+              appointments: [{ kind: "customer", id: "appointment", startsAt: tomorrow.toISOString(), durationMinutes: 60, status: "requested", officeType: "site_visit", note: "Visit", customer: { id: "customer", name: "Customer" }, privateProject: { id: "project", title: "Kitchen" } }],
+              hasMore: false, externalSchedulingEnabled: true, privateProjectAppointmentsEnabled: true,
             })}) };
           };
           const exports = {};
@@ -57,7 +58,9 @@ async function main() {
           await page.getByLabel("Month", { exact: true }).fill(key.slice(0, 7));
           await page.getByRole("button", { name: `${key}: 1 appointment` }).click();
           await page.getByRole("heading", { name: "Site visit — Customer" }).waitFor();
+          await page.getByText("Project: Kitchen").waitFor();
           await page.getByLabel("Customer").selectOption("customer");
+          await page.getByLabel("Private project (optional)").selectOption("project");
           await page.getByLabel("Date and time (your device time)").fill(`${key}T12:00`);
           await page.getByRole("button", { name: "Save appointment" }).click();
           await page.getByText("Appointment saved. No confirmation was sent.").waitFor();
@@ -67,8 +70,9 @@ async function main() {
           await page.getByLabel("New date and time (your device time)").fill(`${key}T13:00`);
           await page.getByRole("button", { name: "Save new time" }).click();
           await page.getByText("Appointment rescheduled. Confirm the new time with the customer separately; no message was sent.").waitFor();
-          const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string; body: { customerId?: string; action?: string } | null }> }).calls);
+          const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string; body: { customerId?: string; privateProjectId?: string; action?: string } | null }> }).calls);
           assert.equal(calls.find((call) => call.method === "POST")?.body?.customerId, "customer");
+          assert.equal(calls.find((call) => call.method === "POST")?.body?.privateProjectId, "project");
           assert.equal(calls.find((call) => call.method === "PATCH")?.body?.action, "confirm");
           assert.ok(calls.some((call) => call.method === "PATCH" && call.body?.action === "reschedule"));
           assert.ok(calls.every((call) => call.url.startsWith("/api/contractor/")));

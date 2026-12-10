@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { areContractorCustomerAppointmentsEnabled, areJobAppointmentsEnabled } from "@/lib/job-appointments/flags";
+import { areContractorCustomerAppointmentsEnabled, areJobAppointmentsEnabled, arePrivateProjectAppointmentsEnabled } from "@/lib/job-appointments/flags";
 import { parseAppointmentInput } from "@/lib/job-appointments/policy";
 import { hasCalendarConflict } from "@/lib/job-appointments/conflicts";
 import { areCustomerConfirmationLinksEnabled } from "@/lib/job-appointments/customer-confirmation";
@@ -43,6 +43,7 @@ export async function GET() {
       },
     });
     const externalSchedulingEnabled = areContractorCustomerAppointmentsEnabled();
+    const privateProjectAppointmentsEnabled = arePrivateProjectAppointmentsEnabled();
     const customerAppointments = externalSchedulingEnabled ? await prisma.contractorCustomerAppointment.findMany({
       where: {
         contractorId: user.id, customer: { contractorId: user.id },
@@ -52,14 +53,22 @@ export async function GET() {
       select: {
         id: true, startsAt: true, timeZone: true, durationMinutes: true, status: true, note: true, officeType: true,
         customer: { select: { id: true, name: true } },
+        ...(privateProjectAppointmentsEnabled ? { privateProject: { select: { id: true, title: true, privateCustomerId: true, homeownerId: true } } } : {}),
       },
     }) : [];
     const combined = [
       ...appointments.map((appointment) => ({ ...appointment, kind: "job" as const })),
-      ...customerAppointments.map((appointment) => ({ ...appointment, kind: "customer" as const })),
+      ...customerAppointments.map((appointment) => {
+        if ("privateProject" in appointment && appointment.privateProject) {
+          const project = appointment.privateProject;
+          if (project.privateCustomerId !== appointment.customer.id || project.homeownerId !== null) throw new Error("INVALID_APPOINTMENT_PROJECT");
+          return { ...appointment, privateProject: { id: project.id, title: project.title }, kind: "customer" as const };
+        }
+        return { ...appointment, kind: "customer" as const };
+      }),
     ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id));
     return NextResponse.json({ appointments: combined.slice(0, 100), hasMore: combined.length > 100, externalSchedulingEnabled,
-      confirmationLinksEnabled: areCustomerConfirmationLinksEnabled() }, {
+      confirmationLinksEnabled: areCustomerConfirmationLinksEnabled(), privateProjectAppointmentsEnabled }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
@@ -87,6 +96,14 @@ export async function GET() {
       }
       const customerId = input.customerId;
       const officeType = input.officeType;
+      const privateProjectId = input.privateProjectId;
+      if (privateProjectId !== undefined && privateProjectId !== null &&
+        (typeof privateProjectId !== "string" || !privateProjectId || privateProjectId.length > 200)) {
+        return NextResponse.json({ error: "Choose a valid private project." }, { status: 400 });
+      }
+      if (privateProjectId && !arePrivateProjectAppointmentsEnabled()) {
+        return NextResponse.json({ error: "Private project scheduling is unavailable." }, { status: 503 });
+      }
       const created = await prisma.$transaction<
         { ok: false; error: string; status: 404 | 409 } | { ok: true; appointment: { id: string } }
       >(async (tx) => {
@@ -94,10 +111,18 @@ export async function GET() {
           where: { id: customerId, contractorId: actor.contractorId }, select: { id: true },
         });
         if (!customer) return { ok: false, error: "Customer not found.", status: 404 };
+        if (privateProjectId) {
+          const project = await tx.savedProject.findFirst({
+            where: { id: privateProjectId, homeownerId: null, privateCustomerId: customer.id, privateCustomer: { contractorId: actor.contractorId } },
+            select: { id: true },
+          });
+          if (!project) return { ok: false, error: "Private project not found for this customer.", status: 404 };
+        }
         if (await hasCalendarConflict(tx, parsed.value, actor.contractorId)) return { ok: false, error: "This time conflicts with another appointment.", status: 409 };
         const appointment = await tx.contractorCustomerAppointment.create({
           data: {
             customerId: customer.id, officeType, contractorId: actor.contractorId,
+            ...(privateProjectId ? { privateProjectId } : {}),
             ...parsed.value,
           }, select: { id: true },
         });

@@ -13,7 +13,9 @@ let actor = "contractor-1";
 let conflict = false;
 let serializableFailure = false;
 let revisionUpdates = 0;
-let customerAppointment: { id: string; contractorId: string; customerId: string; startsAt: Date; durationMinutes: number; status: string; officeType: string; note: string | null } | null = null;
+let projectMismatch = false;
+let selectedProjectRelation = false;
+let customerAppointment: { id: string; contractorId: string; customerId: string; startsAt: Date; durationMinutes: number; status: string; officeType: string; note: string | null; privateProjectId?: string } | null = null;
 const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
 const findAppointment = async ({ where }: { where: { id: string; contractorId: string; customer: { contractorId: string } } }) =>
   customerAppointment && where.id === customerAppointment.id && where.contractorId === customerAppointment.contractorId && where.customer.contractorId === actor
@@ -28,6 +30,10 @@ const updateAppointment = async ({ where, data }: { where: { contractorId: strin
 const tx = {
   contractorCustomer: { findFirst: async ({ where }: { where: { id: string; contractorId: string } }) =>
     where.id === "customer-1" && where.contractorId === "contractor-1" ? { id: where.id } : null },
+  savedProject: { findFirst: async ({ where }: { where: { id: string; homeownerId: null; privateCustomerId: string; privateCustomer: { contractorId: string } } }) => {
+    assert.equal(where.homeownerId, null);
+    return where.id === "project-1" && where.privateCustomerId === "customer-1" && where.privateCustomer.contractorId === "contractor-1" ? { id: where.id } : null;
+  } },
   jobAppointment: {
     findMany: async ({ where }: { where: { OR: Array<{ contractorId?: string }> } }) => {
       assert.equal(where.OR[0]?.contractorId, actor);
@@ -63,11 +69,13 @@ mock("@/lib/prisma", { prisma: {
     },
   },
   contractorCustomerAppointment: {
-    findMany: async ({ where }: { where: { contractorId: string; customer?: { contractorId: string } } }) => {
+    findMany: async ({ where, select }: { where: { contractorId: string; customer?: { contractorId: string } }; select: { privateProject?: object } }) => {
       assert.equal(where.contractorId, actor);
       assert.equal(where.customer?.contractorId, actor);
+      selectedProjectRelation = Boolean(select.privateProject);
       return customerAppointment && customerAppointment.contractorId === actor
-        ? [{ ...customerAppointment, customer: { id: "customer-1", name: "Customer" } }] : [];
+        ? [{ ...customerAppointment, customer: { id: "customer-1", name: "Customer" },
+          ...(select.privateProject && customerAppointment.privateProjectId ? { privateProject: { id: customerAppointment.privateProjectId, title: "Kitchen", privateCustomerId: projectMismatch ? "other-customer" : "customer-1", homeownerId: null } } : {}) }] : [];
     },
     findFirst: findAppointment,
     updateMany: updateAppointment,
@@ -91,19 +99,32 @@ async function main() {
   assert.equal((await routes.POST(request(input))).status, 503);
   process.env.CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED = "true";
   process.env.CONTRACTOR_CUSTOMER_CONFIRMATION_DATABASE_READY = "true";
+  assert.equal((await routes.GET()).status, 200);
+  assert.equal(selectedProjectRelation, false);
+  assert.equal((await routes.POST(request({ ...input, privateProjectId: "project-1" }))).status, 503);
+  process.env.CONTRACTOR_CUSTOMER_PROJECTS_ENABLED = "true";
+  process.env.CONTRACTOR_CUSTOMER_PROJECTS_DATABASE_READY = "true";
+  process.env.CONTRACTOR_CUSTOMER_PROJECT_APPOINTMENTS_ENABLED = "true";
+  process.env.CONTRACTOR_CUSTOMER_PROJECT_APPOINTMENTS_DATABASE_READY = "true";
   assert.equal((await routes.POST(request({ ...input, customerId: "other-customer" }))).status, 404);
   assert.equal((await routes.POST(request({ ...input, officeType: "invalid" }))).status, 400);
+  assert.equal((await routes.POST(request({ ...input, privateProjectId: "other-project" }))).status, 404);
   conflict = true;
   assert.equal((await routes.POST(request(input))).status, 409);
   conflict = false;
   serializableFailure = true;
   assert.equal((await routes.POST(request(input))).status, 409);
   serializableFailure = false;
-  assert.equal((await routes.POST(request(input))).status, 201);
+  assert.equal((await routes.POST(request({ ...input, privateProjectId: "project-1" }))).status, 201);
   assert.equal((await routes.POST(request(input))).status, 409);
   const list = await (await routes.GET()).json();
   assert.equal(list.appointments[0].kind, "customer");
   assert.equal(list.appointments[0].customer.name, "Customer");
+  assert.deepEqual(list.appointments[0].privateProject, { id: "project-1", title: "Kitchen" });
+  assert.equal(selectedProjectRelation, true);
+  projectMismatch = true;
+  assert.equal((await routes.GET()).status, 500);
+  projectMismatch = false;
   actor = "contractor-2";
   assert.equal((await individual.PATCH(request({ action: "confirm" }, "PATCH"), params)).status, 404);
   assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 404);
@@ -122,6 +143,7 @@ async function main() {
   const rescheduled = (await (await routes.GET()).json()).appointments[0];
   assert.equal(rescheduled.status, "requested");
   assert.equal(rescheduled.note, "Visit");
+  assert.equal(rescheduled.privateProject.id, "project-1");
   assert.equal((await individual.PATCH(request({ action: "cancel" }, "PATCH"), params)).status, 200);
   assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 409);
   assert.equal(revisionUpdates, 3);

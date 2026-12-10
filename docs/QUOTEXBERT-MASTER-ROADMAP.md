@@ -16,7 +16,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation manual takeover is prepared behind separate gates. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status, follow-up dates, gated in-app contractor reminders and private external-customer projects are prepared; external-provider integration, note history and database-backed verification remain outstanding. |
-| Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Pagination and real database concurrency checks remain outstanding. |
+| Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with optional private-project links, rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates, private notes, a manually checked dashboard queue and scheduled in-app contractor reminders are prepared. Real database concurrency and scheduled delivery verification remain outstanding; no customer message is sent. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Assigned jobs have existing quote values and a saved planning selection; private customer projects have a manually entered planning value. Both support recorded revenue, actual and planned costs and separate recorded and estimated profit calculations behind gates. Complete actual profit remains missing; quoted amounts are never assumed received. |
@@ -237,8 +237,8 @@ The existing saved-project model now supports contractor-owned CRM customer
 projects without inventing a homeowner account or creating a second project
 system. Contractors can privately create, edit and archive project descriptions
 for their own customers; the API does not publish to the job board. It lists
-up to 100 recently updated projects per customer. Photos, quote documents and
-appointments are not linked yet. Separately gated financial entries and an
+up to 100 recently updated projects per customer. Photos and quote documents
+are not linked yet. Separately gated appointments, financial entries and an
 independently entered planning value are described below.
 The existing CRM gates and default-off `CONTRACTOR_CUSTOMER_PROJECTS_ENABLED`
 and `CONTRACTOR_CUSTOMER_PROJECTS_DATABASE_READY` flags are required. The
@@ -250,6 +250,26 @@ Focused mocked API/browser and homeowner access checks, Prisma validation and
 TypeScript passed; actual SQL execution, database concurrency and production
 are unverified. Review this schema change and migration history, verify a
 recoverable backup and obtain explicit approval before production DDL.
+
+### Private project appointments — prepared, not enabled
+
+The existing private customer calendar can optionally link a new site visit,
+project-work appointment or other appointment to one of that customer's active
+private projects. The owning contractor can see the project title in the
+calendar; rescheduling retains the link. Creating or rescheduling an
+appointment sends no customer message. Existing customer-appointment and
+private-project gates plus default-off
+`CONTRACTOR_CUSTOMER_PROJECT_APPOINTMENTS_ENABLED` and
+`CONTRACTOR_CUSTOMER_PROJECT_APPOINTMENTS_DATABASE_READY` are required.
+The [SQL proposal](./proposals/contractor-private-project-appointments.sql) is
+unapplied; deleting a linked project clears the appointment's link. The API
+checks the project and customer belong to the same contractor and fails closed
+if an inconsistent stored link is read; the proposed foreign key does not
+itself enforce that cross-customer invariant. Focused mocked API/browser,
+confirmation and calendar-conflict checks, Prisma validation and TypeScript
+passed. SQL execution, real database concurrency and production are unverified.
+Review schema and migration history, verify a recoverable backup and obtain
+explicit approval before production DDL.
 
 ### Private job financial entries — prepared, not enabled
 
