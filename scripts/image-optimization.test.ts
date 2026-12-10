@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import sharp from "sharp";
 import {
   optimizeDisplayPhoto,
+  optimizeLosslessLogo,
   validateOriginalPhoto,
   validatePhoto,
 } from "../lib/image-optimization";
@@ -49,6 +50,23 @@ async function main() {
     ),
   );
   await validateOriginalPhoto(photo, photo.length, "image/jpeg");
+  const logo = await sharp({
+    create: { width: 600, height: 400, channels: 4, background: { r: 100, g: 20, b: 40, alpha: 0.3 } },
+  }).png().toBuffer();
+  const compressedLogo = await optimizeLosslessLogo(logo, 5 * 1024 * 1024, "image/png");
+  assert.equal(compressedLogo.contentType, "image/webp");
+  assert.ok(compressedLogo.buffer.length < logo.length);
+  const originalPixels = await sharp(logo).ensureAlpha().raw().toBuffer();
+  const compressedPixels = await sharp(compressedLogo.buffer).ensureAlpha().raw().toBuffer();
+  assert.deepEqual(compressedPixels, originalPixels);
+  const alreadyOptimized = await optimizeLosslessLogo(compressedLogo.buffer, 5 * 1024 * 1024, "image/webp");
+  assert.strictEqual(alreadyOptimized.buffer, compressedLogo.buffer);
+  assert.equal(alreadyOptimized.contentType, "image/webp");
+  const withMetadata = await sharp(logo).withMetadata().png().toBuffer();
+  const preservedLogo = await optimizeLosslessLogo(withMetadata, 5 * 1024 * 1024, "image/png");
+  assert.equal(preservedLogo.contentType, "image/png");
+  assert.deepEqual(preservedLogo.buffer, withMetadata);
+  await assert.rejects(() => optimizeLosslessLogo(logo, logo.length, "image/jpeg"));
   console.log("Image optimization and original-photo validation tests passed");
 }
 

@@ -2,6 +2,11 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Business-logo uploads now attempt lossless WebP only for supported 8-bit
+  sRGB images without embedded metadata, and keep the original if the result
+  is not smaller. Profiled or orientation-bearing logos retain their bytes;
+  homeowner evidence uploads remain unchanged. Focused transparency/pixel,
+  metadata and upload checks passed locally; production remains unverified.
 - Added an authorized 960px maximum private-photo display variant alongside
   the existing 480px thumbnail. Saved-project cards, job galleries and
   private upload previews offer responsive candidates and retry the original

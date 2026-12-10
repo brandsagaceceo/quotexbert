@@ -6,6 +6,14 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Business-logo uploads — IMPLEMENTED / LOCAL TESTED:** The existing upload
+  route attempts lossless WebP conversion for supported 8-bit sRGB logos
+  without embedded metadata and stores it only when smaller. Other logos
+  retain their validated original bytes, including images with colour profiles
+  or orientation metadata. Dimensions and transparency are not resized;
+  homeowner evidence uploads still retain their original bytes. Focused
+  pixel, metadata-preservation and upload tests passed; production behavior
+  remains unverified.
 - **Private photo display sizes — IMPLEMENTED / LOCAL TESTED:** The existing
   authorized private-photo route now also produces a 960px maximum WebP
   display variant. Saved-project cards, job galleries and private upload

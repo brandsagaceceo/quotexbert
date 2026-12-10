@@ -38,6 +38,30 @@ export async function validateOriginalPhoto(
   await sharp(input, { failOn: "error", limitInputPixels: MAX_PIXELS }).stats();
 }
 
+export async function optimizeLosslessLogo(
+  input: Buffer,
+  maxBytes: number,
+  declaredType: string,
+): Promise<{ buffer: Buffer; contentType: string }> {
+  const metadata = await validatePhoto(input, maxBytes, declaredType);
+  const image = sharp(input, { failOn: "error", limitInputPixels: MAX_PIXELS });
+  if (
+    metadata.depth !== "uchar" ||
+    metadata.space !== "srgb" ||
+    metadata.exif ||
+    metadata.icc ||
+    metadata.xmp ||
+    metadata.iptc
+  ) {
+    await image.stats();
+    return { buffer: input, contentType: declaredType };
+  }
+  const optimized = await image.webp({ lossless: true, effort: 4 }).toBuffer();
+  return optimized.length < input.length
+    ? { buffer: optimized, contentType: "image/webp" }
+    : { buffer: input, contentType: declaredType };
+}
+
 export async function optimizeDisplayPhoto(
   input: Buffer,
   options: {

@@ -78,6 +78,18 @@ async function main() {
   assert.ok(portfolio);
   assert.equal(portfolio.type, "image/webp");
   assert.equal((await sharp(portfolio.bytes).metadata()).format, "webp");
+  const logo = await sharp({
+    create: { width: 600, height: 400, channels: 4, background: { r: 100, g: 20, b: 40, alpha: 0.3 } },
+  }).png().toBuffer();
+  response = await POST(request("logo", [{ bytes: logo, mime: "image/png" }]));
+  assert.equal(response.status, 200);
+  const uploadedLogo = uploads[2];
+  assert.ok(uploadedLogo);
+  assert.equal(uploadedLogo.type, "image/webp");
+  assert.deepEqual(
+    await sharp(uploadedLogo.bytes).ensureAlpha().raw().toBuffer(),
+    await sharp(logo).ensureAlpha().raw().toBuffer(),
+  );
   response = await POST(
     request("portfolio", [
       { bytes: image, mime: "image/png" },
@@ -87,7 +99,7 @@ async function main() {
   assert.equal(response.status, 400);
   assert.equal(
     uploads.length,
-    2,
+    3,
     "invalid batches must not upload earlier files",
   );
   console.log(

@@ -10,7 +10,7 @@ import { resolveAuthUser } from "@/lib/server-auth";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
 import { privatePhotoIsReferenced } from "@/lib/private-photo-records";
 import { isMarketplaceTestHomeowner } from "@/lib/marketplace-test-isolation";
-import { optimizeDisplayPhoto, validateOriginalPhoto } from "@/lib/image-optimization";
+import { optimizeDisplayPhoto, optimizeLosslessLogo, validateOriginalPhoto } from "@/lib/image-optimization";
 
 export const dynamic = "force-dynamic";
 
@@ -117,8 +117,12 @@ export async function POST(request: NextRequest) {
       let contentType = fileItem.type;
 
       try {
-        if (uploadType === "leads" || uploadType === "logo") {
+        if (uploadType === "leads") {
           await validateOriginalPhoto(buffer, maxSize, contentType);
+        } else if (uploadType === "logo") {
+          const logo = await optimizeLosslessLogo(buffer, maxSize, contentType);
+          buffer = logo.buffer;
+          contentType = logo.contentType;
         } else {
           buffer = await optimizeDisplayPhoto(buffer, {
             maxBytes: maxSize,
