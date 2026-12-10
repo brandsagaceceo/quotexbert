@@ -45,13 +45,25 @@ export async function POST(request: Request) {
     if (!appointment || appointment.customer.contractorId !== appointment.contractorId) return invalid();
     if (input.action === "confirm") {
       if (token.expiresAt <= Date.now()) return invalid();
-      const updated = await prisma.contractorCustomerAppointment.updateMany({
-        where: {
-          id: appointment.id, contractorId: appointment.contractorId, confirmationRevision: token.revision,
-          status: "requested", startsAt: { gt: new Date() },
-          customer: { contractorId: appointment.contractorId }, contractor: { role: "contractor", isActive: true },
-        },
-        data: { status: "confirmed", confirmationRevision: { increment: 1 } },
+      const updated = await prisma.$transaction(async (tx) => {
+        const result = await tx.contractorCustomerAppointment.updateMany({
+          where: {
+            id: appointment.id, contractorId: appointment.contractorId, confirmationRevision: token.revision,
+            status: "requested", startsAt: { gt: new Date() },
+            customer: { contractorId: appointment.contractorId }, contractor: { role: "contractor", isActive: true },
+          },
+          data: { status: "confirmed", confirmationRevision: { increment: 1 } },
+        });
+        if (result.count === 1 && process.env.CONTRACTOR_CUSTOMER_CONFIRMATION_NOTIFICATIONS_ENABLED === "true") {
+          await tx.notification.create({
+            data: {
+              userId: appointment.contractorId, type: "customer_appointment_confirmed", title: "Customer appointment confirmed",
+              message: "A private customer appointment was confirmed. Open your calendar to review it.",
+              relatedId: appointment.id, relatedType: "contractor_customer_appointment", read: false,
+            },
+          });
+        }
+        return result;
       });
       if (updated.count !== 1) return invalid();
       return NextResponse.json({ confirmed: true }, { headers: { "Cache-Control": "no-store" } });

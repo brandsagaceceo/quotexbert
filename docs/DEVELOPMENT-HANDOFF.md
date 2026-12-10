@@ -2,6 +2,14 @@
 
 ## Contractor Virtual Office — private customer increment
 
+Private customer self-confirmation can optionally create an in-app contractor
+alert behind default-off
+`CONTRACTOR_CUSTOMER_CONFIRMATION_NOTIFICATIONS_ENABLED`. The generic alert
+contains no customer details and is written transactionally with the
+confirmation; it sends no external message. The calendar still requires a
+refresh. Focused mocked API checks and TypeScript passed; real transaction
+behavior and production remain unverified.
+
 The existing job and private-project finance screens compare planned and
 recorded costs by category. Missing amounts are shown as not entered, and
 differences are labelled as recorded so far rather than final profit.
@@ -312,7 +320,8 @@ and customer selector load additional results in pages of 100.
 
 Separately gated private-customer self-confirmation links are prepared. The
 contractor shares a signed link manually; the customer can preview and
-confirm, without any message or notification being sent. A successful
+confirm, without any external message being sent. A separately gated in-app
+contractor alert is described above. A successful
 confirmation or appointment change invalidates prior links. The contractor
 must refresh the calendar to see confirmation. Links expire within 24 hours or
 at the appointment time and authorize whoever possesses them, not a verified

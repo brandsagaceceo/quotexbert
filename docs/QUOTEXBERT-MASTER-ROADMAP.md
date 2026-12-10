@@ -148,10 +148,15 @@ dashboard or scheduling workflow.
 Private customer self-confirmation is prepared through a separately gated,
 short-lived signed link the contractor must share manually. The customer can
 review the date and confirm; a confirmation or appointment change invalidates
-the link, and no notification or external message is sent. Possession of the
+the link, and no external message is sent. A private contractor in-app alert
+is prepared behind default-off `CONTRACTOR_CUSTOMER_CONFIRMATION_NOTIFICATIONS_ENABLED`;
+it is written transactionally with confirmation and contains no customer
+details. Possession of the
 link is the authorization; it is not identity verification. Links expire within
 24 hours or at the appointment time. The contractor must refresh the calendar
-to see a customer confirmation. The link fragment is removed on opening.
+to see a customer confirmation; the optional alert links to it. The link
+fragment is removed on opening. Focused mocked API tests and TypeScript
+passed; transaction behavior and production remain unverified.
 
 Marketplace scheduling retains `JOB_APPOINTMENTS_ENABLED` and
 `JOB_APPOINTMENTS_DATABASE_READY`. Private scheduling additionally requires the

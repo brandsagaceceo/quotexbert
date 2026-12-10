@@ -42,6 +42,9 @@ export function getNotificationActionUrl(notification: NotificationLink) {
   if (["customer_follow_up_due", "customer_inquiry_received"].includes(normalizedType)) {
     return "/contractor/customers";
   }
+  if (normalizedType === "customer_appointment_confirmed") {
+    return "/contractor/appointments";
+  }
 
   const contractorId = payload.contractorId || payload.fromUserId;
   const contractorSuffix = contractorId
