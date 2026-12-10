@@ -322,7 +322,9 @@ Amounts use integer cents; totals cover all entries even if the visible list is
 limited to 200. The screen shows recorded revenue minus recorded expenses as
 profit based only on recorded amounts when both are present; it is not a
 complete profit or tax calculation. It does not infer revenue from a quote or
-send communications. Up to 10 existing matching quotes are shown with status
+send communications. A category comparison shows planned and recorded costs
+side by side and the difference so far when both exist; missing amounts are
+not treated as zero. Up to 10 existing matching quotes are shown with status
 and version; none is automatically selected as the project value. A contractor
 can select a quote and compare its rounded value with entered planned costs
 for an estimated profit. The additional default-off

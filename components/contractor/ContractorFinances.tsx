@@ -297,6 +297,24 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
         <ul className="mt-2 text-sm text-slate-600">{FINANCIAL_CATEGORIES.filter((category) => category !== "revenue").map((category) => <li key={category}>{labels[category]}: {money(actual.find((item) => item.category === category)?.amountCents ?? 0)}</li>)}</ul>
       </section>
       <section className="rounded-xl bg-white p-5 shadow-sm">
+        <h2 className="font-bold">Planned and recorded costs</h2>
+        <p className="mt-1 text-sm text-slate-600">Compare amounts entered so far. Missing amounts are not assumed to be zero; recorded expenses may be incomplete.</p>
+        {!FINANCIAL_CATEGORIES.some((category) => category !== "revenue" &&
+          (actual.some((item) => item.category === category) || estimated.some((item) => item.category === category))) &&
+          <p className="mt-2 text-sm text-slate-600">No costs recorded or planned yet.</p>}
+        <ul className="mt-2 space-y-2 text-sm">{FINANCIAL_CATEGORIES.filter((category) => category !== "revenue").map((category) => {
+          const planned = estimated.find((item) => item.category === category);
+          const recorded = actual.find((item) => item.category === category);
+          if (!planned && !recorded) return null;
+          const difference = planned && recorded ? recorded.amountCents - planned.amountCents : null;
+          return <li key={category}>
+            <p className="font-semibold">{labels[category]}</p>
+            <p>Planned: {planned ? money(planned.amountCents) : "Not entered"} · Recorded: {recorded ? money(recorded.amountCents) : "Not entered"}</p>
+            {difference !== null && <p>{difference === 0 ? "Recorded equals planned." : `${money(Math.abs(difference))} ${difference > 0 ? "over" : "under"} planned so far.`}</p>}
+          </li>;
+        })}</ul>
+      </section>
+      <section className="rounded-xl bg-white p-5 shadow-sm">
         <h2 className="font-bold">{editing ? "Edit entry" : "Add entry"}</h2>
         <form onSubmit={save} className="mt-3 space-y-3">
           <fieldset disabled={saving} onChange={() => setDirty(true)} className="space-y-3">

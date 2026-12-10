@@ -2,6 +2,12 @@
 
 ## Contractor Virtual Office — private customer increment
 
+The existing job and private-project finance screens compare planned and
+recorded costs by category. Missing amounts are shown as not entered, and
+differences are labelled as recorded so far rather than final profit.
+Focused mocked-browser/API checks and TypeScript passed; production is
+unverified. No gates, accounting data or automatic communications changed.
+
 The existing assistant offers signed-in contractors explicit no-AI navigation
 guidance for customers, the appointment calendar, finances and AutoPilot
 settings. Shortcuts provide links rather than navigating automatically or

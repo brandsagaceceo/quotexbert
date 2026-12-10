@@ -55,6 +55,7 @@ async function main() {
           assert.match(await page.getByText("Recorded balance:", { exact: false }).innerText(), /375\.00/);
           assert.match(await page.getByText("Recorded expenses:", { exact: false }).innerText(), /125\.00/);
           assert.match(await page.getByText("Profit based on recorded amounts:", { exact: false }).innerText(), /375\.00/);
+          await page.getByText("$75.00 under planned so far.").waitFor();
           assert.match(await page.getByRole("listitem").filter({ hasText: "Renovation · version 1" }).innerText(), /1,000\.00/);
           await page.getByLabel("Quote for this calculation").waitFor({ state: "visible" });
           await page.waitForFunction(() => document.querySelector("select")?.value === "older-quote");

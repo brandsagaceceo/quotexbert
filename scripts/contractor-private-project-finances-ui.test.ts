@@ -50,6 +50,9 @@ async function main() {
     assert.equal(await page.getByLabel("Quoted value (CAD)").inputValue(), "200.00");
     assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /160\.00/);
     assert.match(await page.getByText("Profit based on recorded amounts:", { exact: false }).innerText(), /100\.00/);
+    await page.getByText("Planned: Not entered · Recorded:", { exact: false }).waitFor();
+    await page.getByText("Recorded: Not entered", { exact: false }).waitFor();
+    assert.equal(await page.getByText(/(?:over|under) planned so far/).count(), 0);
     assert.equal(await page.getByText("Existing quotes").count(), 0);
     await page.getByLabel("Quoted value (CAD)").fill("250.00");
     await page.getByRole("button", { name: "Save quoted value" }).click();
