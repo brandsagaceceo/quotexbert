@@ -3,16 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { FINANCIAL_CATEGORIES, type FinancialCategory } from "@/lib/contractor-finances/policy";
+import { FINANCIAL_CATEGORIES, type FinancialBasis, type FinancialCategory } from "@/lib/contractor-finances/policy";
 import { useAuth } from "@/lib/hooks/useAuth";
 
-type Entry = { id: string; category: FinancialCategory; amountCents: number; description: string; occurredOn: string };
+type Entry = { id: string; basis: FinancialBasis; category: FinancialCategory; amountCents: number; description: string; occurredOn: string };
 type Result = {
-  job: { title: string }; entries: Entry[]; totals: Array<{ category: FinancialCategory; amountCents: number }>; hasMore: boolean;
+  job: { title: string }; entries: Entry[]; totals: Array<{ basis: FinancialBasis; category: FinancialCategory; amountCents: number }>; hasMore: boolean;
   quotes: Array<{ id: string; title: string; status: string; version: number; totalCost: number }>; hasMoreQuotes: boolean;
 };
-type Form = { category: FinancialCategory; amount: string; description: string; occurredOn: string };
-const emptyForm = (): Form => ({ category: "materials", amount: "", description: "", occurredOn: "" });
+type Form = { basis: FinancialBasis; category: FinancialCategory; amount: string; description: string; occurredOn: string };
+const emptyForm = (): Form => ({ basis: "actual", category: "materials", amount: "", description: "", occurredOn: "" });
 const labels: Record<FinancialCategory, string> = { revenue: "Revenue received", materials: "Materials", labour: "Labour", subcontractors: "Subcontractors", other: "Other expense" };
 const money = (cents: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(cents / 100);
 
@@ -23,6 +23,7 @@ export default function ContractorJobFinancesPage() {
   const [result, setResult] = useState<Result | null>(null);
   const [form, setForm] = useState<Form>(emptyForm);
   const [editing, setEditing] = useState<string | null>(null);
+  const [selectedQuoteId, setSelectedQuoteId] = useState("");
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -42,7 +43,7 @@ export default function ContractorJobFinancesPage() {
     if (!isSignedIn) { router.push("/sign-in"); return; }
     if (authUser?.role !== "contractor") { router.push("/"); return; }
     const controller = new AbortController();
-    setResult(null); setLoading(true); setError(""); setEditing(null); setForm(emptyForm()); setDirty(false);
+    setResult(null); setLoading(true); setError(""); setEditing(null); setForm(emptyForm()); setDirty(false); setSelectedQuoteId("");
     load(controller.signal)
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load job finances."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -59,7 +60,7 @@ export default function ContractorJobFinancesPage() {
     try {
       const response = await fetch(editing ? `${base}/${encodeURIComponent(editing)}` : base, {
         method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: form.category, amountCents, description: form.description, occurredOn: form.occurredOn }),
+        body: JSON.stringify({ basis: form.basis, category: form.category, amountCents, description: form.description, occurredOn: form.occurredOn }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save the entry.");
@@ -69,8 +70,12 @@ export default function ContractorJobFinancesPage() {
     finally { setSaving(false); }
   };
   const totals = result?.totals ?? [];
-  const revenue = totals.find((item) => item.category === "revenue")?.amountCents ?? 0;
-  const expenses = totals.filter((item) => item.category !== "revenue").reduce((sum, item) => sum + item.amountCents, 0);
+  const actual = totals.filter((item) => item.basis === "actual");
+  const estimated = totals.filter((item) => item.basis === "estimated");
+  const revenue = actual.find((item) => item.category === "revenue")?.amountCents ?? 0;
+  const expenses = actual.filter((item) => item.category !== "revenue").reduce((sum, item) => sum + item.amountCents, 0);
+  const estimatedCosts = estimated.reduce((sum, item) => sum + item.amountCents, 0);
+  const selectedQuote = result?.quotes.find((quote) => quote.id === selectedQuoteId);
 
   return <main className="min-h-screen bg-slate-50 px-4 py-8"><div className="mx-auto max-w-3xl space-y-5">
     <Link href="/profile?tab=accepted-jobs" className="text-sm font-semibold text-rose-700 underline">Back to accepted jobs</Link>
@@ -90,22 +95,42 @@ export default function ContractorJobFinancesPage() {
         <Link href="/contractor/quotes" className="mt-2 inline-block text-sm font-semibold text-rose-700 underline">Manage quotes</Link>
       </section>
       <section className="rounded-xl bg-white p-5 shadow-sm">
+        <h2 className="font-bold">Estimated project profit</h2>
+        <p className="mt-1 text-sm text-slate-600">Choose a quote and enter planned costs below. This is a planning estimate, not received revenue or actual profit; draft and unaccepted quotes may change. Quote values are rounded to cents.</p>
+        <label className="mt-2 block text-sm">Quote for this calculation
+          <select value={selectedQuoteId} onChange={(event) => setSelectedQuoteId(event.target.value)} className="mt-1 w-full rounded border p-2">
+            <option value="">Select a quote</option>
+            {result.quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.title} · version {quote.version} · {quote.status}</option>)}
+          </select>
+        </label>
+        <p className="mt-2 text-sm">Planned costs: {money(estimatedCosts)}</p>
+        {selectedQuote && estimated.length > 0
+          ? <p>Estimated profit: <strong>{money(Math.round(selectedQuote.totalCost * 100) - estimatedCosts)}</strong></p>
+          : <p className="text-sm text-slate-600">Select a quote and add at least one planned cost to calculate an estimate.</p>}
+      </section>
+      <section className="rounded-xl bg-white p-5 shadow-sm">
         <h2 className="font-bold">Recorded amounts</h2>
         <p className="mt-1 text-sm text-slate-600">Only manually entered amounts are included. A quote is not received revenue; these figures are not a complete profit or tax calculation.</p>
         <p className="mt-2">Revenue received: <strong>{money(revenue)}</strong></p>
         <p>Recorded expenses: <strong>{money(expenses)}</strong></p>
         <p>Recorded balance: <strong>{money(revenue - expenses)}</strong></p>
-        <ul className="mt-2 text-sm text-slate-600">{FINANCIAL_CATEGORIES.filter((category) => category !== "revenue").map((category) => <li key={category}>{labels[category]}: {money(totals.find((item) => item.category === category)?.amountCents ?? 0)}</li>)}</ul>
+        <ul className="mt-2 text-sm text-slate-600">{FINANCIAL_CATEGORIES.filter((category) => category !== "revenue").map((category) => <li key={category}>{labels[category]}: {money(actual.find((item) => item.category === category)?.amountCents ?? 0)}</li>)}</ul>
       </section>
       <section className="rounded-xl bg-white p-5 shadow-sm">
         <h2 className="font-bold">{editing ? "Edit entry" : "Add entry"}</h2>
         <form onSubmit={save} className="mt-3 space-y-3">
           <fieldset disabled={saving} onChange={() => setDirty(true)} className="space-y-3">
+          <label className="block text-sm">Entry type
+            <select className="mt-1 w-full rounded border p-2" value={form.basis} onChange={(event) => {
+              const basis = event.target.value === "estimated" ? "estimated" : "actual";
+              setForm((current) => ({ ...current, basis, category: basis === "estimated" && current.category === "revenue" ? "materials" : current.category }));
+            }}><option value="actual">Actual recorded amount</option><option value="estimated">Planned cost</option></select>
+          </label>
           <label className="block text-sm">Category
             <select className="mt-1 w-full rounded border p-2" value={form.category} onChange={(event) => {
               const category = FINANCIAL_CATEGORIES.find((item) => item === event.target.value);
               if (category) setForm((current) => ({ ...current, category }));
-            }}>{FINANCIAL_CATEGORIES.map((category) => <option key={category} value={category}>{labels[category]}</option>)}</select>
+            }}>{FINANCIAL_CATEGORIES.filter((category) => form.basis === "actual" || category !== "revenue").map((category) => <option key={category} value={category}>{labels[category]}</option>)}</select>
           </label>
           <label className="block text-sm">Amount (CAD)
             <input required inputMode="decimal" className="mt-1 w-full rounded border p-2" value={form.amount} onChange={(event) => setForm((current) => ({ ...current, amount: event.target.value }))} />
@@ -113,7 +138,7 @@ export default function ContractorJobFinancesPage() {
           <label className="block text-sm">Description
             <input required maxLength={250} className="mt-1 w-full rounded border p-2" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
           </label>
-          <label className="block text-sm">Date
+          <label className="block text-sm">Date (incurred or planned)
             <input required type="date" className="mt-1 w-full rounded border p-2" value={form.occurredOn} onChange={(event) => setForm((current) => ({ ...current, occurredOn: event.target.value }))} />
           </label>
           </fieldset>
@@ -128,11 +153,11 @@ export default function ContractorJobFinancesPage() {
         {result.hasMore && <p className="text-sm text-amber-800">Showing the most recent 200 entries; totals include all entries.</p>}
         {!result.entries.length && <p className="text-sm text-slate-600">No entries recorded.</p>}
         <ul className="mt-2 space-y-2">{result.entries.map((entry) => <li key={entry.id} className="rounded-xl bg-white p-4 shadow-sm">
-          <p className="font-semibold">{labels[entry.category]}: {money(entry.amountCents)}</p>
+          <p className="font-semibold">{entry.basis === "estimated" ? "Planned" : "Actual"} · {labels[entry.category]}: {money(entry.amountCents)}</p>
           <p className="text-sm">{entry.occurredOn.slice(0, 10)} · {entry.description}</p>
           <button type="button" disabled={saving} className="text-sm font-semibold text-rose-700 underline" onClick={() => {
             if (dirty && !window.confirm("Discard your unsaved entry changes?")) return;
-            setEditing(entry.id); setForm({ category: entry.category, amount: (entry.amountCents / 100).toFixed(2), description: entry.description, occurredOn: entry.occurredOn.slice(0, 10) }); setDirty(false); setNotice(""); setError("");
+            setEditing(entry.id); setForm({ basis: entry.basis, category: entry.category, amount: (entry.amountCents / 100).toFixed(2), description: entry.description, occurredOn: entry.occurredOn.slice(0, 10) }); setDirty(false); setNotice(""); setError("");
           }}>Edit</button>
         </li>)}</ul>
       </section>

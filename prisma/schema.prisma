@@ -921,6 +921,7 @@ model ContractorJobFinancialEntry {
   contractor   User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
   jobId        String
   job          Lead     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  basis        String   @default("actual") @db.VarChar(16)
   category     String   @db.VarChar(24)
   amountCents  Int
   description  String   @db.VarChar(250)

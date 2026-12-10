@@ -12,7 +12,7 @@ function mock(name: string, exports: object) {
 
 let actor = "contractor-1";
 let role = "contractor";
-type Entry = { id: string; contractorId: string; jobId: string; category: string; amountCents: number; description: string; occurredOn: Date };
+type Entry = { id: string; contractorId: string; jobId: string; basis: string; category: string; amountCents: number; description: string; occurredOn: Date };
 const entries: Entry[] = [];
 mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: actor } }) });
 mock("@/lib/prisma", { prisma: {
@@ -31,8 +31,14 @@ mock("@/lib/prisma", { prisma: {
     groupBy: async ({ where }: { where: { contractorId: string; jobId: string } }) => {
       const sums = new Map<string, number>();
       entries.filter((entry) => entry.contractorId === where.contractorId && entry.jobId === where.jobId)
-        .forEach((entry) => sums.set(entry.category, (sums.get(entry.category) ?? 0) + entry.amountCents));
-      return [...sums].map(([category, amountCents]) => ({ category, _sum: { amountCents } }));
+        .forEach((entry) => {
+          const key = `${entry.basis}:${entry.category}`;
+          sums.set(key, (sums.get(key) ?? 0) + entry.amountCents);
+        });
+      return [...sums].map(([key, amountCents]) => {
+        const [basis, category] = key.split(":");
+        return { basis, category, _sum: { amountCents } };
+      });
     },
     create: async ({ data }: { data: Omit<Entry, "id"> }) => {
       const entry = { ...data, id: `entry-${entries.length + 1}` };
@@ -49,7 +55,7 @@ const route = require("../app/api/contractor/jobs/[id]/finances/route") as typeo
 const update = require("../app/api/contractor/jobs/[id]/finances/[entryId]/route") as typeof import("../app/api/contractor/jobs/[id]/finances/[entryId]/route");
 const params = { params: Promise.resolve({ id: "job-1" }) };
 const entryParams = { params: Promise.resolve({ id: "job-1", entryId: "entry-1" }) };
-const body = { category: "materials", amountCents: 12345, description: "Supplies", occurredOn: "2026-03-01" };
+const body = { basis: "actual", category: "materials", amountCents: 12345, description: "Supplies", occurredOn: "2026-03-01" };
 const request = (value: object, method = "POST") => new Request("http://localhost/finances", { method, body: JSON.stringify(value) });
 
 async function main() {
@@ -67,12 +73,18 @@ async function main() {
   assert.equal((await route.POST(request({ ...body, amountCents: 0 }), params)).status, 400);
   assert.equal((await route.POST(request({ ...body, amountCents: 12.5 }), params)).status, 400);
   assert.equal((await route.POST(request({ ...body, occurredOn: "2026-02-30" }), params)).status, 400);
+  assert.equal((await route.POST(request({ ...body, basis: "estimated", category: "revenue" }), params)).status, 400);
   assert.equal((await route.POST(request(body), params)).status, 201);
   assert.equal((await route.POST(request({ ...body, category: "revenue", amountCents: 30000 }), params)).status, 201);
+  assert.equal((await route.POST(request({ ...body, basis: "estimated", amountCents: 20000 }), params)).status, 201);
   const response = await route.GET(new Request("http://localhost"), params);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   const data = await response.json();
-  assert.deepEqual(data.totals, [{ category: "materials", amountCents: 12345 }, { category: "revenue", amountCents: 30000 }]);
+  assert.deepEqual(data.totals, [
+    { basis: "actual", category: "materials", amountCents: 12345 },
+    { basis: "actual", category: "revenue", amountCents: 30000 },
+    { basis: "estimated", category: "materials", amountCents: 20000 },
+  ]);
   assert.equal(data.quotes[0].totalCost, 1000);
   actor = "contractor-2";
   assert.equal((await route.GET(new Request("http://localhost"), params)).status, 404);

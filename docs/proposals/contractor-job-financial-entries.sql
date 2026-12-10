@@ -4,6 +4,7 @@ CREATE TABLE "contractor_job_financial_entries" (
   "id" TEXT NOT NULL,
   "contractorId" TEXT NOT NULL,
   "jobId" TEXT NOT NULL,
+  "basis" VARCHAR(16) NOT NULL DEFAULT 'actual',
   "category" VARCHAR(24) NOT NULL,
   "amountCents" INTEGER NOT NULL,
   "description" VARCHAR(250) NOT NULL,

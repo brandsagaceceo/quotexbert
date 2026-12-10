@@ -20,7 +20,11 @@ async function main() {
         await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
         await page.addScriptTag({ content: `
           window.fetch = async () => ({ ok: ${enabled}, json: async () => (${enabled ? JSON.stringify({
-            job: { title: "Kitchen" }, entries: [], totals: [{ category: "revenue", amountCents: 50000 }, { category: "materials", amountCents: 12500 }], hasMore: false,
+            job: { title: "Kitchen" }, entries: [], totals: [
+              { basis: "actual", category: "revenue", amountCents: 50000 },
+              { basis: "actual", category: "materials", amountCents: 12500 },
+              { basis: "estimated", category: "materials", amountCents: 20000 },
+            ], hasMore: false,
             quotes: [{ id: "quote", title: "Renovation", status: "accepted", version: 1, totalCost: 1000 }], hasMoreQuotes: false,
           }) : JSON.stringify({ error: "Job finances are not enabled." })}) });
           const exports = {};
@@ -40,7 +44,9 @@ async function main() {
           await page.getByText("Recorded balance:", { exact: false }).waitFor();
           assert.match(await page.getByText("Recorded balance:", { exact: false }).innerText(), /375\.00/);
           assert.match(await page.getByText("Recorded expenses:", { exact: false }).innerText(), /125\.00/);
-          assert.match(await page.getByText(/Renovation · version 1/).innerText(), /1,000\.00/);
+          assert.match(await page.getByRole("listitem").filter({ hasText: "Renovation · version 1" }).innerText(), /1,000\.00/);
+          await page.getByLabel("Quote for this calculation").selectOption("quote");
+          assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /800\.00/);
         } else {
           await page.getByRole("alert").getByText("Job finances are not enabled.").waitFor();
           assert.equal(await page.getByRole("button", { name: "Save entry" }).count(), 0);

@@ -19,7 +19,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Appointment calendar and confirmations | **PARTIAL / GATED** | Existing JobAppointment model, job-specific request/confirmation APIs, UI and calendar export cover assigned marketplace jobs; a cross-job upcoming list is prepared. A full calendar and external-customer scheduling remain missing. |
 | Quote follow-up reminders | **PARTIAL** | The private customer page shows a manual queue of overdue and upcoming customer follow-ups; it is not linked to specific quotes. Existing contractor follow-up cron addresses marketplace leads. No reminder delivery was enabled. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Categorized manual expenses attached to assigned jobs are prepared. Receipt photos, merchant/subtotal/tax fields and assisted extraction remain missing. Do not enable paid extraction. |
-| Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, manually recorded revenue, categorized expenses and a recorded balance are prepared for assigned jobs. Selecting a project quote, estimated profit and complete actual profit remain missing; quoted amounts are never assumed received. |
+| Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
 | Unified assistant and contractor dashboard | **PARTIAL** | Reuse the existing contractor dashboard and QuoteXbert AI assistant; expand guidance only for capabilities actually available. |
 
 Open draft PR #30 contains contractor credit/reward and subscription changes,
@@ -69,14 +69,18 @@ unverified. This list is not a full calendar or external-customer scheduler.
 
 The existing accepted-jobs list links to a private per-job screen for currently
 assigned, non-seeded marketplace jobs. Contractors can manually add and edit
-CAD revenue received and materials, labour, subcontractor or other expenses.
+CAD revenue received and actual or planned materials, labour, subcontractor
+or other expenses. Planned costs are stored separately from actual entries.
 Amounts use integer cents; totals cover all entries even if the visible list is
 limited to 200. The screen labels the difference as a recorded balance, not a
 complete profit or tax calculation. It does not infer revenue from a quote or
 send communications. Up to 10 existing matching quotes are shown with status
-and version; none is automatically selected as the project value. It does not
-yet support external projects, deleting entries, receipt photos or extraction,
-tax breakdowns, selecting a project quote or estimated profit.
+and version; none is automatically selected as the project value. A contractor
+can temporarily select a quote and compare its rounded value with entered
+planned costs for an estimated profit. The selection is not saved and draft or
+unaccepted quotes may change. It does not yet support external projects,
+deleting entries, receipt photos or extraction, tax breakdowns or a complete
+actual profit calculation.
 
 The API requires `CONTRACTOR_FINANCES_ENABLED` and
 `CONTRACTOR_FINANCES_DATABASE_READY`; non-production additionally requires
@@ -86,6 +90,9 @@ is unapplied. Focused mocked API and browser checks, Prisma validation and
 TypeScript passed; real database, concurrent edits and production behavior
 remain unverified. Review the migration history, verify a recoverable backup
 and obtain explicit approval before any production schema change.
+The proposal includes the planned/actual basis; any isolated test database
+created from an earlier version of the proposal needs its own reviewed
+upgrade before testing this revision.
 
 ## Connected content continuation — 2026-12-10
 

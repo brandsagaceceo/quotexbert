@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { FINANCIAL_CATEGORIES, parseFinancialEntry } from "@/lib/contractor-finances/policy";
+import { FINANCIAL_BASES, FINANCIAL_CATEGORIES, parseFinancialEntry } from "@/lib/contractor-finances/policy";
 import { getFinancialJob, readFinancialBody } from "@/lib/contractor-finances/server";
 import { prisma } from "@/lib/prisma";
 
@@ -16,10 +16,10 @@ export async function GET(_request: Request, { params }: Context) {
     const [entries, totals, quotes] = await Promise.all([
       prisma.contractorJobFinancialEntry.findMany({
         where, orderBy: [{ occurredOn: "desc" }, { id: "asc" }], take: 201,
-        select: { id: true, category: true, amountCents: true, description: true, occurredOn: true },
+        select: { id: true, basis: true, category: true, amountCents: true, description: true, occurredOn: true },
       }),
       prisma.contractorJobFinancialEntry.groupBy({
-        by: ["category"], where, _sum: { amountCents: true },
+        by: ["basis", "category"], where, _sum: { amountCents: true },
       }),
       prisma.quote.findMany({
         where: {
@@ -30,15 +30,18 @@ export async function GET(_request: Request, { params }: Context) {
         select: { id: true, title: true, status: true, version: true, totalCost: true },
       }),
     ]);
-    if (totals.some((item) => !FINANCIAL_CATEGORIES.some((category) => category === item.category))) {
+    if (totals.some((item) => !FINANCIAL_BASES.some((basis) => basis === item.basis) ||
+      !FINANCIAL_CATEGORIES.some((category) => category === item.category) ||
+      (item.basis === "estimated" && item.category === "revenue"))) {
       throw new Error("UNKNOWN_FINANCIAL_CATEGORY");
     }
-    if (quotes.some((quote) => !Number.isFinite(quote.totalCost) || quote.totalCost < 0)) {
+    if (quotes.some((quote) => !Number.isFinite(quote.totalCost) || quote.totalCost < 0 ||
+      !Number.isSafeInteger(Math.round(quote.totalCost * 100)))) {
       throw new Error("INVALID_QUOTE_AMOUNT");
     }
     return NextResponse.json({
       job: actor.job, entries: entries.slice(0, 200), hasMore: entries.length > 200,
-      totals: totals.map((item) => ({ category: item.category, amountCents: item._sum.amountCents })),
+      totals: totals.map((item) => ({ basis: item.basis, category: item.category, amountCents: item._sum.amountCents })),
       quotes: quotes.slice(0, 10), hasMoreQuotes: quotes.length > 10,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {

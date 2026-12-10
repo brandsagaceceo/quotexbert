@@ -9,12 +9,16 @@ link to manual revenue and categorized expenses for currently assigned,
 non-seeded jobs. Amounts are integer CAD cents; the display distinguishes
 recorded balance from complete profit and does not infer revenue from quotes.
 Up to 10 existing matching quote values are displayed separately with status
-and version; no quote is automatically selected as the project value.
+and version. Planned costs are kept separate from actual entries; the user may
+temporarily select a quote to calculate a planning estimate. No quote is
+automatically selected or saved as the project value.
 The [SQL proposal](./proposals/contractor-job-financial-entries.sql) is
 unapplied. Focused mocked API/browser tests, Prisma validation and TypeScript
 passed; database, concurrent edits and production remain unverified. Receipt
-photos/extraction, tax details, delete, external projects and estimated profit
+photos/extraction, tax details, delete, external projects and complete actual profit
 are not implemented. Do not activate without the stated schema safeguards.
+Any isolated table created from an older proposal needs a reviewed upgrade
+for the added planned/actual basis.
 
 The dashboard also links to a gated read-only list of upcoming requested and
 confirmed appointments across currently assigned, non-seeded jobs. It links
