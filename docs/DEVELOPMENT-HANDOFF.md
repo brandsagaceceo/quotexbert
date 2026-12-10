@@ -44,7 +44,7 @@ or automatic communication was enabled.
 
 The dashboard links to one gated month calendar for assigned marketplace jobs
 and private CRM customers. The existing job controls are reused. Private
-customer appointments support site visits, project work, manual confirmation,
+customer appointments support site visits, project work, rescheduling, manual confirmation,
 cancellation and iCalendar export without sending messages. They use a
 separate internal record type because marketplace appointments require a real
 job/homeowner, but both types share the calendar and serializable conflict
@@ -54,9 +54,9 @@ appointment and CRM gates, plus the unapplied
 [appointment proposal](./proposals/contractor-customer-appointments.sql)
 and CRM proposal. Mocked API, conflict and browser checks, the existing
 appointment policy test, Prisma validation and TypeScript passed. Real database
-concurrency and production remain unverified. The calendar and customer
-selector are limited to 100 results; rescheduling requires cancellation and a
-new appointment.
+concurrency and production remain unverified. Rescheduling clears recorded
+confirmation, checks conflicts and requires confirmation separately. The calendar
+and customer selector are limited to 100 results.
 
 The contractor dashboard and existing assistant link to a new default-off
 private customer interface. Its API scopes records to active contractors;

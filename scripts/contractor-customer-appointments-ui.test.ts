@@ -62,9 +62,14 @@ async function main() {
           await page.getByText("Appointment saved. No confirmation was sent.").waitFor();
           await page.getByRole("button", { name: "Record customer confirmation" }).click();
           await page.getByText("Customer confirmation recorded. No message was sent.").waitFor();
+          await page.getByRole("button", { name: "Reschedule" }).click();
+          await page.getByLabel("New date and time (your device time)").fill(`${key}T13:00`);
+          await page.getByRole("button", { name: "Save new time" }).click();
+          await page.getByText("Appointment rescheduled. Confirm the new time with the customer separately; no message was sent.").waitFor();
           const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string; body: { customerId?: string; action?: string } | null }> }).calls);
           assert.equal(calls.find((call) => call.method === "POST")?.body?.customerId, "customer");
           assert.equal(calls.find((call) => call.method === "PATCH")?.body?.action, "confirm");
+          assert.ok(calls.some((call) => call.method === "PATCH" && call.body?.action === "reschedule"));
           assert.ok(calls.every((call) => call.url.startsWith("/api/contractor/")));
         }
       } finally { await page.close(); }

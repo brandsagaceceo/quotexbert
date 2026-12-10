@@ -14,6 +14,14 @@ let conflict = false;
 let serializableFailure = false;
 let customerAppointment: { id: string; contractorId: string; customerId: string; startsAt: Date; durationMinutes: number; status: string; officeType: string; note: string | null } | null = null;
 const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+const findAppointment = async ({ where }: { where: { id: string; contractorId: string; customer: { contractorId: string } } }) =>
+  customerAppointment && where.id === customerAppointment.id && where.contractorId === customerAppointment.contractorId && where.customer.contractorId === actor
+    ? { status: customerAppointment.status } : null;
+const updateAppointment = async ({ where, data }: { where: { contractorId: string; status: string }; data: { status: string; startsAt?: Date; durationMinutes?: number; note?: string | null } }) => {
+  if (!customerAppointment || where.contractorId !== customerAppointment.contractorId || where.status !== customerAppointment.status) return { count: 0 };
+  Object.assign(customerAppointment, data);
+  return { count: 1 };
+};
 const tx = {
   contractorCustomer: { findFirst: async ({ where }: { where: { id: string; contractorId: string } }) =>
     where.id === "customer-1" && where.contractorId === "contractor-1" ? { id: where.id } : null },
@@ -24,11 +32,13 @@ const tx = {
     },
   },
   contractorCustomerAppointment: {
-    findMany: async ({ where }: { where: { contractorId: string } }) => {
+    findMany: async ({ where }: { where: { contractorId: string; id?: { not: string } } }) => {
       assert.equal(where.contractorId, actor);
-      return customerAppointment && customerAppointment.contractorId === actor && customerAppointment.status !== "cancelled"
+      return customerAppointment && customerAppointment.contractorId === actor && customerAppointment.status !== "cancelled" && where.id?.not !== customerAppointment.id
         ? [{ startsAt: customerAppointment.startsAt, durationMinutes: customerAppointment.durationMinutes }] : [];
     },
+    findFirst: findAppointment,
+    updateMany: updateAppointment,
     create: async ({ data }: { data: Omit<NonNullable<typeof customerAppointment>, "id" | "status"> }) => {
       customerAppointment = { ...data, id: "appointment-1", status: "requested" };
       return { id: customerAppointment.id };
@@ -56,14 +66,8 @@ mock("@/lib/prisma", { prisma: {
       return customerAppointment && customerAppointment.contractorId === actor
         ? [{ ...customerAppointment, customer: { id: "customer-1", name: "Customer" } }] : [];
     },
-    findFirst: async ({ where }: { where: { id: string; contractorId: string; customer: { contractorId: string } } }) =>
-      customerAppointment && where.id === customerAppointment.id && where.contractorId === customerAppointment.contractorId && where.customer.contractorId === actor
-        ? { status: customerAppointment.status } : null,
-    updateMany: async ({ where, data }: { where: { contractorId: string; status: string }; data: { status: string } }) => {
-      if (!customerAppointment || where.contractorId !== customerAppointment.contractorId || where.status !== customerAppointment.status) return { count: 0 };
-      customerAppointment.status = data.status;
-      return { count: 1 };
-    },
+    findFirst: findAppointment,
+    updateMany: updateAppointment,
   },
 } });
 const routes = require("../app/api/contractor/appointments/route") as typeof import("../app/api/contractor/appointments/route");
@@ -98,11 +102,24 @@ async function main() {
   assert.equal(list.appointments[0].customer.name, "Customer");
   actor = "contractor-2";
   assert.equal((await individual.PATCH(request({ action: "confirm" }, "PATCH"), params)).status, 404);
+  assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 404);
   assert.equal((await (await routes.GET()).json()).appointments.length, 0);
   actor = "contractor-1";
   assert.equal((await individual.PATCH(request({ action: "confirm" }, "PATCH"), params)).status, 200);
   assert.equal((await individual.PATCH(request({ action: "confirm" }, "PATCH"), params)).status, 409);
+  assert.equal((await individual.PATCH(request({ ...input, action: "reschedule", startsAt: "invalid" }, "PATCH"), params)).status, 400);
+  conflict = true;
+  assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 409);
+  conflict = false;
+  serializableFailure = true;
+  assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 409);
+  serializableFailure = false;
+  assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 200);
+  const rescheduled = (await (await routes.GET()).json()).appointments[0];
+  assert.equal(rescheduled.status, "requested");
+  assert.equal(rescheduled.note, "Visit");
   assert.equal((await individual.PATCH(request({ action: "cancel" }, "PATCH"), params)).status, 200);
+  assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 409);
   console.log("Private customer appointment gates, ownership and conflicts passed");
 }
 

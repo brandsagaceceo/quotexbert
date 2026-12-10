@@ -16,7 +16,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals, private quote drafts, manual conversation and handoff controls. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, editable notes, status and follow-up dates are prepared; external intake integration, note history, reminders and database-backed verification remain outstanding. |
-| Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with manual confirmation and calendar export for private customers. Rescheduling, customer self-confirmation, pagination and real database concurrency checks remain outstanding. |
+| Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manual confirmation and calendar export for private customers. Customer self-confirmation, pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates and notes and a manually checked dashboard queue are prepared; automatic reminder delivery and database-backed verification remain outstanding. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable merchant/subtotal/tax details and one private original receipt photo per expense are prepared. AI-assisted extraction remains missing and paid extraction is disabled. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
@@ -59,11 +59,12 @@ The contractor dashboard links to one month calendar and list of up to 100
 upcoming requested or confirmed appointments across assigned, non-seeded
 marketplace jobs and private customers. Job entries use the existing
 job-specific controls. For private customers, contractors can schedule a site
-visit, project work or other appointment; manually record a confirmation
-received separately; cancel; and download an iCalendar event. No private
+visit, project work or other appointment; reschedule; manually record a confirmation
+received separately; cancel; and download an iCalendar event. Rescheduling resets
+the recorded confirmation and requires the customer to confirm the new time
+separately. No private
 appointment message is sent. The customer selector currently shows at most
-the 100 most recently updated CRM records, and rescheduling requires cancelling
-and creating another appointment. The calendar displays upcoming events only.
+the 100 most recently updated CRM records. The calendar displays upcoming events only.
 
 Private appointments extend the same calendar and conflict-check policy using
 a separate internal record type because existing marketplace appointments

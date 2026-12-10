@@ -6,7 +6,7 @@ export async function hasCalendarConflict(
   tx: Prisma.TransactionClient,
   candidate: AppointmentTimeRange,
   contractorId: string,
-  options: { homeownerId?: string; excludeJobAppointmentId?: string } = {},
+  options: { homeownerId?: string; excludeJobAppointmentId?: string; excludeCustomerAppointmentId?: string } = {},
 ): Promise<boolean> {
   const startsAt = {
     gte: new Date(candidate.startsAt.getTime() - 4 * 60 * 60 * 1000),
@@ -26,7 +26,10 @@ export async function hasCalendarConflict(
   if (hasAppointmentConflict(candidate, jobAppointments)) return true;
   if (!areContractorCustomerAppointmentsEnabled()) return false;
   const privateAppointments = await tx.contractorCustomerAppointment.findMany({
-    where: { contractorId, status: { in: ["requested", "confirmed"] }, startsAt },
+    where: {
+      contractorId, status: { in: ["requested", "confirmed"] }, startsAt,
+      ...(options.excludeCustomerAppointmentId ? { id: { not: options.excludeCustomerAppointmentId } } : {}),
+    },
     select: { startsAt: true, durationMinutes: true },
   });
   return hasAppointmentConflict(candidate, privateAppointments);

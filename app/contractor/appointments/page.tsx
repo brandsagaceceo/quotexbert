@@ -38,6 +38,9 @@ export default function ContractorAppointmentsPage() {
   const [startsAt, setStartsAt] = useState("");
   const [duration, setDuration] = useState(60);
   const [note, setNote] = useState("");
+  const [reschedulingId, setReschedulingId] = useState<string | null>(null);
+  const [rescheduledAt, setRescheduledAt] = useState("");
+  const [rescheduledDuration, setRescheduledDuration] = useState(60);
   const [month, setMonth] = useState(() => localDateKey(new Date()).slice(0, 7));
   const [selectedDate, setSelectedDate] = useState("");
 
@@ -69,7 +72,7 @@ export default function ContractorAppointmentsPage() {
     if (!isSignedIn) { router.push("/sign-in"); return; }
     if (authUser?.role !== "contractor") { router.push("/"); return; }
     const controller = new AbortController();
-    setLoading(true); setAvailable(false); setError(""); setAppointments([]); setCustomers([]); setExternalEnabled(false); setSelectedAppointmentId(null);
+    setLoading(true); setAvailable(false); setError(""); setAppointments([]); setCustomers([]); setExternalEnabled(false); setSelectedAppointmentId(null); setReschedulingId(null);
     load(controller.signal)
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load appointments."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -107,6 +110,25 @@ export default function ContractorAppointmentsPage() {
       setNotice(action === "confirm" ? "Customer confirmation recorded. No message was sent." : "Appointment cancelled. No message was sent.");
       try { await load(); } catch { setError("Appointment was updated, but the list could not be refreshed. Reload the page."); }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to update the appointment."); }
+    finally { setBusy(false); }
+  };
+  const reschedule = async (event: React.FormEvent, appointment: Extract<Appointment, { kind: "customer" }>) => {
+    event.preventDefault();
+    if (busy) return;
+    const date = new Date(rescheduledAt);
+    if (!rescheduledAt || !Number.isFinite(date.getTime())) { setError("Choose a valid date and time."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/contractor/appointments/${encodeURIComponent(appointment.id)}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reschedule", startsAt: date.toISOString(), durationMinutes: rescheduledDuration, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Toronto" }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to reschedule the appointment.");
+      setReschedulingId(null); setRescheduledAt("");
+      setNotice("Appointment rescheduled. Confirm the new time with the customer separately; no message was sent.");
+      try { await load(); } catch { setError("Appointment was updated, but the list could not be refreshed. Reload the page."); }
+    } catch (cause) { setError(`${cause instanceof Error ? cause.message : "Unable to reschedule the appointment."} Reload before retrying if the result is uncertain.`); }
     finally { setBusy(false); }
   };
   const exportCustomerAppointment = (appointment: Extract<Appointment, { kind: "customer" }>) => {
@@ -213,9 +235,25 @@ export default function ContractorAppointmentsPage() {
             {appointment.note && <p className="mt-1 whitespace-pre-wrap text-sm">{appointment.note}</p>}
             <div className="mt-2 flex gap-4">
               {appointment.status === "requested" && <button type="button" disabled={busy} onClick={() => update(appointment.id, "confirm")} className="text-sm font-semibold text-rose-700 underline">Record customer confirmation</button>}
+              <button type="button" disabled={busy} onClick={() => {
+                setReschedulingId(appointment.id); setRescheduledAt(""); setRescheduledDuration(appointment.durationMinutes);
+              }} className="text-sm font-semibold text-rose-700 underline">Reschedule</button>
               <button type="button" disabled={busy} onClick={() => update(appointment.id, "cancel")} className="text-sm font-semibold text-rose-700 underline">Cancel appointment</button>
               <button type="button" onClick={() => exportCustomerAppointment(appointment)} className="text-sm font-semibold text-rose-700 underline">Download calendar event</button>
             </div>
+            {reschedulingId === appointment.id && <form onSubmit={(event) => reschedule(event, appointment)} className="mt-3 space-y-3">
+              <p className="text-sm text-slate-600">The new time must be confirmed separately. Rescheduling clears any recorded confirmation and sends no message.</p>
+              <label className="block text-sm">New date and time (your device time)
+                <input type="datetime-local" required value={rescheduledAt} onChange={(event) => setRescheduledAt(event.target.value)} className="mt-1 w-full rounded border p-2" />
+              </label>
+              <label className="block text-sm">New duration
+                <select value={rescheduledDuration} onChange={(event) => setRescheduledDuration(Number(event.target.value))} className="mt-1 w-full rounded border p-2">{[30, 60, 90, 120, 180, 240].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}</select>
+              </label>
+              <div className="flex gap-4">
+                <button disabled={busy} className="rounded bg-rose-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save new time</button>
+                <button type="button" disabled={busy} onClick={() => setReschedulingId(null)} className="text-sm font-semibold text-rose-700 underline">Keep current time</button>
+              </div>
+            </form>}
           </>}
         </li>)}</ul>
       </>}
