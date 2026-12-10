@@ -33,13 +33,18 @@ async function main() {
         content: `
           window.messagePosts = [];
           window.markReadFails = true;
+          window.failImageOnce = true;
           window.fetch = async (url, options) => {
             if (options?.method === "POST") {
               const body = options.body instanceof FormData
-                ? { senderId: options.body.get("senderId"), receiverId: options.body.get("receiverId"), content: options.body.get("content"), image: options.body.get("image").name }
+                ? { senderId: options.body.get("senderId"), receiverId: options.body.get("receiverId"), content: options.body.get("content"), image: options.body.get("image").name, requestId: options.body.get("requestId") }
                 : JSON.parse(options.body);
               window.messagePosts.push({ url, body });
               if (url === "/api/conversations/owned/messages") {
+                if (window.failImageOnce) {
+                  window.failImageOnce = false;
+                  return { ok: false, json: async () => ({ error: "Try again." }) };
+                }
                 return { ok: true, json: async () => ({ id: "image-message", content: body.content, senderId: "contractor", receiverId: "owner", createdAt: "2099-12-10T12:00:00Z", attachments: JSON.stringify(["conversation-images/owned/photo.png"]), sender: { id: "contractor", name: "Contractor", email: "" } }) };
               }
             }
@@ -153,13 +158,21 @@ async function main() {
     await page.getByText(/Photos are private to the conversation/).waitFor();
     await page.getByPlaceholder("Type your message...").fill("Please review");
     await page.getByRole("button", { name: "Send Message" }).click();
+    await page.getByRole("alert").getByText("Try again.").waitFor();
+    await page.getByRole("button", { name: "Send Message" }).click();
     const imageLink = page.getByRole("link", { name: "Open original conversation photo" });
     await imageLink.waitFor();
     assert.equal(await imageLink.getAttribute("href"), "/api/conversations/owned/messages/image-message/image");
-    assert.deepEqual(await page.evaluate(() => (window as unknown as { messagePosts: unknown[] }).messagePosts), [{
-      url: "/api/conversations/owned/messages",
-      body: { senderId: "contractor", receiverId: "owner", content: "Please review", image: "photo.png" },
-    }]);
+    const imagePosts = await page.evaluate(() => (window as unknown as {
+      messagePosts: Array<{ url: string; body: { requestId: string; senderId: string; receiverId: string; content: string; image: string } }>;
+    }).messagePosts);
+    assert.equal(imagePosts.length, 2);
+    assert.ok(imagePosts[0] && imagePosts[1]);
+    assert.match(imagePosts[0].body.requestId, /^[0-9a-f-]{36}$/);
+    assert.deepEqual(imagePosts[1], imagePosts[0]);
+    assert.equal(imagePosts[0].url, "/api/conversations/owned/messages");
+    assert.equal(imagePosts[0].body.content, "Please review");
+    assert.equal(imagePosts[0].body.image, "photo.png");
     await render("not-owned");
     await page.getByRole("alert").getByText("This conversation is unavailable in your messages.").waitFor();
     assert.equal(await page.getByRole("button", { name: "Back to messages" }).count(), 0);

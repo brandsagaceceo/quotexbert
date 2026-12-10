@@ -92,6 +92,7 @@ export async function uploadConversationImage(
   file: Buffer,
   conversationId: string,
   contentType: string,
+  fingerprint: string,
 ): Promise<string> {
   const extensions: Record<string, string> = {
     "image/jpeg": "jpg",
@@ -101,7 +102,8 @@ export async function uploadConversationImage(
   };
   const extension = extensions[contentType];
   if (!extension) throw new Error("UNSUPPORTED_IMAGE_TYPE");
-  const pathname = conversationImagePath(conversationId, `${nanoid()}.${extension}`);
+  if (!/^[a-f0-9]{64}$/.test(fingerprint)) throw new Error("INVALID_IMAGE_FINGERPRINT");
+  const pathname = conversationImagePath(conversationId, `${nanoid()}_${fingerprint}.${extension}`);
   const blob = await put(pathname, file, {
     access: "private",
     ...getPrivateBlobCredentials(),

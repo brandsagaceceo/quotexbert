@@ -120,6 +120,7 @@ export default function ConversationsPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageReadVersion = useRef(0);
+  const imageRequest = useRef<{ conversationId: string; file: File; content: string; id: string } | null>(null);
 
   // Initialize message notifications
   const {
@@ -314,10 +315,17 @@ export default function ConversationsPage() {
     try {
       const body = imageFile ? new FormData() : null;
       if (body && imageFile) {
+        const previous = imageRequest.current;
+        const request = previous && previous.conversationId === selectedConversation.id &&
+          previous.file === imageFile && previous.content === messageContent
+          ? previous
+          : { conversationId: selectedConversation.id, file: imageFile, content: messageContent, id: crypto.randomUUID() };
+        imageRequest.current = request;
         body.set("senderId", user.id);
         body.set("receiverId", selectedConversation.otherParticipant.id);
         body.set("content", messageContent);
         body.set("image", imageFile);
+        body.set("requestId", request.id);
       }
       const response = await fetch(
         `/api/conversations/${selectedConversation.id}/messages`,
@@ -345,6 +353,7 @@ export default function ConversationsPage() {
         const sentMessage = await response.json();
         setImagePreview(null);
         setImageFile(null);
+        imageRequest.current = null;
         // Replace optimistic message with real one
         setMessages((prev) =>
           prev.map((m) =>
@@ -385,6 +394,7 @@ export default function ConversationsPage() {
     }
     if (file) {
       setSendError(null);
+      imageRequest.current = null;
       setImagePreview(null);
       setImageFile(file);
       const version = ++imageReadVersion.current;
@@ -404,6 +414,7 @@ export default function ConversationsPage() {
 
   const clearImagePreview = () => {
     imageReadVersion.current++;
+    imageRequest.current = null;
     setImagePreview(null);
     setImageFile(null);
     setSendError((current) => current === ATTACHMENT_UNAVAILABLE_MESSAGE ? null : current);

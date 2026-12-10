@@ -10,10 +10,12 @@
   image appears in both messaging interfaces. Photo messages do not trigger
   AutoPilot. Disabled environments continue blocking the earlier silent image
   loss. Mocked storage/API, browser and TypeScript checks passed; no real
-  upload or database transaction was run. Before enabling, verify schema,
-  private storage and both inboxes in isolation; implement safe orphan
-  reconciliation/retention for failed writes and deletion, handle retry
-  idempotency, and review storage costs. No flag or service was enabled.
+  upload or database transaction was run. Unchanged photo retries use a
+  request ID and payload fingerprint; mocked replay and conflict checks
+  passed, but actual database concurrency remains unverified. Before enabling,
+  verify schema, private storage and both inboxes in isolation; implement safe
+  orphan reconciliation/retention for failed or concurrent writes and
+  deletion, and review storage costs. No flag or service was enabled.
   The unrelated `multi-contractor-isolation.test.ts` source assertion failed:
   it expects `prisma.conversation.upsert` in job acceptance, which currently
   uses `tx.conversation.upsert`. The focused attachment and authorization

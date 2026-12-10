@@ -33,7 +33,8 @@ const storage = require("../lib/upload") as typeof import("../lib/upload");
 async function main() {
   process.env.VERCEL_ENV = "preview";
   process.env.PRIVATE_BLOB_STORE_ID = "test-store";
-  const path = await storage.uploadConversationImage(Buffer.from("original"), "conversation", "image/png");
+  const fingerprint = "a".repeat(64);
+  const path = await storage.uploadConversationImage(Buffer.from("original"), "conversation", "image/png", fingerprint);
   assert.match(path, /^conversation-images\/conversation\/[A-Za-z0-9_-]+\.png$/);
   assert.equal(putOptions.access, "private");
   assert.equal(putOptions.addRandomSuffix, false);
@@ -42,7 +43,7 @@ async function main() {
   assert.equal(getOptions.access, "private");
   assert.equal(getOptions.useCache, false);
   await assert.rejects(() => storage.getConversationImage(path, "another-conversation"), /INVALID_CONVERSATION_IMAGE_PATH/);
-  await assert.rejects(() => storage.uploadConversationImage(Buffer.from("original"), "../bad", "image/png"), /INVALID_CONVERSATION_IMAGE_PATH/);
+  await assert.rejects(() => storage.uploadConversationImage(Buffer.from("original"), "../bad", "image/png", fingerprint), /INVALID_CONVERSATION_IMAGE_PATH/);
   console.log("Conversation image private storage checks passed.");
 }
 

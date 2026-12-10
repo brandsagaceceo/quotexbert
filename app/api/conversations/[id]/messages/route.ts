@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { sendEmailNotification } from "@/lib/email-notifications";
 import { updateContractorResponseTime } from "@/lib/responseTime";
@@ -9,9 +10,24 @@ import {
   suppressExternalMarketplaceNotifications,
 } from "@/lib/marketplace-test-isolation";
 import { processContractorAutoPilotMessage } from "@/lib/contractor-autopilot/runner";
-import { canUploadConversationImages } from "@/lib/conversations/attachments";
+import { canUploadConversationImages, conversationImageFromAttachments } from "@/lib/conversations/attachments";
 import { validateOriginalPhoto } from "@/lib/image-optimization";
 import { uploadConversationImage } from "@/lib/upload";
+
+function matchesImageRequest(
+  message: { conversationId: string; senderId: string; receiverId: string; type: string; attachments: string },
+  conversationId: string,
+  senderId: string,
+  receiverId: string,
+  fingerprint: string,
+  contentType: string,
+) {
+  const pathname = conversationImageFromAttachments(message.attachments, conversationId);
+  const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+  return message.conversationId === conversationId && message.senderId === senderId &&
+    message.receiverId === receiverId && message.type === "image" &&
+    Boolean(pathname?.endsWith(`_${fingerprint}.${extension}`));
+}
 
 export async function GET(
   request: NextRequest,
@@ -100,7 +116,7 @@ export async function POST(
     const { dbUserId } = authResult.user;
     const resolvedParams = await params;
     const conversationId = resolvedParams.id;
-    let body: { senderId?: unknown; receiverId?: unknown; content?: unknown; type?: unknown };
+    let body: { senderId?: unknown; receiverId?: unknown; content?: unknown; type?: unknown; requestId?: unknown };
     let imageFile: File | null = null;
     if (request.headers.get("content-type")?.startsWith("multipart/form-data")) {
       if (!canUploadConversationImages()) {
@@ -112,7 +128,7 @@ export async function POST(
         return NextResponse.json({ error: "An image is required." }, { status: 400 });
       }
       imageFile = image;
-      body = { senderId: form.get("senderId"), receiverId: form.get("receiverId"), content: form.get("content"), type: "image" };
+      body = { senderId: form.get("senderId"), receiverId: form.get("receiverId"), content: form.get("content"), requestId: form.get("requestId"), type: "image" };
     } else {
       body = await request.json();
     }
@@ -177,7 +193,13 @@ export async function POST(
 
     // Create message
     let imagePath: string | null = null;
+    let requestId: string | null = null;
+    let fingerprint: string | null = null;
     if (imageFile) {
+      if (typeof body.requestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId)) {
+        return NextResponse.json({ error: "A valid image request ID is required." }, { status: 400 });
+      }
+      requestId = body.requestId.toLowerCase();
       if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(imageFile.type) ||
         imageFile.size === 0 || imageFile.size > 5 * 1024 * 1024) {
         return NextResponse.json({ error: "Choose a JPEG, PNG or WebP image up to 5 MB." }, { status: 400 });
@@ -191,7 +213,21 @@ export async function POST(
         });
         return NextResponse.json({ error: "The image could not be validated." }, { status: 400 });
       }
-      imagePath = await uploadConversationImage(imageBytes, conversationId, imageFile.type);
+      fingerprint = createHash("sha256").update(JSON.stringify([content, imageFile.type])).update("\0").update(imageBytes).digest("hex");
+      const existing = await prisma.conversationMessage.findUnique({
+        where: { id: requestId },
+        include: {
+          sender: { select: { id: true, email: true, name: true, role: true } },
+          receiver: { select: { id: true, email: true, name: true, role: true } },
+        },
+      });
+      if (existing) {
+        if (!matchesImageRequest(existing, conversationId, dbUserId, requestedReceiver.id, fingerprint, imageFile.type)) {
+          return NextResponse.json({ error: "This image request ID is already in use." }, { status: 409 });
+        }
+        return NextResponse.json(existing);
+      }
+      imagePath = await uploadConversationImage(imageBytes, conversationId, imageFile.type, fingerprint);
     }
 
     let message;
@@ -199,6 +235,7 @@ export async function POST(
       const createArgs = {
         data: {
           conversationId,
+          ...(requestId ? { id: requestId } : {}),
           senderId: dbUserId,
           senderRole,
           receiverId: requestedReceiver.id,
@@ -224,6 +261,21 @@ export async function POST(
     } catch (error) {
       if (imagePath) {
         console.error("[CONVERSATION IMAGE] Message write failed; image retained for reconciliation");
+        if (requestId && fingerprint && imageFile) {
+          const existing = await prisma.conversationMessage.findUnique({
+            where: { id: requestId },
+            include: {
+              sender: { select: { id: true, email: true, name: true, role: true } },
+              receiver: { select: { id: true, email: true, name: true, role: true } },
+            },
+          });
+          if (existing) {
+            if (matchesImageRequest(existing, conversationId, dbUserId, requestedReceiver.id, fingerprint, imageFile.type)) {
+              return NextResponse.json(existing);
+            }
+            return NextResponse.json({ error: "This image request ID is already in use." }, { status: 409 });
+          }
+        }
       }
       throw error;
     }

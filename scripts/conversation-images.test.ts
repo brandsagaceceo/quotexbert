@@ -20,7 +20,10 @@ let autoPilotCalls = 0;
 let savedBytes = Buffer.alloc(0);
 let storedAttachments = "";
 let shouldFailCreate = false;
-const path = "conversation-images/conversation/photo.png";
+let simulateConcurrentCommit = false;
+let path = "";
+let storedMessage: { id: string; conversationId: string; senderId: string; receiverId: string; type: string; attachments: string; content: string; sender: { name: string; email: string }; receiver: { name: string; email: string } } | null = null;
+const requestId = "00000000-0000-4000-8000-000000000001";
 const conversation = {
   id: "conversation",
   homeownerId: "homeowner", contractorId: "contractor",
@@ -29,9 +32,9 @@ const conversation = {
 };
 mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: actor } }) });
 mock("@/lib/upload", {
-  uploadConversationImage: async (bytes: Buffer, id: string, type: string) => {
+  uploadConversationImage: async (bytes: Buffer, id: string, type: string, fingerprint: string) => {
     assert.equal(id, "conversation"); assert.equal(type, "image/png");
-    uploads++; savedBytes = Buffer.from(bytes); return path;
+    uploads++; savedBytes = Buffer.from(bytes); path = `conversation-images/conversation/photo_${fingerprint}.png`; return path;
   },
   getConversationImage: async (pathname: string) => {
     assert.equal(pathname, path); reads++;
@@ -54,19 +57,25 @@ const prisma = {
     },
     conversationMessage: {
       findMany: async () => storedAttachments ? [{ id: "message", content: "Please review", attachments: storedAttachments }] : [],
+      findUnique: async ({ where }: { where: { id: string } }) => storedMessage?.id === where.id ? storedMessage : null,
       findFirst: async ({ where }: { where: { id?: string; conversationId: string; attachments?: string } }) =>
         where.id === "message" && where.conversationId === "conversation" && storedAttachments
           ? { attachments: storedAttachments, conversation }
           : null,
-      create: async ({ data }: { data: { attachments: string; content: string; type: string } }) => {
+      create: async ({ data }: { data: { id: string; conversationId: string; senderId: string; receiverId: string; attachments: string; content: string; type: string } }) => {
         if (shouldFailCreate) throw new Error("database write failed");
         storedAttachments = data.attachments;
-        return { id: "message", ...data, sender: { name: "Homeowner", email: "example.test" }, receiver: { name: "Contractor", email: "example.test" } };
+        storedMessage = { ...data, sender: { name: "Homeowner", email: "example.test" }, receiver: { name: "Contractor", email: "example.test" } };
+        return storedMessage;
       },
     },
 };
 mock("@/lib/prisma", {
-  prisma: { ...prisma, $transaction: async (run: (tx: typeof prisma) => Promise<unknown>) => run(prisma) },
+  prisma: { ...prisma, $transaction: async (run: (tx: typeof prisma) => Promise<unknown>) => {
+    const result = await run(prisma);
+    if (simulateConcurrentCommit) throw new Error("concurrent unique conflict");
+    return result;
+  } },
 });
 mock("@/lib/email-notifications", { sendEmailNotification: async () => { throw new Error("unexpected email"); } });
 mock("@/lib/analytics", { logEventServer: async () => {} });
@@ -80,9 +89,9 @@ const imageParams = { params: Promise.resolve({ id: "conversation", messageId: "
 
 async function main() {
   const bytes = await sharp({ create: { width: 1200, height: 900, channels: 3, background: "red" } }).png().toBuffer();
-  const send = () => {
+  const send = (id = requestId, content = "Please review") => {
     const form = new FormData();
-    form.set("senderId", "homeowner"); form.set("receiverId", "contractor"); form.set("content", "Please review");
+    form.set("senderId", "homeowner"); form.set("receiverId", "contractor"); form.set("content", content); form.set("requestId", id);
     form.set("image", new File([new Uint8Array(bytes)], "photo.png", { type: "image/png" }));
     return new NextRequest("http://localhost/api/conversations/conversation/messages", { method: "POST", body: form });
   };
@@ -102,6 +111,7 @@ async function main() {
   actor = "homeowner";
   const invalidForm = new FormData();
   invalidForm.set("senderId", "homeowner"); invalidForm.set("receiverId", "contractor"); invalidForm.set("content", "Photo");
+  invalidForm.set("requestId", requestId);
   invalidForm.set("image", new File(["not an image"], "invalid.png", { type: "image/png" }));
   assert.equal((await messages.POST(new NextRequest("http://localhost/messages", { method: "POST", body: invalidForm }), params)).status, 400);
   assert.equal(uploads, 0);
@@ -112,6 +122,13 @@ async function main() {
   assert.equal(conversationImageFromAttachments(storedAttachments, "conversation"), path);
   assert.equal(conversationImageFromAttachments(storedAttachments, "other"), null);
   assert.equal(autoPilotCalls, 0);
+  assert.equal((await messages.POST(send(), params)).status, 200);
+  assert.equal(uploads, 1);
+  assert.equal((await messages.POST(send(requestId, "Changed text"), params)).status, 409);
+  assert.equal(uploads, 1);
+  simulateConcurrentCommit = true;
+  assert.equal((await messages.POST(send("00000000-0000-4000-8000-000000000003"), params)).status, 200);
+  simulateConcurrentCommit = false;
   actor = "outsider";
   assert.equal((await image.GET(new NextRequest("http://localhost/image"), imageParams)).status, 404);
   assert.equal(reads, 0);
@@ -137,7 +154,7 @@ async function main() {
   actor = "homeowner";
   storedAttachments = "";
   shouldFailCreate = true;
-  assert.equal((await messages.POST(send(), params)).status, 500);
+  assert.equal((await messages.POST(send("00000000-0000-4000-8000-000000000002"), params)).status, 500);
   process.env.VERCEL_ENV = "production";
   delete process.env.CONVERSATION_IMAGES_LIVE_APPROVED;
   assert.equal(canUploadConversationImages(), false);

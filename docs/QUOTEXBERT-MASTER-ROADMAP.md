@@ -19,10 +19,13 @@ This is the single development checklist for the existing QuoteXbert platform.
   disabled, the composer still prevents silently dropping a selected image.
   Mocked storage, API authorization, browser and TypeScript checks passed;
   no real upload, database transaction, live delivery or production
-  verification occurred. Before enabling, verify the existing schema and
-  private Blob configuration in an isolated environment, implement a safe
-  orphan-retention/cleanup process for failed message writes and conversation
-  deletion, address retry idempotency and review storage costs and retention.
+  verification occurred. Image sends now retain a request ID across unchanged
+  retries and match the original payload before returning an existing message;
+  concurrent-conflict handling has mock tests only. Before enabling, verify
+  the existing schema, private Blob configuration and real database
+  concurrency in an isolated environment, implement a safe
+  orphan-retention/cleanup process for failed or concurrent writes and
+  conversation deletion, and review storage costs and retention.
 - **Affiliate category matching — IMPLEMENTED / LOCAL TESTED:** The shared
   matcher recognizes plural renovation labels such as Kitchens, Bathrooms,
   Living rooms and Decks, as well as the existing `living-room` category ID.
