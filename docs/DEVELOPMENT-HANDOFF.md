@@ -1,5 +1,141 @@
 # QuoteXbert development handoff
 
+## End-of-night checkpoint — 2026-12-09
+
+This section supersedes the older snapshots below. The
+[master roadmap](./QUOTEXBERT-MASTER-ROADMAP.md) remains the authoritative
+feature checklist. This checkpoint was prepared on December 9 in Eastern time
+(December 10 UTC).
+
+### Git and preserved work
+
+- Worktree: `C:\Users\quote\QuoteXbert-ai-qa`, branch `live`. The latest
+  completed **code** commit before this handoff is `19db1a0` (Improve blog
+  photo loading and fallbacks). The handoff itself is saved in a subsequent
+  documentation commit; use `git log -1` and compare `origin/live` on resume.
+- `scripts/marketplace-test-isolation.test.ts` has a pre-existing, unrelated
+  unstaged edit: additional test-account isolation assertions and a changed
+  expected email guard. It was not included in the release or verified as
+  part of this checkpoint. A separate local backup is
+  `C:\Users\quote\.copilot\session-state\0242a893-c8d7-4c1c-b60d-f6255cc495b7\files\marketplace-test-isolation-unfinished.patch`;
+  it was checked against the unchanged worktree and is not on GitHub. Preserve
+  the edit in place; do not reapply the backup over it, overwrite, stash,
+  commit or treat it as completed work without understanding its origin.
+- `C:\Users\quote\QuoteXbert` is a separate recovery-branch checkout with
+  existing untracked material. It was not cleaned, modified or released.
+  Keep both worktrees and existing configuration and database connections.
+
+### Today's completed work
+
+All commits below are on `live`; code presence is not proof of production
+deployment, enablement or live acceptance.
+
+| Commit | Completed work |
+| --- | --- |
+| `8c85ef4` | Avoid mobile badge polling on desktop. |
+| `bd7d436` | Reduce background polling and concurrent redundant role requests; remove the disabled SEO-draft cron schedule. |
+| `2b539d4` | Fail cron authentication closed when `CRON_SECRET` is missing and remove unused follow-up query data. |
+| `8ca5c30` | Secure lead-pricing administration and replace incompatible pricing SQL with Prisma. |
+| `a255769` | Prepare the Revenue Management Centre and gated audited credit-adjustment workflow using existing ledgers. |
+| `ed048c2` | Add read-only subscriber review and document revenue migration and business decisions. |
+| `af490c1` | Lock unaudited pricing writes and consolidate revenue approvals; guarded local finance and pricing-proposal tests passed. |
+| `81c3f27` | Extend the existing assistant with a reviewed, account-bound visualizer handoff and role-aware navigation. |
+| `fc83d9a` | Extend assistant planning, same-tab context, editable private drafts and existing project/estimate/design handoffs. |
+| `a5a8718` | Add shared photo optimization, repair portfolio uploads and prepare gated Feed and SEO content workflows. |
+| `c1f68f7` | Prepare approved SEO publication, curated Feed drafts and category-matched affiliate recommendations. |
+| `19db1a0` | Add responsive blog card photos and loading/broken-image states for blog cards and heroes. |
+
+Focused checks passed throughout the increments. At shutdown, `npm run
+typecheck` and ten focused image, portfolio, Feed, SEO and affiliate test
+results passed. The cron missing-secret messages in the test output were
+expected gate tests, not evidence about the production environment.
+Earlier guarded disposable PostgreSQL tests covered financial adjustments and
+the proposed pricing audit, and SEO scheduling concurrency, rollback,
+authorization and UTC handling. Those disposable databases were removed and
+their test cluster stopped; no production migration was run.
+
+### Feature and activation status
+
+| Area | Built and locally checked | Enabled or production verified |
+| --- | --- | --- |
+| Images | Browser and Sharp server compression for profile, portfolio and Feed display uploads, with a practical 500 KiB target; portfolio upload fixed; loading/failure states on Feed, portfolio and blog images. Lead/evidence originals and logos are preserved. | Production size, quality, browser and storage behavior not verified. Other photo inputs, blog uploads, dedicated thumbnails and broader responsive work remain incomplete. |
+| Inspiration Feed | Existing posts, likes, saves, comments, sharing, categories, moderation and approved product links; new gated approved-post publishing and unpaid curated pending-review drafts. | No new flags or crons were enabled or registered. Production Feed, schema and storage readiness are unverified. Text screening cannot replace human image, QR and rights review. Paid generation remains unimplemented. |
+| SEO blogs | Existing GTA/Durham topics, internal links and sitemap; preferences for three, four or five weekday slots, defaulting to Monday/Wednesday/Friday at 14:00 UTC; explicit per-article authorization and gated publication. | No new publishing flag or scheduler was enabled. Paid draft generation remains hard-disabled. The proposed settings/event table SQL is not a production migration; review actual history and definitions, verify backup and obtain approval before any production DDL. Images and live editorial flow remain incomplete. |
+| Amazon Associates | Existing approved catalogue, disclosures and Feed/blog links; category-based visualizer recommendations; optional outbound click events via existing analytics. Clicks are not sales or commissions. | Production tag, analytics and product permissions are unverified. Enter an approved Amazon.ca Associates URL with its `tag` in the admin product field **Approved Associates tracking URL** for each product. Approved imagery, buying-guide coverage and reliable reporting remain incomplete; do not scrape or rehost restricted imagery. |
+| Renovation assistant | Existing popup supports homeowner and contractor context, private editable job drafts, explicit confirmations, reviewed text handoffs and attaching owned results to existing projects. | Guided AI and spending retain existing gates. Cross-device conversation history, direct photo handoff and live end-to-end testing remain outstanding. |
+| Revenue centre | Admin read-only subscriber review, readiness overview, hypothetical acquisition planning and gated, audited credit controls; separate lead and AI ledgers retained. | Financial configuration and actual Stripe state are unverified. Pricing writes are deliberately locked; approved prices, persistent configuration, reconciliation and activation decisions remain outstanding. No billing or customer subscriptions were changed. |
+
+For detailed Feed and SEO flags and the SQL proposal, see the current-priority
+section of the [roadmap](./QUOTEXBERT-MASTER-ROADMAP.md#current-priority--images-inspiration-seo-and-affiliate-content)
+and [SEO schema proposal](./proposals/seo-publishing-schema.sql).
+
+### Outstanding bugs and production blockers
+
+- On December 9 Eastern time the public site still returned HTTP 402 with
+  `DEPLOYMENT_DISABLED`. A historical successful deployment does not establish
+  that any of today's commits are deployed or that production is available.
+- The historical `GET /api/quotes` HTTP 500 and manual quote-draft
+  authentication failure remain unresolved. Fresh redacted runtime logs and
+  real-session verification are needed after hosting is restored. The complete
+  homeowner/contractor quote, acceptance, messaging and status journey has not
+  been verified; do not claim otherwise or create unnecessary test records.
+- All 27 public blog **metadata** image URLs returned successful HEAD responses.
+  This does not cover every article image, image rights, actual loading speed
+  or a production visual audit. Several older local profile PNGs were around
+  1.7 MiB and were not retroactively changed.
+- The full-period cause of the Vercel CPU allowance overrun was not established.
+  Request reductions were implemented, but static/ISR separation and broad
+  optimization remain deferred, not production-verified.
+- Do not activate billing, set unapproved pricing, enable paid services, run
+  production migrations or change live customer records. Production schema
+  changes require approval of exact DDL, migration-history review and a verified
+  recovery point. Do not spend or automate acquisition budgets.
+
+### Remaining development checklist, in priority order
+
+1. Finish the current image optimization scope, preserving evidence originals.
+2. Complete Inspiration Feed functionality and rights-reviewed content
+   preparation while retaining moderation and existing gates.
+3. Finish controlled SEO article generation, images and editorial workflows;
+   keep paid generation disabled until explicitly approved.
+4. Complete approved Amazon product imagery, buying-guide and recommendation
+   coverage and dependable reporting using existing infrastructure.
+5. Continue the existing renovation assistant and photo estimator/visualizer.
+6. Complete contractor AutoPilot/private office, then CRM, scheduling and
+   follow-ups, without bypassing existing approval or spending controls.
+7. Add receipt scanning, expenses and job profitability; propose any necessary
+   schema before migration.
+8. Extend project management, milestones and quote comparison.
+9. Develop Renovation Passport and multi-property support.
+10. Develop a customer voice receptionist only after provider, consent and
+    cost decisions are approved.
+11. Verify and complete the existing iOS application shell and release setup.
+
+Once hosting is restored, diagnose the quote/authentication errors and verify
+the existing live quote and messaging journey using fresh logs and appropriate
+authorization. Broader optimization, comprehensive testing and final polish
+belong to the separate later phase requested by the owner.
+
+### Exact task to resume tomorrow
+
+Continue website-wide image optimization in the existing pipeline: map the
+blog/photo upload and storage paths, then extend safe optimized display-photo
+and responsive thumbnail handling to an eligible existing path with focused
+tests. Preserve original homeowner evidence and protected documents, avoid
+duplicate systems, and do not enable paid services or execute migrations.
+Continue the remaining Feed, SEO and affiliate work afterward.
+
+### Shutdown
+
+The shutdown check found no running Node or PostgreSQL processes. No unrelated
+business service was stopped, and no environment variable, connection or
+database configuration was modified. Do not start a persistent development
+server for this checkpoint.
+
+---
+
+## Historical handoff — 2026-12-05 UTC
+
 Checkpoint: 2026-12-05 UTC. This file records verified facts and outstanding
 work so a new session need not rely on earlier chat history. Recheck branch,
 deployment, and worktree status before acting; this is a snapshot, not proof of

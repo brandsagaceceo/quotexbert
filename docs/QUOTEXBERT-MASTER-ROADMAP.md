@@ -4,6 +4,28 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## End-of-night checkpoint — 2026-12-09
+
+- The [development handoff](./DEVELOPMENT-HANDOFF.md#end-of-night-checkpoint--2026-12-09)
+  records today's completed commits, current gates, tests, production blockers,
+  preserved unfinished work and the exact next development task. The current
+  feature statuses and priority order below supersede historical checkpoints.
+- Today's completed code through `19db1a0` is on `live`. TypeScript and the
+  focused image, Feed, SEO and affiliate regression checks passed at shutdown.
+  Production still returned HTTP 402 `DEPLOYMENT_DISABLED`; the quote API 500,
+  draft authentication failure and complete live quote journey remain unresolved.
+- **Next development task:** extend the existing photo optimization pipeline
+  to additional eligible display-photo and thumbnail paths, beginning with
+  the existing blog/photo upload and storage flows. Preserve original evidence
+  and protected documents; do not activate services or execute migrations.
+  Then continue the four current priorities below before returning to the
+  deferred feature list. Broad optimization, comprehensive acceptance and final
+  polishing remain deferred to the dedicated later phase.
+- The pre-existing unstaged change to
+  `scripts/marketplace-test-isolation.test.ts` is unrelated and unverified;
+  it remains in the `live` worktree, not in GitHub. Do not overwrite or stage
+  it without understanding its origin and intended use.
+
 ## Current priority — images, inspiration, SEO and affiliate content
 
 - **Images — PARTIAL:** Profile, portfolio and Feed submissions use shared
