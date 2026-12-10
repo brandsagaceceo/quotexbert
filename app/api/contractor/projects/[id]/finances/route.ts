@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { loadFinancialEntries } from "@/lib/contractor-finances/entries";
 import { parseFinancialEntry } from "@/lib/contractor-finances/policy";
-import { getFinancialProject, readFinancialBody } from "@/lib/contractor-finances/server";
+import { arePrivateProjectReceiptsEnabled, getFinancialProject, readFinancialBody } from "@/lib/contractor-finances/server";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: Context) {
     return NextResponse.json({
       job: { id: actor.project.id, title: actor.project.title }, ...financials,
       quotedValueCents: actor.project.contractorQuotedValueCents,
-      quotes: [], hasMoreQuotes: false, receiptUploadsEnabled: false,
+      quotes: [], hasMoreQuotes: false, receiptUploadsEnabled: arePrivateProjectReceiptsEnabled(),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[PRIVATE PROJECT FINANCES] Failed to load", { errorType: error instanceof Error ? error.name : "UnknownError" });

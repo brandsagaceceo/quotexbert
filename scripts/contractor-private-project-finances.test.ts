@@ -12,7 +12,7 @@ function mock(name: string, exports: object) {
 
 let actor = "contractor-1";
 let quotedValueCents: number | null = null;
-type Entry = { id: string; contractorId: string; savedProjectId: string; basis: string; category: string; amountCents: number; description: string; occurredOn: Date; receiptPath: null };
+type Entry = { id: string; contractorId: string; savedProjectId: string; basis: string; category: string; amountCents: number; description: string; occurredOn: Date; receiptPath: string | null };
 const entries: Entry[] = [];
 mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: actor } }) });
 mock("@/lib/prisma", { prisma: {
@@ -44,10 +44,11 @@ mock("@/lib/prisma", { prisma: {
       const entry = { ...data, id: `entry-${entries.length + 1}`, receiptPath: null };
       entries.push(entry); return { id: entry.id };
     },
-    updateMany: async ({ where, data }: { where: { id: string; savedProjectId: string; contractorId: string; receiptPath: null; savedProject: { homeownerId: null; privateCustomer: { contractorId: string } } }; data: Partial<Entry> }) => {
-      assert.equal(where.receiptPath, null);
+    findFirst: async ({ where }: { where: { id: string; savedProjectId: string; contractorId: string } }) =>
+      entries.find((entry) => entry.id === where.id && entry.savedProjectId === where.savedProjectId && entry.contractorId === where.contractorId) ?? null,
+    updateMany: async ({ where, data }: { where: { id: string; savedProjectId: string; contractorId: string; receiptPath?: null; savedProject: { homeownerId: null; privateCustomer: { contractorId: string } } }; data: Partial<Entry> }) => {
       assert.deepEqual(where.savedProject, { homeownerId: null, privateCustomer: { contractorId: actor } });
-      const entry = entries.find((item) => item.id === where.id && item.savedProjectId === where.savedProjectId && item.contractorId === where.contractorId && item.receiptPath === null);
+      const entry = entries.find((item) => item.id === where.id && item.savedProjectId === where.savedProjectId && item.contractorId === where.contractorId && (where.receiptPath !== null || item.receiptPath === null));
       if (!entry) return { count: 0 };
       Object.assign(entry, data); return { count: 1 };
     },
@@ -99,11 +100,22 @@ async function main() {
   const result = await response.json();
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.equal(result.receiptUploadsEnabled, false);
+  process.env.CONTRACTOR_RECEIPTS_ENABLED = "true";
+  process.env.CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED = "true";
+  delete process.env.CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY;
+  assert.equal((await (await route.GET(request("GET"), params)).json()).receiptUploadsEnabled, false);
+  process.env.CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY = "true";
+  assert.equal((await (await route.GET(request("GET"), params)).json()).receiptUploadsEnabled, true);
   assert.equal(result.quotedValueCents, 50000);
   assert.deepEqual(result.quotes, []);
   assert.deepEqual(result.totals.map((entry: { amountCents: number }) => entry.amountCents), [5000, 12000, 3000]);
   assert.equal((await entryRoute.PATCH(request("PATCH", { ...input, amountCents: 6000 }), entryParams)).status, 200);
   assert.equal(entries[0]?.amountCents, 6000);
+  entries[0].receiptPath = "private-receipt";
+  assert.equal((await entryRoute.PATCH(request("PATCH", { ...input, amountCents: 7000 }), entryParams)).status, 200);
+  assert.equal((await entryRoute.PATCH(request("PATCH", { ...input, basis: "estimated" }), entryParams)).status, 409);
+  assert.equal((await entryRoute.DELETE(request("DELETE"), entryParams)).status, 409);
+  entries[0].receiptPath = null;
   actor = "other";
   assert.equal((await entryRoute.DELETE(request("DELETE"), entryParams)).status, 404);
   actor = "contractor-1";

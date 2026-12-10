@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { areContractorFinancesEnabled } from "@/lib/contractor-finances/policy";
+import { areContractorFinancesEnabled, areContractorReceiptsEnabled } from "@/lib/contractor-finances/policy";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { getCrmContractor } from "@/lib/contractor-crm/server";
@@ -39,6 +39,12 @@ export function arePrivateProjectFinancesEnabled(): boolean {
   return areContractorFinancesEnabled() && arePrivateCustomerProjectsEnabled() &&
     process.env.CONTRACTOR_CUSTOMER_PROJECT_FINANCES_ENABLED === "true" &&
     process.env.CONTRACTOR_CUSTOMER_PROJECT_FINANCES_DATABASE_READY === "true";
+}
+
+export function arePrivateProjectReceiptsEnabled(): boolean {
+  return arePrivateProjectFinancesEnabled() && areContractorReceiptsEnabled() &&
+    process.env.CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED === "true" &&
+    process.env.CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY === "true";
 }
 
 export async function getFinancialProject(projectId: string): Promise<

@@ -1,104 +1,15 @@
-import { NextResponse } from "next/server";
-import { areContractorReceiptsEnabled } from "@/lib/contractor-finances/policy";
-import { getFinancialJob } from "@/lib/contractor-finances/server";
-import { validateOriginalPhoto } from "@/lib/image-optimization";
-import { prisma } from "@/lib/prisma";
-import { deleteContractorReceipt, getContractorReceipt, uploadContractorReceipt } from "@/lib/upload";
+import { getReceipt, postReceipt } from "@/lib/contractor-finances/receipts";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string; entryId: string }> };
-const MAX_BYTES = 5 * 1024 * 1024;
-const TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
-
-async function readImage(request: Request): Promise<Buffer | null> {
-  const declaredLength = request.headers.get("content-length");
-  if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BYTES)) return null;
-  if (!request.body) return null;
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > MAX_BYTES) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally { reader.releaseLock(); }
-  return length ? Buffer.concat(chunks, length) : null;
-}
 
 export async function GET(_request: Request, { params }: Context) {
-  if (!areContractorReceiptsEnabled()) return NextResponse.json({ error: "Receipt photos are not enabled." }, { status: 503 });
-  try {
-    const { id, entryId } = await params;
-    const actor = await getFinancialJob(id);
-    if ("response" in actor) return actor.response;
-    const entry = await prisma.contractorJobFinancialEntry.findFirst({
-      where: { id: entryId, jobId: actor.job.id, contractorId: actor.contractorId, basis: "actual", category: { not: "revenue" } },
-      select: { receiptPath: true },
-    });
-    if (!entry?.receiptPath) return NextResponse.json({ error: "Receipt not found." }, { status: 404 });
-    const image = await getContractorReceipt(entry.receiptPath, actor.contractorId, entryId);
-    if (!image?.stream) return NextResponse.json({ error: "Receipt not found." }, { status: 404 });
-    if (!TYPES.includes(image.blob.contentType)) throw new Error("INVALID_STORED_RECEIPT_TYPE");
-    return new NextResponse(image.stream, { headers: {
-      "Content-Type": image.blob.contentType, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",
-    } });
-  } catch (error) {
-    console.error("[CONTRACTOR RECEIPT] Failed to load", { errorType: error instanceof Error ? error.name : "UnknownError" });
-    return NextResponse.json({ error: "Unable to load receipt." }, { status: 500 });
-  }
+  const { id, entryId } = await params;
+  return getReceipt("job", id, entryId);
 }
 
 export async function POST(request: Request, { params }: Context) {
-  if (!areContractorReceiptsEnabled()) return NextResponse.json({ error: "Receipt photos are not enabled." }, { status: 503 });
-  try {
-    const { id, entryId } = await params;
-    const actor = await getFinancialJob(id);
-    if ("response" in actor) return actor.response;
-    const entry = await prisma.contractorJobFinancialEntry.findFirst({
-      where: { id: entryId, jobId: actor.job.id, contractorId: actor.contractorId, basis: "actual", category: { not: "revenue" } },
-      select: { receiptPath: true },
-    });
-    if (!entry) return NextResponse.json({ error: "Expense not found." }, { status: 404 });
-    if (entry.receiptPath) return NextResponse.json({ error: "This expense already has a receipt." }, { status: 409 });
-    const contentType = request.headers.get("content-type") || "";
-    if (!TYPES.includes(contentType)) return NextResponse.json({ error: "Choose a JPEG, PNG or WebP photo." }, { status: 400 });
-    const bytes = await readImage(request);
-    if (!bytes) return NextResponse.json({ error: "Choose a non-empty photo up to 5 MB." }, { status: 400 });
-    try { await validateOriginalPhoto(bytes, MAX_BYTES, contentType); }
-    catch (error) {
-      console.error("[CONTRACTOR RECEIPT] Invalid image", { errorType: error instanceof Error ? error.name : "UnknownError" });
-      return NextResponse.json({ error: "The receipt image could not be validated." }, { status: 400 });
-    }
-    const pathname = await uploadContractorReceipt(bytes, actor.contractorId, entryId, contentType);
-    let updated;
-    try {
-      updated = await prisma.contractorJobFinancialEntry.updateMany({
-        where: {
-          id: entryId, jobId: actor.job.id, contractorId: actor.contractorId, receiptPath: null,
-          basis: "actual", category: { not: "revenue" },
-          job: { isSeeded: false, OR: [{ acceptedById: actor.contractorId }, { acceptedById: null, contractorId: actor.contractorId }] },
-        },
-        data: { receiptPath: pathname },
-      });
-    } catch (error) {
-      console.error("[CONTRACTOR RECEIPT] Write outcome uncertain; storage reconciliation required", { errorType: error instanceof Error ? error.name : "UnknownError" });
-      return NextResponse.json({ error: "Receipt save could not be confirmed. Reload before retrying." }, { status: 500 });
-    }
-    if (updated.count !== 1) {
-      await deleteContractorReceipt(pathname, actor.contractorId, entryId);
-      return NextResponse.json({ error: "The expense changed or already has a receipt. Reload before retrying." }, { status: 409 });
-    }
-    return NextResponse.json({ success: true }, { status: 201 });
-  } catch (error) {
-    console.error("[CONTRACTOR RECEIPT] Failed to save", { errorType: error instanceof Error ? error.name : "UnknownError" });
-    return NextResponse.json({ error: "Unable to save receipt." }, { status: 500 });
-  }
+  const { id, entryId } = await params;
+  return postReceipt("job", id, entryId, request);
 }

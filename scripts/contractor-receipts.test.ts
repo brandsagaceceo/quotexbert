@@ -16,6 +16,7 @@ let actor = "contractor-1";
 let receiptPath: string | null = null;
 let basis = "actual";
 let category = "materials";
+let entryOwner: "job" | "project" = "job";
 let forceConflict = false;
 let failWrite = false;
 let uploads = 0;
@@ -25,9 +26,13 @@ mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: ac
 mock("@/lib/prisma", { prisma: {
   user: { findUnique: async () => ({ id: actor, role: "contractor", isActive: true }) },
   lead: { findFirst: async () => actor === "contractor-1" ? { id: "job", title: "Kitchen" } : null },
+  savedProject: { findFirst: async ({ where }: { where: { id: string; privateCustomer: { contractorId: string } } }) =>
+    where.id === "project" && where.privateCustomer.contractorId === "contractor-1"
+      ? { id: "project", title: "Kitchen", contractorQuotedValueCents: null } : null },
   contractorJobFinancialEntry: {
-    findFirst: async ({ where }: { where: { id: string; contractorId: string; jobId: string; basis?: string; category?: { not: string } } }) => {
-      if (where.id !== "entry" || where.contractorId !== "contractor-1" || where.jobId !== "job") return null;
+    findFirst: async ({ where }: { where: { id: string; contractorId: string; jobId?: string; savedProjectId?: string; basis?: string; category?: { not: string } } }) => {
+      if (where.id !== "entry" || where.contractorId !== "contractor-1" ||
+        (entryOwner === "job" ? where.jobId !== "job" : where.savedProjectId !== "project")) return null;
       if (where.basis && where.basis !== basis) return null;
       if (where.category && where.category.not === category) return null;
       return { receiptPath };
@@ -51,6 +56,7 @@ mock("@/lib/upload", {
   deleteContractorReceipt: async () => { deletes++; },
 });
 const route = require("../app/api/contractor/jobs/[id]/finances/[entryId]/receipt/route") as typeof import("../app/api/contractor/jobs/[id]/finances/[entryId]/receipt/route");
+const projectRoute = require("../app/api/contractor/projects/[id]/finances/[entryId]/receipt/route") as typeof import("../app/api/contractor/projects/[id]/finances/[entryId]/receipt/route");
 const update = require("../app/api/contractor/jobs/[id]/finances/[entryId]/route") as typeof import("../app/api/contractor/jobs/[id]/finances/[entryId]/route");
 const params = { params: Promise.resolve({ id: "job", entryId: "entry" }) };
 const photo = (bytes: Buffer, type = "image/png") => new Request("http://localhost/receipt", { method: "POST", headers: { "Content-Type": type }, body: new Uint8Array(bytes) });
@@ -97,6 +103,33 @@ async function main() {
   failWrite = true;
   assert.equal((await route.POST(photo(bytes), params)).status, 500);
   assert.equal(deletes, 1);
+  failWrite = false;
+  const projectParams = { params: Promise.resolve({ id: "project", entryId: "entry" }) };
+  process.env.CONTRACTOR_CRM_ENABLED = "true";
+  process.env.CONTRACTOR_CRM_DATABASE_READY = "true";
+  process.env.CONTRACTOR_CRM_PREVIEW_ENABLED = "true";
+  process.env.CONTRACTOR_CUSTOMER_PROJECTS_ENABLED = "true";
+  process.env.CONTRACTOR_CUSTOMER_PROJECTS_DATABASE_READY = "true";
+  process.env.CONTRACTOR_CUSTOMER_PROJECT_FINANCES_ENABLED = "true";
+  process.env.CONTRACTOR_CUSTOMER_PROJECT_FINANCES_DATABASE_READY = "true";
+  process.env.CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED = "true";
+  delete process.env.CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY;
+  assert.equal((await projectRoute.POST(photo(bytes), projectParams)).status, 503);
+  process.env.CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY = "true";
+  actor = "contractor-2";
+  assert.equal((await projectRoute.POST(photo(bytes), projectParams)).status, 404);
+  actor = "contractor-1";
+  const otherProject = { params: Promise.resolve({ id: "other-project", entryId: "entry" }) };
+  assert.equal((await projectRoute.POST(photo(bytes), otherProject)).status, 404);
+  assert.equal((await projectRoute.POST(photo(bytes), projectParams)).status, 404);
+  entryOwner = "project";
+  assert.equal((await projectRoute.POST(photo(bytes), projectParams)).status, 201);
+  assert.deepEqual(savedBytes, bytes);
+  const privateResponse = await projectRoute.GET(get(), projectParams);
+  assert.equal(privateResponse.status, 200);
+  assert.equal(privateResponse.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(Buffer.from(await privateResponse.arrayBuffer()), bytes);
+  assert.equal((await route.GET(get(), params)).status, 404);
   console.log("Contractor receipt validation, privacy, conflict and uncertain-write checks passed");
 }
 

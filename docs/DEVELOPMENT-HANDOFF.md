@@ -127,10 +127,17 @@ default-off `CONTRACTOR_CUSTOMER_PROJECT_FINANCES_ENABLED` and
 `CONTRACTOR_CUSTOMER_PROJECT_FINANCES_DATABASE_READY`. Manual quoted values
 are planning numbers, not quote documents or received revenue; the screen
 separates estimated profit from profit based on recorded revenue and expenses.
-Private-project receipt photos remain disabled. The
+Private-project receipt photos reuse the existing private upload and local
+suggestion workflow but remain disabled behind the receipt gate and default-off
+`CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED` and
+`CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY` flags. The readiness
+flag is not a retention implementation: do not enable uploads until safe orphan
+reconciliation and deletion retention for projects, customers and accounts
+are implemented and verified. A separate [review-only proposal](./proposals/contractor-private-project-receipts.sql)
+would remove the receipt constraint; it has not been applied. The
 [SQL proposal](./proposals/contractor-private-project-finances.sql) and its
 prerequisite proposals are unapplied; the proposed constraints require one
-job or project per entry and forbid receipts on private project entries.
+job or project per entry and initially forbid receipts on private project entries.
 Focused mocked API/browser and existing finance tests, Prisma validation and
 TypeScript passed; actual SQL execution, real database behavior and production
 are unverified. Production schema changes require explicit approval,
@@ -161,9 +168,9 @@ mocked API/browser checks, Prisma validation and TypeScript passed. Real
 database concurrency and production remain unverified.
 The [SQL proposal](./proposals/contractor-job-financial-entries.sql) is
 unapplied. Focused mocked API/browser tests, Prisma validation and TypeScript
-passed; database, concurrent edits and production remain unverified. Receipt
-automated extraction, photo replacement/deletion, external projects and complete
-actual profit are not implemented. Do not activate without the stated schema safeguards.
+passed; database, concurrent edits and production remain unverified. Paid AI
+receipt extraction, photo replacement/deletion and complete actual profit are
+not implemented. Do not activate without the stated schema safeguards.
 The finance proposal also has optional merchant/subtotal/tax and receipt-path
 fields; any isolated table created from an older proposal needs a reviewed upgrade.
 
@@ -171,7 +178,8 @@ Receipt photos are prepared behind the additional default-off
 `CONTRACTOR_RECEIPTS_ENABLED` gate and private Blob configuration. Manually
 entered receipt details are editable before saving; one original JPEG, PNG or
 WebP photo can be attached after saving an actual expense. Only the owning
-contractor of a currently assigned job can upload or read it. Focused mocked
+contractor of a currently assigned job or eligible private project can upload
+or read it; the private-project path has additional gates. Focused mocked
 storage/API and browser checks passed; no real storage, database concurrency
 or production verification was performed. Experimental browser text recognition
 can suggest unambiguous labelled merchant, ISO date, subtotal, tax and total
@@ -183,7 +191,8 @@ recognition accuracy are unverified. This does not implement paid AI
 extraction. An uncertain database write leaves
 the object in private storage to avoid deleting a possibly referenced receipt.
 Before enabling, implement and test safe orphan reconciliation and retention
-for failed writes, job/account deletion and storage costs. No paid extraction
+for failed writes, job/project/customer/account deletion, and review storage
+costs. No paid extraction
 or automatic communication was enabled.
 
 The dashboard links to one gated month calendar for assigned marketplace jobs

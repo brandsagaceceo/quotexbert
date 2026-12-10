@@ -308,8 +308,15 @@ and edit revenue received and actual or planned expenses, delete entries and
 save a manual quoted value for estimated profit. The planning value is not a
 quote document, is not synchronized with one and is never recorded as revenue.
 Only recorded amounts contribute to actual profit. Private-project receipt
-photos remain unavailable, and the proposed constraint prevents attaching
-them until safe storage retention is implemented. The
+photos use the same private upload and local suggestion workflow as job
+receipts, but remain disabled behind the existing receipt gate and additional
+default-off `CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED` and
+`CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY` flags. The readiness
+flag does not implement retention: safe orphan reconciliation and deletion
+handling for projects, customers and accounts must be implemented and verified
+before enabling uploads. The original constraint forbids private-project
+receipts; a separate [review-only proposal](./proposals/contractor-private-project-receipts.sql)
+would remove that constraint after the prerequisites are met. The
 [SQL proposal](./proposals/contractor-private-project-finances.sql) is
 unapplied and depends on the customer, private-project and finance proposals.
 Existing homeowner queries omit the new quoted-value field before the upgrade.
@@ -319,7 +326,7 @@ and production are unverified. Review schema and migration history, verify a
 recoverable backup and obtain explicit approval before production DDL.
 Receipt information is editable before saving; the photo is attached after
 the expense is saved. One validated original JPEG, PNG or WebP (up to 5 MB)
-can be stored privately per expense, with owner/job checks on upload and read.
+can be stored privately per expense, with owner/job or owner/project checks on upload and read.
 Replacing and deleting receipt photos are not yet supported.
 
 The API requires `CONTRACTOR_FINANCES_ENABLED` and
