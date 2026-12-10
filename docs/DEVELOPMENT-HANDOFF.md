@@ -15,7 +15,10 @@ manual and external contacts remain unlinked, while QuoteXbert links require
 an owned, non-seeded project conversation. Editable notes, status and
 follow-up dates do not send communications or reminders. The external source
 is manual entry, not an external intake integration. Existing project history
-is shown with disclosed limits. CRM and database-ready flags, plus isolated
+is shown with disclosed limits. An in-page queue shows up to 20 overdue and
+seven-day follow-ups for new and active customers, without sending reminders;
+it is not quote-specific and older records outside the first 100 customers
+cannot yet be opened from that queue. CRM and database-ready flags, plus isolated
 preview flags outside production, are required and remain disabled.
 
 The [review-only SQL proposal](./proposals/contractor-customers.sql) has not

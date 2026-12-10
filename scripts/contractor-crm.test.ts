@@ -27,7 +27,9 @@ mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: ac
 mock("@/lib/prisma", { prisma: {
   user: { findUnique: async () => ({ id: actor, role, isActive: true }) },
   contractorCustomer: {
-    findMany: async ({ where }: { where: { contractorId: string } }) => rows.filter((row) => row.contractorId === where.contractorId),
+    findMany: async ({ where }: { where: { contractorId: string; nextFollowUpAt?: { lte: Date } } }) => rows.filter((row) =>
+      row.contractorId === where.contractorId && (!where.nextFollowUpAt ||
+        (row.nextFollowUpAt !== null && row.nextFollowUpAt <= where.nextFollowUpAt.lte && ["new", "active"].includes(row.status)))),
     create: async ({ data }: { data: Omit<RecordRow, "id" | "updatedAt"> }) => {
       const row = { ...data, id: `customer-${rows.length + 1}`, updatedAt: new Date() };
       rows.push(row);
@@ -85,6 +87,12 @@ async function main() {
   actor = "contractor-1";
   assert.equal((await individual.PATCH(request({ ...body, status: "active" }, "PATCH"), { params: Promise.resolve({ id: "customer-1" }) })).status, 200);
   assert.equal(rows[0]?.status, "active");
+  assert.equal((await individual.PATCH(request({ ...body, status: "active", nextFollowUpAt: "2020-01-01T12:00:00.000Z" }, "PATCH"), { params: Promise.resolve({ id: "customer-1" }) })).status, 200);
+  assert.equal((await individual.PATCH(request({ ...body, status: "completed", nextFollowUpAt: "2020-01-01T12:00:00.000Z" }, "PATCH"), { params: Promise.resolve({ id: "customer-2" }) })).status, 200);
+  const followUps = await (await routes.GET()).json();
+  assert.deepEqual(followUps.followUps.map((item: { id: string }) => item.id), ["customer-1"]);
+  actor = "contractor-2";
+  assert.equal((await (await routes.GET()).json()).followUps.length, 0);
   console.log("Contractor CRM gate, ownership and input checks passed");
 }
 

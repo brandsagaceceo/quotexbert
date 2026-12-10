@@ -21,6 +21,17 @@ export async function GET() {
       },
     });
     const visible = customers.slice(0, 100);
+    const followUpDeadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const followUps = await prisma.contractorCustomer.findMany({
+      where: {
+        contractorId: actor.contractorId,
+        status: { in: ["new", "active"] },
+        nextFollowUpAt: { lte: followUpDeadline },
+      },
+      orderBy: [{ nextFollowUpAt: "asc" }, { id: "asc" }],
+      take: 21,
+      select: { id: true, name: true, nextFollowUpAt: true },
+    });
     const homeownerIds = visible.flatMap((customer) => customer.homeownerId ? [customer.homeownerId] : []);
     const conversations = homeownerIds.length ? await prisma.conversation.findMany({
       where: {
@@ -40,6 +51,8 @@ export async function GET() {
       })),
       hasMoreCustomers: customers.length > 100,
       projectHistoryLimited: conversations.length > 200,
+      followUps: followUps.slice(0, 20),
+      hasMoreFollowUps: followUps.length > 20,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[CONTRACTOR CRM] Failed to load customers", { errorType: error instanceof Error ? error.name : "UnknownError" });

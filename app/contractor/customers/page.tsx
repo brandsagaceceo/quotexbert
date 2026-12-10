@@ -18,6 +18,7 @@ type Customer = {
   projects: Array<{ conversationId: string; job: { id: string; title: string; status: string } }>;
 };
 type Project = { id: string; job: { title: string }; otherParticipant: { name: string | null; email: string } };
+type FollowUp = { id: string; name: string; nextFollowUpAt: string };
 type Form = {
   name: string; email: string; phone: string; source: CustomerSource; status: CustomerStatus;
   notes: string; nextFollowUpAt: string; conversationId: string;
@@ -38,6 +39,8 @@ export default function ContractorCustomersPage() {
   const router = useRouter();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [followUps, setFollowUps] = useState<FollowUp[]>([]);
+  const [hasMoreFollowUps, setHasMoreFollowUps] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<Form>(emptyForm);
   const [dirty, setDirty] = useState(false);
@@ -53,9 +56,11 @@ export default function ContractorCustomersPage() {
     const response = await fetch("/api/contractor/customers", { cache: "no-store", signal: signal ?? null });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Unable to load private customers.");
-    if (!Array.isArray(data.customers)) throw new Error("The customer response is invalid.");
+    if (!Array.isArray(data.customers) || !Array.isArray(data.followUps)) throw new Error("The customer response is invalid.");
     if (signal?.aborted) return;
     setCustomers(data.customers);
+    setFollowUps(data.followUps);
+    setHasMoreFollowUps(data.hasMoreFollowUps === true);
     setLimits({ customers: data.hasMoreCustomers === true, projects: data.projectHistoryLimited === true });
     setAvailable(true);
   };
@@ -145,6 +150,16 @@ export default function ContractorCustomersPage() {
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
         {!loading && available && (
+          <>
+          <section className="rounded-xl bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-bold">Follow-ups due within seven days</h2>
+            <p className="mt-1 text-sm text-slate-600">Includes overdue active and new customers. Check this list manually; no reminders are sent.</p>
+            {hasMoreFollowUps && <p className="mt-2 text-sm text-amber-800">Showing the first 20 follow-ups.</p>}
+            {!followUps.length && <p className="mt-2 text-sm text-slate-600">No follow-ups due.</p>}
+            <ul className="mt-2 space-y-1 text-sm">{followUps.map((followUp) => <li key={followUp.id}>
+              {followUp.name} — {new Date(followUp.nextFollowUpAt).toLocaleString()}
+            </li>)}</ul>
+          </section>
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="rounded-xl bg-white p-5 shadow-sm">
               <h2 className="text-lg font-bold">{editing ? "Edit customer" : "Add customer"}</h2>
@@ -218,6 +233,7 @@ export default function ContractorCustomersPage() {
               ))}
             </section>
           </div>
+          </>
         )}
       </div>
     </main>
