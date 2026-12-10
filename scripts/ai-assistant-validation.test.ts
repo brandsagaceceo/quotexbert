@@ -7,6 +7,11 @@ import {
   parseAssistantResponse,
 } from "../lib/ai-assistant";
 import { getAssistantNavigationIntent } from "../lib/ai-assistant-navigation";
+import {
+  getVisibleAssistantDescription,
+  saveAssistantVisualizerHandoff,
+  takeAssistantVisualizerHandoff,
+} from "../lib/assistant-visualizer-handoff";
 import { OPENAI_MODELS } from "../lib/openai-client";
 
 const assistantRoute = fs.readFileSync("app/api/ai/assistant/route.ts", "utf8");
@@ -144,6 +149,35 @@ assert.equal(
   getAssistantNavigationIntent("How do I plan a bathroom renovation?"),
   null,
 );
+assert.equal(getAssistantNavigationIntent("Visualize my kitchen with white cabinets"), "visualizer");
+assert.equal(getAssistantNavigationIntent("Open the visualiser"), "visualizer");
+
+const handoffData = new Map<string, string>();
+const handoffStorage = {
+  getItem: (key: string) => handoffData.get(key) ?? null,
+  setItem: (key: string, value: string) => { handoffData.set(key, value); },
+  removeItem: (key: string) => { handoffData.delete(key); },
+};
+saveAssistantVisualizerHandoff(handoffStorage, "user-1", "  Visualize white cabinets  ", 1000);
+assert.deepEqual(takeAssistantVisualizerHandoff(handoffStorage, "user-1", 1001), {
+  status: "ready", description: "Visualize white cabinets",
+});
+assert.deepEqual(takeAssistantVisualizerHandoff(handoffStorage, "user-1", 1001), { status: "missing" });
+const pendingDescription = { ownerId: "user-1", description: "Private project" };
+assert.equal(getVisibleAssistantDescription(pendingDescription, "user-1"), "Private project");
+assert.equal(getVisibleAssistantDescription(pendingDescription, "user-2"), null);
+assert.equal(getVisibleAssistantDescription(pendingDescription, null), null);
+assert.equal(getVisibleAssistantDescription(null, "user-1"), null);
+saveAssistantVisualizerHandoff(handoffStorage, "user-1", "Private project", 1000);
+assert.deepEqual(takeAssistantVisualizerHandoff(handoffStorage, "user-2", 1001), { status: "wrong_account" });
+assert.deepEqual(takeAssistantVisualizerHandoff(handoffStorage, "user-1", 1001), { status: "missing" });
+saveAssistantVisualizerHandoff(handoffStorage, "user-1", "Kitchen", 1000);
+assert.deepEqual(takeAssistantVisualizerHandoff(handoffStorage, "user-1", 901001), { status: "expired" });
+assert.throws(() => saveAssistantVisualizerHandoff(handoffStorage, "user-1", "x".repeat(1001), 1000));
+assert.throws(() => saveAssistantVisualizerHandoff(handoffStorage, "", "Kitchen", 1000));
+assert.throws(() => saveAssistantVisualizerHandoff({
+  ...handoffStorage, setItem: () => { throw new Error("storage unavailable"); },
+}, "user-1", "Kitchen", 1000), /storage unavailable/);
 
 const draftResponse = parseAssistantResponse({
   reply: "I can prepare a private draft for your review.",
@@ -178,6 +212,8 @@ assert.match(
   buildAssistantSystemPrompt("homeowner"),
   /existing Quick Estimator/i,
 );
+assert.match(buildAssistantSystemPrompt("homeowner"), /visualizer at \/visualizer/);
+assert.match(buildAssistantSystemPrompt("homeowner"), /explicitly start generation/);
 assert.match(
   buildAssistantSystemPrompt("homeowner"),
   /saved project drafts at \/homeowner\/saved-projects/i,

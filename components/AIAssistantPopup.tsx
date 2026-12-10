@@ -5,12 +5,13 @@ import { X, MessageCircle, Sparkles, Home, Briefcase, Send, Paperclip } from 'lu
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { getAssistantNavigationIntent } from '@/lib/ai-assistant-navigation';
+import { saveAssistantVisualizerHandoff } from '@/lib/assistant-visualizer-handoff';
 
 interface Message {
   role: 'assistant' | 'user';
   content: string;
   photoCount?: number;
-  actions?: { label: string; href: string; variant?: 'primary' | 'secondary' }[];
+  actions?: { label: string; href: string; variant?: 'primary' | 'secondary'; draft?: string; ownerId?: string }[];
 }
 
 interface GuidedJobDraft {
@@ -246,11 +247,14 @@ export default function AIAssistantPopup() {
           ? [
               { label: '📸 Get Instant Quote', href: '/#instant-quote', variant: 'primary' },
               { label: '📄 AI Quote Generator', href: '/ai-quote', variant: 'secondary' },
+              { label: 'Visualize a Renovation', href: '/visualizer', variant: 'secondary' },
+              { label: 'Prepare a Project', href: '/create-lead', variant: 'secondary' },
               { label: '👷 Browse Contractors', href: '/contractors', variant: 'secondary' },
             ]
           : [
               { label: '📋 Browse Jobs', href: '/contractor/jobs', variant: 'primary' },
               { label: '💼 My Profile', href: '/profile', variant: 'secondary' },
+              { label: 'Manage Quotes', href: '/contractor/quotes', variant: 'secondary' },
               { label: '📖 View Terms', href: '#', variant: 'secondary' },
             ]
         : [
@@ -335,9 +339,27 @@ export default function AIAssistantPopup() {
     }
   }, [estimateIdFromUrl, quoteIdFromUrl, projectIdFromUrl, jobIdFromUrl, profileContextFromUrl, contractorQuoteIdFromUrl, isSignedIn, authUser?.id, authUser?.role]);
 
-  const handleActionClick = (href: string, label: string) => {
+  const handleActionClick = (href: string, label: string, draft?: string, ownerId?: string) => {
     if (href.startsWith('#assistant-question:')) {
       setInputValue(decodeURIComponent(href.slice('#assistant-question:'.length)));
+    } else if (href === '#visualizer-description') {
+      if (!isSignedIn || !authUser?.id || authUser.id !== ownerId || !draft) {
+        setMessages((prev) => [...prev, { role: 'assistant', content: 'Please sign in to the same account and request the visualization again.' }]);
+        return;
+      }
+      try {
+        saveAssistantVisualizerHandoff(sessionStorage, authUser.id, draft);
+        router.push('/visualizer?assistantDraft=1');
+        setIsOpen(false);
+      } catch (error) {
+        setMessages((prev) => [...prev, {
+          role: 'assistant',
+          content: error instanceof Error && error.message.includes('1,000 characters')
+            ? error.message
+            : 'Could not transfer the description in this browser. You can open the visualizer and enter it there.',
+          actions: [{ label: 'Open Visualizer', href: '/visualizer', variant: 'primary' }],
+        }]);
+      }
     } else if (href === '#homeowner') {
       const msg: Message = {
         role: 'assistant',
@@ -370,10 +392,14 @@ export default function AIAssistantPopup() {
       window.location.href = href;
     } else if (href.startsWith('/#')) {
       setIsOpen(false);
-      setTimeout(() => {
-        const element = document.querySelector(href.substring(1));
-        element?.scrollIntoView({ behavior: 'smooth' });
-      }, 300);
+      if (pathname !== '/') {
+        router.push(href);
+      } else {
+        setTimeout(() => {
+          const element = document.querySelector(href.substring(1));
+          element?.scrollIntoView({ behavior: 'smooth' });
+        }, 300);
+      }
     } else {
       router.push(href);
       setIsOpen(false);
@@ -483,6 +509,20 @@ export default function AIAssistantPopup() {
     };
     setMessages(prev => [...prev, userMsg]);
     setInputValue('');
+
+    if (getAssistantNavigationIntent(message) === 'visualizer') {
+      setMessages((prev) => [...prev, {
+        role: 'assistant',
+        content: 'Open the existing renovation visualizer to upload a room photo and review your idea. Opening it does not generate an image.',
+        actions: [
+          ...(isSignedIn && authUser?.id && message.length <= 1000
+            ? [{ label: 'Bring this description to the visualizer', href: '#visualizer-description', draft: message, ownerId: authUser.id, variant: 'primary' as const }]
+            : []),
+          { label: 'Open Visualizer', href: '/visualizer', variant: 'secondary' },
+        ],
+      }]);
+      return;
+    }
 
     if (guidedAiEnabled && isSignedIn && userType) {
       setAssistantBusy(true);
@@ -980,7 +1020,7 @@ export default function AIAssistantPopup() {
                       {msg.actions.map((action, actionIdx) => (
                         <button
                           key={actionIdx}
-                          onClick={() => handleActionClick(action.href, action.label)}
+                          onClick={() => handleActionClick(action.href, action.label, action.draft, action.ownerId)}
                           className={`w-full text-left px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
                             action.variant === 'primary'
                               ? 'bg-brand text-white hover:shadow-lg'

@@ -8,13 +8,19 @@ import Link from "next/link";
 import { BeforeAfterSlider } from "@/components/visualizer/BeforeAfterSlider";
 import { QuoteCtaModal } from "@/components/visualizer/QuoteCtaModal";
 import { UpgradeModal } from "@/components/visualizer/UpgradeModal";
+import {
+  getVisibleAssistantDescription,
+  takeAssistantVisualizerHandoff,
+  type PendingAssistantDescription,
+} from "@/lib/assistant-visualizer-handoff";
 import type { RoomType, FlooringStyle, FlooringColor, WallColor, DesignStyle } from "@/types/visualizer";
 
 export default function VisualizerPage() {
-  const { authUser, isSignedIn } = useAuth();
+  const { authUser, isSignedIn, authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const assistantHandoffHandled = useRef(false);
 
   // State
   const [beforeImage, setBeforeImage] = useState<File | null>(null);
@@ -29,6 +35,8 @@ export default function VisualizerPage() {
   
   // Simplified: Just description
   const [description, setDescription] = useState("");
+  const [assistantDescription, setAssistantDescription] = useState<PendingAssistantDescription | null>(null);
+  const [assistantHandoffError, setAssistantHandoffError] = useState("");
   const [isRecording, setIsRecording] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
 
@@ -39,6 +47,51 @@ export default function VisualizerPage() {
   const [showQuoteModal, setShowQuoteModal] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showSuccessMessage, setShowSuccessMessage] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get("assistantDraft") !== "1") {
+      assistantHandoffHandled.current = false;
+      return;
+    }
+    if (authLoading || assistantHandoffHandled.current) return;
+    assistantHandoffHandled.current = true;
+    try {
+      const ownerId = isSignedIn ? authUser?.id ?? null : null;
+      const result = takeAssistantVisualizerHandoff(sessionStorage, ownerId);
+      if (result.status === "ready" && ownerId) {
+        setAssistantDescription({ ownerId, description: result.description });
+        setAssistantHandoffError("");
+      } else {
+        setAssistantDescription(null);
+        setAssistantHandoffError(
+          result.status === "wrong_account"
+            ? "This assistant description belongs to a different account. Return to the assistant to start again."
+            : result.status === "expired"
+              ? "The assistant description expired. Return to the assistant to start again."
+              : "The assistant description is unavailable. You can enter your idea below.",
+        );
+      }
+    } catch {
+      setAssistantDescription(null);
+      setAssistantHandoffError("Could not read the assistant description in this browser. You can enter your idea below.");
+    }
+    const remaining = new URLSearchParams(searchParams.toString());
+    remaining.delete("assistantDraft");
+    const query = remaining.toString();
+    router.replace(query ? `/visualizer?${query}` : "/visualizer", { scroll: false });
+  }, [authLoading, authUser?.id, isSignedIn, router, searchParams]);
+
+  useEffect(() => {
+    if (authLoading) return;
+    setAssistantDescription((pending) =>
+      pending && (!isSignedIn || pending.ownerId !== authUser?.id) ? null : pending,
+    );
+  }, [authLoading, authUser?.id, isSignedIn]);
+
+  const visibleAssistantDescription = getVisibleAssistantDescription(
+    assistantDescription,
+    !authLoading && isSignedIn ? authUser?.id ?? null : null,
+  );
 
   useEffect(() => {
     if (searchParams.get("success") === "true") {
@@ -392,6 +445,15 @@ export default function VisualizerPage() {
                     <span className="text-2xl">💬</span>
                     <span>2. Describe Your Vision</span>
                   </label>
+                  {assistantHandoffError && <p role="alert" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{assistantHandoffError}</p>}
+                  {visibleAssistantDescription && <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm">
+                    <p className="font-semibold text-brand">Your assistant description</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-slate-700">{visibleAssistantDescription}</p>
+                    <button type="button" onClick={() => { setDescription(visibleAssistantDescription); setAssistantDescription(null); }} className="mt-2 font-semibold text-brand underline">
+                      {description ? "Replace my description with this" : "Use this description"}
+                    </button>
+                    <button type="button" onClick={() => setAssistantDescription(null)} className="ml-4 mt-2 text-slate-600 underline">Dismiss</button>
+                  </div>}
                   <div className="relative">
                     <textarea
                       value={description}

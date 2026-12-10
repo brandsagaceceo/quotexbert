@@ -4,6 +4,54 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Feature-development priorities — 2026-12-09
+
+This section supersedes the earlier marketplace-transition ordering. Continue
+feature development in the existing website and application; defer broad
+audits and comprehensive acceptance testing to the final phase. Keep essential
+tests for each change. Paid services, billing activation and production
+migrations still need separate owner approval. Code present on `live` is not
+proof that its production deployment, flags, database or external services are
+available.
+
+| Priority | Feature | Current status and remaining work |
+| --- | --- | --- |
+| 1 | Unified renovation assistant | **PARTIAL:** Existing `AIAssistantPopup` and `/api/ai/assistant` support role-aware help, photo context, private job drafts and owned estimate, project, job, profile and quote context. Guided AI stays behind its existing flag and spending controls. The assistant now offers an explicit, same-account, one-use visualizer description handoff; users review it and choose a photo and generation themselves. Conversation continuity across workflows and broader guided actions remain to build. |
+| 2 | Advanced photo estimator and finished visualizer | **PARTIAL:** Existing Quick Estimator, photo uploads, `/visualizer`, generation and private Saved Project before/after concepts exist. Deeper workflow integration and advanced estimator/visualizer capabilities remain; image generation and usage limits retain existing controls. |
+| 3 | Renovation Inspiration Feed | **PARTIAL / GATED:** Existing Feed posts, images, comments, likes, saves, follows, moderation and product links are implemented. The Feed remains dependent on existing feature/database flags, approved migration and storage readiness. PR #31's daily bundle automation and its migration are not present on `live`. |
+| 4 | Amazon Associates and affiliate articles | **PARTIAL:** Existing product links, Amazon URL validation/disclosures, affiliate records, Blog and SEO review infrastructure exist. Complete approved product/article workflows and verification without automatically publishing or inventing commissions. |
+| 5 | Contractor AutoPilot and private virtual office | **PARTIAL / GATED:** Existing AutoPilot settings, conversation replies, usage controls and private drafting groundwork exist. A complete private virtual office is not established; keep automation and paid AI gates unchanged. |
+| 6 | Contractor CRM, scheduling and follow-ups | **PARTIAL:** Existing jobs, conversations, notifications, follow-up cron and gated appointments/calendar export provide a foundation. A full private contractor CRM, customer management and follow-up workflow remain to build. |
+| 7 | Receipt scanning, expenses and job profitability | **NOT IMPLEMENTED:** Stripe receipt links exist, but receipt scanning, expense records and per-job profitability are not established. Reuse existing jobs and contractor ownership; propose schema and spending controls before activation. |
+| 8 | Project management, milestones and quote comparison | **PARTIAL:** Existing Saved Projects, jobs, quotes and completion status are present. A dedicated milestone workflow and side-by-side quote comparison are not established. |
+| 9 | Renovation Passport and multi-property accounts | **NOT IMPLEMENTED:** Existing homeowner profiles and Saved Projects are not a property passport or multi-property account model. Design against existing ownership before proposing schema. |
+| 10 | Customer-facing voice receptionist | **NOT IMPLEMENTED:** Browser transcription for the visualizer exists, but it is not an inbound customer voice receptionist. Provider choice, consent, operating costs and approval remain open. |
+| 11 | iOS application | **PARTIAL:** The existing Capacitor configuration and iOS Xcode shell exist. An independently verified build, device behavior, release signing and App Store readiness remain unverified. |
+
+### Requested draft PR reconciliation
+
+- **#28:** Open draft against `main`; its head is not an ancestor of `live` and
+  none of its unique commit patches matched exactly in the comparison. Current
+  `live` contains evolved homepage/branding and selected security functionality,
+  not the branch wholesale. Keep unlicensed reference artwork private; do not
+  overwrite the current carousel or import the entire branch.
+- **#30:** Open draft against `main`; its head is not an ancestor of `live` and
+  no unique commit patches matched exactly. `live` has its own evolved lead/AI
+  credit, subscription and gated billing architecture. The draft's separate
+  trade-catalog and rewards-panel paths are not present; verified credit-reward
+  flows remain incomplete despite existing referral records. Preserve existing
+  subscribers and do not merge a parallel wallet or activate unapproved billing.
+- **#31:** Open draft against `main`; its head is not an ancestor of `live` and
+  no unique commit patches matched exactly. Feed pages, APIs, moderation, product
+  links and bundle review exist in evolved form on `live`; the branch's daily
+  bundle automation, inspiration scheduling routes and three original migration
+  files are not on `live`. Review missing capabilities selectively rather than
+  merging wholesale; production migration state remains unknown.
+
+The PR comparison is against repository history and current files, not a
+production deployment verification. The existing branches and drafts remain
+untouched.
+
 ## Marketplace transition checkpoint — 2026-12-09
 
 - Pricing administration is temporarily **read-only**: authenticated admins
