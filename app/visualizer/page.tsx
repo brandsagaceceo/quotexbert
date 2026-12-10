@@ -10,6 +10,7 @@ import { BeforeAfterSlider } from "@/components/visualizer/BeforeAfterSlider";
 import { QuoteCtaModal } from "@/components/visualizer/QuoteCtaModal";
 import { UpgradeModal } from "@/components/visualizer/UpgradeModal";
 import { AttachResultToProject } from "@/components/AttachResultToProject";
+import BlogProductRecommendations from "@/components/BlogProductRecommendations";
 import {
   getVisibleAssistantDescription,
   takeAssistantVisualizerHandoff,
@@ -106,6 +107,13 @@ export default function VisualizerPage() {
         clerkLoaded && !authLoading && isSignedIn && authUser?.id === clerkUserId ? clerkUserId ?? null : null,
       ) ?? ""
     : description;
+  const recommendationSlug = [
+    { pattern: /\bkitchen\b/i, slug: "toronto-kitchen-renovation-costs-2025" },
+    { pattern: /\bbathroom\b/i, slug: "small-bathroom-ideas-toronto-condos" },
+    { pattern: /\bbasement\b/i, slug: "basement-finishing-toronto-guide-2025" },
+    { pattern: /\b(?:floor|flooring)\b/i, slug: "hardwood-flooring-toronto-guide" },
+    { pattern: /\bpaint(?:ing)?\b/i, slug: "toronto-painting-guide-interior-exterior" },
+  ].find(({ pattern }) => pattern.test(visibleDescription))?.slug;
 
   useEffect(() => {
     if (searchParams.get("success") === "true") {
@@ -728,6 +736,9 @@ export default function VisualizerPage() {
                     <AttachResultToProject key={`${authUser.id}:${generationId}`} ownerId={authUser.id} resultId={generationId} kind="design" />
                   )}
                 </div>
+              )}
+              {recommendationSlug && (
+                <BlogProductRecommendations slug={recommendationSlug} surface="visualizer" />
               )}
             </div>
           </div>

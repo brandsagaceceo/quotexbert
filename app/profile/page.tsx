@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/hooks/useAuth";
 import { useToast } from "@/components/ToastProvider";
 import { CATEGORY_GROUPS, type CategoryConfig } from "@/lib/categories";
 import { isUnlimitedTestContractor } from "@/lib/god-access";
+import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
 import SavedProjectsList from "@/components/SavedProjectsList";
 import AcceptedJobsList from "@/components/profile/AcceptedJobsList";
 import ProfileMessagesPreview from "@/components/profile/ProfileMessagesPreview";
@@ -484,7 +485,7 @@ export default function UnifiedProfilePage() {
     try {
       // Upload file using our real upload API
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', await optimizeBrowserPhoto(file, { width: 768, height: 768, maxUploadBytes: 5 * 1024 * 1024 }));
       formData.append('userId', authUser?.id || '');
       formData.append('type', 'profile');
 
@@ -2010,7 +2011,7 @@ function PortfolioForm({ onSubmit, onCancel, userId, initialData }: PortfolioFor
     setUploading(true);
     try {
       const formDataUpload = new FormData();
-      formDataUpload.append('file', file);
+      formDataUpload.append('file', await optimizeBrowserPhoto(file, { width: 1920, height: 1920, maxUploadBytes: 5 * 1024 * 1024 }));
       formDataUpload.append('userId', userId);
       formDataUpload.append('type', 'portfolio');
 

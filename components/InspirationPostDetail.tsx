@@ -1,10 +1,11 @@
 "use client";
 
-import Image from "next/image";
+import { PhotoWithFallback } from "@/components/PhotoWithFallback";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bookmark, Heart, MessageCircle, Send, Sparkles } from "lucide-react";
 import InspirationShareButton from "@/components/InspirationShareButton";
+import { trackEvent } from "@/components/GoogleAnalytics";
 
 interface PostDetail {
   id: string;
@@ -180,11 +181,10 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
     <article className="mx-auto max-w-6xl overflow-hidden rounded-[1.7rem] border border-rose-100 bg-white shadow-sm">
       <div className="grid md:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
         <div className="relative aspect-[4/5] max-h-[85vh] min-h-[360px] bg-[#260611] md:aspect-auto">
-          <Image
+          <PhotoWithFallback
             src={post.imageUrl}
             alt={post.imageAlt}
             unoptimized
-            fill
             priority
             sizes="(max-width: 768px) 100vw, 58vw"
             className={post.beforeAfter ? "object-contain" : "object-cover"}
@@ -249,7 +249,8 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
               <a
                 href={product.trackingUrl}
                 target="_blank"
-                rel="sponsored nofollow noopener noreferrer"
+                rel="sponsored nofollow noopener"
+                onClick={() => trackEvent("affiliate_outbound_click", { product_id: product.id, surface: "inspiration_post" })}
                 className="mt-3 inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-dark"
               >
                 Shop on Amazon.ca

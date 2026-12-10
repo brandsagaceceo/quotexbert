@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import Image from "next/image";
+import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
 
 interface PhotoUploadProps {
   photos: string[];
@@ -42,9 +43,11 @@ export default function PhotoUpload({
     
     try {
       const formData = new FormData();
-      files.forEach((file, index) => {
-        formData.append(`photos`, file); // Changed to match API expectation
-      });
+      for (const file of files) {
+        formData.append("photos", type === "portfolio"
+          ? await optimizeBrowserPhoto(file, { width: 1920, height: 1920, maxUploadBytes: 5 * 1024 * 1024 })
+          : file);
+      }
       formData.append("type", type);
 
       const response = await fetch("/api/upload", {

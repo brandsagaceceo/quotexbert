@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
+import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
 import {
   getInspirationImageValidationIssue,
   INSPIRATION_IMAGE_MIME_TYPES,
@@ -80,7 +81,9 @@ export default function SubmitInspirationPage() {
 
       const data = new FormData(formElement);
       if (portfolioItemId) data.set("portfolioItemId", portfolioItemId);
-      if (file && !portfolioItemId) data.set("file", file);
+      if (file && !portfolioItemId) data.set("file", await optimizeBrowserPhoto(file, {
+        width: 1600, height: 2200, maxUploadBytes: 4 * 1024 * 1024,
+      }));
       data.set("ownershipConfirmed", String(data.has("ownershipConfirmed")));
       data.set(
         "publicationPermissionConfirmed",

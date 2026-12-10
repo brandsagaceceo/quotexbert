@@ -4,6 +4,63 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Current priority — images, inspiration, SEO and affiliate content
+
+- **Images — PARTIAL:** Profile, portfolio and Feed submissions use shared
+  browser compression and server-side WebP normalization, with a 500 KiB
+  target where practical. Existing lead/evidence photographs and logos retain
+  their original bytes; image contents are validated before upload. A broken
+  portfolio upload was repaired, and Feed/portfolio displays have loading and
+  failure states. Sharp is a production dependency. Existing stored images
+  are not retroactively converted. Blog images, all other photo inputs,
+  dedicated thumbnails, broader responsive-image work and a production image
+  audit remain outstanding. A local size scan found several legacy profile
+  PNGs around 1.7 MiB; they were not replaced or recompressed. Private Feed images remain `private, no-store` so
+  moderation and revocation are not undermined. Browser support, storage and
+  actual image size/quality require deployed verification.
+- **Inspiration — PARTIAL / GATED:** The existing Feed retains single-image
+  posts, interactions, reporting, text screening, human image/QR/rights review,
+  product links and existing activation gates. A scheduled-publication endpoint
+  was selectively adapted from #31 for previously approved posts, with cron
+  authentication, moderation checks, concurrency protection and audit events.
+  It requires the Feed/database flags plus
+  `INSPIRATION_SCHEDULED_PUBLISHING_ENABLED=true` and, in Production,
+  `INSPIRATION_SCHEDULED_PUBLISHING_LIVE_APPROVED=true`; previews also require
+  the existing isolated-write flags. No cron was added or flag enabled. The
+  paid daily content-generation workflow is not implemented or activated;
+  human review cannot guarantee detection of all concealed contact details.
+- **SEO — PARTIAL / GATED:** The existing admin review page now offers an
+  audited preference of three, four or five weekday slots at 14:00 UTC
+  (default Monday/Wednesday/Friday). The preference is used for dates assigned
+  by the existing draft generator; it does not itself run a scheduler, generate
+  articles, enforce a weekly publishing cap, or publish anything. Generation
+  remains hard-disabled and manual approval plus explicit publication remain
+  required. Existing local topics, validation, internal links and sitemap
+  behavior remain in place. Automatic publishing, image selection and
+  production database/scheduler verification remain outstanding. Settings use
+  existing `SeoPublishingSettings` and `SeoPublishingEvent` tables; their
+  Production availability is unverified and no migration was executed.
+- **Amazon — PARTIAL / GATED:** Feed and blog recommendations continue to use
+  active, verified, approved catalogue products and the existing disclosure.
+  Visualizer results can show existing blog-linked recommendations for locally
+  matched renovation topics, without sending the project description to the
+  recommendations endpoint. Direct Amazon links emit an
+  `affiliate_outbound_click` event through existing Google Analytics when it is
+  configured; counts are clicks, not sales or commissions, and can be missed.
+  No new reporting dashboard or provider was activated. The admin product form
+  requires the **Approved Associates tracking URL**, including the Amazon.ca
+  `tag`, for each product; the Production account/tag is unverified. Product
+  imagery, buying-guide coverage, full recommendation coverage and dependable
+  reporting remain outstanding. No scraping, restricted image rehosting or
+  fabricated product data was added.
+- **Release:** Feature flags, billing, paid generation and Production schema
+  were not changed. On 2026-12-10 the public site returned HTTP 402 with Vercel
+  `DEPLOYMENT_DISABLED`; the latest GitHub-reported successful Production
+  deployment is historical, not proof the current site is available.
+  Deployment and live acceptance remain unverified; verify hosting recovery,
+  migration history, Amazon permissions, analytics configuration and all
+  existing gates before rollout.
+
 ## Feature-development priorities — 2026-12-09
 
 This section supersedes the earlier marketplace-transition ordering. Continue
@@ -44,8 +101,9 @@ available.
 - **#31:** Open draft against `main`; its head is not an ancestor of `live` and
   no unique commit patches matched exactly. Feed pages, APIs, moderation, product
   links and bundle review exist in evolved form on `live`; the branch's daily
-  bundle automation, inspiration scheduling routes and three original migration
-  files are not on `live`. Review missing capabilities selectively rather than
+  bundle automation and three original migration files were not integrated.
+  A compatible gated inspiration publishing endpoint has since been prepared.
+  Review missing capabilities selectively rather than
   merging wholesale; production migration state remains unknown.
 
 The PR comparison is against repository history and current files, not a
@@ -71,7 +129,7 @@ untouched.
   fixed-price fallback. Focused tests cover these changes; a deployed end-to-end
   assistant, estimator, visualizer and project journey still requires production
   availability and appropriate AI authorization.
-- **Next priority:** advance the existing photo estimator and finished
+- **Previous next priority (superseded by current priority above):** advance the existing photo estimator and finished
   visualizer. Assess the current estimator/visualizer capabilities and saved
   project media flow, then add focused photo-to-design and estimate refinement
   improvements using the existing services. Any new paid usage or schema change

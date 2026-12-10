@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
+import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
 
 interface ProductRecord {
   id: string;
@@ -186,6 +187,12 @@ export default function InspirationAdminPage() {
     setNotice("");
     const form = new FormData(formElement);
     try {
+      const photo = form.get("file");
+      if (photo instanceof File && photo.size > 0) {
+        form.set("file", await optimizeBrowserPhoto(photo, {
+          width: 1600, height: 2200, maxUploadBytes: 4 * 1024 * 1024,
+        }));
+      }
       const response = await fetch("/api/admin/inspiration/posts", {
         method: "POST",
         body: form,
@@ -424,6 +431,9 @@ export default function InspirationAdminPage() {
               scheduled bundles. New content stays private until a human
               approves it.
             </p>
+            <Link href="/admin/blog/seo" className="mt-2 inline-block text-sm font-semibold text-brand hover:underline">
+              Manage SEO articles and schedule
+            </Link>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
@@ -1451,10 +1461,9 @@ function PostReviewCard({
                 />
               </label>
               <p className="text-xs text-slate-500">
-                Scheduled posts are checked once daily at 23:00 UTC on the
-                current Vercel Hobby plan. They may publish up to 59 minutes
-                after that run starts; posts scheduled later wait until the next
-                daily run.
+                Scheduled publishing requires separate configuration and
+                approval. Until it is enabled and a scheduler is configured,
+                approved posts remain scheduled rather than publishing automatically.
               </p>
               <button
                 type="button"

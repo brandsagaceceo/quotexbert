@@ -10,6 +10,7 @@ import { resolveAuthUser } from "@/lib/server-auth";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
 import { privatePhotoIsReferenced } from "@/lib/private-photo-records";
 import { isMarketplaceTestHomeowner } from "@/lib/marketplace-test-isolation";
+import { optimizeDisplayPhoto, validateOriginalPhoto } from "@/lib/image-optimization";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +98,9 @@ export async function POST(request: NextRequest) {
         }, { status: 400 });
       }
       
+      if (fileItem.size === 0) {
+        return NextResponse.json({ error: "The image is empty. Choose another photo." }, { status: 400 });
+      }
       if (fileItem.size > maxSize) {
         const sizeMB = (fileItem.size / (1024 * 1024)).toFixed(2);
         console.error(`[UPLOAD] File too large: ${fileItem.name} (${sizeMB}MB)`);
@@ -106,16 +110,36 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Upload files to S3
-    const uploadedFiles = [];
-    
+    const preparedFiles: { buffer: Buffer; contentType: string }[] = [];
     for (const fileItem of files) {
       const bytes = await fileItem.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      
+      let buffer: Buffer = Buffer.from(bytes);
+      let contentType = fileItem.type;
+
+      try {
+        if (uploadType === "leads" || uploadType === "logo") {
+          await validateOriginalPhoto(buffer, maxSize, contentType);
+        } else {
+          buffer = await optimizeDisplayPhoto(buffer, {
+            maxBytes: maxSize,
+            width: uploadType === "profile" ? 768 : 1920,
+            height: uploadType === "profile" ? 768 : 1920,
+            declaredType: contentType,
+          });
+          contentType = "image/webp";
+        }
+      } catch (error) {
+        console.error("[UPLOAD] Invalid image data", error instanceof Error ? error.name : "Error");
+        return NextResponse.json({ error: "The image could not be validated. Choose a valid JPEG, PNG or WebP photo." }, { status: 400 });
+      }
+      preparedFiles.push({ buffer, contentType });
+    }
+
+    const uploadedFiles: string[] = [];
+    for (const { buffer, contentType } of preparedFiles) {
       if (uploadType === "leads") {
         uploadedFiles.push(
-          await uploadPrivateImage(buffer, resolvedUserId, fileItem.type),
+          await uploadPrivateImage(buffer, resolvedUserId, contentType),
         );
         continue;
       }
@@ -134,12 +158,12 @@ export async function POST(request: NextRequest) {
         "image/png": "png",
         "image/webp": "webp",
       };
-      const filename = `${folderPath}/${uploadType}_${randomUUID()}.${extensionByType[fileItem.type]}`;
+      const filename = `${folderPath}/${uploadType}_${randomUUID()}.${extensionByType[contentType]}`;
       
       console.log(`[UPLOAD] Uploading to Vercel Blob: ${filename} (${buffer.length} bytes)`);
       
       // Upload to Vercel Blob
-      const publicUrl = await uploadImage(buffer, filename, fileItem.type);
+      const publicUrl = await uploadImage(buffer, filename, contentType);
       
       console.log(`[UPLOAD] Uploaded successfully: ${publicUrl}`);
       

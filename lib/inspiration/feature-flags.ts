@@ -25,3 +25,10 @@ export function canWriteInspirationContent(): boolean {
     process.env.INSPIRATION_PREVIEW_WRITES_ENABLED === "true"
   );
 }
+
+export function isInspirationScheduledPublishingEnabled(): boolean {
+  if (!canWriteInspirationContent() ||
+      process.env.INSPIRATION_SCHEDULED_PUBLISHING_ENABLED !== "true") return false;
+  return process.env.VERCEL_ENV !== "production" ||
+    process.env.INSPIRATION_SCHEDULED_PUBLISHING_LIVE_APPROVED === "true";
+}

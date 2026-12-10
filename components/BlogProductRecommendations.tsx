@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { trackEvent } from "@/components/GoogleAnalytics";
 
 interface Product {
   id: string;
@@ -18,11 +19,12 @@ interface RecommendationResponse {
   disclosure: string;
 }
 
-export default function BlogProductRecommendations({ slug }: { slug: string }) {
+export default function BlogProductRecommendations({ slug, surface = "blog" }: { slug: string; surface?: "blog" | "visualizer" }) {
   const [data, setData] = useState<RecommendationResponse | null>(null);
 
   useEffect(() => {
     let active = true;
+    setData(null);
     fetch(`/api/blog/${encodeURIComponent(slug)}/products`)
       .then(async (response) => {
         if (response.status === 404) return null;
@@ -78,7 +80,8 @@ export default function BlogProductRecommendations({ slug }: { slug: string }) {
                 <a
                   href={product.trackingUrl}
                   target="_blank"
-                  rel="sponsored nofollow noopener noreferrer"
+                  rel="sponsored nofollow noopener"
+                  onClick={() => trackEvent("affiliate_outbound_click", { product_id: product.id, surface })}
                   className="mt-3 inline-flex rounded-full bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-dark"
                 >
                   Shop on Amazon.ca

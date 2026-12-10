@@ -1,12 +1,13 @@
 "use client";
 
-import Image from "next/image";
+import { PhotoWithFallback } from "@/components/PhotoWithFallback";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bookmark, Heart, MessageCircle, Sparkles } from "lucide-react";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
 import { getInspirationPostImageHref } from "@/lib/inspiration/links";
 import InspirationShareButton from "@/components/InspirationShareButton";
+import { trackEvent } from "@/components/GoogleAnalytics";
 
 interface FeedPost {
   id: string;
@@ -323,13 +324,11 @@ export default function InspirationFeed({
                   : `Open ${post.title}`
               }
             >
-              <Image
+              <PhotoWithFallback
                 src={post.imageUrl}
                 alt={post.imageAlt}
                 unoptimized
-                fill
                 sizes="(max-width: 672px) 100vw, 672px"
-                loading="lazy"
                 className={
                   post.beforeAfter
                     ? "object-contain"
@@ -495,7 +494,8 @@ export default function InspirationFeed({
                     <a
                       href={post.products[0]?.trackingUrl}
                       target="_blank"
-                      rel="sponsored nofollow noopener noreferrer"
+                      rel="sponsored nofollow noopener"
+                      onClick={() => trackEvent("affiliate_outbound_click", { product_id: post.products[0]?.id, surface: "feed" })}
                       className="mt-3 inline-flex rounded-full bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-dark"
                     >
                       Shop on Amazon.ca

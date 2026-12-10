@@ -16,6 +16,7 @@ import {
   getApprovedAffiliateProducts,
 } from "@/lib/seo/affiliate-products";
 import { APPROVED_SEO_TOPICS, type SeoTopic } from "@/lib/seo/topics";
+import { isSeoWeeklySchedule, nextSeoPublicationSlot } from "@/lib/seo/publication-schedule";
 
 const articleSchema = {
   type: "object",
@@ -66,6 +67,12 @@ export async function generateNextSeoDraft() {
   if (!topic) return { kind: "empty" as const };
 
   const draftSlug = topic.id;
+  const settings = await prisma.seoPublishingSettings.findUnique({
+    where: { id: "default" },
+    select: { weeklyLimit: true },
+  });
+  const weeklyLimit = settings?.weeklyLimit ?? 3;
+  if (!isSeoWeeklySchedule(weeklyLimit)) throw new Error("Invalid SEO publication schedule");
   const baseUrl = (
     process.env.NEXT_PUBLIC_URL || "https://www.quotexbert.com"
   ).replace(/\/+$/, "");
@@ -84,7 +91,7 @@ export async function generateNextSeoDraft() {
         seoDescription: `Draft in progress for ${topic.query}`.slice(0, 170),
         canonicalUrl: `${baseUrl}/blog/${draftSlug}`,
         status: "generating",
-        scheduledFor: getNextPublicationSlot(createdAtSlot),
+        scheduledFor: nextSeoPublicationSlot(createdAtSlot, weeklyLimit),
       },
       select: { id: true },
     });
@@ -204,20 +211,7 @@ export function isSeoDraftAutomationEnabled() {
 }
 
 export function getNextPublicationSlot(now = new Date()) {
-  const next = new Date(now);
-  next.setUTCHours(14, 0, 0, 0);
-  for (let dayOffset = 0; dayOffset < 7; dayOffset += 1) {
-    const candidate = new Date(next);
-    candidate.setUTCDate(next.getUTCDate() + dayOffset);
-    if (
-      [1, 3, 5].includes(candidate.getUTCDay()) &&
-      candidate.getTime() >= now.getTime()
-    ) {
-      return candidate;
-    }
-  }
-  next.setUTCDate(next.getUTCDate() + 7);
-  return next;
+  return nextSeoPublicationSlot(now, 3);
 }
 
 async function selectNextTopic(): Promise<SeoTopic | null> {

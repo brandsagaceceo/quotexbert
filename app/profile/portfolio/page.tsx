@@ -3,13 +3,15 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
+import { PhotoWithFallback } from "@/components/PhotoWithFallback";
 
 interface PortfolioItem {
   id: string;
   title: string;
   caption?: string;
-  imageUrl: string;
+  afterImages: string[];
+  beforeImages: string[];
   createdAt: string;
 }
 
@@ -45,14 +47,6 @@ export default function PortfolioManagementPage() {
   const fetchPortfolio = async () => {
     try {
       setLoading(true);
-      // Get contractor profile first to get the contractor ID
-      const profileResponse = await fetch(
-        `/api/contractors/profile?userId=${user?.id}`,
-      );
-      if (!profileResponse.ok) {
-        throw new Error("Profile not found");
-      }
-
       const contractorId = user?.id;
       if (!contractorId) {
         throw new Error("Contractor identity is unavailable");
@@ -62,10 +56,10 @@ export default function PortfolioManagementPage() {
       const portfolioResponse = await fetch(
         `/api/contractors/portfolio?contractorId=${contractorId}`,
       );
-      if (portfolioResponse.ok) {
-        const portfolioData = await portfolioResponse.json();
-        setPortfolioItems(portfolioData.portfolioItems || []);
-      }
+      if (!portfolioResponse.ok) throw new Error("Portfolio could not be loaded");
+      const portfolioData = await portfolioResponse.json();
+      if (!Array.isArray(portfolioData)) throw new Error("Invalid portfolio response");
+      setPortfolioItems(portfolioData);
     } catch (err) {
       setError("Failed to load portfolio");
     } finally {
@@ -100,29 +94,6 @@ export default function PortfolioManagementPage() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const uploadToCloudinary = async (file: File): Promise<string> => {
-    // In a real implementation, you would upload to your preferred service
-    // For now, this is a placeholder that would integrate with your S3 upload utility
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("upload_preset", "portfolio_uploads"); // Configure in Cloudinary
-
-    const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`,
-      {
-        method: "POST",
-        body: formData,
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to upload image");
-    }
-
-    const data = await response.json();
-    return data.secure_url;
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -135,10 +106,15 @@ export default function PortfolioManagementPage() {
     setError(null);
 
     try {
-      // Upload image first
-      // For demo purposes, we'll use a placeholder URL
-      // In production, integrate with your S3 upload utility
-      const imageUrl = `https://images.unsplash.com/photo-1581858726788-75bc0f6a952d?w=400&h=300&fit=crop`;
+      const photo = await optimizeBrowserPhoto(formData.file, { width: 1920, height: 1920, maxUploadBytes: 5 * 1024 * 1024 });
+      const upload = new FormData();
+      upload.append("file", photo);
+      upload.append("type", "portfolio");
+      const uploaded = await fetch("/api/upload", { method: "POST", body: upload });
+      const uploadResult = await uploaded.json();
+      if (!uploaded.ok || typeof uploadResult.files?.[0] !== "string") {
+        throw new Error(uploadResult.error || "Failed to upload photo");
+      }
 
       // Create portfolio item
       const response = await fetch("/api/contractors/portfolio", {
@@ -149,7 +125,7 @@ export default function PortfolioManagementPage() {
         body: JSON.stringify({
           title: formData.title,
           caption: formData.caption,
-          imageUrl,
+          afterImages: [uploadResult.files[0]],
         }),
       });
 
@@ -159,7 +135,7 @@ export default function PortfolioManagementPage() {
       }
 
       const data = await response.json();
-      setPortfolioItems((prev) => [data.portfolioItem, ...prev]);
+      setPortfolioItems((prev) => [data, ...prev]);
 
       // Reset form
       setFormData({
@@ -361,10 +337,10 @@ export default function PortfolioManagementPage() {
                   className="bg-white rounded-lg overflow-hidden group border border-slate-200 shadow-sm"
                 >
                   <div className="relative h-48">
-                    <Image
-                      src={item.imageUrl}
+                    <PhotoWithFallback
+                      src={item.afterImages?.[0] || item.beforeImages?.[0]}
                       alt={item.title}
-                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       className="object-cover group-hover:scale-105 transition-transform duration-200"
                     />
                   </div>

@@ -55,6 +55,42 @@ export default function SeoArticleReviewPage() {
   const [budget, setBudget] = useState<SeoDraftBudget | null>(null);
   const [budgetError, setBudgetError] = useState("");
   const [budgetLoaded, setBudgetLoaded] = useState(false);
+  const [weeklySchedule, setWeeklySchedule] = useState<number | null>(null);
+  const [scheduleMessage, setScheduleMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/seo-settings", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to load schedule.");
+        if (active) setWeeklySchedule(data.weeklyLimit);
+      })
+      .catch((cause: unknown) => {
+        if (active) setScheduleMessage(cause instanceof Error ? cause.message : "Unable to load schedule.");
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function saveSchedule() {
+    if (weeklySchedule === null) return;
+    setBusy(true);
+    setScheduleMessage("");
+    try {
+      const response = await fetch("/api/admin/seo-settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ weeklyLimit: weeklySchedule }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save schedule.");
+      setScheduleMessage("Preferred schedule saved. Automation remains disabled.");
+    } catch (cause) {
+      setScheduleMessage(cause instanceof Error ? cause.message : "Unable to save schedule.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const refresh = useCallback(async () => {
     setError("");
@@ -191,6 +227,9 @@ export default function SeoArticleReviewPage() {
               Generated articles remain private drafts. Approval does not
               publish; a second, explicit publish action is required.
             </p>
+            <Link href="/admin/inspiration" className="mt-2 inline-block text-sm font-semibold text-rose-800 hover:underline">
+              Inspiration and affiliate products
+            </Link>
           </div>
           <button
             onClick={() => performAction(refresh)}
@@ -214,6 +253,23 @@ export default function SeoArticleReviewPage() {
             {message}
           </p>
         )}
+
+        <section className="mb-6 rounded-lg border border-rose-100 bg-white p-4 text-sm text-slate-700" aria-label="Preferred SEO schedule">
+          <h2 className="font-bold text-slate-900">Preferred publication schedule</h2>
+          <p className="mt-1">Choose three to five weekday slots at 14:00 UTC. This only plans draft dates; generation and automatic publishing remain disabled, and every article requires review.</p>
+          {weeklySchedule !== null && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <label htmlFor="seo-weekly-schedule" className="font-medium">Slots per week</label>
+              <select id="seo-weekly-schedule" value={weeklySchedule} onChange={(event) => setWeeklySchedule(Number(event.target.value))} className="rounded border border-slate-300 px-3 py-2">
+                <option value={3}>3 (Monday, Wednesday, Friday)</option>
+                <option value={4}>4 (Monday, Tuesday, Thursday, Friday)</option>
+                <option value={5}>5 (weekdays)</option>
+              </select>
+              <button type="button" onClick={saveSchedule} disabled={busy} className="rounded bg-brand px-4 py-2 font-semibold text-white disabled:opacity-50">Save preference</button>
+            </div>
+          )}
+          {scheduleMessage && <p role="status" className="mt-2">{scheduleMessage}</p>}
+        </section>
 
         <section
           aria-label="Drafting budget"
