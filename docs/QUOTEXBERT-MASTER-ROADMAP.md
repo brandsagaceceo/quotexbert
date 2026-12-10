@@ -6,6 +6,13 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Project conversation images — SAFEGUARDED / NOT IMPLEMENTED:** The
+  conversation composer previously allowed an image to be selected but sent
+  only text, silently discarding the image. Sending is now blocked while an
+  image is selected, with instructions to remove it; the text is retained.
+  Focused mocked-browser checks and TypeScript passed. Actual private image
+  attachment storage, participant authorization and delivery remain to be
+  implemented and verified; no upload or storage was added.
 - **Affiliate category matching — IMPLEMENTED / LOCAL TESTED:** The shared
   matcher recognizes plural renovation labels such as Kitchens, Bathrooms,
   Living rooms and Decks, as well as the existing `living-room` category ID.

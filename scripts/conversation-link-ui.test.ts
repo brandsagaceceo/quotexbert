@@ -29,7 +29,9 @@ async function main() {
       await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
       await page.addScriptTag({
         content: `
-          window.fetch = async (url) => {
+          window.messagePosts = [];
+          window.fetch = async (url, options) => {
+            if (options?.method === "POST") window.messagePosts.push(url);
             if (url.startsWith("/api/contractor/ai-task-approvals?")) {
               const task = (id, credits) => ({ taskId: id, status: "pending", maxCredits: credits, availableCredits: 100, fundingPlan: {}, expiresAt: "2099-12-10T12:00:00Z", creditsCharged: 0, quote: null });
               if (url.includes("conversationId=other")) {
@@ -95,7 +97,14 @@ async function main() {
     await page.getByAltText("Preview").waitFor();
     assert.equal(await back.isDisabled(), true);
     assert.equal(await other.isDisabled(), true);
-    await page.getByAltText("Preview").locator("..").locator("button").click();
+    await page.getByPlaceholder("Type your message...").fill("Keep this message");
+    assert.equal(await page.getByRole("button", { name: "Send Message" }).isDisabled(), true);
+    await page.getByPlaceholder("Type your message...").press("Enter");
+    await page.getByRole("alert").getByText(/Images cannot currently be sent/).waitFor();
+    assert.deepEqual(await page.evaluate(() => (window as unknown as { messagePosts: string[] }).messagePosts), []);
+    assert.equal(await page.getByPlaceholder("Type your message...").inputValue(), "Keep this message");
+    await page.getByRole("button", { name: "Remove image" }).click();
+    await page.getByPlaceholder("Type your message...").fill("");
     assert.equal(await back.isDisabled(), false);
     await page.getByText("5 AI credits", { exact: true }).waitFor();
     await back.click();

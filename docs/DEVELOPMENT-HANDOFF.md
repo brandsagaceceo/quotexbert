@@ -2,6 +2,11 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Project conversations previously let users select an image but only sent the
+  text. The composer now blocks sending and explains that the image must be
+  removed, preventing silent loss while retaining the text. A mocked-browser
+  check and TypeScript passed. Actual private attachment storage,
+  participant authorization and delivery are still unimplemented.
 - The shared affiliate recommendation category matcher recognizes plural
   renovation labels and the existing `living-room` category ID. Catalogue
   approval and safe-link checks remain unchanged. Focused category and

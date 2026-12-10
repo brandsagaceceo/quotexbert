@@ -32,6 +32,8 @@ import ContractorAiEstimateApprovalPanel from "@/components/contractor/Contracto
 import AutoPilotDraftPanel from "@/components/contractor/AutoPilotDraftPanel";
 import { resolveRequestedConversation } from "@/lib/conversations/requested-conversation";
 
+const ATTACHMENT_UNAVAILABLE_MESSAGE = "Images cannot currently be sent in project conversations. Remove the image before sending your message.";
+
 interface Conversation {
   id: string;
   jobId: string;
@@ -230,6 +232,10 @@ export default function ConversationsPage() {
     if ((!newMessage.trim() && !imageFile) || !selectedConversation || !user) {
       return;
     }
+    if (imageFile) {
+      setSendError(ATTACHMENT_UNAVAILABLE_MESSAGE);
+      return;
+    }
 
     setSending(true);
     setSendError(null);
@@ -338,6 +344,7 @@ export default function ConversationsPage() {
   const clearImagePreview = () => {
     setImagePreview(null);
     setImageFile(null);
+    setSendError((current) => current === ATTACHMENT_UNAVAILABLE_MESSAGE ? null : current);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -906,7 +913,7 @@ export default function ConversationsPage() {
                   >
                     {/* Error Message */}
                     {sendError && (
-                      <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
+                      <div role="alert" className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
                         <span className="text-red-600 text-sm flex-1">
                           {sendError}
                         </span>
@@ -966,11 +973,17 @@ export default function ConversationsPage() {
                         <button
                           type="button"
                           onClick={clearImagePreview}
+                          aria-label="Remove image"
                           className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 hover:bg-red-700 transition-colors"
                         >
                           <XMarkIcon className="w-4 h-4" />
                         </button>
                       </div>
+                    )}
+                    {imageFile && (
+                      <p role="status" className="mb-3 text-sm text-amber-800">
+                        {ATTACHMENT_UNAVAILABLE_MESSAGE}
+                      </p>
                     )}
 
                     <div className="flex items-end gap-3">
@@ -1028,7 +1041,7 @@ export default function ConversationsPage() {
                       )}
                       <button
                         type="submit"
-                        disabled={(!newMessage.trim() && !imageFile) || sending}
+                        disabled={!newMessage.trim() || Boolean(imageFile) || sending}
                         className="flex-shrink-0 bg-brand text-white p-3 rounded-xl font-semibold hover:bg-brand-dark disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg transition-all hover:scale-105 active:scale-95"
                         title="Send Message"
                       >
