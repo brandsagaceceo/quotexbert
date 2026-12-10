@@ -8,6 +8,8 @@
 - Curated Feed drafting now has a separately gated daily or weekday schedule
   preference; it needs the proposed schema and a scheduler. The flag is off,
   so the existing daily behavior is unchanged.
+- Feed cards offer two responsive WebP variants; the original full-size Feed
+  endpoint retains the existing no-store and publication checks.
 - Tracking-ID storage requires unapplied schema work and account/link approval.
   Product API access, licensed imagery, commission reconciliation, generation
   scheduling and additional image paths remain incomplete. No Production DDL,

@@ -15,7 +15,10 @@ export async function GET(
 ) {
   if (!isInspirationFeedEnabled())
     return new NextResponse(null, { status: 404 });
-  const variant = request.nextUrl.searchParams.get("variant") === "feed" ? "feed" : "full";
+  const requestedVariant = request.nextUrl.searchParams.get("variant");
+  const variant = requestedVariant === "feed" || requestedVariant === "feed-small"
+    ? requestedVariant
+    : "full";
   try {
     const post = await prisma.inspirationPost.findFirst({
       where: {

@@ -24,4 +24,16 @@ const loading = renderToStaticMarkup(
 );
 assert.match(loading, /Loading photo/);
 assert.match(loading, /sizes="50vw"/);
+
+const responsive = renderToStaticMarkup(
+  React.createElement(PhotoWithFallback, {
+    src: "/feed?variant=feed",
+    alt: "Renovation",
+    sizes: "100vw",
+    className: "object-cover",
+    unoptimized: true,
+    sourceSet: "/feed?variant=feed-small 1x, /feed?variant=feed 2x",
+  }),
+);
+assert.match(responsive, /<source[^>]+srcSet="[^"]+1x[^"]+2x"/);
 console.log("Photo placeholder and responsive sizing checks passed");

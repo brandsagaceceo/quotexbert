@@ -14,8 +14,8 @@ This is the single development checklist for the existing QuoteXbert platform.
   requires the existing drafting, environment and cron gates. No scheduler or
   flag was enabled. Without the proposed schema, settings display/write fails
   explicitly and the configured scheduling mode must remain off.
-- **Images — PARTIAL:** Feed cards now request a 960-by-1200 maximum WebP
-  variant; full Feed images retain their existing dimensions and private,
+- **Images — PARTIAL:** Feed cards offer 640-by-800 and 960-by-1200 maximum
+  WebP variants for browser selection; full Feed images retain their existing dimensions and private,
   no-store policy. Job-board and saved-project thumbnails are generated at
   480-by-480 maximum only after the existing private-photo authorization
   checks; the original image remains unchanged for full viewing and analysis.

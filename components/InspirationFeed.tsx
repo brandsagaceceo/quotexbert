@@ -329,6 +329,7 @@ export default function InspirationFeed({
                 alt={post.imageAlt}
                 unoptimized
                 sizes="(max-width: 672px) 100vw, 672px"
+                sourceSet={`${post.imageUrl.replace("?variant=feed", "?variant=feed-small")} 1x, ${post.imageUrl} 2x`}
                 className={
                   post.beforeAfter
                     ? "object-contain"

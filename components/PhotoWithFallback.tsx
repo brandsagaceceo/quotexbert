@@ -10,6 +10,7 @@ export function PhotoWithFallback({
   className,
   priority = false,
   unoptimized = false,
+  sourceSet,
 }: {
   src: string | null | undefined;
   alt: string;
@@ -17,6 +18,7 @@ export function PhotoWithFallback({
   className: string;
   priority?: boolean;
   unoptimized?: boolean;
+  sourceSet?: string;
 }) {
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   useEffect(() => setState("loading"), [src]);
@@ -36,17 +38,20 @@ export function PhotoWithFallback({
         </div>
       )}
       {src && state !== "failed" && (
-        <Image
-          src={src}
-          alt={alt}
-          fill
-          sizes={sizes}
-          priority={priority}
-          unoptimized={unoptimized}
-          onLoad={() => setState("ready")}
-          onError={() => setState("failed")}
-          className={className}
-        />
+        <picture>
+          {sourceSet && <source srcSet={sourceSet} sizes={sizes} />}
+          <Image
+            src={src}
+            alt={alt}
+            fill
+            sizes={sizes}
+            priority={priority}
+            unoptimized={unoptimized}
+            onLoad={() => setState("ready")}
+            onError={() => setState("failed")}
+            className={className}
+          />
+        </picture>
       )}
     </>
   );
