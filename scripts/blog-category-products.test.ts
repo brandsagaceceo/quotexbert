@@ -17,6 +17,8 @@ let selectedActive = true;
 let articleCategory = "Kitchen";
 let articleTitle = "Cabinet planning";
 let expectedCategory = "kitchen-renovation";
+let mode: "manual" | "automatic" | null = null;
+let invalidMode = false;
 const product = {
   id: "approved",
   name: "Verified cabinet",
@@ -28,7 +30,8 @@ const product = {
 };
 mock("@/lib/prisma", {
   prisma: {
-    seoArticle: { findFirst: async () => published ? { category: articleCategory, title: articleTitle, affiliateProducts: selected ? [{ productId: "selected" }] : [] } : null },
+    seoArticle: { findFirst: async () => published ? { id: "article", category: articleCategory, title: articleTitle, affiliateProducts: selected ? [{ productId: "selected" }] : [] } : null },
+    seoPublishingEvent: { findFirst: async () => invalidMode ? { detail: "invalid" } : mode ? { detail: JSON.stringify({ mode }) } : null },
     affiliateProduct: {
       findMany: async ({ where }: { where: Record<string, unknown> }) => {
         productQueries++;
@@ -65,7 +68,17 @@ async function main() {
   selectedActive = false;
   const afterDeactivation = await (await GET(new Request("http://localhost"), context)).json();
   assert.deepEqual(afterDeactivation.products.map((item: { id: string }) => item.id), ["approved"]);
+  mode = "manual";
+  selectedActive = true;
+  const manual = await (await GET(new Request("http://localhost"), context)).json();
+  assert.deepEqual(manual.products.map((item: { id: string }) => item.id), ["selected"]);
   selected = false;
+  const emptyManual = await (await GET(new Request("http://localhost"), context)).json();
+  assert.deepEqual(emptyManual.products, []);
+  invalidMode = true;
+  assert.equal((await GET(new Request("http://localhost"), context)).status, 500);
+  invalidMode = false;
+  mode = "automatic";
   articleCategory = "Outdoor";
   articleTitle = "Planning a deck repair";
   expectedCategory = "decks-fences";

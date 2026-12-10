@@ -9,9 +9,12 @@
   category-matched catalogue products for future SEO drafts using the
   existing article/product relation. Blog Studio displays associated products
   and published recommendations prioritize still-active associations.
-  Recommendations remain dynamic and there is no per-article exclusion
-  control. Mock tests passed; drafting remains hard-disabled, with no paid
-  generation or end-to-end live validation.
+  Blog Studio can choose automatic or exclusive manual products for drafts
+  and approved articles; saving resets approval, and an empty manual list
+  excludes products. Published-article selection changes are not supported.
+  Mode changes use existing SEO events, and product approval respects manual
+  selections. Mock tests passed; database transaction behavior and end-to-end
+  operation remain unverified. Drafting stays hard-disabled with no paid calls.
 - Saved-project cards use private thumbnails for both before photos and AI
   concepts, retrying the original if thumbnail generation fails. Focused
   thumbnail, access and fallback checks passed; original images are unchanged.

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { APPROVED_AFFILIATE_PRODUCTS } from "@/lib/seo/affiliate-products";
 import SeoArticleMarkdown from "@/components/blog/SeoArticleMarkdown";
 import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
+import { SeoCatalogueReview } from "@/components/admin/SeoCatalogueReview";
 
 interface SeoArticle {
   id: string;
@@ -65,6 +66,7 @@ export default function SeoArticleReviewPage() {
   const [schedulePaused, setSchedulePaused] = useState(false);
   const [articleSchedule, setArticleSchedule] = useState<Record<string, string>>({});
   const [imageBusy, setImageBusy] = useState(false);
+  const [catalogueArticleId, setCatalogueArticleId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -158,6 +160,7 @@ export default function SeoArticleReviewPage() {
 
   function startEditing(article: SeoArticle) {
     if (dirty && !window.confirm("Discard your unsaved edits?")) return;
+    setCatalogueArticleId(null);
     setSelectedId(article.id);
     setEdit({
       title: article.title,
@@ -469,6 +472,16 @@ export default function SeoArticleReviewPage() {
                         Edit
                       </button>
                     )}
+                    {(article.status === "draft" || article.status === "approved") && (
+                      <button
+                        type="button"
+                        disabled={busy || (dirty && selectedId === article.id)}
+                        onClick={() => setCatalogueArticleId(catalogueArticleId === article.id ? null : article.id)}
+                        className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        {catalogueArticleId === article.id ? "Close recommendations" : "Manage recommendations"}
+                      </button>
+                    )}
                     {article.status === "draft" && (
                       <button
                         disabled={busy}
@@ -507,6 +520,17 @@ export default function SeoArticleReviewPage() {
                       </Link>
                     )}
                   </div>
+                  {catalogueArticleId === article.id && (
+                    <SeoCatalogueReview
+                      articleId={article.id}
+                      disabled={busy || (dirty && selectedId === article.id)}
+                      onSaved={async () => {
+                        await refresh();
+                        setCatalogueArticleId(null);
+                        setMessage("Recommendations saved. Reapprove the article before publishing.");
+                      }}
+                    />
+                  )}
                   {article.status === "approved" && (
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <label htmlFor={`seo-schedule-${article.id}`} className="text-sm">Automatic publication time</label>
@@ -705,7 +729,8 @@ export default function SeoArticleReviewPage() {
                   </legend>
                   {APPROVED_AFFILIATE_PRODUCTS.length === 0 ? (
                     <p className="mt-1 text-sm text-slate-500">
-                      No approved products are configured.
+                      No inline affiliate products are configured. Manage catalogue
+                      recommendations from the article list.
                     </p>
                   ) : (
                     APPROVED_AFFILIATE_PRODUCTS.map((product) => (

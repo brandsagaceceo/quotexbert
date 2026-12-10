@@ -8,6 +8,7 @@ import {
 import { AMAZON_ASSOCIATE_DISCLOSURE } from "@/lib/inspiration/constants";
 import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
+import { CATALOGUE_SELECTION_ACTION, parseCatalogueSelectionMode } from "@/lib/seo/affiliate-products";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,7 @@ export async function GET(
       : await prisma.seoArticle.findFirst({
           where: { slug: params.slug, status: "published", publishedAt: { not: null } },
           select: {
+            id: true,
             category: true,
             title: true,
             affiliateProducts: { select: { productId: true } },
@@ -38,6 +40,20 @@ export async function GET(
       getRecommendationCategory(staticArticle?.category || article?.category || "") ||
       getRecommendationCategory(staticArticle?.title || article?.title || "");
     const selectedIds = article?.affiliateProducts.map((item) => item.productId) || [];
+    const selectionEvent = article
+      ? await prisma.seoPublishingEvent.findFirst({
+          where: {
+            articleId: article.id,
+            action: CATALOGUE_SELECTION_ACTION,
+            actorId: { not: null },
+          },
+          select: { detail: true },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        })
+      : null;
+    const manualSelection = selectionEvent
+      ? parseCatalogueSelectionMode(selectionEvent.detail) === "manual"
+      : false;
     const productSelect = {
       id: true,
       name: true,
@@ -60,7 +76,7 @@ export async function GET(
           select: productSelect,
         })
       : [];
-    const products = await prisma.affiliateProduct.findMany({
+    const products = manualSelection ? [] : await prisma.affiliateProduct.findMany({
       where: {
         OR: [
           { relatedBlogSlug: params.slug },

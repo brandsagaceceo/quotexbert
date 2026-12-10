@@ -108,11 +108,15 @@ This is the single development checklist for the existing QuoteXbert platform.
   Selection is deterministic; catalogue products and URLs are not sent to the
   drafting model or embedded in article Markdown. Blog Studio displays linked
   products for review, and the published recommendation component prioritizes
-  those links while rechecking catalogue status and URLs. Category fallback
-  recommendations remain dynamic; per-article exclusions are not implemented.
-  Selection, review/error handling and deactivation behavior have mock-based
-  focused tests. No real draft, provider call, publication or paid service was
-  run; drafting remains hard-disabled and end-to-end operation is unverified.
+  those links while rechecking catalogue status and URLs. Blog Studio can set
+  draft or approved articles to automatic category matches or an exclusive
+  manual selection, including no products. Saving resets article approval;
+  mode changes are audited in existing SEO events and catalogue changes
+  respect manual selections. Published-article selection changes are not
+  supported. Selection, review/error handling, mode and deactivation behavior
+  have mock-based focused tests. No real draft, provider call, publication
+  or paid service was run; drafting remains hard-disabled and end-to-end and
+  database transaction behavior remain unverified.
 - **Amazon integration and reconciliation remain unfinished:** Obtain the
   approved Amazon.ca Associates tracking ID, site/account approval, permitted
   linking format, product-image usage rights and Canadian Creators API

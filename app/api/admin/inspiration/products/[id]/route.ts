@@ -4,6 +4,7 @@ import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
 import { isApprovedAmazonCaUrl } from "@/lib/inspiration/safety";
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
+import { CATALOGUE_SELECTION_ACTION, parseCatalogueSelectionMode } from "@/lib/seo/affiliate-products";
 
 export const dynamic = "force-dynamic";
 
@@ -128,16 +129,28 @@ export async function PATCH(
           })
         : null;
       if (action === "approve" && article) {
-        await tx.affiliateProductArticle.upsert({
+        await tx.$queryRaw`SELECT "id" FROM "seo_articles" WHERE "id" = ${article.id} FOR UPDATE`;
+        const selectionEvent = await tx.seoPublishingEvent.findFirst({
           where: {
-            productId_articleId: {
-              productId: product.id,
-              articleId: article.id,
-            },
+            articleId: article.id,
+            action: CATALOGUE_SELECTION_ACTION,
+            actorId: { not: null },
           },
-          create: { productId: product.id, articleId: article.id },
-          update: {},
+          select: { detail: true },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         });
+        if (!selectionEvent || parseCatalogueSelectionMode(selectionEvent.detail) === "automatic") {
+          await tx.affiliateProductArticle.upsert({
+            where: {
+              productId_articleId: {
+                productId: product.id,
+                articleId: article.id,
+              },
+            },
+            create: { productId: product.id, articleId: article.id },
+            update: {},
+          });
+        }
       }
       await tx.inspirationModerationEvent.create({
         data: {
