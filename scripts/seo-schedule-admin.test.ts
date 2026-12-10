@@ -12,20 +12,31 @@ function mock(name: string, exports: object) {
   require.cache[filename] = module;
 }
 let admin: { id: string } | null = null;
-let stored: number | null = null;
+let stored: {
+  weeklyLimit: number;
+  autoPublish: boolean;
+  paused: boolean;
+} | null = null;
 let events = 0;
 mock("@/lib/seo/admin-auth", { resolveSeoAdmin: async () => admin });
 mock("@/lib/prisma", {
   prisma: {
     seoPublishingSettings: {
-      findUnique: async () =>
-        stored === null ? null : { weeklyLimit: stored },
+      findUnique: async () => stored,
     },
     $transaction: async (run: (tx: object) => Promise<void>) =>
       run({
         seoPublishingSettings: {
-          upsert: async ({ update }: { update: { weeklyLimit: number } }) => {
-            stored = update.weeklyLimit;
+          upsert: async ({
+            update,
+          }: {
+            update: {
+              weeklyLimit: number;
+              autoPublish: boolean;
+              paused: boolean;
+            };
+          }) => {
+            stored = update;
           },
         },
         seoPublishingEvent: {
@@ -54,14 +65,29 @@ async function main() {
   assert.equal((await put('{"weeklyLimit":4}')).status, 403);
   assert.equal(stored, null);
   admin = { id: "admin" };
-  assert.deepEqual(await (await GET()).json(), { weeklyLimit: 3 });
+  assert.deepEqual(await (await GET()).json(), {
+    weeklyLimit: 3,
+    autoPublish: false,
+    paused: false,
+  });
   assert.equal((await put('{"weeklyLimit":6}')).status, 400);
   assert.equal((await put("bad json")).status, 400);
   assert.equal(events, 0);
-  assert.equal((await put('{"weeklyLimit":4}')).status, 200);
-  assert.equal(stored, 4);
+  assert.equal(
+    (await put('{"weeklyLimit":4,"autoPublish":true,"paused":false}')).status,
+    200,
+  );
+  assert.deepEqual(stored, {
+    weeklyLimit: 4,
+    autoPublish: true,
+    paused: false,
+  });
   assert.equal(events, 1);
-  assert.deepEqual(await (await GET()).json(), { weeklyLimit: 4 });
+  assert.deepEqual(await (await GET()).json(), {
+    weeklyLimit: 4,
+    autoPublish: true,
+    paused: false,
+  });
   console.log("SEO schedule admin authorization and audit tests passed");
 }
 

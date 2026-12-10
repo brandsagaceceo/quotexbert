@@ -6,7 +6,10 @@ let sessionEmail = "visitor@example.test";
 let articleStatus = "draft";
 let articleApprovedAt: Date | null = null;
 let articleUpdateCount = 0;
+let simulateConflict = false;
 let listCount = 0;
+let scheduledFor: Date | null = null;
+let scheduleDetails: string[] = [];
 
 const moduleConstructor = require("node:module").Module as new (
   id: string,
@@ -50,8 +53,8 @@ installModuleMock("@/lib/prisma", {
               "A sufficiently descriptive meta description for the article.",
             affiliateProductIds: "[]",
             status: articleStatus,
-            scheduledFor: null,
-            approvedAt: null,
+            scheduledFor,
+            approvedAt: articleApprovedAt,
             publishedAt: null,
             generationError: null,
             createdAt: new Date(),
@@ -65,24 +68,18 @@ installModuleMock("@/lib/prisma", {
         status: articleStatus,
         updatedAt: new Date(),
       }),
-      update: async (args: {
-        data: { status?: string; approvedAt?: Date | null };
-      }) => {
-        articleUpdateCount += 1;
-        if (args.data.status) articleStatus = args.data.status;
-        if ("approvedAt" in args.data)
-          articleApprovedAt = args.data.approvedAt ?? null;
-        return { id: "article-1" };
-      },
       updateMany: async (args: {
-        data: { status: string; approvedAt: null };
+        data: { status: string; approvedAt?: Date | null };
       }) => {
-        if (articleStatus === "published") return { count: 0 };
+        if (articleStatus === "published" || simulateConflict) return { count: 0 };
         articleUpdateCount += 1;
         articleStatus = args.data.status;
-        articleApprovedAt = args.data.approvedAt;
+        if ("approvedAt" in args.data) articleApprovedAt = args.data.approvedAt ?? null;
         return { count: 1 };
       },
+    },
+    seoPublishingEvent: {
+      findMany: async () => scheduleDetails.map((detail) => ({ articleId: "article-1", detail })),
     },
   },
 });
@@ -167,9 +164,19 @@ async function main() {
 
   assert.equal((await postAction("publish")).status, 409);
   assert.equal(articleStatus, "draft");
+  simulateConflict = true;
+  assert.equal((await postAction("approve")).status, 409);
+  assert.equal(articleStatus, "draft");
+  simulateConflict = false;
   assert.equal((await postAction("approve")).status, 200);
   assert.equal(articleStatus, "approved");
   assert.ok(articleApprovedAt);
+  scheduledFor = new Date("2026-04-06T14:00:00Z");
+  let reviewList = await (await listRoute.GET()).json();
+  assert.equal(reviewList.articles[0].autoScheduleAuthorized, false);
+  scheduleDetails = [JSON.stringify({ approvedAt: articleApprovedAt.toISOString(), scheduledFor: scheduledFor.toISOString() })];
+  reviewList = await (await listRoute.GET()).json();
+  assert.equal(reviewList.articles[0].autoScheduleAuthorized, true);
 
   assert.equal((await putArticle()).status, 200);
   assert.equal(articleStatus, "draft");

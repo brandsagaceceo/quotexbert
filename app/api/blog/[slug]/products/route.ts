@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
-import { isApprovedAmazonCaUrl } from "@/lib/inspiration/safety";
+import {
+  isApprovedAmazonCaUrl,
+  isApprovedAmazonTrackingUrl,
+} from "@/lib/inspiration/safety";
+import { AMAZON_ASSOCIATE_DISCLOSURE } from "@/lib/inspiration/constants";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +51,10 @@ export async function GET(
       products: products.filter(
         (product) =>
           isApprovedAmazonCaUrl(product.destinationUrl) &&
-          isApprovedAmazonCaUrl(product.trackingUrl) &&
-          hasAssociateTag(product.trackingUrl),
+          isApprovedAmazonTrackingUrl(product.trackingUrl),
       ),
       feedPost,
-      disclosure: "As an Amazon Associate I earn from qualifying purchases.",
+      disclosure: AMAZON_ASSOCIATE_DISCLOSURE,
     });
   } catch (error) {
     console.error(
@@ -62,14 +65,6 @@ export async function GET(
       { error: "Related product recommendations are unavailable." },
       { status: 500 },
     );
-  }
-}
-
-function hasAssociateTag(value: string) {
-  try {
-    return Boolean(new URL(value).searchParams.get("tag")?.trim());
-  } catch {
-    return false;
   }
 }
 

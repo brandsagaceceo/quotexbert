@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
 import {
   isApprovedAmazonCaUrl,
+  isApprovedAmazonTrackingUrl,
   isSafeInspirationText,
 } from "@/lib/inspiration/safety";
 
@@ -202,7 +203,7 @@ export async function GET(
           .map(({ product }) => product)
           .filter(
             (product) =>
-              isApprovedAmazonCaUrl(product.trackingUrl) &&
+              isApprovedAmazonTrackingUrl(product.trackingUrl) &&
               isApprovedAmazonCaUrl(product.destinationUrl),
           ),
         likeCount: post._count.likes,

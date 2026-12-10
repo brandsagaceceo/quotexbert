@@ -24,5 +24,28 @@ export function nextSeoPublicationSlot(
     if (weekdays.includes(candidate.getUTCDay()) && candidate >= now)
       return candidate;
   }
+
   throw new Error("Unable to calculate an SEO publication slot");
+}
+
+export function isSeoPublicationDay(
+  now: Date,
+  weeklyLimit: SeoWeeklySchedule,
+): boolean {
+  const midnight = new Date(now);
+  midnight.setUTCHours(0, 0, 0, 0);
+  const slot = nextSeoPublicationSlot(midnight, weeklyLimit);
+  return (
+    slot.getUTCDate() === now.getUTCDate() &&
+    slot.getUTCMonth() === now.getUTCMonth() &&
+    slot.getUTCFullYear() === now.getUTCFullYear() &&
+    now >= slot
+  );
+}
+
+export function utcWeekStart(now: Date): Date {
+  const start = new Date(now);
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+  return start;
 }

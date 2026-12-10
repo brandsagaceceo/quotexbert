@@ -27,24 +27,48 @@ This is the single development checklist for the existing QuoteXbert platform.
   `INSPIRATION_SCHEDULED_PUBLISHING_ENABLED=true` and, in Production,
   `INSPIRATION_SCHEDULED_PUBLISHING_LIVE_APPROVED=true`; previews also require
   the existing isolated-write flags. No cron was added or flag enabled. The
-  paid daily content-generation workflow is not implemented or activated;
-  human review cannot guarantee detection of all concealed contact details.
+  A separate, disabled curated-draft cron can assemble a pending-review bundle
+  from an approved product and published guide without invoking paid AI,
+  creating an image or publishing a post. It avoids recent product reuse and
+  uses a unique daily key. It requires `INSPIRATION_DRAFT_AUTOMATION_ENABLED`
+  and, in Production, `INSPIRATION_DRAFT_AUTOMATION_LIVE_APPROVED`; preview
+  writes retain the existing isolation flags. No cron or flag was enabled.
+  Paid image/text generation remains unimplemented; human review cannot
+  guarantee detection of all concealed contact details.
 - **SEO — PARTIAL / GATED:** The existing admin review page now offers an
   audited preference of three, four or five weekday slots at 14:00 UTC
   (default Monday/Wednesday/Friday). The preference is used for dates assigned
-  by the existing draft generator; it does not itself run a scheduler, generate
-  articles, enforce a weekly publishing cap, or publish anything. Generation
-  remains hard-disabled and manual approval plus explicit publication remain
-  required. Existing local topics, validation, internal links and sitemap
-  behavior remain in place. Automatic publishing, image selection and
-  production database/scheduler verification remain outstanding. Settings use
-  existing `SeoPublishingSettings` and `SeoPublishingEvent` tables; their
-  Production availability is unverified and no migration was executed.
+  by the existing draft generator. Administrators can explicitly authorize
+  individual approved articles and configure or pause automatic publication;
+  the cron endpoint additionally requires `SEO_SCHEDULED_PUBLISHING_ENABLED`
+  and, in Production, `SEO_SCHEDULED_PUBLISHING_LIVE_APPROVED`. Preview requires
+  `QUOTEXBERT_PREVIEW_ISOLATED` and
+  `SEO_SCHEDULED_PUBLISHING_PREVIEW_ENABLED`. All must be explicitly `true`.
+  No flag or scheduler was enabled. The gated worker checks review, editorial
+  validation, duplicate topics/titles, one automatic publication per day and
+  the preferred weekly limit; the weekly limit is not a hard restriction on
+  concurrent manual publication. Existing local topics, internal links and
+  sitemap behavior remain in place. Paid generation remains hard-disabled;
+  image selection and production verification remain outstanding.
+- **SEO schema proposal:** The Prisma models `SeoPublishingSettings` and
+  `SeoPublishingEvent` are present, but no repository migration creates their
+  tables. [The proposed SQL](./proposals/seo-publishing-schema.sql) creates only
+  those two tables and their declared indexes; it does not create articles or
+  enable publication. It assumes the existing `seo_articles` migration is
+  already applied. Before Production use, compare actual table definitions and
+  migration history, verify a recoverable backup, and approve the exact DDL.
+  Rollback requires disabling both publishing flags and the scheduler, then
+  preserving any event records before dropping only those two newly created
+  tables; coordinate recovery if they already existed. No Production migration
+  was executed. A disposable, identity-guarded local PostgreSQL test applied
+  the existing article migration and proposal, and verified concurrent runs
+  and transactional rollback; Production readiness remains unverified.
 - **Amazon — PARTIAL / GATED:** Feed and blog recommendations continue to use
   active, verified, approved catalogue products and the existing disclosure.
-  Visualizer results can show existing blog-linked recommendations for locally
-  matched renovation topics, without sending the project description to the
-  recommendations endpoint. Direct Amazon links emit an
+  Visualizer results can show existing catalogue recommendations matched to
+  locally identified renovation categories, without sending the project
+  description to the recommendations endpoint. Only active, verified products
+  with approved Amazon.ca destinations and tagged links are returned. Direct Amazon links emit an
   `affiliate_outbound_click` event through existing Google Analytics when it is
   configured; counts are clicks, not sales or commissions, and can be missed.
   No new reporting dashboard or provider was activated. The admin product form

@@ -429,7 +429,8 @@ export default function InspirationAdminPage() {
             <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
               One queue for public posts, product candidates, reports and
               scheduled bundles. New content stays private until a human
-              approves it.
+              approves it. Curated automated drafts require separate deployment
+              configuration and do not create or publish images.
             </p>
             <Link href="/admin/blog/seo" className="mt-2 inline-block text-sm font-semibold text-brand hover:underline">
               Manage SEO articles and schedule

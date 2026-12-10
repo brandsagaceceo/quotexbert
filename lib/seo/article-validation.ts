@@ -15,6 +15,10 @@ export interface GeneratedSeoArticle {
   affiliateProductIds: string[];
 }
 
+export function normalizeSeoTitle(title: string): string {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
 export function parseGeneratedSeoArticle(
   value: unknown,
   topic: SeoTopic,

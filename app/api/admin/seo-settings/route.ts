@@ -11,11 +11,15 @@ export async function GET() {
   try {
     const settings = await prisma.seoPublishingSettings.findUnique({
       where: { id: "default" },
-      select: { weeklyLimit: true },
+      select: { weeklyLimit: true, autoPublish: true, paused: true },
     });
     const weeklyLimit = settings?.weeklyLimit ?? 3;
     if (!isSeoWeeklySchedule(weeklyLimit)) throw new Error("Invalid schedule");
-    return NextResponse.json({ weeklyLimit });
+    return NextResponse.json({
+      weeklyLimit,
+      autoPublish: settings?.autoPublish ?? false,
+      paused: settings?.paused ?? false,
+    });
   } catch (error) {
     console.error(
       "[SEO_SETTINGS] Unable to load schedule",
@@ -50,9 +54,22 @@ export async function PUT(request: Request) {
     body && typeof body === "object" && "weeklyLimit" in body
       ? body.weeklyLimit
       : null;
-  if (!isSeoWeeklySchedule(weeklyLimit)) {
+  const autoPublish =
+    body && typeof body === "object" && "autoPublish" in body
+      ? body.autoPublish
+      : null;
+  const paused =
+    body && typeof body === "object" && "paused" in body ? body.paused : null;
+  if (
+    !isSeoWeeklySchedule(weeklyLimit) ||
+    typeof autoPublish !== "boolean" ||
+    typeof paused !== "boolean"
+  ) {
     return NextResponse.json(
-      { error: "Choose 3, 4 or 5 articles per week." },
+      {
+        error:
+          "Choose 3, 4 or 5 articles per week and a publishing preference.",
+      },
       { status: 400 },
     );
   }
@@ -60,18 +77,18 @@ export async function PUT(request: Request) {
     await prisma.$transaction(async (tx) => {
       await tx.seoPublishingSettings.upsert({
         where: { id: "default" },
-        create: { id: "default", weeklyLimit },
-        update: { weeklyLimit },
+        create: { id: "default", weeklyLimit, autoPublish, paused },
+        update: { weeklyLimit, autoPublish, paused },
       });
       await tx.seoPublishingEvent.create({
         data: {
           actorId: admin.id,
           action: "schedule_updated",
-          detail: `Preferred weekly schedule: ${weeklyLimit}`,
+          detail: `Weekly schedule: ${weeklyLimit}; automatic publishing: ${autoPublish ? "on" : "off"}; paused: ${paused ? "yes" : "no"}`,
         },
       });
     });
-    return NextResponse.json({ weeklyLimit });
+    return NextResponse.json({ weeklyLimit, autoPublish, paused });
   } catch (error) {
     console.error(
       "[SEO_SETTINGS] Unable to save schedule",

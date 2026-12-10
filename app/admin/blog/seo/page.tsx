@@ -18,6 +18,7 @@ interface SeoArticle {
   affiliateProductIds: string[];
   status: "draft" | "approved" | "rejected" | "published" | "failed";
   scheduledFor: string | null;
+  autoScheduleAuthorized: boolean | null;
   publishedAt: string | null;
   generationError: string | null;
   createdAt: string;
@@ -57,6 +58,9 @@ export default function SeoArticleReviewPage() {
   const [budgetLoaded, setBudgetLoaded] = useState(false);
   const [weeklySchedule, setWeeklySchedule] = useState<number | null>(null);
   const [scheduleMessage, setScheduleMessage] = useState("");
+  const [autoPublish, setAutoPublish] = useState(false);
+  const [schedulePaused, setSchedulePaused] = useState(false);
+  const [articleSchedule, setArticleSchedule] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -64,7 +68,11 @@ export default function SeoArticleReviewPage() {
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Unable to load schedule.");
-        if (active) setWeeklySchedule(data.weeklyLimit);
+        if (active) {
+          setWeeklySchedule(data.weeklyLimit);
+          setAutoPublish(data.autoPublish);
+          setSchedulePaused(data.paused);
+        }
       })
       .catch((cause: unknown) => {
         if (active) setScheduleMessage(cause instanceof Error ? cause.message : "Unable to load schedule.");
@@ -74,22 +82,49 @@ export default function SeoArticleReviewPage() {
 
   async function saveSchedule() {
     if (weeklySchedule === null) return;
+    if (autoPublish && !window.confirm("Enable the publishing preference for separately authorized articles? Production flags and a scheduler are still required.")) return;
     setBusy(true);
     setScheduleMessage("");
     try {
       const response = await fetch("/api/admin/seo-settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ weeklyLimit: weeklySchedule }),
+        body: JSON.stringify({ weeklyLimit: weeklySchedule, autoPublish, paused: schedulePaused }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save schedule.");
-      setScheduleMessage("Preferred schedule saved. Automation remains disabled.");
+      setScheduleMessage("Schedule preferences saved. Publishing also requires the deployment gates, scheduler and per-article authorization.");
     } catch (cause) {
       setScheduleMessage(cause instanceof Error ? cause.message : "Unable to save schedule.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function setArticleScheduleAuthorization(id: string, cancel: boolean) {
+      if (dirty && selectedId === id) {
+        setError("Save your edits and reapprove before scheduling this article.");
+        return;
+      }
+      const raw = articleSchedule[id];
+      const date = raw ? new Date(raw) : null;
+      if (!cancel && (!date || !Number.isFinite(date.getTime()))) {
+        setError("Choose a valid publication date and time.");
+        return;
+      }
+      const scheduledFor = !cancel && date ? date.toISOString() : null;
+      if (!window.confirm(cancel ? "Cancel automatic publication for this article?" : "Authorize automatic publication of this approved article at or after the selected time, when the configured scheduler and gates are enabled?")) return;
+      await performAction(async () => {
+        const response = await fetch(`/api/admin/seo-articles/${id}/schedule`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scheduledFor }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to update schedule.");
+        await refresh();
+        setMessage(cancel ? "Automatic publication cancelled." : "Automatic publication authorized; deployment gates and a scheduler are still required.");
+      });
   }
 
   const refresh = useCallback(async () => {
@@ -225,7 +260,7 @@ export default function SeoArticleReviewPage() {
             </h1>
             <p className="mt-2 max-w-3xl text-slate-600">
               Generated articles remain private drafts. Approval does not
-              publish; a second, explicit publish action is required.
+              publish; an explicit publish or scheduled-publication authorization is required.
             </p>
             <Link href="/admin/inspiration" className="mt-2 inline-block text-sm font-semibold text-rose-800 hover:underline">
               Inspiration and affiliate products
@@ -256,7 +291,7 @@ export default function SeoArticleReviewPage() {
 
         <section className="mb-6 rounded-lg border border-rose-100 bg-white p-4 text-sm text-slate-700" aria-label="Preferred SEO schedule">
           <h2 className="font-bold text-slate-900">Preferred publication schedule</h2>
-          <p className="mt-1">Choose three to five weekday slots at 14:00 UTC. This only plans draft dates; generation and automatic publishing remain disabled, and every article requires review.</p>
+          <p className="mt-1">Choose three to five weekday slots at 14:00 UTC. Generation remains disabled. Automatic publication requires these preferences, deployment gates, a scheduler and separate authorization for each reviewed article.</p>
           {weeklySchedule !== null && (
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <label htmlFor="seo-weekly-schedule" className="font-medium">Slots per week</label>
@@ -266,6 +301,12 @@ export default function SeoArticleReviewPage() {
                 <option value={5}>5 (weekdays)</option>
               </select>
               <button type="button" onClick={saveSchedule} disabled={busy} className="rounded bg-brand px-4 py-2 font-semibold text-white disabled:opacity-50">Save preference</button>
+            </div>
+          )}
+          {weeklySchedule !== null && (
+            <div className="mt-3 flex flex-wrap gap-4">
+              <label><input type="checkbox" checked={autoPublish} onChange={(event) => setAutoPublish(event.target.checked)} /> Permit authorized scheduled articles</label>
+              <label><input type="checkbox" checked={schedulePaused} onChange={(event) => setSchedulePaused(event.target.checked)} /> Pause scheduled publishing</label>
             </div>
           )}
           {scheduleMessage && <p role="status" className="mt-2">{scheduleMessage}</p>}
@@ -338,11 +379,20 @@ export default function SeoArticleReviewPage() {
                     </span>
                   </div>
                   <p className="mt-3 text-sm text-slate-600">
-                    Scheduled: {formatDate(article.scheduledFor)}
+                    Planned time: {formatDate(article.scheduledFor)}
                     {article.status === "published"
                       ? ` · Published: ${formatDate(article.publishedAt)}`
                       : ""}
                   </p>
+                  {article.status === "approved" && (
+                    <p className="mt-1 text-xs text-slate-600">
+                      {article.autoScheduleAuthorized === null
+                        ? "Automatic publication authorization unavailable."
+                        : article.autoScheduleAuthorized
+                          ? "Automatic publication authorized (subject to scheduler and gates)."
+                          : "Automatic publication not authorized."}
+                    </p>
+                  )}
                   {article.generationError && (
                     <p className="mt-2 text-sm text-red-700">
                       Generation failure: {article.generationError}
@@ -395,6 +445,14 @@ export default function SeoArticleReviewPage() {
                       </Link>
                     )}
                   </div>
+                  {article.status === "approved" && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <label htmlFor={`seo-schedule-${article.id}`} className="text-sm">Automatic publication time</label>
+                      <input id={`seo-schedule-${article.id}`} type="datetime-local" value={articleSchedule[article.id] || ""} onChange={(event) => setArticleSchedule((current) => ({ ...current, [article.id]: event.target.value }))} className="rounded border border-slate-300 px-2 py-1 text-sm" />
+                      <button type="button" disabled={busy} onClick={() => setArticleScheduleAuthorization(article.id, false)} className="rounded border border-rose-300 px-3 py-1.5 text-sm text-rose-800 disabled:opacity-50">Authorize schedule</button>
+                      <button type="button" disabled={busy} onClick={() => setArticleScheduleAuthorization(article.id, true)} className="rounded border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50">Cancel schedule</button>
+                    </div>
+                  )}
                 </article>
               ))
             )}

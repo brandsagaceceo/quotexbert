@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   findContactContentIssue,
   isApprovedAmazonCaUrl,
+  isApprovedAmazonTrackingUrl,
   isSafeInspirationText,
 } from "@/lib/inspiration/safety";
 import { getInspirationPostImageHref } from "@/lib/inspiration/links";
@@ -82,6 +83,9 @@ assert.equal(
   isApprovedAmazonCaUrl("https://user:pass@amazon.ca/dp/B012345678"),
   false,
 );
+assert.equal(isApprovedAmazonTrackingUrl("https://www.amazon.ca/dp/B012345678?tag=sample-20"), true);
+assert.equal(isApprovedAmazonTrackingUrl("https://www.amazon.ca/dp/B012345678"), false);
+assert.equal(isApprovedAmazonTrackingUrl("https://amazon.ca.attacker.example/dp/B012345678?tag=sample-20"), false);
 
 assert.equal(
   getInspirationPostImageHref({

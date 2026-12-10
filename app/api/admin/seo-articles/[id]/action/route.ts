@@ -40,11 +40,12 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
     const article = await prisma.seoArticle.findUnique({
       where: { id: params.id },
-      select: { id: true, status: true },
+      select: { id: true, status: true, updatedAt: true },
     });
     if (!article)
       return NextResponse.json({ error: "Article not found" }, { status: 404 });
 
+    let data: { status: string; approvedAt?: Date; publishedAt?: Date };
     if (action === "approve") {
       if (article.status !== "draft") {
         return NextResponse.json(
@@ -52,10 +53,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           { status: 409 },
         );
       }
-      await prisma.seoArticle.update({
-        where: { id: article.id },
-        data: { status: "approved", approvedAt: new Date() },
-      });
+      data = { status: "approved", approvedAt: new Date() };
     } else if (action === "reject") {
       if (article.status === "published") {
         return NextResponse.json(
@@ -63,10 +61,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           { status: 409 },
         );
       }
-      await prisma.seoArticle.update({
-        where: { id: article.id },
-        data: { status: "rejected" },
-      });
+      data = { status: "rejected" };
     } else {
       if (article.status !== "approved") {
         return NextResponse.json(
@@ -83,12 +78,23 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           { status: 403 },
         );
       }
-      await prisma.seoArticle.update({
-        where: { id: article.id },
-        data: { status: "published", publishedAt: new Date() },
-      });
+      data = { status: "published", publishedAt: new Date() };
     }
 
+    const updated = await prisma.seoArticle.updateMany({
+      where: {
+        id: article.id,
+        status: article.status,
+        updatedAt: article.updatedAt,
+      },
+      data,
+    });
+    if (updated.count !== 1) {
+      return NextResponse.json(
+        { error: "Article changed. Refresh and try again." },
+        { status: 409 },
+      );
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error(

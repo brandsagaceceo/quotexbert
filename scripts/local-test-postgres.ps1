@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-job-acceptance', 'test-finance', 'test-credit-adjustments', 'test-pricing-audit-proposal', 'test-stripe-offline', 'test-stripe-acceptance', 'stop')]
+  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-job-acceptance', 'test-finance', 'test-credit-adjustments', 'test-pricing-audit-proposal', 'test-seo-scheduling', 'test-stripe-offline', 'test-stripe-acceptance', 'stop')]
   [string]$Action
 )
 
@@ -242,14 +242,15 @@ try {
     Set-LocalPassword
     Assert-LocalDatabase
     Write-Output 'Isolated local test database is running on loopback.'
-  } elseif ($Action -eq 'test-job-acceptance' -or $Action -eq 'test-finance' -or $Action -eq 'test-credit-adjustments' -or $Action -eq 'test-pricing-audit-proposal' -or $Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
+  } elseif ($Action -eq 'test-job-acceptance' -or $Action -eq 'test-finance' -or $Action -eq 'test-credit-adjustments' -or $Action -eq 'test-pricing-audit-proposal' -or $Action -eq 'test-seo-scheduling' -or $Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
     if ($Action -eq 'test-stripe-acceptance') { Assert-StripeAcceptanceConfiguration }
     & $pgCtl status -D $data *> $null
     if ($LASTEXITCODE -eq 0) { throw 'The local cluster is already running; do not interrupt another session.' }
     $financeId = [guid]::NewGuid().ToString('N')
     $jobTest = $Action -eq 'test-job-acceptance'
-    $financeDatabase = if ($jobTest) { "qx_job_$financeId" } else { "qx_finance_$financeId" }
-    $guardSchema = if ($jobTest) { 'qx_job_guard' } else { 'qx_finance_guard' }
+    $seoTest = $Action -eq 'test-seo-scheduling'
+    $financeDatabase = if ($jobTest) { "qx_job_$financeId" } elseif ($seoTest) { "qx_seo_$financeId" } else { "qx_finance_$financeId" }
+    $guardSchema = if ($jobTest) { 'qx_job_guard' } elseif ($seoTest) { 'qx_seo_guard' } else { 'qx_finance_guard' }
     $started = $false
     $created = $false
     $identified = $false
@@ -269,8 +270,8 @@ try {
       $actual = Invoke-Pg $financeDatabase "SELECT identity FROM $guardSchema.identity"
       if ($actual -ne $financeId) { throw 'Disposable database identity mismatch.' }
       $identified = $true
-      $migrations = @('0_init')
-      if (-not $jobTest) { $migrations += @(
+      $migrations = if ($seoTest) { @('20261104130000_add_seo_article_workflow') } else { @('0_init') }
+      if (-not $jobTest -and -not $seoTest) { $migrations += @(
         '20261206180000_add_contractor_credit_ledgers',
         '20261207100000_add_credit_ledger_sources',
         '20261207110000_add_universal_credit_wallet',
@@ -287,9 +288,14 @@ try {
         & $psql -X -q -w -h 127.0.0.1 -p $port -U $user -d $financeDatabase -v ON_ERROR_STOP=1 --single-transaction -f $file
         if ($LASTEXITCODE -ne 0) { throw "Disposable database migration failed: $migration" }
       }
+      if ($seoTest) {
+        $file = Join-Path $repository 'docs\proposals\seo-publishing-schema.sql'
+        & $psql -X -q -w -h 127.0.0.1 -p $port -U $user -d $financeDatabase -v ON_ERROR_STOP=1 --single-transaction -f $file
+        if ($LASTEXITCODE -ne 0) { throw 'Disposable SEO schema proposal failed.' }
+      }
       $escapedPassword = [Uri]::EscapeDataString($env:PGPASSWORD)
       $env:DATABASE_URL = "postgresql://${user}:${escapedPassword}@127.0.0.1:${port}/${financeDatabase}?schema=public"
-      if ($jobTest) { $env:QX_JOB_TEST_MARKER = $financeId } else { $env:QX_FINANCE_TEST_MARKER = $financeId }
+      if ($jobTest) { $env:QX_JOB_TEST_MARKER = $financeId } elseif ($seoTest) { $env:QX_SEO_TEST_MARKER = $financeId } else { $env:QX_FINANCE_TEST_MARKER = $financeId }
       Push-Location $repository
       try {
         if ($Action -eq 'test-stripe-acceptance') {
@@ -301,7 +307,7 @@ try {
           }
           Start-StripeAcceptanceServer
         } else {
-          $testScript = if ($jobTest) { 'scripts\job-acceptance-postgres.test.ts' } elseif ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } elseif ($Action -eq 'test-credit-adjustments') { 'scripts\admin-credit-adjustments-postgres.test.ts' } elseif ($Action -eq 'test-pricing-audit-proposal') { 'scripts\lead-pricing-audit-proposal-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
+          $testScript = if ($jobTest) { 'scripts\job-acceptance-postgres.test.ts' } elseif ($seoTest) { 'scripts\seo-scheduled-publishing-postgres.test.ts' } elseif ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } elseif ($Action -eq 'test-credit-adjustments') { 'scripts\admin-credit-adjustments-postgres.test.ts' } elseif ($Action -eq 'test-pricing-audit-proposal') { 'scripts\lead-pricing-audit-proposal-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
           & npx.cmd --no-install tsx $testScript
           if ($LASTEXITCODE -ne 0) { throw "Disposable PostgreSQL test failed: $Action" }
         }
@@ -310,11 +316,12 @@ try {
       Remove-Item Env:\DATABASE_URL -ErrorAction SilentlyContinue
       Remove-Item Env:\QX_FINANCE_TEST_MARKER -ErrorAction SilentlyContinue
       Remove-Item Env:\QX_JOB_TEST_MARKER -ErrorAction SilentlyContinue
+      Remove-Item Env:\QX_SEO_TEST_MARKER -ErrorAction SilentlyContinue
       try {
         if ($identified) {
           Assert-LocalServer
           $actual = Invoke-Pg $financeDatabase "SELECT identity FROM $guardSchema.identity"
-          $expectedDatabase = if ($jobTest) { "^qx_job_$financeId$" } else { "^qx_finance_$financeId$" }
+          $expectedDatabase = if ($jobTest) { "^qx_job_$financeId$" } elseif ($seoTest) { "^qx_seo_$financeId$" } else { "^qx_finance_$financeId$" }
           if ($financeDatabase -notmatch $expectedDatabase -or $actual -ne $financeId) {
             throw 'Disposable database identity mismatch; refusing cleanup.'
           }

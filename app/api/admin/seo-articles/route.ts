@@ -49,11 +49,53 @@ export async function GET() {
         "Budget information is unavailable; drafting must remain disabled.";
     }
 
+    let authorizedSchedules: Set<string> | null = new Set();
+    const scheduledArticles = articles.filter(
+      (article) =>
+        article.status === "approved" &&
+        article.approvedAt &&
+        article.scheduledFor,
+    );
+    if (scheduledArticles.length) {
+      try {
+        const events = await prisma.seoPublishingEvent.findMany({
+          where: {
+            articleId: { in: scheduledArticles.map((article) => article.id) },
+            action: "auto_schedule",
+            actorId: { not: null },
+          },
+          select: { articleId: true, detail: true },
+        });
+        authorizedSchedules = new Set(
+          events.map((event) => `${event.articleId}:${event.detail}`),
+        );
+      } catch (error) {
+        console.error(
+          "[SEO_ADMIN] Failed to load publication authorizations",
+          safeErrorType(error),
+        );
+        authorizedSchedules = null;
+      }
+    }
+
     return NextResponse.json({
       articles: articles.map((article) => ({
         ...article,
         tags: parseStringArray(article.tags),
         affiliateProductIds: parseStringArray(article.affiliateProductIds),
+        autoScheduleAuthorized: !authorizedSchedules
+          ? null
+          : Boolean(
+              article.status === "approved" &&
+                article.approvedAt &&
+                article.scheduledFor &&
+                authorizedSchedules.has(
+                  `${article.id}:${JSON.stringify({
+                    approvedAt: article.approvedAt.toISOString(),
+                    scheduledFor: article.scheduledFor.toISOString(),
+                  })}`,
+                ),
+            ),
       })),
       budget,
       budgetError,

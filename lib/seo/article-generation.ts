@@ -9,7 +9,7 @@ import {
   settleSeoDraftSpend,
 } from "@/lib/ai-usage-budget";
 import { prisma } from "@/lib/prisma";
-import { parseGeneratedSeoArticle } from "@/lib/seo/article-validation";
+import { normalizeSeoTitle, parseGeneratedSeoArticle } from "@/lib/seo/article-validation";
 import {
   AFFILIATE_DISCLOSURE,
   APPROVED_AFFILIATE_PRODUCTS,
@@ -167,7 +167,7 @@ export async function generateNextSeoDraft() {
       return recordFailure(reservation.id, slotKey, "InvalidGeneratedArticle");
     }
 
-    const normalizedTitle = normalizeTitle(generated.title);
+    const normalizedTitle = normalizeSeoTitle(generated.title);
     if (await isDuplicateTopic(draftSlug, normalizedTitle, reservation.id)) {
       return recordFailure(reservation.id, slotKey, "DuplicateArticle");
     }
@@ -223,17 +223,17 @@ async function selectNextTopic(): Promise<SeoTopic | null> {
   const staticSlugs = new Set(Object.keys(blogPostMetadata));
   const staticTitles = new Set(
     Object.values(blogPostMetadata).map((article) =>
-      normalizeTitle(article.title),
+      normalizeSeoTitle(article.title),
     ),
   );
   const unused = APPROVED_SEO_TOPICS.filter(
     (topic) =>
       !usedTopicIds.has(topic.id) &&
       !staticSlugs.has(topic.id) &&
-      !staticTitles.has(normalizeTitle(topic.titleBrief)) &&
+      !staticTitles.has(normalizeSeoTitle(topic.titleBrief)) &&
       !existing.some(
         (article) =>
-          normalizeTitle(article.title) === normalizeTitle(topic.titleBrief),
+          normalizeSeoTitle(article.title) === normalizeSeoTitle(topic.titleBrief),
       ),
   );
   return unused[0] ?? null;
@@ -252,11 +252,11 @@ async function isDuplicateTopic(
     existing.some(
       (article) =>
         article.slug === slug ||
-        normalizeTitle(article.title) === normalizedTitle,
+        normalizeSeoTitle(article.title) === normalizedTitle,
     ) ||
     Object.keys(blogPostMetadata).includes(slug) ||
     Object.values(blogPostMetadata).some(
-      (article) => normalizeTitle(article.title) === normalizedTitle,
+      (article) => normalizeSeoTitle(article.title) === normalizedTitle,
     )
   );
 }
@@ -280,13 +280,6 @@ async function recordFailure(id: string, slotKey: string, errorType: string) {
     },
   });
   return { kind: "failed" as const, article };
-}
-
-function normalizeTitle(title: string) {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
 }
 
 function getSlotKey(date: Date) {

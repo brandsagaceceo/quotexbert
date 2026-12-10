@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { trackEvent } from "@/components/GoogleAnalytics";
+import type { InspirationCategory } from "@/lib/inspiration/constants";
 
 interface Product {
   id: string;
@@ -19,16 +20,25 @@ interface RecommendationResponse {
   disclosure: string;
 }
 
-export default function BlogProductRecommendations({ slug, surface = "blog" }: { slug: string; surface?: "blog" | "visualizer" }) {
+type RecommendationProps =
+  | { slug: string; category?: never; surface?: "blog" }
+  | { category: InspirationCategory; slug?: never; surface: "visualizer" };
+
+export default function BlogProductRecommendations(props: RecommendationProps) {
   const [data, setData] = useState<RecommendationResponse | null>(null);
+  const surface = props.surface ?? "blog";
+  const endpoint = props.category
+    ? `/api/inspiration/products?category=${encodeURIComponent(props.category)}`
+    : `/api/blog/${encodeURIComponent(props.slug)}/products`;
 
   useEffect(() => {
     let active = true;
     setData(null);
-    fetch(`/api/blog/${encodeURIComponent(slug)}/products`)
+    fetch(endpoint)
       .then(async (response) => {
         if (response.status === 404) return null;
-        if (!response.ok) throw new Error("Unable to load blog recommendations");
+        if (!response.ok)
+          throw new Error("Unable to load blog recommendations");
         const result = (await response.json()) as RecommendationResponse;
         if (active) setData(result);
         return result;
@@ -39,7 +49,7 @@ export default function BlogProductRecommendations({ slug, surface = "blog" }: {
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [endpoint]);
 
   if (!data || (!data.products.length && !data.feedPost)) return null;
   return (
@@ -81,7 +91,12 @@ export default function BlogProductRecommendations({ slug, surface = "blog" }: {
                   href={product.trackingUrl}
                   target="_blank"
                   rel="sponsored nofollow noopener"
-                  onClick={() => trackEvent("affiliate_outbound_click", { product_id: product.id, surface })}
+                  onClick={() =>
+                    trackEvent("affiliate_outbound_click", {
+                      product_id: product.id,
+                      surface,
+                    })
+                  }
                   className="mt-3 inline-flex rounded-full bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-dark"
                 >
                   Shop on Amazon.ca

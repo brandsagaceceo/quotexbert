@@ -20,6 +20,7 @@ import {
 } from "@/lib/inspiration/media";
 import {
   isApprovedAmazonCaUrl,
+  isApprovedAmazonTrackingUrl,
   isSafeInspirationText,
   normalizeInspirationSlug,
 } from "@/lib/inspiration/safety";
@@ -191,7 +192,7 @@ export async function GET(request: NextRequest) {
             .map(({ product }) => product)
             .filter(
               (product) =>
-                isApprovedAmazonCaUrl(product.trackingUrl) &&
+                isApprovedAmazonTrackingUrl(product.trackingUrl) &&
                 isApprovedAmazonCaUrl(product.destinationUrl),
             ),
           likeCount: post._count.likes,

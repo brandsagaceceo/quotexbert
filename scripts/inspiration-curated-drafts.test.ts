@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+
+const moduleConstructor = require("node:module").Module as new (
+  id: string,
+) => NodeModule;
+function mock(name: string, exports: object) {
+  const filename = require.resolve(name);
+  const module = new moduleConstructor(filename);
+  module.filename = filename;
+  module.loaded = true;
+  module.exports = exports;
+  require.cache[filename] = module;
+}
+const product = {
+  id: "product-1",
+  name: "Approved cabinet",
+  category: "kitchen-renovation",
+  description: "A verified cabinet option for renovation planning.",
+  destinationUrl: "https://www.amazon.ca/dp/B012345678",
+  trackingUrl: "https://www.amazon.ca/dp/B012345678?tag=example-20",
+  relatedBlogSlug: "toronto-kitchen-renovation-costs-2025",
+};
+let products = [product];
+let recentlyFeatured = false;
+let existing = false;
+let created: Record<string, unknown> | null = null;
+let failUnique = false;
+mock("@/lib/prisma", {
+  prisma: {
+    affiliateProduct: {
+      findMany: async ({ where }: { where: Record<string, unknown> }) => {
+        assert.equal(where.active, true);
+        assert.equal(where.editorialStatus, "approved");
+        assert.equal(where.verificationStatus, "verified");
+        return products;
+      },
+    },
+    inspirationContentBundle: {
+      findUnique: async () => (existing ? { id: "bundle" } : null),
+      findMany: async () =>
+        recentlyFeatured ? [{ productId: product.id }] : [],
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        if (failUnique) {
+          existing = true;
+          throw { code: "P2002" };
+        }
+        created = data;
+        return { id: "bundle" };
+      },
+    },
+    seoArticle: { findFirst: async () => null },
+  },
+});
+const { createCuratedInspirationDraft, isCuratedInspirationDraftingEnabled } =
+  require("../lib/inspiration/curated-drafts") as typeof import("../lib/inspiration/curated-drafts");
+const { GET } = require("../app/api/cron/inspiration-drafts/route") as {
+  GET: (request: Request) => Promise<Response>;
+};
+const call = (authorization?: string) =>
+  GET(
+    new Request("http://localhost", {
+      headers: authorization ? { authorization } : {},
+    }),
+  );
+
+async function main() {
+  process.env.CRON_SECRET = "test-secret";
+  process.env.VERCEL_ENV = "production";
+  process.env.INSPIRATION_FEED_ENABLED = "true";
+  process.env.INSPIRATION_DATABASE_READY = "true";
+  delete process.env.INSPIRATION_DRAFT_AUTOMATION_ENABLED;
+  assert.equal((await call("Bearer wrong")).status, 401);
+  assert.equal((await call("Bearer test-secret")).status, 200);
+  assert.equal(isCuratedInspirationDraftingEnabled(), false);
+  process.env.INSPIRATION_DRAFT_AUTOMATION_ENABLED = "true";
+  assert.equal(isCuratedInspirationDraftingEnabled(), false);
+  process.env.INSPIRATION_DRAFT_AUTOMATION_LIVE_APPROVED = "true";
+  assert.equal(isCuratedInspirationDraftingEnabled(), true);
+  const now = new Date("2026-04-06T15:00:00Z");
+  recentlyFeatured = true;
+  assert.equal(
+    (await createCuratedInspirationDraft(now)).kind,
+    "no-eligible-product",
+  );
+  recentlyFeatured = false;
+  products = [
+    {
+      ...product,
+      trackingUrl: "https://amazon.ca.attacker.example/?tag=example-20",
+    },
+  ];
+  assert.equal(
+    (await createCuratedInspirationDraft(now)).kind,
+    "no-eligible-product",
+  );
+  products = [product];
+  assert.equal((await createCuratedInspirationDraft(now)).kind, "created");
+  assert.ok(created);
+  const draft = created as Record<string, unknown>;
+  assert.equal(draft.status, "pending_review");
+  assert.equal(draft.idempotencyKey, "curated-inspiration-v1-2026-04-06");
+  assert.equal(draft.relatedBlogSlug, product.relatedBlogSlug);
+  assert.equal(draft.productId, product.id);
+  assert.equal(draft.postId, undefined);
+  assert.equal(draft.imageRightsSource, undefined);
+  assert.match(String(draft.imagePrompt), /original renovation scene/i);
+  existing = false;
+  failUnique = true;
+  assert.equal(
+    (await createCuratedInspirationDraft(now)).kind,
+    "already-created",
+  );
+  delete process.env.CRON_SECRET;
+  assert.equal((await call("Bearer test-secret")).status, 503);
+  console.log(
+    "Curated inspiration draft gating, eligibility and idempotency tests passed",
+  );
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

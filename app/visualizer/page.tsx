@@ -11,6 +11,7 @@ import { QuoteCtaModal } from "@/components/visualizer/QuoteCtaModal";
 import { UpgradeModal } from "@/components/visualizer/UpgradeModal";
 import { AttachResultToProject } from "@/components/AttachResultToProject";
 import BlogProductRecommendations from "@/components/BlogProductRecommendations";
+import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
 import {
   getVisibleAssistantDescription,
   takeAssistantVisualizerHandoff,
@@ -107,13 +108,7 @@ export default function VisualizerPage() {
         clerkLoaded && !authLoading && isSignedIn && authUser?.id === clerkUserId ? clerkUserId ?? null : null,
       ) ?? ""
     : description;
-  const recommendationSlug = [
-    { pattern: /\bkitchen\b/i, slug: "toronto-kitchen-renovation-costs-2025" },
-    { pattern: /\bbathroom\b/i, slug: "small-bathroom-ideas-toronto-condos" },
-    { pattern: /\bbasement\b/i, slug: "basement-finishing-toronto-guide-2025" },
-    { pattern: /\b(?:floor|flooring)\b/i, slug: "hardwood-flooring-toronto-guide" },
-    { pattern: /\bpaint(?:ing)?\b/i, slug: "toronto-painting-guide-interior-exterior" },
-  ].find(({ pattern }) => pattern.test(visibleDescription))?.slug;
+  const recommendationCategory = getRecommendationCategory(visibleDescription);
 
   useEffect(() => {
     if (searchParams.get("success") === "true") {
@@ -737,8 +732,8 @@ export default function VisualizerPage() {
                   )}
                 </div>
               )}
-              {recommendationSlug && (
-                <BlogProductRecommendations slug={recommendationSlug} surface="visualizer" />
+              {recommendationCategory && (
+                <BlogProductRecommendations category={recommendationCategory} surface="visualizer" />
               )}
             </div>
           </div>

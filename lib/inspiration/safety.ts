@@ -67,6 +67,11 @@ export function isApprovedAmazonCaUrl(value: string): boolean {
   }
 }
 
+export function isApprovedAmazonTrackingUrl(value: string): boolean {
+  if (!isApprovedAmazonCaUrl(value)) return false;
+  return Boolean(new URL(value).searchParams.get("tag")?.trim());
+}
+
 export function normalizeInspirationSlug(value: string): string {
   return value
     .normalize("NFKD")
