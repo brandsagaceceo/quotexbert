@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { CustomerInquiryLinks } from "@/components/contractor/CustomerInquiryLinks";
 import { PrivateCustomerProjects } from "@/components/contractor/PrivateCustomerProjects";
+import { CustomerNoteHistory } from "@/components/contractor/CustomerNoteHistory";
 import { CUSTOMER_SOURCES, CUSTOMER_STATUSES, type CustomerSource, type CustomerStatus } from "@/lib/contractor-crm/policy";
 
 type Customer = {
@@ -52,6 +53,7 @@ export default function ContractorCustomersPage() {
   const [privateProjectsEnabled, setPrivateProjectsEnabled] = useState(false);
   const [privateProjectFinancesEnabled, setPrivateProjectFinancesEnabled] = useState(false);
   const [customerRemindersEnabled, setCustomerRemindersEnabled] = useState(false);
+  const [customerNotesEnabled, setCustomerNotesEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -69,6 +71,7 @@ export default function ContractorCustomersPage() {
     setPrivateProjectsEnabled(data.privateProjectsEnabled === true);
     setPrivateProjectFinancesEnabled(data.privateProjectFinancesEnabled === true);
     setCustomerRemindersEnabled(data.customerRemindersEnabled === true);
+    setCustomerNotesEnabled(data.customerNotesEnabled === true);
     setFollowUps(data.followUps);
     setHasMoreFollowUps(data.hasMoreFollowUps === true);
     setLimits({ customers: data.hasMoreCustomers === true, projects: data.projectHistoryLimited === true });
@@ -238,6 +241,7 @@ export default function ContractorCustomersPage() {
                   {customer.phone && <p className="text-sm">{customer.phone}</p>}
                   {customer.nextFollowUpAt && <p className="mt-2 text-sm text-slate-700">Follow up: {new Date(customer.nextFollowUpAt).toLocaleString()}</p>}
                   {customer.notes && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700">{customer.notes}</p>}
+                  {customerNotesEnabled && <CustomerNoteHistory customerId={customer.id} />}
                   {customer.projects.length > 0 && <div className="mt-3"><h4 className="text-sm font-semibold">QuoteXbert projects</h4>
                     <ul className="mt-1 space-y-1 text-sm">{customer.projects.map((project) => <li key={project.conversationId}>
                       <Link href={`/conversations?conversationId=${encodeURIComponent(project.conversationId)}`} className="text-rose-700 underline">{project.job.title}</Link> <span className="text-slate-500">({project.job.status})</span>

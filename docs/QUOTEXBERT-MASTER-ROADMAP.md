@@ -15,7 +15,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours. An explicit Ontario city allowlist and manual handoff are prepared behind separate gates; the profile radius is not distance-verified or enforced. Retain existing credit and spending gates. |
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation manual takeover is prepared behind separate gates. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
-| Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status, follow-up dates, gated in-app contractor reminders and private external-customer projects are prepared; external-provider integration, note history and database-backed verification remain outstanding. |
+| Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use inquiry links, editable summary notes, dated note history, status, follow-up dates, gated in-app reminders and private projects are prepared; external-provider integration and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with optional private-project links, rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates, private notes, a manually checked dashboard queue and scheduled in-app contractor reminders are prepared. Real database concurrency and scheduled delivery verification remain outstanding; no customer message is sent. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
@@ -53,6 +53,20 @@ have not been performed. Before activation, review the proposal and migration
 history, verify a recoverable backup, obtain explicit production schema
 approval and test in an isolated environment. This increment does not
 complete the contractor virtual office.
+
+### Private customer note history — prepared, not enabled
+
+The existing customer page can show dated notes on demand, separate from the
+editable customer summary. Contractors can add and explicitly delete notes;
+none is sent externally. The latest 100 are displayed, with no pagination yet.
+The CRM gates plus default-off `CONTRACTOR_CUSTOMER_NOTES_ENABLED` and
+`CONTRACTOR_CUSTOMER_NOTES_DATABASE_READY` are required. The
+[SQL proposal](./proposals/contractor-customer-notes.sql) is unapplied and
+depends on the customer proposal; deleting a customer cascades its dated notes.
+Focused mocked API/browser tests, Prisma validation and TypeScript passed.
+Real database locking, cascade behavior and production remain unverified.
+Review schema and migration history, verify a recoverable backup and obtain
+explicit approval before production DDL.
 
 ### External inquiry links — prepared, not enabled
 

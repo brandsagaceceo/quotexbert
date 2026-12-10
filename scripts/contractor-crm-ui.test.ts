@@ -32,6 +32,7 @@ async function main() {
             if (name === "@/lib/hooks/useAuth") return { useAuth: () => ({ authUser: { id: "contractor", role: "contractor" }, isSignedIn: true, authLoading: false }) };
             if (name === "@/components/contractor/CustomerInquiryLinks") return { CustomerInquiryLinks: () => null };
             if (name === "@/components/contractor/PrivateCustomerProjects") return { PrivateCustomerProjects: () => null };
+            if (name === "@/components/contractor/CustomerNoteHistory") return { CustomerNoteHistory: () => null };
             if (name === "@/lib/contractor-crm/policy") return { CUSTOMER_SOURCES: ["manual", "external", "quotexbert"], CUSTOMER_STATUSES: ["new", "active", "completed", "inactive"] };
             throw new Error("Unexpected import: " + name);
           };

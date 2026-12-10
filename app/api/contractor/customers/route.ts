@@ -4,6 +4,7 @@ import { CUSTOMER_SOURCES, parseCustomerInput } from "@/lib/contractor-crm/polic
 import { areCustomerInquiriesEnabled } from "@/lib/contractor-crm/inquiries";
 import { arePrivateCustomerProjectsEnabled } from "@/lib/contractor-crm/private-projects";
 import { areCustomerFollowUpRemindersEnabled } from "@/lib/contractor-crm/customer-follow-up-reminders";
+import { areCustomerNotesEnabled } from "@/lib/contractor-crm/customer-notes";
 import { arePrivateProjectFinancesEnabled } from "@/lib/contractor-finances/server";
 import { getCrmContractor, readCrmBody } from "@/lib/contractor-crm/server";
 import { prisma } from "@/lib/prisma";
@@ -63,6 +64,7 @@ export async function GET() {
       externalInquiryEnabled: areCustomerInquiriesEnabled(),
       privateProjectsEnabled: arePrivateCustomerProjectsEnabled(),
       customerRemindersEnabled: areCustomerFollowUpRemindersEnabled(),
+      customerNotesEnabled: areCustomerNotesEnabled(),
       privateProjectFinancesEnabled: arePrivateProjectFinancesEnabled(),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {

@@ -92,6 +92,17 @@ TypeScript passed; actual cron delivery, database concurrency and production
 are unverified. Production schema changes require explicit approval,
 migration-history review and a verified recovery point.
 
+Private customer note history is prepared in the existing CRM behind the CRM
+gates and default-off `CONTRACTOR_CUSTOMER_NOTES_ENABLED` and
+`CONTRACTOR_CUSTOMER_NOTES_DATABASE_READY`. Dated notes are separate from the
+editable customer summary; contractors can add and delete them privately.
+The latest 100 are shown without pagination. The
+[SQL proposal](./proposals/contractor-customer-notes.sql) is unapplied and
+deletes note history when the customer is deleted. Focused mocked API/browser
+checks, Prisma validation and TypeScript passed; real database locking,
+cascades and production are unverified. Production schema changes require
+explicit approval, migration-history review and a verified recovery point.
+
 Private customer projects reuse the existing saved-project model and are
 prepared behind the CRM gates and default-off
 `CONTRACTOR_CUSTOMER_PROJECTS_ENABLED` and

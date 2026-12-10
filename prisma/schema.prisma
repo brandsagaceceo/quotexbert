@@ -980,11 +980,23 @@ model ContractorCustomer {
   updatedAt       DateTime @updatedAt
   appointments    ContractorCustomerAppointment[]
   privateProjects SavedProject[] @relation("ContractorCustomerSavedProjects")
+  historyNotes    ContractorCustomerNote[]
 
   @@unique([contractorId, homeownerId])
   @@index([contractorId, updatedAt])
   @@index([contractorId, nextFollowUpAt])
   @@map("contractor_customers")
+}
+
+model ContractorCustomerNote {
+  id         String             @id @default(cuid())
+  customerId String
+  customer   ContractorCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  body       String             @db.VarChar(2000)
+  createdAt  DateTime           @default(now())
+
+  @@index([customerId, createdAt])
+  @@map("contractor_customer_notes")
 }
 
 model ContractorCustomerInquiryLink {
