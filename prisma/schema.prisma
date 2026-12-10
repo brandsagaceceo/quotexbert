@@ -63,6 +63,8 @@ model User {
   autoPilotSettings    ContractorAutoPilotSettings?
   autoPilotRuns        ContractorAutoPilotRun[] @relation("ContractorAutoPilotRuns")
   aiTaskApprovals      ContractorAiTaskApproval[] @relation("ContractorAiTaskApprovals")
+  privateCustomers     ContractorCustomer[] @relation("ContractorCustomerOwner")
+  contractorCustomerLinks ContractorCustomer[] @relation("ContractorCustomerHomeowner")
   homeownerProfile     HomeownerProfile?
   billing             ContractorBilling?
   introductoryTrial   ContractorIntroductoryTrial?
@@ -909,6 +911,28 @@ model ConversationMessage {
   
   @@index([conversationId, createdAt])
   @@map("conversation_messages")
+}
+
+model ContractorCustomer {
+  id              String   @id @default(cuid())
+  contractorId    String
+  contractor      User     @relation("ContractorCustomerOwner", fields: [contractorId], references: [id], onDelete: Cascade)
+  homeownerId     String?
+  homeowner       User?    @relation("ContractorCustomerHomeowner", fields: [homeownerId], references: [id], onDelete: SetNull)
+  name            String   @db.VarChar(120)
+  email           String?  @db.VarChar(254)
+  phone           String?  @db.VarChar(40)
+  source          String   @db.VarChar(24)
+  status          String   @default("new") @db.VarChar(24)
+  notes           String   @default("") @db.Text
+  nextFollowUpAt  DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([contractorId, homeownerId])
+  @@index([contractorId, updatedAt])
+  @@index([contractorId, nextFollowUpAt])
+  @@map("contractor_customers")
 }
 
 model ContractorAutoPilotSettings {

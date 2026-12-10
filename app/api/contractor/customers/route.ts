@@ -1,0 +1,85 @@
+import { Prisma } from "@prisma/client";
+import { NextResponse } from "next/server";
+import { CUSTOMER_SOURCES, parseCustomerInput } from "@/lib/contractor-crm/policy";
+import { getCrmContractor, readCrmBody } from "@/lib/contractor-crm/server";
+import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export async function GET() {
+  try {
+    const actor = await getCrmContractor();
+    if ("response" in actor) return actor.response;
+    const customers = await prisma.contractorCustomer.findMany({
+      where: { contractorId: actor.contractorId },
+      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      take: 101,
+      select: {
+        id: true, homeownerId: true, name: true, email: true, phone: true,
+        source: true, status: true, notes: true, nextFollowUpAt: true, updatedAt: true,
+      },
+    });
+    const visible = customers.slice(0, 100);
+    const homeownerIds = visible.flatMap((customer) => customer.homeownerId ? [customer.homeownerId] : []);
+    const conversations = homeownerIds.length ? await prisma.conversation.findMany({
+      where: {
+        contractorId: actor.contractorId,
+        homeownerId: { in: homeownerIds },
+        job: { isSeeded: false },
+      },
+      orderBy: [{ lastMessageAt: "desc" }, { id: "asc" }],
+      take: 201,
+      select: { id: true, homeownerId: true, job: { select: { id: true, title: true, status: true } } },
+    }) : [];
+    return NextResponse.json({
+      customers: visible.map(({ homeownerId, ...customer }) => ({
+        ...customer,
+        projects: homeownerId ? conversations.slice(0, 200).filter((conversation) => conversation.homeownerId === homeownerId)
+          .map(({ id, job }) => ({ conversationId: id, job })) : [],
+      })),
+      hasMoreCustomers: customers.length > 100,
+      projectHistoryLimited: conversations.length > 200,
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    console.error("[CONTRACTOR CRM] Failed to load customers", { errorType: error instanceof Error ? error.name : "UnknownError" });
+    return NextResponse.json({ error: "Unable to load private customers." }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const actor = await getCrmContractor();
+    if ("response" in actor) return actor.response;
+    let body: unknown;
+    try { body = await readCrmBody(request); } catch { return NextResponse.json({ error: "Invalid customer details." }, { status: 400 }); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid customer details." }, { status: 400 });
+    const input = body as Record<string, unknown>;
+    const parsed = parseCustomerInput(input);
+    const source = CUSTOMER_SOURCES.find((item) => item === input.source);
+    if (!parsed || !source || (source === "quotexbert" && (typeof input.conversationId !== "string" || !input.conversationId || input.conversationId.length > 200)) ||
+      (source !== "quotexbert" && input.conversationId !== undefined && input.conversationId !== "")) {
+      return NextResponse.json({ error: "Check the customer details and project selection." }, { status: 400 });
+    }
+    let homeownerId: string | null = null;
+    if (source === "quotexbert") {
+      const conversation = await prisma.conversation.findFirst({
+        where: { id: String(input.conversationId), contractorId: actor.contractorId, job: { isSeeded: false } },
+        select: { homeownerId: true },
+      });
+      if (!conversation) return NextResponse.json({ error: "Project conversation not found." }, { status: 404 });
+      homeownerId = conversation.homeownerId;
+    }
+    const customer = await prisma.contractorCustomer.create({
+      data: { ...parsed, source, contractorId: actor.contractorId, homeownerId },
+      select: { id: true },
+    });
+    return NextResponse.json({ id: customer.id }, { status: 201 });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json({ error: "This QuoteXbert customer already has a private record." }, { status: 409 });
+    }
+    console.error("[CONTRACTOR CRM] Failed to create customer", { errorType: error instanceof Error ? error.name : "UnknownError" });
+    return NextResponse.json({ error: "Unable to save the private customer." }, { status: 500 });
+  }
+}

@@ -4,6 +4,51 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Contractor Virtual Office — development classification 2026-12-10
+
+This phase supersedes the earlier image, affiliate and content priorities;
+their remaining limitations stay recorded below. No production migration,
+paid AI, unapproved billing or automatic external communication is enabled.
+
+| Requested capability | Classification | Existing foundation / remaining work |
+| --- | --- | --- |
+| AutoPilot responses, qualification, trades, service area, availability and rates | **IMPLEMENTED / DISABLED** | Existing contractor settings, profile, policy and opt-in runner; requires its existing flags, schema, credit and spending approvals. Do not build another AutoPilot. |
+| Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals, private quote drafts, manual conversation and handoff controls. Complete remaining office workflow without enabling generation or outgoing automation. |
+| Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
+| Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, editable notes, status and follow-up dates are prepared; external intake integration, note history, reminders and database-backed verification remain outstanding. |
+| Appointment calendar and confirmations | **PARTIAL / GATED** | Existing JobAppointment model, job-specific request/confirmation APIs, UI and calendar export cover assigned marketplace jobs; a cross-job contractor calendar and external-customer scheduling remain missing. |
+| Quote follow-up reminders | **PARTIAL** | Existing contractor follow-up cron addresses marketplace leads, not a private quote follow-up workflow. External delivery remains disabled. |
+| Receipt photos, extraction and manual expenses | **MISSING** | Existing image validation/private storage and AI controls are reusable; there is no expense or receipt record. Do not enable paid extraction. |
+| Job profitability and actual revenue | **MISSING** | Existing Leads, Quotes and QuoteItems provide project and quoted values, but do not establish actual revenue, expenses or profit. |
+| Unified assistant and contractor dashboard | **PARTIAL** | Reuse the existing contractor dashboard and QuoteXbert AI assistant; expand guidance only for capabilities actually available. |
+
+Open draft PR #30 contains contractor credit/reward and subscription changes,
+not the missing CRM, appointment calendar, expenses or profitability system;
+draft PR #25 has no matching office feature paths. Do not import its parallel
+wallet or activate billing. Statuses are code classifications, not claims of
+production activation or end-to-end verification.
+
+### Private contractor customers — prepared, not enabled
+
+The existing contractor dashboard links to private customer records. Active
+contractors can prepare manual or externally acquired contacts, or link a
+record to an owned, non-seeded QuoteXbert project conversation. Contact
+details, one editable notes field, status and a follow-up date are private
+to the owning contractor; linked project history uses existing conversations.
+No messages or reminders are sent, and external inquiry intake is manual.
+The assistant provides navigation only and does not access customer records.
+
+The API requires `CONTRACTOR_CRM_ENABLED` and
+`CONTRACTOR_CRM_DATABASE_READY`; non-production additionally requires
+`QUOTEXBERT_PREVIEW_ISOLATED` and `CONTRACTOR_CRM_PREVIEW_ENABLED`. All
+remain off. The [SQL proposal](./proposals/contractor-customers.sql) is
+unapplied. Focused mocked API checks, Prisma validation and TypeScript
+passed; browser, real database, concurrent duplicate and production checks
+have not been performed. Before activation, review the proposal and migration
+history, verify a recoverable backup, obtain explicit production schema
+approval and test in an isolated environment. This increment does not
+complete the contractor virtual office.
+
 ## Connected content continuation — 2026-12-10
 
 - **Project conversation images — PREPARED / DEFAULT OFF:** The existing

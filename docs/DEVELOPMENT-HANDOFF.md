@@ -1,5 +1,23 @@
 # QuoteXbert development handoff
 
+## Contractor Virtual Office — private customer increment
+
+The contractor dashboard and existing assistant link to a new default-off
+private customer interface. Its API scopes records to active contractors;
+manual and external contacts remain unlinked, while QuoteXbert links require
+an owned, non-seeded project conversation. Editable notes, status and
+follow-up dates do not send communications or reminders. The external source
+is manual entry, not an external intake integration. Existing project history
+is shown with disclosed limits. CRM and database-ready flags, plus isolated
+preview flags outside production, are required and remain disabled.
+
+The [review-only SQL proposal](./proposals/contractor-customers.sql) has not
+been applied. Mocked API ownership, input and gate tests, Prisma validation
+and TypeScript passed; browser, real database, concurrency and production
+checks remain outstanding. Explicit approval, migration-history review and a
+verified recovery point are prerequisites for any production schema change.
+Scheduling, expense and profitability features remain unfinished.
+
 ## Connected content continuation — 2026-12-10
 
 - Project conversation image delivery is prepared behind default-off

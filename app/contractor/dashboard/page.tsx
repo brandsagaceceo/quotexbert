@@ -26,6 +26,7 @@ import {
   MessageSquare,
   Calendar,
   CheckCircle,
+  Users,
 } from "lucide-react";
 
 const TRUST_MESSAGES = [
@@ -160,6 +161,13 @@ export default function ContractorDashboard() {
   }
 
   const quickActions = [
+    {
+      label: "Private Customers",
+      href: "/contractor/customers",
+      icon: Users,
+      color: "bg-slate-700 hover:bg-slate-800",
+      description: "Manage contacts and follow-ups",
+    },
     {
       label: "Browse Jobs",
       href: "/contractor/jobs",
