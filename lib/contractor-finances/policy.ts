@@ -10,7 +10,8 @@ export function areContractorFinancesEnabled(): boolean {
 }
 
 export function areContractorReceiptsEnabled(): boolean {
-  return areContractorFinancesEnabled() && process.env.CONTRACTOR_RECEIPTS_ENABLED === "true";
+  return areContractorFinancesEnabled() && process.env.CONTRACTOR_RECEIPTS_ENABLED === "true" &&
+    process.env.CONTRACTOR_RECEIPT_REGISTRY_DATABASE_READY === "true";
 }
 
 export function areContractorFinanceQuoteSelectionsEnabled(): boolean {

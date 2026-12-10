@@ -945,7 +945,20 @@ model ContractorJobFinancialEntry {
 
   @@index([contractorId, jobId, occurredOn])
   @@index([contractorId, savedProjectId, occurredOn])
+  @@index([receiptPath])
   @@map("contractor_job_financial_entries")
+}
+
+model ContractorReceiptObject {
+  pathname     String   @id
+  contractorId String
+  entryId      String
+  state        String   @default("pending") @db.VarChar(16)
+  nextCheckAt  DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([nextCheckAt])
+  @@map("contractor_receipt_objects")
 }
 
 model ContractorJobFinanceQuote {

@@ -332,9 +332,9 @@ photos use the same private upload and local suggestion workflow as job
 receipts, but remain disabled behind the existing receipt gate and additional
 default-off `CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED` and
 `CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY` flags. The readiness
-flag does not implement retention: safe orphan reconciliation and deletion
-handling for projects, customers and accounts must be implemented and verified
-before enabling uploads. The original constraint forbids private-project
+flag alone does not implement retention. The registry and reconciler described
+below are prepared but must be reviewed and verified before enabling uploads.
+The original constraint forbids private-project
 receipts; a separate [review-only proposal](./proposals/contractor-private-project-receipts.sql)
 would remove that constraint after the prerequisites are met. The
 [SQL proposal](./proposals/contractor-private-project-finances.sql) is
@@ -361,14 +361,30 @@ The proposal includes the planned/actual basis; any isolated test database
 created from an earlier version of the proposal also needs a reviewed
 upgrade for the receipt fields before testing this revision.
 
-Receipt photos additionally require `CONTRACTOR_RECEIPTS_ENABLED=true` and
-configured private Blob storage; no flag or paid service was enabled. Focused
-mocked storage/API and browser checks passed, but real storage, real database
-concurrency and production were not tested. If a database write has an
-uncertain outcome the uploaded object is retained rather than risking deletion
-of a referenced receipt. Before enabling uploads, implement and validate safe
-orphan reconciliation and retention/deletion handling for failed writes,
-deleted jobs and accounts, review private-storage costs and test in isolation.
+Receipt photos additionally require `CONTRACTOR_RECEIPTS_ENABLED=true`,
+`CONTRACTOR_RECEIPT_REGISTRY_DATABASE_READY=true` and configured private Blob
+storage; no flag or paid service was enabled. The
+[registry SQL proposal](./proposals/contractor-receipt-object-registry.sql)
+is unapplied. Uploads register a private object before storage and lock its
+registry row when attaching it to an expense. An unscheduled, default-off
+authenticated reconciliation endpoint can mark unreferenced registered objects
+for deletion, including after parent deletion, and preserves any referenced
+object. It requires `CONTRACTOR_RECEIPT_RECONCILIATION_ENABLED=true` and,
+outside production, `CONTRACTOR_RECEIPT_RECONCILIATION_PREVIEW_ENABLED=true`
+plus the isolated-preview gate. Cleanup remains possible with uploads disabled.
+Pending uploads have a one-hour initial grace period; deletion tombstones are
+retained indefinitely and become eligible for rechecking after one day to
+catch a late-completing upload when reconciliation runs.
+Each run examines at most 100 due objects; no scheduler was added. This has
+ongoing storage/API costs and retains object paths and account IDs after
+deletion. Existing unregistered blobs are not reconciled automatically.
+
+Before activation, approve a retention/deletion policy and associated costs,
+inventory any legacy objects, ensure older upload code is no longer serving,
+test database locking, failure/retry behavior and actual private storage in an
+isolated environment, and verify database and blob recovery procedures. Focused
+mocked storage/API and reconciliation checks, Prisma validation and TypeScript
+passed; real storage, database concurrency and production are unverified.
 Optional browser text recognition can suggest clearly labelled merchant, ISO
 date, subtotal, tax and total fields from an attached receipt for review in
 the expense form. It omits ambiguous values, never saves automatically, and

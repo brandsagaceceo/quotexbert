@@ -101,6 +101,7 @@ async function main() {
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.equal(result.receiptUploadsEnabled, false);
   process.env.CONTRACTOR_RECEIPTS_ENABLED = "true";
+  process.env.CONTRACTOR_RECEIPT_REGISTRY_DATABASE_READY = "true";
   process.env.CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED = "true";
   delete process.env.CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY;
   assert.equal((await (await route.GET(request("GET"), params)).json()).receiptUploadsEnabled, false);

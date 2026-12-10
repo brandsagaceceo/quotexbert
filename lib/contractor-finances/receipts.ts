@@ -4,11 +4,13 @@ import { areContractorReceiptsEnabled } from "@/lib/contractor-finances/policy";
 import { arePrivateProjectReceiptsEnabled, getFinancialJob, getFinancialProject } from "@/lib/contractor-finances/server";
 import { validateOriginalPhoto } from "@/lib/image-optimization";
 import { prisma } from "@/lib/prisma";
-import { deleteContractorReceipt, getContractorReceipt, uploadContractorReceipt } from "@/lib/upload";
+import { createContractorReceiptPath, getContractorReceipt, uploadContractorReceipt } from "@/lib/upload";
 
 type Subject = "job" | "project";
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 async function getReceiptScope(subject: Subject, id: string): Promise<
   { response: NextResponse } | { contractorId: string; where: Prisma.ContractorJobFinancialEntryWhereInput }
@@ -93,22 +95,36 @@ export async function postReceipt(subject: Subject, id: string, entryId: string,
       console.error("[CONTRACTOR RECEIPT] Invalid image", { errorType: error instanceof Error ? error.name : "UnknownError" });
       return NextResponse.json({ error: "The receipt image could not be validated." }, { status: 400 });
     }
-    const pathname = await uploadContractorReceipt(bytes, actor.contractorId, entryId, contentType);
-    let updated;
+    const pathname = createContractorReceiptPath(actor.contractorId, entryId, contentType);
+    await prisma.contractorReceiptObject.create({
+      data: { pathname, contractorId: actor.contractorId, entryId, nextCheckAt: new Date(Date.now() + HOUR_MS) },
+    });
+    await uploadContractorReceipt(bytes, actor.contractorId, entryId, contentType, pathname);
+    let attached: boolean;
     try {
-      updated = await prisma.contractorJobFinancialEntry.updateMany({
-        where: {
-          ...actor.where, id: entryId, receiptPath: null,
-          basis: "actual", category: { not: "revenue" },
-        },
-        data: { receiptPath: pathname },
+      attached = await prisma.$transaction(async (tx) => {
+        const objects = await tx.$queryRaw<Array<{ state: string }>>`
+          SELECT "state" FROM "contractor_receipt_objects" WHERE "pathname" = ${pathname} FOR UPDATE
+        `;
+        if (objects[0]?.state !== "pending") return false;
+        const updated = await tx.contractorJobFinancialEntry.updateMany({
+          where: {
+            ...actor.where, id: entryId, receiptPath: null,
+            basis: "actual", category: { not: "revenue" },
+          },
+          data: { receiptPath: pathname },
+        });
+        await tx.contractorReceiptObject.update({
+          where: { pathname },
+          data: { state: updated.count === 1 ? "attached" : "deleting", nextCheckAt: new Date(Date.now() + (updated.count === 1 ? DAY_MS : 0)) },
+        });
+        return updated.count === 1;
       });
     } catch (error) {
       console.error("[CONTRACTOR RECEIPT] Write outcome uncertain; storage reconciliation required", { errorType: error instanceof Error ? error.name : "UnknownError" });
       return NextResponse.json({ error: "Receipt save could not be confirmed. Reload before retrying." }, { status: 500 });
     }
-    if (updated.count !== 1) {
-      await deleteContractorReceipt(pathname, actor.contractorId, entryId);
+    if (!attached) {
       return NextResponse.json({ error: "The expense changed or already has a receipt. Reload before retrying." }, { status: 409 });
     }
     return NextResponse.json({ success: true }, { status: 201 });

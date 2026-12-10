@@ -150,9 +150,9 @@ Private-project receipt photos reuse the existing private upload and local
 suggestion workflow but remain disabled behind the receipt gate and default-off
 `CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED` and
 `CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY` flags. The readiness
-flag is not a retention implementation: do not enable uploads until safe orphan
-reconciliation and deletion retention for projects, customers and accounts
-are implemented and verified. A separate [review-only proposal](./proposals/contractor-private-project-receipts.sql)
+flag alone is not a retention implementation: the registry and reconciler
+described below remain unverified and require retention-policy approval.
+A separate [review-only proposal](./proposals/contractor-private-project-receipts.sql)
 would remove the receipt constraint; it has not been applied. The
 [SQL proposal](./proposals/contractor-private-project-finances.sql) and its
 prerequisite proposals are unapplied; the proposed constraints require one
@@ -194,7 +194,8 @@ The finance proposal also has optional merchant/subtotal/tax and receipt-path
 fields; any isolated table created from an older proposal needs a reviewed upgrade.
 
 Receipt photos are prepared behind the additional default-off
-`CONTRACTOR_RECEIPTS_ENABLED` gate and private Blob configuration. Manually
+`CONTRACTOR_RECEIPTS_ENABLED` and `CONTRACTOR_RECEIPT_REGISTRY_DATABASE_READY`
+gates and private Blob configuration. Manually
 entered receipt details are editable before saving; one original JPEG, PNG or
 WebP photo can be attached after saving an actual expense. Only the owning
 contractor of a currently assigned job or eligible private project can upload
@@ -207,12 +208,23 @@ the expense form. Contractors can alternatively paste device-recognized text
 for local suggestions; the text is not sent to a server. Manual entry remains
 available. Parser and mocked browser checks passed; real browser/device availability and
 recognition accuracy are unverified. This does not implement paid AI
-extraction. An uncertain database write leaves
-the object in private storage to avoid deleting a possibly referenced receipt.
-Before enabling, implement and test safe orphan reconciliation and retention
-for failed writes, job/project/customer/account deletion, and review storage
-costs. No paid extraction
-or automatic communication was enabled.
+extraction. Uploads register objects before storage and lock the registry row
+before attachment. The unscheduled, authenticated reconciler is separately
+default off behind `CONTRACTOR_RECEIPT_RECONCILIATION_ENABLED`, the registry
+database gate, and an isolated-preview gate plus
+`CONTRACTOR_RECEIPT_RECONCILIATION_PREVIEW_ENABLED` outside production. It
+checks up to 100 due registered objects per run, keeps referenced originals,
+and retries deletion for unreferenced objects, including after parent deletion.
+Tombstones and identifying paths remain indefinitely and become eligible for
+rechecking after one day to catch delayed uploads; no scheduler was enabled.
+This carries ongoing cost and
+privacy implications and does not discover legacy unregistered blobs. The
+[registry SQL proposal](./proposals/contractor-receipt-object-registry.sql)
+is unapplied. Mocked lifecycle checks and TypeScript passed; actual storage and
+database concurrency are unverified. Before activation approve retention and
+cost policies, inventory legacy objects, drain older upload code, and test
+isolated locking, retries and database/blob recovery. No paid extraction or
+automatic communication was enabled.
 
 The dashboard links to one gated month calendar for assigned marketplace jobs
 and private CRM customers. The existing job controls are reused. Private

@@ -19,11 +19,14 @@ let category = "materials";
 let entryOwner: "job" | "project" = "job";
 let forceConflict = false;
 let failWrite = false;
+let cleanupBeforeAttach = false;
 let uploads = 0;
 let deletes = 0;
+let sequence = 0;
+const objects = new Map<string, { state: string; nextCheckAt: Date }>();
 let savedBytes = Buffer.alloc(0);
 mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: actor } }) });
-mock("@/lib/prisma", { prisma: {
+const db = {
   user: { findUnique: async () => ({ id: actor, role: "contractor", isActive: true }) },
   lead: { findFirst: async () => actor === "contractor-1" ? { id: "job", title: "Kitchen" } : null },
   savedProject: { findFirst: async ({ where }: { where: { id: string; privateCustomer: { contractorId: string } } }) =>
@@ -46,9 +49,27 @@ mock("@/lib/prisma", { prisma: {
       return { count: 1 };
     },
   },
-} });
+  contractorReceiptObject: {
+    create: async ({ data }: { data: { pathname: string; nextCheckAt: Date } }) => {
+      objects.set(data.pathname, { state: "pending", nextCheckAt: data.nextCheckAt });
+    },
+    update: async ({ where, data }: { where: { pathname: string }; data: { state: string; nextCheckAt: Date } }) => {
+      objects.set(where.pathname, data);
+    },
+  },
+  $queryRaw: async (_query: TemplateStringsArray, pathname: string) => {
+    const object = objects.get(pathname);
+    if (object && cleanupBeforeAttach) object.state = "deleting";
+    return object ? [{ state: object.state }] : [];
+  },
+};
+mock("@/lib/prisma", { prisma: { ...db, $transaction: async (run: (tx: typeof db) => Promise<unknown>) => run(db) } });
 mock("@/lib/upload", {
-  uploadContractorReceipt: async (bytes: Buffer) => { uploads++; savedBytes = Buffer.from(bytes); return `receipt-${uploads}`; },
+  createContractorReceiptPath: () => `receipt-${++sequence}`,
+  uploadContractorReceipt: async (bytes: Buffer) => {
+    assert.equal(objects.get(`receipt-${sequence}`)?.state, "pending");
+    uploads++; savedBytes = Buffer.from(bytes);
+  },
   getContractorReceipt: async (path: string) => path === receiptPath ? {
     blob: { contentType: "image/png" },
     stream: new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(savedBytes)); controller.close(); } }),
@@ -73,9 +94,13 @@ async function main() {
   process.env.CONTRACTOR_FINANCES_DATABASE_READY = "true";
   process.env.QUOTEXBERT_PREVIEW_ISOLATED = "true";
   process.env.CONTRACTOR_FINANCES_PREVIEW_ENABLED = "true";
+  process.env.CONTRACTOR_RECEIPT_REGISTRY_DATABASE_READY = "true";
   delete process.env.CONTRACTOR_RECEIPTS_ENABLED;
   assert.equal((await route.POST(photo(Buffer.from("invalid")), params)).status, 503);
   process.env.CONTRACTOR_RECEIPTS_ENABLED = "true";
+  delete process.env.CONTRACTOR_RECEIPT_REGISTRY_DATABASE_READY;
+  assert.equal((await route.POST(photo(Buffer.from("invalid")), params)).status, 503);
+  process.env.CONTRACTOR_RECEIPT_REGISTRY_DATABASE_READY = "true";
   actor = "contractor-2";
   assert.equal((await route.POST(photo(Buffer.from("invalid")), params)).status, 404);
   actor = "contractor-1";
@@ -85,8 +110,13 @@ async function main() {
   const bytes = await sharp({ create: { width: 10, height: 10, channels: 3, background: "red" } }).png().toBuffer();
   forceConflict = true;
   assert.equal((await route.POST(photo(bytes), params)).status, 409);
-  assert.equal(deletes, 1);
+  assert.equal(deletes, 0);
+  assert.equal(objects.get("receipt-1")?.state, "deleting");
   forceConflict = false;
+  cleanupBeforeAttach = true;
+  assert.equal((await route.POST(photo(bytes), params)).status, 409);
+  assert.equal(receiptPath, null);
+  cleanupBeforeAttach = false;
   assert.equal((await route.POST(photo(bytes), params)).status, 201);
   assert.deepEqual(savedBytes, bytes);
   assert.equal((await route.POST(photo(bytes), params)).status, 409);
@@ -102,7 +132,8 @@ async function main() {
   receiptPath = null;
   failWrite = true;
   assert.equal((await route.POST(photo(bytes), params)).status, 500);
-  assert.equal(deletes, 1);
+  assert.equal(deletes, 0);
+  assert.equal(objects.get(`receipt-${sequence}`)?.state, "pending");
   failWrite = false;
   const projectParams = { params: Promise.resolve({ id: "project", entryId: "entry" }) };
   process.env.CONTRACTOR_CRM_ENABLED = "true";
