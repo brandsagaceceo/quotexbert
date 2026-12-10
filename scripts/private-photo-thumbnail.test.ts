@@ -15,6 +15,7 @@ function mock(name: string, exports: object) {
 let actor = "owner";
 let source: Buffer = Buffer.alloc(0);
 let reads = 0;
+let visibleLead = false;
 mock("@/lib/server-auth", {
   resolveAuthUser: async () => ({ user: { dbUserId: actor } }),
 });
@@ -37,10 +38,12 @@ mock("@/lib/upload", {
 mock("@/lib/prisma", {
   prisma: {
     user: { findUnique: async () => ({ role: "contractor", isActive: true }) },
-    lead: { findFirst: async () => null },
+    lead: { findFirst: async () => ({ id: "lead" }) },
   },
 });
-mock("@/lib/subscription-access", { getVisibleLeads: async () => [] });
+mock("@/lib/subscription-access", {
+  getVisibleLeads: async () => [{ id: "lead", hasAccess: visibleLead }],
+});
 mock("@/lib/marketplace-test-isolation", { marketplaceTestLeadWhereForContractor: () => null });
 
 const { GET } = require("../app/api/private-photo/route") as {
@@ -58,6 +61,8 @@ async function main() {
   assert.equal((await GET(request("&variant=thumbnail"))).status, 404);
   assert.equal((await GET(request("&variant=medium"))).status, 404);
   assert.equal(reads, 0);
+  visibleLead = true;
+  assert.equal((await GET(request("&variant=medium"))).status, 200);
   actor = "owner";
   const thumb = await GET(request("&variant=thumbnail"));
   assert.equal(thumb.status, 200);
