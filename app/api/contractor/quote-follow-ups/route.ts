@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCrmContractor } from "@/lib/contractor-crm/server";
-import { areQuoteFollowUpsEnabled } from "@/lib/contractor-crm/quote-follow-ups";
+import { areQuoteFollowUpsEnabled, areQuoteFollowUpRemindersEnabled } from "@/lib/contractor-crm/quote-follow-ups";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +26,7 @@ export async function GET() {
     return NextResponse.json({
       followUps: followUps.slice(0, 20).map(({ quote, ...item }) => ({ ...item, title: quote.title, jobTitle: quote.job.title, status: quote.status })),
       hasMore: followUps.length > 20,
+      remindersEnabled: areQuoteFollowUpRemindersEnabled(),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[QUOTE FOLLOW-UP] Failed to load queue", { errorType: error instanceof Error ? error.name : "UnknownError" });

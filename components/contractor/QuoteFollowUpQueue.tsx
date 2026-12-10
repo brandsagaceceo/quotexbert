@@ -8,6 +8,7 @@ type FollowUp = { quoteId: string; dueAt: string; title: string; jobTitle: strin
 export default function QuoteFollowUpQueue() {
   const [followUps, setFollowUps] = useState<FollowUp[] | null>(null);
   const [hasMore, setHasMore] = useState(false);
+  const [remindersEnabled, setRemindersEnabled] = useState(false);
   const [error, setError] = useState("");
   const [unavailable, setUnavailable] = useState("");
   useEffect(() => {
@@ -19,14 +20,14 @@ export default function QuoteFollowUpQueue() {
         if (response.status === 503) { setUnavailable(data.error || "Quote follow-ups are not enabled."); return; }
         if (!response.ok) throw new Error(data.error || "Unable to load quote follow-ups.");
         if (!Array.isArray(data.followUps)) throw new Error("Invalid quote follow-up response.");
-        setFollowUps(data.followUps); setHasMore(data.hasMore === true);
+        setFollowUps(data.followUps); setHasMore(data.hasMore === true); setRemindersEnabled(data.remindersEnabled === true);
       })
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load quote follow-ups."); });
     return () => controller.abort();
   }, []);
   return <section className="mb-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
     <h2 className="text-lg font-bold">Quote follow-ups</h2>
-    <p className="mt-1 text-sm text-slate-600">Overdue and next seven days. Check manually; no customer messages are sent.</p>
+    <p className="mt-1 text-sm text-slate-600">Overdue and next seven days. {remindersEnabled ? "A scheduled check can create in-app reminders when due." : "Check manually; in-app reminders are unavailable."} No customer messages are sent.</p>
     {!followUps && !error && !unavailable && <p role="status" className="mt-2 text-sm">Loading quote follow-ups...</p>}
     {unavailable && <p role="status" className="mt-2 text-sm text-slate-600">{unavailable}</p>}
     {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}

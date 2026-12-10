@@ -5,6 +5,12 @@ export function areQuoteFollowUpsEnabled(): boolean {
     process.env.CONTRACTOR_QUOTE_FOLLOWUPS_DATABASE_READY === "true";
 }
 
+export function areQuoteFollowUpRemindersEnabled(): boolean {
+  return areQuoteFollowUpsEnabled() &&
+    process.env.CONTRACTOR_QUOTE_FOLLOWUP_REMINDERS_ENABLED === "true" &&
+    process.env.CONTRACTOR_QUOTE_FOLLOWUP_REMINDERS_DATABASE_READY === "true";
+}
+
 export function parseQuoteFollowUp(value: unknown): { dueAt: Date; note: string } | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;

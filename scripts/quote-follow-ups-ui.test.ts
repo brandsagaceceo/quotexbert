@@ -28,9 +28,9 @@ async function main() {
             window.calls.push({ url, method, body: options?.body ? JSON.parse(options.body) : null });
             if (${JSON.stringify(mode)} === "disabled") return { ok: false, status: 503, json: async () => ({ error: "Quote follow-ups are not enabled." }) };
             if (method !== "GET") return { ok: true, status: 200, json: async () => ({ success: true }) };
-            if (${JSON.stringify(mode)} === "queue") return { ok: true, status: 200, json: async () => ({ followUps: [{ quoteId: "quote /2", dueAt: "2020-03-01T10:00:00.000Z", title: "Quote", jobTitle: "Kitchen", status: "sent" }], hasMore: false }) };
+            if (${JSON.stringify(mode)} === "queue") return { ok: true, status: 200, json: async () => ({ followUps: [{ quoteId: "quote /2", dueAt: "2020-03-01T10:00:00.000Z", title: "Quote", jobTitle: "Kitchen", status: "sent" }], hasMore: false, remindersEnabled: true }) };
             if (url.includes("/one/")) return new Promise((resolve) => { window.resolveOld = () => resolve({ ok: true, status: 200, json: async () => ({ followUp: { dueAt: "2020-03-01T10:00:00.000Z", note: "old" } }) }); });
-            return { ok: true, status: 200, json: async () => ({ followUp: { dueAt: "2020-03-02T10:00:00.000Z", note: "new" } }) };
+            return { ok: true, status: 200, json: async () => ({ followUp: { dueAt: "2020-03-02T10:00:00.000Z", note: "new" }, remindersEnabled: true }) };
           };
           const exports = {};
           const require = (name) => {
@@ -50,6 +50,7 @@ async function main() {
           await page.waitForFunction(() => typeof (window as unknown as { resolveOld?: () => void }).resolveOld === "function");
           await page.evaluate(() => (window as unknown as { switchQuote: () => void }).switchQuote());
           await page.getByLabel("Private note (optional)").waitFor();
+          await page.getByText("When due, a scheduled check can create an in-app reminder for you", { exact: false }).waitFor();
           assert.equal(await page.getByLabel("Private note (optional)").inputValue(), "new");
           await page.evaluate(() => (window as unknown as { resolveOld: () => void }).resolveOld());
           assert.equal(await page.getByLabel("Private note (optional)").inputValue(), "new");
@@ -62,6 +63,7 @@ async function main() {
         } else {
           const link = page.getByRole("link", { name: "Kitchen — Quote" });
           await link.waitFor();
+          await page.getByText("A scheduled check can create in-app reminders when due.", { exact: false }).waitFor();
           assert.equal(await link.getAttribute("href"), "/contractor/quotes?quoteId=quote%20%2F2");
         }
       } finally { await page.close(); }

@@ -33,7 +33,7 @@ export function getNotificationActionUrl(notification: NotificationLink) {
   }
 
   if (
-    ["quote_accepted", "quote_rejected", "quote_revision_requested"].includes(normalizedType) &&
+    ["quote_accepted", "quote_rejected", "quote_revision_requested", "quote_follow_up_due"].includes(normalizedType) &&
     notification.relatedId
   ) {
     return `/contractor/quotes?quoteId=${encodeURIComponent(notification.relatedId)}`;

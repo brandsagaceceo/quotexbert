@@ -5,6 +5,7 @@ CREATE TABLE "contractor_quote_follow_ups" (
   "quoteId" TEXT NOT NULL,
   "dueAt" TIMESTAMP(3) NOT NULL,
   "note" VARCHAR(1000) NOT NULL DEFAULT '',
+  "remindedFor" TIMESTAMP(3),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "contractor_quote_follow_ups_pkey" PRIMARY KEY ("contractorId", "quoteId"),

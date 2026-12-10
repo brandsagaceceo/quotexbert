@@ -1183,6 +1183,7 @@ model ContractorQuoteFollowUp {
   quote        Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   dueAt        DateTime
   note         String   @default("") @db.VarChar(1000)
+  remindedFor  DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

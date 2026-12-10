@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { getCrmContractor, readCrmBody } from "@/lib/contractor-crm/server";
-import { areQuoteFollowUpsEnabled, parseQuoteFollowUp } from "@/lib/contractor-crm/quote-follow-ups";
+import { areQuoteFollowUpsEnabled, areQuoteFollowUpRemindersEnabled, parseQuoteFollowUp } from "@/lib/contractor-crm/quote-follow-ups";
 import { ownsFollowUpQuote } from "@/lib/contractor-crm/quote-follow-up-server";
 import { prisma } from "@/lib/prisma";
 
@@ -21,7 +21,7 @@ export async function GET(_request: Request, { params }: Context) {
       where: { contractorId_quoteId: { contractorId: actor.contractorId, quoteId: id } },
       select: { dueAt: true, note: true },
     });
-    return NextResponse.json({ followUp }, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json({ followUp, remindersEnabled: areQuoteFollowUpRemindersEnabled() }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[QUOTE FOLLOW-UP] Failed to load", { errorType: error instanceof Error ? error.name : "UnknownError" });
     return NextResponse.json({ error: "Unable to load quote follow-up." }, { status: 500 });

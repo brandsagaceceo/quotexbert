@@ -53,17 +53,25 @@ Production schema changes require explicit approval, migration-history review
 and a verified recovery point.
 
 The existing interactive contractor assistant now has guidance for one-use
-inquiry links, manual quote follow-ups, rescheduling and receipt details. It
+inquiry links, quote follow-ups, rescheduling and receipt details. It
 does not check feature availability, access private records or perform these
 actions. The guidance does not enable AI or any office feature.
 
 Quote-specific follow-up dates and notes and a manually checked dashboard
 queue are prepared behind the default-off `CONTRACTOR_QUOTE_FOLLOWUPS_ENABLED`
 and `CONTRACTOR_QUOTE_FOLLOWUPS_DATABASE_READY` flags and the CRM gates.
-The queue shows up to 20 overdue or seven-day items, omits private notes and
-sends no notifications. The [SQL proposal](./proposals/contractor-quote-follow-ups.sql)
-is unapplied. Focused mocked API and browser checks, Prisma validation and
-TypeScript passed; real database, concurrency and production are unverified.
+The queue shows up to 20 overdue or seven-day items and omits private notes.
+Separately gated scheduled in-app contractor reminders are prepared in the
+existing daily follow-up cron, limited to 100 due items per run. They send no
+customer messages or email. `CONTRACTOR_QUOTE_FOLLOWUP_REMINDERS_ENABLED`
+and `CONTRACTOR_QUOTE_FOLLOWUP_REMINDERS_DATABASE_READY` remain off.
+The [SQL proposal](./proposals/contractor-quote-follow-ups.sql) is unapplied;
+an existing isolated table based on the older proposal needs the
+[review-only upgrade](./proposals/contractor-quote-follow-up-reminders-upgrade.sql).
+Focused mocked API, reminder and browser checks, the targeted existing cron
+test, Prisma validation and TypeScript passed; real cron delivery, database,
+concurrency and production are unverified. The broader existing cron
+authorization test fails on an unrelated expected scheduled-route list.
 Production schema changes require explicit approval, migration-history review
 and a verified recovery point.
 

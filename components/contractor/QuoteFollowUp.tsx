@@ -12,6 +12,7 @@ function localDateTime(value: string): string {
 export default function QuoteFollowUp({ quoteId, onDirtyChange }: { quoteId: string; onDirtyChange: (dirty: boolean) => void }) {
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState(false);
+  const [remindersEnabled, setRemindersEnabled] = useState(false);
   const [exists, setExists] = useState(false);
   const [dueAt, setDueAt] = useState("");
   const [note, setNote] = useState("");
@@ -34,6 +35,7 @@ export default function QuoteFollowUp({ quoteId, onDirtyChange }: { quoteId: str
           setExists(Boolean(data.followUp));
           setDueAt(data.followUp ? localDateTime(data.followUp.dueAt) : "");
           setNote(data.followUp?.note || "");
+          setRemindersEnabled(data.remindersEnabled === true);
           setAvailable(true);
         }
       })
@@ -70,7 +72,7 @@ export default function QuoteFollowUp({ quoteId, onDirtyChange }: { quoteId: str
 
   return <section className="rounded-lg border border-slate-200 p-4">
     <h3 className="font-semibold text-slate-900">Private quote follow-up</h3>
-    <p className="mt-1 text-sm text-slate-600">Check the dashboard queue manually. No reminder or customer message is sent. Save changes before switching quotes.</p>
+    <p className="mt-1 text-sm text-slate-600">{remindersEnabled ? "When due, a scheduled check can create an in-app reminder for you; check the dashboard queue too." : "Check the dashboard queue manually; in-app reminders are unavailable."} No customer message is sent. Save changes before switching quotes.</p>
     {loading && <p role="status" className="mt-2 text-sm">Loading follow-up...</p>}
     {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="mt-2 text-sm text-green-700">{notice}</p>}
