@@ -28,7 +28,7 @@ async function main() {
         const exports = {};
         const require = (name) => {
           if (name === "react") return window.React;
-          if (name === "@/lib/contractor-crm/inquiries") return { INQUIRY_TIMEFRAMES: ["Not sure", "Flexible", "Within a month", "1 to 3 months", "More than 3 months"] };
+          if (name === "@/lib/contractor-crm/inquiries") return { INQUIRY_CONSENT_TEXT: "I agree to share these details with the contractor for this inquiry.", INQUIRY_CONSENT_VERSION: "inquiry-share-v1", INQUIRY_TIMEFRAMES: ["Not sure", "Flexible", "Within a month", "1 to 3 months", "More than 3 months"] };
           throw new Error("Unexpected import: " + name);
         };
         ${compiled}
@@ -44,11 +44,12 @@ async function main() {
       await page.getByRole("checkbox").check();
       await page.getByRole("button", { name: "Submit inquiry" }).click();
       await page.getByText("Your inquiry was submitted.", { exact: false }).waitFor();
-      const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; body: { token: string; consent: boolean; trade: string; city: string; timeframe: string } }> }).calls);
+      const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; body: { token: string; consent: boolean; consentVersion: string; trade: string; city: string; timeframe: string } }> }).calls);
       assert.equal(calls.length, 1);
       assert.equal(calls[0]?.url, "/api/customer-inquiries");
       assert.equal(calls[0]?.body.token, token);
       assert.equal(calls[0]?.body.consent, true);
+      assert.equal(calls[0]?.body.consentVersion, "inquiry-share-v1");
       assert.equal(calls[0]?.body.trade, "Plumbing");
       assert.equal(calls[0]?.body.city, "Toronto");
       assert.equal(calls[0]?.body.timeframe, "Within a month");

@@ -67,13 +67,19 @@ deduplication, notification or automatic message. Token hashes are stored;
 the browser removes the bearer token from the URL after opening. The CRM
 gates and default-off `CONTRACTOR_CUSTOMER_INQUIRIES_ENABLED`,
 `CONTRACTOR_CUSTOMER_INQUIRIES_DATABASE_READY` and
-`CONTRACTOR_CUSTOMER_INQUIRIES_RATE_LIMIT_READY` gates are required.
+`CONTRACTOR_CUSTOMER_INQUIRIES_RATE_LIMIT_READY` gates are required, as is
+the new default-off `CONTRACTOR_CUSTOMER_INQUIRIES_CONSENT_DATABASE_READY`.
 The [SQL proposal](./proposals/contractor-customer-inquiry-links.sql) is
 unapplied. The rate-limit readiness flag does not implement rate limiting.
 Before enabling, implement and verify distributed public endpoint abuse
 protection, review privacy/consent and third-party script access to URL
-fragments, and implement link-record retention. Separate auditable consent
-records are not yet stored. Focused mocked API/browser checks and TypeScript
+fragments, and implement link-record retention. A proposed customer schema
+extension records server time and consent version transactionally on the new
+record; version `inquiry-share-v1` is “I agree to share these details with the
+contractor for this inquiry.” It is not identity verification or marketing
+consent and is not yet displayed in the CRM. Existing tables need the
+unapplied [consent upgrade](./proposals/contractor-customer-inquiry-consent-upgrade.sql).
+Focused mocked API/browser checks, Prisma validation/generation and TypeScript
 passed; real database transactions, concurrency and production are unverified.
 Production schema changes require explicit approval, migration-history review
 and a verified recovery point.

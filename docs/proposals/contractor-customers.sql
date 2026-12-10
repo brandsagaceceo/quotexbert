@@ -12,6 +12,8 @@ CREATE TABLE "contractor_customers" (
   "notes" TEXT NOT NULL DEFAULT '',
   "nextFollowUpAt" TIMESTAMP(3),
   "followUpRemindedFor" TIMESTAMP(3),
+  "inquiryConsentAt" TIMESTAMP(3),
+  "inquiryConsentVersion" VARCHAR(64),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   CONSTRAINT "contractor_customers_pkey" PRIMARY KEY ("id"),

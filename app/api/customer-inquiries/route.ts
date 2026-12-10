@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
-import { areCustomerInquiriesEnabled, parseCustomerInquiry } from "@/lib/contractor-crm/inquiries";
+import { areCustomerInquiriesEnabled, INQUIRY_CONSENT_VERSION, parseCustomerInquiry } from "@/lib/contractor-crm/inquiries";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +49,8 @@ export async function POST(request: Request) {
       });
       if (consumed.count !== 1) return false;
       await tx.contractorCustomer.create({
-        data: { ...input.customer, contractorId: link.contractorId, homeownerId: null, source: "external" },
+        data: { ...input.customer, contractorId: link.contractorId, homeownerId: null, source: "external",
+          inquiryConsentAt: now, inquiryConsentVersion: INQUIRY_CONSENT_VERSION },
         select: { id: true },
       });
       return true;

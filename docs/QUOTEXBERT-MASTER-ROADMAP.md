@@ -85,13 +85,21 @@ limited to 10 per contractor per rolling 24 hours. Links are bearer secrets,
 shown only once and stored as hashes; possession permits one submission.
 The fragment is removed from the browser address on opening, so reloading
 requires the original link. Submissions require consent but do not yet retain
-a separate auditable consent record.
+a separate identity-verification record. A prepared schema extension records
+the server receipt time and consent version on the newly created customer in
+the same transaction as link consumption. Version `inquiry-share-v1` means:
+“I agree to share these details with the contractor for this inquiry.”
+This records an asserted agreement for this inquiry only, not verified
+identity or marketing consent; the existing CRM does not display it yet.
 
 The CRM gates and `CONTRACTOR_CUSTOMER_INQUIRIES_ENABLED`,
-`CONTRACTOR_CUSTOMER_INQUIRIES_DATABASE_READY` and
+`CONTRACTOR_CUSTOMER_INQUIRIES_DATABASE_READY`,
+`CONTRACTOR_CUSTOMER_INQUIRIES_CONSENT_DATABASE_READY` and
 `CONTRACTOR_CUSTOMER_INQUIRIES_RATE_LIMIT_READY` must all remain off until
 the [SQL proposal](./proposals/contractor-customer-inquiry-links.sql) and
-CRM schema are approved and installed. The rate-limit flag is only an
+CRM schema are approved and installed. Existing customer tables also need the
+unapplied [consent upgrade](./proposals/contractor-customer-inquiry-consent-upgrade.sql).
+The rate-limit flag is only an
 operator readiness gate, **not an implementation of distributed abuse
 protection**. Before activation, implement and verify reliable public
 endpoint rate limiting, review privacy/consent and third-party script access

@@ -989,6 +989,8 @@ model ContractorCustomer {
   notes           String   @default("") @db.Text
   nextFollowUpAt  DateTime?
   followUpRemindedFor DateTime?
+  inquiryConsentAt DateTime?
+  inquiryConsentVersion String? @db.VarChar(64)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   appointments    ContractorCustomerAppointment[]

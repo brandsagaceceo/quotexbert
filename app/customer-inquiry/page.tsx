@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { INQUIRY_TIMEFRAMES } from "@/lib/contractor-crm/inquiries";
+import { INQUIRY_CONSENT_TEXT, INQUIRY_CONSENT_VERSION, INQUIRY_TIMEFRAMES } from "@/lib/contractor-crm/inquiries";
 
 export default function CustomerInquiryPage() {
   const [token, setToken] = useState("");
@@ -31,7 +31,7 @@ export default function CustomerInquiryPage() {
     try {
       const response = await fetch("/api/customer-inquiries", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, name, email, phone, message, trade, city, timeframe, website, consent }),
+        body: JSON.stringify({ token, name, email, phone, message, trade, city, timeframe, website, consent, consentVersion: INQUIRY_CONSENT_VERSION }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to submit the inquiry.");
@@ -60,7 +60,7 @@ export default function CustomerInquiryPage() {
         </label>
         <label className="block text-sm">Inquiry<textarea required maxLength={5000} value={message} onChange={(event) => setMessage(event.target.value)} className="mt-1 w-full rounded border p-2" /></label>
         <label className="hidden" aria-hidden="true">Website<input tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} /></label>
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" required checked={consent} onChange={(event) => setConsent(event.target.checked)} />I agree to share these details with the contractor for this inquiry.</label>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" required checked={consent} onChange={(event) => setConsent(event.target.checked)} />{INQUIRY_CONSENT_TEXT}</label>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <button disabled={busy} className="rounded bg-rose-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? "Sending..." : "Submit inquiry"}</button>
       </form>}
