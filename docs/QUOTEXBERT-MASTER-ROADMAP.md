@@ -4,6 +4,43 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Marketplace transition checkpoint — 2026-12-09
+
+- Pricing administration is temporarily **read-only**: authenticated admins
+  can view existing rules, but POST and DELETE return 503 until a reviewed
+  approval workflow and durable audit are implemented. The lock cannot be
+  bypassed by setting an environment flag. This intentionally pauses existing
+  administrative edits; it does not change stored prices or customer access.
+  The former unaudited modification path remains historical context below.
+- The dedicated local PostgreSQL cluster ran `test-credit-adjustments` and
+  `test-finance` successfully with fictional records and a separately identified
+  disposable database for each. Both databases were removed and the cluster
+  stopped. PowerShell's `RemoteSigned` policy was set only for each child
+  process; no machine, user or group policy was changed. Do not override a
+  configured group policy; the runner refuses an already-running cluster.
+  Production financial flags, permissions and deployment remain unverified.
+- `test-pricing-audit-proposal` also exercised the exact review document SQL
+  and its shape and duplicate-request constraints in a third disposable
+  database. It does not implement approval or atomic pricing writes, and no
+  production schema was changed.
+- **Next customer-facing work, ordered while Vercel is unavailable:**
+  1. Quote journey reliability: extend focused local tests of manual draft,
+     submission, homeowner viewing/response, acceptance, authorization and
+     status transitions; fix only reproducible issues in existing quote flows.
+     The historical quote GET 500 and authentication failure still need fresh
+     runtime logs and real-session verification after service returns.
+  2. Messaging and job handoff: verify existing homeowner/contractor
+     conversation access, message delivery/error recovery and status updates
+     using mocked or guarded local fixtures, without sending customer messages.
+  3. Existing homeowner job completion and contractor dashboard usability:
+     address reproducible nonfinancial UX and privacy issues with focused tests,
+     without changing customer records or introducing another workflow.
+  4. SEO/mobile and inspiration UI regressions are lower-priority offline work.
+     Public feed activation, appointments, AI spend, billing, shared-cache
+     architectural changes and full browser acceptance remain blocked on their
+     existing approvals, infrastructure or an available preview/Production.
+  This is a priority assessment, not a claim that the live journey is fixed.
+
 ## Revenue Management Centre preparation — 2026-12-09
 
 - **Subscriber preparation:** The Revenue Centre now has an admin-authorized,
@@ -19,10 +56,9 @@ This is the single development checklist for the existing QuoteXbert platform.
   runner now supports `test-credit-adjustments` for admin authorization, gates,
   source balances, audit metadata, retries, concurrent same/different keys,
   cross-ledger collisions and rollback. It writes fictional fixtures only after
-  checking the local marker and database identity. Running it was blocked by
-  the machine's PowerShell script execution policy; real PostgreSQL coverage
-  remains unverified. Keep the adjustment flag off pending an authorized run
-  and review; mocked tests are not a substitute.
+  checking the local marker and database identity. Both this test and the
+  existing finance suite passed on real disposable PostgreSQL; keep the
+  adjustment flag off pending policy, production readiness and owner approval.
 - **Implemented, pending deployment verification:** `/admin/revenue` is linked
   from the existing admin dashboard. It presents proposed plan/category
   mappings, links to existing pricing/refund/subscriber workflows, effective
@@ -46,12 +82,11 @@ This is the single development checklist for the existing QuoteXbert platform.
   allocated credits, not monetary revenue. The page reports unavailable data
   rather than substituting zero; Stripe and the database remain unverified in
   Production. There is no attribution or verified acquisition spend tracking.
-- **Financial-control review gap:** Existing lead-pricing POST and DELETE
-  require an administrator, but have no dedicated mutation feature gate or
-  persistent actor/reason audit history. Do not treat those controls as
-  approval-gated or audited; production configuration and activity were not
-  verified. A reviewed default-off write gate and durable audit design are
-  needed before the new pricing workflow is declared ready. The existing
+- **Financial-control review gap:** Lead-pricing POST and DELETE were
+  administrator-only but lacked persistent actor/reason audit history. Both
+  endpoints now fail closed for administrators as well, until a reviewed
+  default-off write gate and durable audit design are implemented. Production
+  configuration, activity and deployment were not verified. The existing
   founding-offer display flag defaults on unless explicitly disabled; that flag
   alone is not proof of checkout availability or payment approval. Preserve
   existing subscribers and do not assume all legacy billing controls are off.
@@ -64,235 +99,17 @@ This is the single development checklist for the existing QuoteXbert platform.
   The proposed plan allowances shown in the centre are existing code values,
   not approved pricing or an activation decision.
 
-### Exact schema proposals — review only, not applied
+### Consolidated activation review
 
-The following are proposed SQL changes, not migrations installed in Prisma.
-Review the exact Production history, dependencies, data, privileges and a
-verified restore before separately approving any migration. No values are
-seeded and no existing subscription is modified. Update the Prisma schema and
-application with a separately reviewed migration only after approval.
-
-**A. Trade/location pricing.** The current baseline creates both indexes shown
-below. After verifying the composite index exists, remove only the redundant
-single-trade index and remove `@unique` from `LeadPricing.trade` in Prisma:
-
-```sql
-DROP INDEX "public"."lead_pricing_trade_key";
-```
-
-Keep `"lead_pricing_trade_city_key"`. Rollback requires confirming that no trade
-has multiple city rows before recreating the single-trade unique index; otherwise
-rollback must stop for manual reconciliation. Verify price lookup, default-city
-fallback, concurrent writes and existing rules in an isolated database.
-
-**B. Versioned plan proposals.** Drafts are review records, not another
-subscription system, and do not grant entitlements or publish prices.
-
-```sql
-CREATE TABLE "public"."contractor_plan_drafts" (
-  "id" TEXT PRIMARY KEY,
-  "planKey" TEXT NOT NULL,
-  "revision" INTEGER NOT NULL CHECK ("revision" > 0),
-  "name" TEXT NOT NULL,
-  "categoryIds" JSONB NOT NULL CHECK (jsonb_typeof("categoryIds") = 'array'),
-  "leadCredits" INTEGER CHECK ("leadCredits" >= 0),
-  "aiCredits" INTEGER CHECK ("aiCredits" >= 0),
-  "proposedPriceCents" INTEGER CHECK ("proposedPriceCents" > 0),
-  "currency" TEXT CHECK ("currency" ~ '^[A-Z]{3}$'),
-  "status" TEXT NOT NULL DEFAULT 'draft'
-    CHECK ("status" IN ('draft', 'review', 'approved', 'rejected')),
-  "createdById" TEXT NOT NULL REFERENCES "public"."users"("id") ON DELETE RESTRICT,
-  "reviewedById" TEXT REFERENCES "public"."users"("id") ON DELETE RESTRICT,
-  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "reviewedAt" TIMESTAMP(3),
-  UNIQUE ("planKey", "revision")
-);
-```
-
-Require audited review, immutable approved revisions, category validation,
-explicit prices, subscriber transition policy and a separate controlled
-publishing design before any draft can affect `ContractorSubscription`.
-
-**C. Acquisition proposals and manual spend records.** These track proposals
-and reported expenses only; they neither transfer funds nor automatically
-assign revenue. No percentage or amount is supplied by this migration.
-
-```sql
-CREATE TABLE "public"."acquisition_budget_proposals" (
-  "id" TEXT PRIMARY KEY,
-  "periodStart" DATE NOT NULL,
-  "periodEnd" DATE NOT NULL CHECK ("periodEnd" >= "periodStart"),
-  "proposedBasisPoints" INTEGER CHECK ("proposedBasisPoints" BETWEEN 0 AND 10000),
-  "proposedCapCents" BIGINT CHECK ("proposedCapCents" >= 0),
-  "currency" TEXT CHECK ("currency" ~ '^[A-Z]{3}$'),
-  "revenueBasis" TEXT,
-  "status" TEXT NOT NULL DEFAULT 'draft'
-    CHECK ("status" IN ('draft', 'review', 'approved', 'rejected')),
-  "createdById" TEXT NOT NULL REFERENCES "public"."users"("id") ON DELETE RESTRICT,
-  "reviewedById" TEXT REFERENCES "public"."users"("id") ON DELETE RESTRICT,
-  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "reviewedAt" TIMESTAMP(3)
-);
-CREATE TABLE "public"."acquisition_spend_records" (
-  "id" TEXT PRIMARY KEY,
-  "budgetProposalId" TEXT NOT NULL
-    REFERENCES "public"."acquisition_budget_proposals"("id") ON DELETE RESTRICT,
-  "amountCents" BIGINT NOT NULL CHECK ("amountCents" > 0),
-  "currency" TEXT NOT NULL CHECK ("currency" ~ '^[A-Z]{3}$'),
-  "incurredOn" DATE NOT NULL,
-  "source" TEXT NOT NULL,
-  "externalReference" TEXT,
-  "status" TEXT NOT NULL DEFAULT 'reported'
-    CHECK ("status" IN ('reported', 'verified', 'void')),
-  "recordedById" TEXT NOT NULL REFERENCES "public"."users"("id") ON DELETE RESTRICT,
-  "verifiedById" TEXT REFERENCES "public"."users"("id") ON DELETE RESTRICT,
-  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "verifiedAt" TIMESTAMP(3)
-);
-CREATE INDEX "acquisition_spend_records_budget_date_idx"
-  ON "public"."acquisition_spend_records"("budgetProposalId", "incurredOn");
-```
-
-Define approval, evidence, amendments, revenue basis and refund/dispute handling
-before enabling persistence or interpreting a record as paid expenditure.
-
-**D. Financial record provenance.** Extend the existing `transactions` table,
-not the credit ledgers, with nullable verified-event fields. Historical rows
-remain unknown until reconciled against authenticated Stripe records.
-
-```sql
-ALTER TABLE "public"."transactions"
-  ADD COLUMN "amountCents" BIGINT,
-  ADD COLUMN "currency" TEXT CHECK ("currency" ~ '^[A-Z]{3}$'),
-  ADD COLUMN "stripeLivemode" BOOLEAN,
-  ADD COLUMN "stripeCheckoutSessionId" TEXT;
-CREATE UNIQUE INDEX "transactions_stripeCheckoutSessionId_key"
-  ON "public"."transactions"("stripeCheckoutSessionId")
-  WHERE "stripeCheckoutSessionId" IS NOT NULL;
-```
-
-Before using these fields, design and test a single idempotent verified paid
-event per purchase in the existing transaction model. Reconcile existing invoice
-duplicates before considering an invoice uniqueness constraint. Keep refunds,
-disputes, fees and taxes explicit; split lead/AI allocations must not duplicate
-the payment. Never infer historical currency, mode or net revenue from these
-new nullable columns.
-
-### Migration decision, preflight and rollback checklist — review only
-
-The four SQL proposals above are exact candidates, **not approved migrations**.
-No release should automatically execute them. Each needs a separately approved
-Prisma migration and matching generated client/application changes, rehearsed
-against an isolated restored copy and deployed only after approval of that exact
-change. Review production migration history, drift, existing indexes, privileges,
-locking time and application compatibility first; do not run unrelated pending
-migrations. Take a consistent, encrypted, access-controlled backup and verify a
-restore to a separate isolated database, including row counts and application
-read checks. Record recovery point, backup owner, write-pause and maintenance
-plan; rollback cannot be assumed to undo business activity.
-
-Read-only preflight examples (run only against the intended database with
-authorized access; inspect results rather than exporting customer details):
-
-```sql
-SELECT migration_name, finished_at, rolled_back_at
-FROM "_prisma_migrations" ORDER BY started_at;
-SELECT tablename, indexname, indexdef FROM pg_indexes
-WHERE schemaname = 'public'
-  AND tablename IN ('lead_pricing', 'transactions', 'contractor_plan_drafts',
-    'acquisition_budget_proposals', 'acquisition_spend_records');
-SELECT trade, count(*) FROM "public"."lead_pricing"
-GROUP BY trade HAVING count(*) > 1;
-SELECT "stripeInvoiceId", count(*) FROM "public"."transactions"
-WHERE "stripeInvoiceId" IS NOT NULL
-GROUP BY "stripeInvoiceId" HAVING count(*) > 1;
-SELECT to_regclass('public.contractor_plan_drafts'),
-       to_regclass('public.acquisition_budget_proposals'),
-       to_regclass('public.acquisition_spend_records');
-```
-
-- **A — `lead_pricing`:** Confirm both named unique indexes and composite
-  `(trade, city)` uniqueness actually exist, and verify default-city lookup
-  and all existing write paths. Dropping the trade index permits multiple
-  cities and changes compatibility with any old code assuming one row per
-  trade. To roll back, first pause pricing writes and run the duplicate-trade
-  query above. If it returns any rows, stop and obtain an approved manual
-  reconciliation; never delete rules automatically. Only when no duplicates
-  exist: `CREATE UNIQUE INDEX "lead_pricing_trade_key" ON
-  "public"."lead_pricing"("trade");`, restore the previous Prisma schema/client
-  and verify lookups. Index creation can lock or fail if writes race.
-- **B — `contractor_plan_drafts`, referencing `users`:** The SQL creates only
-  proposal records; it does not enforce immutable approval or validation of
-  actual category IDs, activate pricing, or migrate subscribers. Those require
-  separately tested authorization, audit and publishing logic. Rollback after
-  disabling dependent code and preserving/exporting any approved audit data:
-  `DROP TABLE "public"."contractor_plan_drafts";`. Dropping it destroys drafts
-  and review history; restore or retain records as required before approval.
-- **C — `acquisition_budget_proposals` and `acquisition_spend_records`,
-  referencing `users`:** No automatic spend or collected-revenue accounting is
-  provided. Verification evidence, amended records and currency/revenue basis
-  need application enforcement. After disabling dependent code and preserving
-  records, rollback in dependency order: `DROP TABLE
-  "public"."acquisition_spend_records";` then `DROP TABLE
-  "public"."acquisition_budget_proposals";`. This destroys budget/spend audit
-  history; restore/export first and verify retention requirements.
-- **D — `transactions`:** The nullable columns preserve old rows but do not
-  reconcile them. Check for conflicting proposed column/index names, old/new
-  client compatibility, webhook retries, subscription versus purchase event
-  ownership and possible multiple rows per checkout before enforcing uniqueness.
-  The partial unique index applies only to the same non-null checkout session;
-  it does not deduplicate invoices. After stopping new writes, exporting
-  provenance and rolling back dependent application code, rollback is:
-
-```sql
-DROP INDEX "public"."transactions_stripeCheckoutSessionId_key";
-ALTER TABLE "public"."transactions"
-  DROP COLUMN "stripeCheckoutSessionId",
-  DROP COLUMN "stripeLivemode",
-  DROP COLUMN "currency",
-  DROP COLUMN "amountCents";
-```
-
-  This destroys captured provenance; do not roll back without preserving and
-  reconciling it. Reconcile historical invoice duplicates, taxes, refunds,
-  disputes and test/live mode from authenticated evidence, never by inference.
-
-Trial and promotion persistence have no approved schema or migration proposal
-yet: settle eligibility, abuse prevention, terms and whether existing Stripe
-objects suffice before designing one. The existing introductory-trial table is
-not a promotion system. Existing subscriber rows and Stripe subscriptions must
-not be silently rewritten when plan configuration is introduced.
-
-### Consolidated owner decisions before implementation or activation
-
-1. Approve trade/category taxonomy, location fallback and exact subscription
-   and lead prices, currency, taxes and separate lead/AI allowances; choose
-   effective dates and changes for existing subscribers (including
-   grandfathering, cancellation and upgrade/downgrade rules).
-2. Set trial length, eligibility, verified business identity/uniqueness, existing
-   trial reconciliation and abuse controls; decide promotion type, duration,
-   audience, stacking, expiration and approval workflow.
-3. Decide lead eligibility, invalid-lead evidence/deadlines, refund and credit
-   expiry policies, permitted administrative adjustment sources, operator
-   permissions, limits and audit retention.
-4. Approve financial reconciliation scope and revenue basis (gross/net, taxes,
-   refunds, disputes, fees, currency and mode), acquisition percentage/cap,
-   attribution, spending evidence and who can approve any spending. No automatic
-   spending is proposed.
-5. Separately approve exact migrations and their tested backups/rollback,
-   phased rollout, feature-gate changes, Stripe/tax readiness and production
-   verification. Do not modify subscriptions or enable payment flows until
-   those approvals and controls exist.
+Exact review-only SQL proposals, preflight, rollback and owner decisions are maintained in [Revenue activation approval](./REVENUE-ACTIVATION-APPROVAL.md). No schema changes are approved or applied by this document.
 
 ## Pricing security and contractor revenue architecture — 2026-12-09
 
-- Pricing administration GET, POST and DELETE now use the same authenticated
-  administrator check. The DELETE authorization gap is closed. Pricing saves
-  use the existing Prisma `LeadPricing` model instead of SQLite-specific SQL;
-  invalid or non-positive prices are rejected, and the admin UI displays errors.
-  An anonymous user or non-admin cannot read or change pricing in the focused
-  route tests. These are mocked tests; PostgreSQL execution and deployed behavior
-  still need verification. No pricing records or configuration were changed.
+- Historically, pricing administration GET, POST and DELETE were secured with
+  an authenticated administrator check, and SQLite-specific save SQL was
+  replaced with Prisma. The later marketplace transition checkpoint supersedes
+  the old write behavior: POST and DELETE now remain locked until approved
+  auditing is implemented. No pricing records or configuration were changed.
 - The schema has both a unique trade and a unique trade/city pair. Therefore
   more than one city rule for the same trade cannot currently be stored; the
   endpoint reports a conflict rather than overwriting another rule. Supporting
@@ -329,16 +146,14 @@ not be silently rewritten when plan configuration is introduced.
   gates. Confirm schema readiness, exact pricing, webhook delivery, retry and
   refund behavior before activation; no new ledger or payment integration is
   needed.
-- **Administrative adjustments — NOT COMPLETE:** The existing ledger supports
-  adjustment entries and metadata, but an authorized adjustment workflow with
-  actor, reason, idempotency, source/purpose, balance safeguards and an
-  accessible audit trail has not been established. Implement against the
-  existing ledger, default-off, after the adjustment and approval policies are
-  agreed; never apply changes to customer balances during testing.
+- **Administrative adjustments — GATED:** The existing ledger workflow records
+  actor, reason, idempotency and source and is covered by isolated PostgreSQL
+  tests. Keep it disabled until the adjustment policy, production readiness
+  and activation are approved; never use customer balances as test fixtures.
 - **Lead pricing — PARTIAL:** Trade/city rules and lookup exist, with the
-  one-city-per-trade schema limitation above. Positive whole-cent input can be
-  configured by an admin; actual prices, fallback behavior and rollout require
-  explicit approval. The existing page's example prices are not approved.
+  one-city-per-trade schema limitation above. Admin writes are currently locked;
+  actual prices, fallback behavior, audited approval and rollout require
+  explicit approval.
 - **Revenue and acquisition budget — NOT COMPLETE:** Invoice transaction and
   affiliate attribution data and an assumptions-based economics calculator
   exist. Existing analytics are not a reconciled net subscription revenue

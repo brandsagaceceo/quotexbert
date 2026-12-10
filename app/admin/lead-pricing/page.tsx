@@ -137,8 +137,9 @@ export default function AdminLeadPricingPage() {
             Lead Pricing Management
           </h1>
           <p className="text-neutral-600">
-            Configure pricing for lead claims by trade and city
+            Review existing lead pricing by trade and city
           </p>
+          <p className="mt-2 text-sm text-amber-800">Pricing changes are disabled pending approval and durable audit controls. Existing rules remain unchanged.</p>
         </div>
 
         {error && (
@@ -253,7 +254,8 @@ export default function AdminLeadPricingPage() {
               {!showAddForm && (
                 <button
                   onClick={() => setShowAddForm(true)}
-                  className="bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-dark"
+                  disabled
+                  className="bg-brand text-white px-4 py-2 rounded-lg disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Add Pricing Rule
                 </button>
@@ -270,7 +272,8 @@ export default function AdminLeadPricingPage() {
               </div>
               <button
                 onClick={() => setShowAddForm(true)}
-                className="text-brand hover:underline"
+                disabled
+                className="text-brand disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Add your first pricing rule
               </button>
@@ -331,13 +334,15 @@ export default function AdminLeadPricingPage() {
                         <div className="flex justify-end space-x-2">
                           <button
                             onClick={() => handleEdit(item)}
-                            className="text-brand hover:text-brand-dark text-sm font-medium"
+                            disabled
+                            className="text-brand text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Edit
                           </button>
                           <button
                             onClick={() => handleDelete(item.trade, item.city)}
-                            className="text-red-600 hover:text-red-800 text-sm font-medium"
+                            disabled
+                            className="text-red-600 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Delete
                           </button>
@@ -351,34 +356,6 @@ export default function AdminLeadPricingPage() {
           )}
         </div>
 
-        {/* Quick Setup */}
-        <div className="mt-8 bg-rose-50 rounded-xl p-6 border border-rose-200">
-          <h3 className="text-lg font-semibold text-rose-950 mb-4">
-            💡 Quick Setup Suggestions
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-            <div>
-              <h4 className="font-medium text-rose-900 mb-2">
-                Common Trade Pricing:
-              </h4>
-              <ul className="space-y-1 text-rose-900">
-                <li>• Plumbing: $12.00 - $15.00</li>
-                <li>• Electrical: $15.00 - $20.00</li>
-                <li>• Painting: $8.00 - $12.00</li>
-                <li>• Roofing: $20.00 - $25.00</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-medium text-rose-900 mb-2">Pro Tips:</h4>
-              <ul className="space-y-1 text-rose-900">
-                <li>• Use "default" city for general pricing</li>
-                <li>• Higher prices for specialized trades</li>
-                <li>• City-specific pricing for competitive markets</li>
-                <li>• Monitor contractor feedback on pricing</li>
-              </ul>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

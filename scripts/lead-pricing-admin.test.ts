@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { NextRequest } from "next/server";
-import { Prisma } from "@prisma/client";
 
 type Rule = { trade: string; city: string; priceCents: number };
 let identity: "anonymous" | "non-admin" | "admin" = "anonymous";
@@ -31,26 +30,8 @@ mockModule("@/lib/prisma", {
         operations++;
         return [...rules.values()];
       },
-      upsert: async ({ where, create, update }: {
-        where: { trade_city: { trade: string; city: string } };
-        create: Rule;
-        update: { priceCents: number };
-      }) => {
-        operations++;
-        const id = key(where.trade_city.trade, where.trade_city.city);
-        const current = rules.get(id);
-        if (!current && [...rules.values()].some((rule) => rule.trade === create.trade)) {
-          throw new Prisma.PrismaClientKnownRequestError("Unique constraint", {
-            code: "P2002",
-            clientVersion: "test",
-          });
-        }
-        rules.set(id, current ? { ...current, ...update } : create);
-      },
-      deleteMany: async ({ where }: { where: { trade: string; city: string } }) => {
-        operations++;
-        rules.delete(key(where.trade, where.city));
-      },
+      upsert: async () => { operations++; throw new Error("Unexpected pricing write"); },
+      deleteMany: async () => { operations++; throw new Error("Unexpected pricing delete"); },
     },
   },
 });
@@ -89,36 +70,34 @@ test("anonymous and non-admin users cannot read or modify pricing", async () => 
   }
 });
 
-test("an administrator can list, create, update, and delete an exact rule", async () => {
+test("administrators can read pricing but cannot change or delete it", async () => {
   identity = "admin";
   rules.clear();
-  assert.equal((await post({ trade: " plumbing ", priceCents: 500 })).status, 200);
-  assert.deepEqual(await (await GET()).json(), [{ trade: "plumbing", city: "default", priceCents: 500 }]);
-  assert.equal((await post({ trade: "plumbing", city: "default", priceCents: 700 })).status, 200);
-  assert.equal(rules.get(key("plumbing", "default"))?.priceCents, 700);
-  assert.equal((await remove("plumbing", "other")).status, 200);
-  assert.equal(rules.size, 1);
-  assert.equal((await remove()).status, 200);
-  assert.equal(rules.size, 0);
+  rules.set(key("plumbing", "default"), { trade: "plumbing", city: "default", priceCents: 500 });
+  const result = await GET();
+  assert.equal(result.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(await result.json(), [{ trade: "plumbing", city: "default", priceCents: 500 }]);
+  operations = 0;
+  assert.equal((await post({ trade: "plumbing", city: "default", priceCents: 700 })).status, 503);
+  assert.equal((await post({ trade: "electrical", city: "default", priceCents: 900 })).status, 503);
+  assert.equal((await remove()).status, 503);
+  assert.equal(operations, 0);
+  assert.deepEqual([...rules.values()], [{ trade: "plumbing", city: "default", priceCents: 500 }]);
 });
 
-test("invalid prices, empty keys, and conflicting city rules do not change pricing", async () => {
+test("environment flags cannot bypass the pricing write lock", async () => {
   identity = "admin";
-  rules.clear();
-  assert.equal((await post({ trade: "plumbing", city: "default", priceCents: 500 })).status, 200);
-  const before = operations;
-  for (const invalid of [
-    { trade: "", priceCents: 500 },
-    { trade: "plumbing", city: "", priceCents: 500 },
-    { trade: "plumbing", priceCents: 0 },
-    { trade: "plumbing", priceCents: -1 },
-    { trade: "plumbing", priceCents: 1.5 },
-    { trade: "plumbing", priceCents: 2_147_483_648 },
-  ]) {
-    assert.equal((await post(invalid)).status, 400);
+  process.env.ADMIN_LEAD_PRICING_WRITES_ENABLED = "true";
+  process.env.LEAD_PRICING_AUDIT_DATABASE_READY = "true";
+  operations = 0;
+  try {
+    const response = await post({ trade: "plumbing", priceCents: 900 });
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).error, /approval and durable auditing/);
+    assert.equal((await remove()).status, 503);
+    assert.equal(operations, 0);
+  } finally {
+    delete process.env.ADMIN_LEAD_PRICING_WRITES_ENABLED;
+    delete process.env.LEAD_PRICING_AUDIT_DATABASE_READY;
   }
-  assert.equal((await remove("plumbing", "")).status, 400);
-  assert.equal(operations, before);
-  assert.equal((await post({ trade: "plumbing", city: "toronto", priceCents: 900 })).status, 409);
-  assert.deepEqual([...rules.values()], [{ trade: "plumbing", city: "default", priceCents: 500 }]);
 });

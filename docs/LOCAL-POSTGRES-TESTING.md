@@ -23,6 +23,8 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-te
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-feed
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-job-acceptance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-finance
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-credit-adjustments
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-pricing-audit-proposal
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-stripe-offline
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-stripe-acceptance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action rehearse-hq
@@ -30,7 +32,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-te
 ```
 
 `init` is a one-time operation and refuses to overwrite an existing cluster.
-The process-scoped PowerShell policy does not change the machine policy.
+The process-scoped PowerShell policy does not change machine or user policy.
+Review `Get-ExecutionPolicy -List` and do not attempt to override a configured
+group policy. Run only a trusted, reviewed local script.
 The cluster uses a generated password encrypted for the current Windows user,
 a restricted state directory, and SCRAM authentication. The runner constructs
 its own local connection, checks the listener's process and a database identity
@@ -64,6 +68,16 @@ is established leaves the database in place and reports its name for inspection.
 
 The finance test exercises application ledger services, not Stripe webhooks,
 checkout, authenticated routes, actual trial issuance or production data.
+
+`test-credit-adjustments` uses the same safeguards and tests the existing admin
+adjustment route against PostgreSQL with fictional identities, including
+authorization, source balances, audit data, concurrent requests and rollback.
+Authentication is mocked; this does not verify Clerk or production settings.
+`test-pricing-audit-proposal` executes the exact review-only SQL from
+[Revenue activation approval](./REVENUE-ACTIVATION-APPROVAL.md) in another
+disposable database and tests its constraints. It does not activate pricing
+writes or establish approval workflow, privilege restrictions or production
+compatibility.
 
 `test-stripe-offline` uses the same disposable-database safeguards and migration
 sequence, plus `20261207210000_add_contractor_monthly_credit_topups`. It
