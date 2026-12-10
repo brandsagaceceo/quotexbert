@@ -17,6 +17,7 @@ export async function GET() {
       take: 100,
       select: {
         id: true,
+        slotKey: true,
         topicId: true,
         title: true,
         slug: true,

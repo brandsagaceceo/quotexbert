@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { APPROVED_AFFILIATE_PRODUCTS } from "@/lib/seo/affiliate-products";
+import { APPROVED_AFFILIATE_PRODUCTS, CATALOGUE_GUIDE_SLOT_PREFIX } from "@/lib/seo/affiliate-products";
 import SeoArticleMarkdown from "@/components/blog/SeoArticleMarkdown";
 import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
 import { SeoCatalogueReview } from "@/components/admin/SeoCatalogueReview";
+import { APPROVED_SEO_TOPICS } from "@/lib/seo/topics";
 
 interface SeoArticle {
   id: string;
+  slotKey: string | null;
   title: string;
   slug: string;
   excerpt: string;
@@ -67,6 +69,7 @@ export default function SeoArticleReviewPage() {
   const [articleSchedule, setArticleSchedule] = useState<Record<string, string>>({});
   const [imageBusy, setImageBusy] = useState(false);
   const [catalogueArticleId, setCatalogueArticleId] = useState<string | null>(null);
+  const [guideTopic, setGuideTopic] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -297,6 +300,29 @@ export default function SeoArticleReviewPage() {
     }
   }
 
+  async function prepareCatalogueGuide() {
+    if (!guideTopic) {
+      setError("Choose an approved topic for the buying guide.");
+      return;
+    }
+    await performAction(async () => {
+      const response = await fetch("/api/admin/seo-articles/catalogue-guide", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topicId: guideTopic }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to prepare the buying guide.");
+      setGuideTopic("");
+      try {
+        await refresh();
+        setMessage("Private guide starter created. Rewrite and review it before approval.");
+      } catch {
+        setError("Guide starter was created, but the article list could not be refreshed.");
+      }
+    });
+  }
+
   const selectedArticle = articles.find((article) => article.id === selectedId);
 
   return (
@@ -404,6 +430,26 @@ export default function SeoArticleReviewPage() {
         </section>
 
         {catalogueError && <p role="alert" className="mb-4 text-sm text-red-700">{catalogueError}</p>}
+        <section className="mb-6 rounded-lg border border-rose-100 bg-white p-5">
+          <h2 className="font-semibold text-slate-900">Prepare a catalogue buying guide</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Creates a private starter from an approved topic and currently verified catalogue products.
+            No AI, paid service or publishing is started. Substantial topic-specific rewriting and review are required before approval.
+            Rewrite or reject an existing starter before preparing another.
+          </p>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <label className="text-sm font-medium">
+              Approved topic
+              <select value={guideTopic} onChange={(event) => setGuideTopic(event.target.value)} className="mt-1 block max-w-full rounded border border-slate-300 bg-white p-2">
+                <option value="">Choose a topic</option>
+                {APPROVED_SEO_TOPICS.map((topic) => <option key={topic.id} value={topic.id}>{topic.titleBrief}</option>)}
+              </select>
+            </label>
+            <button type="button" disabled={busy} onClick={prepareCatalogueGuide} className="rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              Prepare private starter
+            </button>
+          </div>
+        </section>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <section aria-label="SEO article drafts" className="space-y-3">
             {loading ? (
@@ -452,6 +498,11 @@ export default function SeoArticleReviewPage() {
                   {article.generationError && (
                     <p className="mt-2 text-sm text-red-700">
                       Generation failure: {article.generationError}
+                    </p>
+                  )}
+                  {article.slotKey?.startsWith(CATALOGUE_GUIDE_SLOT_PREFIX) && article.status !== "published" && (
+                    <p className="mt-2 text-sm text-amber-800">
+                      Catalogue starter: substantially rewrite it with verified topic-specific information and remove its editorial note before approval.
                     </p>
                   )}
                   {article.catalogueProducts && article.catalogueProducts.length > 0 && (

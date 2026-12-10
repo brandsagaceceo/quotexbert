@@ -15,6 +15,7 @@ export const AFFILIATE_DISCLOSURE =
   "Some links may be affiliate links. QuoteXbert may earn a commission if you purchase through them, at no additional cost to you.";
 
 export const CATALOGUE_SELECTION_ACTION = "catalogue_selection_mode";
+export const CATALOGUE_GUIDE_SLOT_PREFIX = "catalogue-guide-v1-";
 
 export function parseCatalogueSelectionMode(detail: string | null): "manual" | "automatic" {
   let value: unknown;

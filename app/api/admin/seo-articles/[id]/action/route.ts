@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
+import { isCatalogueGuideRewritten } from "@/lib/seo/catalogue-guide";
+import { CATALOGUE_GUIDE_SLOT_PREFIX } from "@/lib/seo/affiliate-products";
+import { APPROVED_SEO_TOPICS } from "@/lib/seo/topics";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +43,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
 
     const article = await prisma.seoArticle.findUnique({
       where: { id: params.id },
-      select: { id: true, status: true, updatedAt: true },
+      select: { id: true, status: true, updatedAt: true, slotKey: true, topicId: true, content: true },
     });
     if (!article)
       return NextResponse.json({ error: "Article not found" }, { status: 404 });
@@ -52,6 +55,15 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           { error: "Only drafts can be approved" },
           { status: 409 },
         );
+      }
+      if (article.slotKey?.startsWith(CATALOGUE_GUIDE_SLOT_PREFIX)) {
+        const topic = APPROVED_SEO_TOPICS.find((item) => item.id === article.topicId);
+        if (!topic || !isCatalogueGuideRewritten(article.content, topic)) {
+          return NextResponse.json(
+            { error: "Substantially rewrite the catalogue starter using verified, topic-specific information before approval." },
+            { status: 400 },
+          );
+        }
       }
       data = { status: "approved", approvedAt: new Date() };
     } else if (action === "reject") {

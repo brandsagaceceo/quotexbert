@@ -2,6 +2,12 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Blog Studio can prepare one private catalogue-linked buying-guide starter
+  at a time for an unused approved topic, with no AI call or publishing.
+  Approval requires removing the editorial note and substantially rewriting
+  the template; the overlap heuristic is not an originality or fact check.
+  Creation needs an existing SEO settings row and verified catalogue matches.
+  Mock checks passed; the database lock and production flow remain unverified.
 - Latest public-site availability check at 17:02 UTC returned HTTP 402 and
   Vercel `DEPLOYMENT_DISABLED`. Do not claim production verification; resolve
   hosting separately without enabling unapproved charges.

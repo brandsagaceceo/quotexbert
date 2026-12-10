@@ -119,6 +119,18 @@ This is the single development checklist for the existing QuoteXbert platform.
   have mock-based focused tests. No real draft, provider call, publication
   or paid service was run; drafting remains hard-disabled and end-to-end and
   database transaction behavior remain unverified.
+- **Catalogue buying-guide starters — PREPARED / HUMAN REVIEW REQUIRED:**
+  Blog Studio can create a private, unscheduled starter for an unused approved
+  topic when a matching active, verified catalogue product exists. It uses no
+  AI or product images, associates current catalogue products through the
+  existing relation, and does not embed product claims or affiliate URLs in
+  the starter text. The existing SEO settings row serializes creation; only
+  one substantially unedited starter can be pending at a time. Approval
+  requires removal of its editorial note and a substantial rewrite, checked
+  using an eight-word overlap heuristic; this is not a guarantee of
+  originality, accuracy or product suitability. An editor must verify facts,
+  products and rights. Focused mock tests passed; the database lock,
+  production behavior and real account data have not been verified.
 - **Amazon integration and reconciliation remain unfinished:** Obtain the
   approved Amazon.ca Associates tracking ID, site/account approval, permitted
   linking format, product-image usage rights and Canadian Creators API
