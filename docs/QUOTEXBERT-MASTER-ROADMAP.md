@@ -6,6 +6,11 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Contractor handoff context — IMPLEMENTED / GATED:** Recent AutoPilot
+  dashboard activity now shows its recorded UTC time and, for handoffs, the
+  existing recorded reason. These are historical events, not confirmed
+  outstanding tasks. Focused mocked-browser checks passed; no automation was
+  enabled and production behavior remains unverified.
 - **Scheduled content overview — IMPLEMENTED / LOCAL TESTED:** The existing
   overview displays Feed and authorized SEO schedule times in UTC and places
   items with missing or invalid dates under schedule review rather than

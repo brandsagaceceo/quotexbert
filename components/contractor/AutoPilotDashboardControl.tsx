@@ -22,6 +22,8 @@ type AutoPilotDashboardState = {
     conversationId: string;
     status: string;
     jobTitle: string;
+    handoffReason: string | null;
+    createdAt: string;
   }>;
   usage: {
     dailySpentCredits: number | null;
@@ -340,16 +342,28 @@ export default function AutoPilotDashboardControl() {
             to review it; drafts are not sent from this list.
           </p>
           <ul className="mt-2 space-y-1 text-sm">
-            {recentReviewActivity.map((item) => (
-              <li key={item.id}>
-                <Link
-                  href={`/conversations?conversationId=${encodeURIComponent(item.conversationId)}`}
-                  className="font-semibold text-rose-700 underline"
-                >
-                  {item.status === "drafted" ? "Private draft" : "Human handoff"}: {item.jobTitle}
-                </Link>
-              </li>
-            ))}
+            {recentReviewActivity.map((item) => {
+              const date = typeof item.createdAt === "string" && item.createdAt
+                ? new Date(item.createdAt)
+                : null;
+              const timestamp = date && Number.isFinite(date.getTime()) ? date.toISOString() : null;
+              return (
+                <li key={item.id}>
+                  <Link
+                    href={`/conversations?conversationId=${encodeURIComponent(item.conversationId)}`}
+                    className="font-semibold text-rose-700 underline"
+                  >
+                    {item.status === "drafted" ? "Private draft" : "Human handoff"}: {item.jobTitle}
+                  </Link>
+                  <span className="block text-xs text-slate-600">
+                    {timestamp ? <time dateTime={timestamp}>{timestamp.replace("T", " ").replace(/\.\d{3}Z$/, " UTC")}</time> : "Activity time unavailable"}
+                  </span>
+                  {item.status === "handoff" && item.handoffReason && (
+                    <p className="text-xs text-slate-600">{item.handoffReason}</p>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

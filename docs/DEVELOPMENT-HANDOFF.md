@@ -2,6 +2,10 @@
 
 ## Connected content continuation — 2026-12-10
 
+- The gated contractor dashboard now shows timestamps and recorded handoff
+  reasons for recent private activity. The list is historical, not an
+  outstanding-task queue. Mocked-browser and TypeScript checks passed; no
+  AutoPilot or spending flag was enabled.
 - The content overview shows valid Feed and authorized SEO schedule times in
   UTC and flags missing or invalid dates for review. It does not enable any
   scheduler or override approvals. Focused rendering and TypeScript checks

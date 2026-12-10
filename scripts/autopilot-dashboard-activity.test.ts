@@ -29,9 +29,9 @@ async function main() {
             settings: { enabled: false, autoReplyEnabled: false },
             creditStatus: null,
             recentActivity: [
-              { id: "1", status: "drafted", conversationId: "owned / 1", jobTitle: "Kitchen" },
-              { id: "2", status: "handoff", conversationId: "owned-2", jobTitle: "Bathroom" },
-              { id: "3", status: "replied", conversationId: "owned-3", jobTitle: "Completed reply" }
+              { id: "1", status: "drafted", conversationId: "owned / 1", jobTitle: "Kitchen", handoffReason: null, createdAt: "2026-12-10T12:00:00Z" },
+              { id: "2", status: "handoff", conversationId: "owned-2", jobTitle: "Bathroom", handoffReason: "A newer message arrived.", createdAt: "2026-12-10T13:00:00Z" },
+              { id: "3", status: "replied", conversationId: "owned-3", jobTitle: "Completed reply", handoffReason: null, createdAt: "2026-12-10T14:00:00Z" }
             ]
           }
         });
@@ -50,6 +50,8 @@ async function main() {
     await draft.waitFor();
     assert.equal(await draft.getAttribute("href"), "/conversations?conversationId=owned%20%2F%201");
     assert.equal(await page.getByRole("link", { name: "Human handoff: Bathroom" }).count(), 1);
+    assert.equal(await page.getByText("A newer message arrived.").count(), 1);
+    assert.equal(await page.getByText("2026-12-10 13:00:00 UTC").count(), 1);
     assert.equal(await page.getByText("Completed reply").count(), 0);
     assert.equal(await page.getByText("Recent activity may already have been handled.", { exact: false }).count(), 1);
     console.log("AutoPilot dashboard activity checks passed.");
