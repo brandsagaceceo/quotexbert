@@ -2,6 +2,13 @@
 
 ## Contractor Virtual Office — private customer increment
 
+The existing assistant offers signed-in contractors explicit no-AI navigation
+guidance for customers, the appointment calendar, finances and AutoPilot
+settings. Shortcuts provide links rather than navigating automatically or
+accessing private records. Attached photos retain the normal AI and credit
+confirmation path. Destinations still require their existing gates. Focused
+mocked assistant checks and TypeScript passed; production is unverified.
+
 Receipt removal is prepared for registered job and private-project photos
 behind default-off `CONTRACTOR_RECEIPT_REMOVAL_ENABLED`, applicable receipt
 gates and reconciliation gates. It detaches the receipt transactionally and

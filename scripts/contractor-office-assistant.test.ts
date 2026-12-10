@@ -18,5 +18,7 @@ assert.match(prompt, /paste text recognized by their device for local suggestion
 assert.match(prompt, /dated private customer notes can be added or deleted/i);
 assert.match(prompt, /receipt photos are enabled for assigned jobs or private projects/i);
 assert.match(prompt, /paid AI receipt extraction is not available/i);
+assert.match(prompt, /does not add taxes or markup or create planned expense entries/i);
+assert.match(prompt, /queues storage cleanup, which is not immediate or guaranteed/i);
 assert.match(prompt, /never claim they are enabled or take actions on the user's behalf/i);
 console.log("Contractor office assistant guidance checks passed");

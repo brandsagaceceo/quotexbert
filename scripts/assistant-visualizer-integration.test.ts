@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
-import { getAssistantNavigationIntent } from "../lib/ai-assistant-navigation";
+import { getAssistantNavigationIntent, getContractorOfficeNavigationIntent } from "../lib/ai-assistant-navigation";
 import { saveAssistantVisualizerHandoff, takeAssistantVisualizerHandoff } from "../lib/assistant-visualizer-handoff";
 import { buildAssistantHistory, buildAssistantProjectBrief } from "../lib/assistant-conversation";
 
@@ -71,13 +71,52 @@ test("contractor must confirm before a request that could spend AI credits", asy
     inputValue: "Help me prepare my quote",
     assistantPhotos: [], assistantBusy: false, photoUploadBusy: false,
     isSignedIn: true, authUser: { id: "contractor-1" }, guidedAiEnabled: true, userType: "contractor",
-    getAssistantNavigationIntent,
+    getAssistantNavigationIntent, getContractorOfficeNavigationIntent,
     window: { confirm: () => false },
     fetch: () => { fetches++; },
   };
   const { handleSendMessage } = vm.runInNewContext(code, context) as { handleSendMessage: () => Promise<void> };
   await handleSendMessage();
   assert.equal(fetches, 0);
+});
+
+test("contractor office navigation gives guidance without AI spending or automatic navigation", async () => {
+  for (const [inputValue, href] of [
+    ["Open my customers", "/contractor/customers"],
+    ["Open my calendar", "/contractor/appointments"],
+    ["Open my finances", "/profile?tab=accepted-jobs"],
+    ["Open my AutoPilot settings", "/contractor/settings"],
+  ] as const) {
+    type Message = { role: string; content: string; actions?: Array<{ href: string }> };
+    let messages: Message[] = [];
+    const context = {
+      inputValue, assistantPhotos: [], assistantBusy: false, photoUploadBusy: false,
+      isSignedIn: true, guidedAiEnabled: true, userType: "contractor",
+      getAssistantNavigationIntent, getContractorOfficeNavigationIntent,
+      setMessages: (update: (previous: Message[]) => Message[]) => { messages = update(messages); },
+      setInputValue: () => {},
+      window: { confirm: () => { throw new Error("Navigation must not request AI spending"); } },
+      fetch: () => { throw new Error("Navigation must not call AI"); },
+    };
+    const { handleSendMessage } = vm.runInNewContext(code, context) as { handleSendMessage: () => Promise<void> };
+    await handleSendMessage();
+    assert.equal(messages[1]?.actions?.[0]?.href, href);
+  }
+  assert.equal(getContractorOfficeNavigationIntent("How should I follow up with my customers?"), null);
+});
+
+test("contractor office navigation does not discard an attached photo", async () => {
+  let confirmations = 0;
+  const context = {
+    inputValue: "Open my customers", assistantPhotos: [{ id: "photo" }], assistantBusy: false, photoUploadBusy: false,
+    isSignedIn: true, guidedAiEnabled: true, userType: "contractor",
+    getAssistantNavigationIntent, getContractorOfficeNavigationIntent,
+    window: { confirm: () => { confirmations++; return false; } },
+    fetch: () => { throw new Error("Declined AI request must not execute"); },
+  };
+  const { handleSendMessage } = vm.runInNewContext(code, context) as { handleSendMessage: () => Promise<void> };
+  await handleSendMessage();
+  assert.equal(confirmations, 1);
 });
 
 test("saving edits to a private job draft does not publish or replace photos", async () => {

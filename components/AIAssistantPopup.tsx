@@ -5,7 +5,7 @@ import { X, MessageCircle, Sparkles, Home, Briefcase, Send, Paperclip } from 'lu
 import { useAuth as useClerkAuth } from '@clerk/nextjs';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import { getAssistantNavigationIntent } from '@/lib/ai-assistant-navigation';
+import { getAssistantNavigationIntent, getContractorOfficeNavigationIntent } from '@/lib/ai-assistant-navigation';
 import { saveAssistantEstimatorHandoff, saveAssistantVisualizerHandoff } from '@/lib/assistant-visualizer-handoff';
 import { buildAssistantHistory, buildAssistantProjectBrief, clearAssistantConversation, readAssistantConversation, saveAssistantConversation } from '@/lib/assistant-conversation';
 
@@ -573,7 +573,9 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
     const message = inputValue.trim();
     if ((!message && assistantPhotos.length === 0) || assistantBusy || photoUploadBusy) return;
     const navigationIntent = getAssistantNavigationIntent(message);
-    if (navigationIntent !== 'visualizer' && guidedAiEnabled && isSignedIn && userType === 'contractor' &&
+    const officeIntent = isSignedIn && userType === 'contractor' && assistantPhotos.length === 0
+      ? getContractorOfficeNavigationIntent(message) : null;
+    if (!officeIntent && navigationIntent !== 'visualizer' && guidedAiEnabled && isSignedIn && userType === 'contractor' &&
         !window.confirm('This AI request may use contractor AI credits. Continue?')) return;
 
     const userMsg: Message = {
@@ -583,6 +585,17 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
     };
     setMessages(prev => [...prev, userMsg]);
     setInputValue('');
+
+    if (officeIntent) {
+      const guidance: Record<typeof officeIntent, Message> = {
+        customers: { role: 'assistant', content: 'When available, your private customers page lets you manage contacts, follow-ups and private projects. It does not send messages automatically.', actions: [{ label: 'Open private customers', href: '/contractor/customers', variant: 'primary' }] },
+        appointments: { role: 'assistant', content: 'When available, your calendar combines job and private customer appointments. Confirmations are not sent automatically.', actions: [{ label: 'Open appointment calendar', href: '/contractor/appointments', variant: 'primary' }] },
+        finances: { role: 'assistant', content: 'When available, open an accepted job or private customer project to record expenses and revenue. A quoted value is not received revenue.', actions: [{ label: 'Open accepted jobs', href: '/profile?tab=accepted-jobs', variant: 'primary' }, { label: 'Open private customers', href: '/contractor/customers', variant: 'secondary' }] },
+        autopilot: { role: 'assistant', content: 'Review your AutoPilot settings and availability there. Opening settings does not enable AI or send a response.', actions: [{ label: 'Open contractor settings', href: '/contractor/settings', variant: 'primary' }] },
+      };
+      setMessages((prev) => [...prev, guidance[officeIntent]]);
+      return;
+    }
 
     if (navigationIntent === 'visualizer') {
       const brief = buildAssistantProjectBrief(projectNotes, [...messages, userMsg]);
@@ -1157,6 +1170,10 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
               {(userType === 'contractor' ? [
                 { label: 'Improve my profile', question: 'Help me improve my contractor profile without inventing credentials.' },
                 { label: 'Prepare a quote', question: 'Help me prepare a clear quote scope and identify missing details.' },
+                { label: 'Customers', question: 'Open my customers' },
+                { label: 'Calendar', question: 'Open my calendar' },
+                { label: 'Finances', question: 'Open my finances' },
+                { label: 'AutoPilot', question: 'Open my AutoPilot settings' },
               ] : [
                 { label: 'Plan my project', question: 'Help me plan my renovation and ask about missing scope, budget, materials and design details.' },
                 { label: 'Photo guidance', question: 'What photos and measurements would help improve my renovation estimate?' },

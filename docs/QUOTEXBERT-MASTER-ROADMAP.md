@@ -20,7 +20,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates, private notes, a manually checked dashboard queue and scheduled in-app contractor reminders are prepared. Real database concurrency and scheduled delivery verification remain outstanding; no customer message is sent. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Assigned jobs have existing quote values and a saved planning selection; private customer projects have a manually entered planning value. Both support recorded revenue, actual and planned costs and separate recorded and estimated profit calculations behind gates. Complete actual profit remains missing; quoted amounts are never assumed received. |
-| Unified assistant and contractor dashboard | **PARTIAL** | The existing dashboard and QuoteXbert AI assistant provide gated office navigation and guidance, including inquiry links, private projects and finances, follow-ups, appointment rescheduling and receipt details; the assistant cannot operate these workflows. |
+| Unified assistant and contractor dashboard | **PARTIAL** | The existing dashboard and QuoteXbert AI assistant provide gated office guidance, including no-AI navigation shortcuts for customers, appointments, finances and AutoPilot. The assistant cannot inspect private records or operate these workflows. |
 
 Open draft PR #30 contains contractor credit/reward and subscription changes,
 not the missing CRM, appointment calendar, expenses or profitability system;
@@ -43,7 +43,12 @@ quote-specific reminder. The customer list loads 100 records at a time; the
 appointment selector uses the same pagination. Saving or refreshing returns
 to the first page. Concurrent customer edits can change the ordering, so reload
 to see changes that move before the cursor.
-The assistant provides navigation only and does not access customer records.
+The assistant provides navigation and advice only and does not access customer
+records. Signed-in contractors can use explicit office-navigation prompts or
+suggested actions without an AI call or credit charge; an attached photo still
+follows the normal AI request and credit-confirmation path. Destinations may
+remain unavailable under their individual gates. Focused mocked assistant
+checks and TypeScript passed; production is unverified.
 
 The API requires `CONTRACTOR_CRM_ENABLED` and
 `CONTRACTOR_CRM_DATABASE_READY`; non-production additionally requires
