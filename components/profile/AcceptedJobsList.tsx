@@ -265,6 +265,9 @@ export default function AcceptedJobsList({
               </div>
 
               {ACTIVE_JOB_STATUSES.has(job.status) && <JobAppointments jobId={job.id} />}
+              <Link href={`/contractor/jobs/${encodeURIComponent(job.id)}/finances`} className="mt-3 inline-block text-sm font-semibold text-rose-700 underline">
+                Private job finances (assigned jobs)
+              </Link>
             </div>
           ))}
         </div>

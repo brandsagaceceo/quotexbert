@@ -18,8 +18,8 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, editable notes, status and follow-up dates are prepared; external intake integration, note history, reminders and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | Existing JobAppointment model, job-specific request/confirmation APIs, UI and calendar export cover assigned marketplace jobs; a cross-job upcoming list is prepared. A full calendar and external-customer scheduling remain missing. |
 | Quote follow-up reminders | **PARTIAL** | The private customer page shows a manual queue of overdue and upcoming customer follow-ups; it is not linked to specific quotes. Existing contractor follow-up cron addresses marketplace leads. No reminder delivery was enabled. |
-| Receipt photos, extraction and manual expenses | **MISSING** | Existing image validation/private storage and AI controls are reusable; there is no expense or receipt record. Do not enable paid extraction. |
-| Job profitability and actual revenue | **MISSING** | Existing Leads, Quotes and QuoteItems provide project and quoted values, but do not establish actual revenue, expenses or profit. |
+| Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Categorized manual expenses attached to assigned jobs are prepared. Receipt photos, merchant/subtotal/tax fields and assisted extraction remain missing. Do not enable paid extraction. |
+| Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Manually recorded revenue, categorized expenses and a recorded balance are prepared for assigned jobs. Quoted value, estimated profit and complete actual profit remain missing; quoted amounts are never assumed received. |
 | Unified assistant and contractor dashboard | **PARTIAL** | Reuse the existing contractor dashboard and QuoteXbert AI assistant; expand guidance only for capabilities actually available. |
 
 Open draft PR #30 contains contractor credit/reward and subscription changes,
@@ -64,6 +64,27 @@ requires the existing `JOB_APPOINTMENTS_ENABLED` and
 list sends no communications. Focused mocked API, existing appointment policy
 and TypeScript checks passed. Browser, database and production behavior remain
 unverified. This list is not a full calendar or external-customer scheduler.
+
+### Private job financial entries — prepared, not enabled
+
+The existing accepted-jobs list links to a private per-job screen for currently
+assigned, non-seeded marketplace jobs. Contractors can manually add and edit
+CAD revenue received and materials, labour, subcontractor or other expenses.
+Amounts use integer cents; totals cover all entries even if the visible list is
+limited to 200. The screen labels the difference as a recorded balance, not a
+complete profit or tax calculation. It does not infer revenue from a quote or
+send communications. It does not yet support external projects, deleting
+entries, receipt photos or extraction, tax breakdowns, quoted values or
+estimated profit.
+
+The API requires `CONTRACTOR_FINANCES_ENABLED` and
+`CONTRACTOR_FINANCES_DATABASE_READY`; non-production additionally requires
+`QUOTEXBERT_PREVIEW_ISOLATED` and `CONTRACTOR_FINANCES_PREVIEW_ENABLED`.
+No flag was enabled. The [financial SQL proposal](./proposals/contractor-job-financial-entries.sql)
+is unapplied. Focused mocked API and browser checks, Prisma validation and
+TypeScript passed; real database, concurrent edits and production behavior
+remain unverified. Review the migration history, verify a recoverable backup
+and obtain explicit approval before any production schema change.
 
 ## Connected content continuation — 2026-12-10
 

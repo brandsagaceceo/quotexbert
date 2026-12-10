@@ -2,6 +2,18 @@
 
 ## Contractor Virtual Office — private customer increment
 
+Manual private financial entries are prepared behind default-off
+`CONTRACTOR_FINANCES_ENABLED` and `CONTRACTOR_FINANCES_DATABASE_READY`
+flags, with isolated preview gates outside production. Existing accepted jobs
+link to manual revenue and categorized expenses for currently assigned,
+non-seeded jobs. Amounts are integer CAD cents; the display distinguishes
+recorded balance from complete profit and does not infer revenue from quotes.
+The [SQL proposal](./proposals/contractor-job-financial-entries.sql) is
+unapplied. Focused mocked API/browser tests, Prisma validation and TypeScript
+passed; database, concurrent edits and production remain unverified. Receipt
+photos/extraction, tax details, delete, external projects and estimated profit
+are not implemented. Do not activate without the stated schema safeguards.
+
 The dashboard also links to a gated read-only list of upcoming requested and
 confirmed appointments across currently assigned, non-seeded jobs. It links
 to existing job-specific controls and viewing it does not send communications.

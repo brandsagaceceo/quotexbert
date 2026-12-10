@@ -1,0 +1,128 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { FINANCIAL_CATEGORIES, type FinancialCategory } from "@/lib/contractor-finances/policy";
+import { useAuth } from "@/lib/hooks/useAuth";
+
+type Entry = { id: string; category: FinancialCategory; amountCents: number; description: string; occurredOn: string };
+type Result = { job: { title: string }; entries: Entry[]; totals: Array<{ category: FinancialCategory; amountCents: number }>; hasMore: boolean };
+type Form = { category: FinancialCategory; amount: string; description: string; occurredOn: string };
+const emptyForm = (): Form => ({ category: "materials", amount: "", description: "", occurredOn: "" });
+const labels: Record<FinancialCategory, string> = { revenue: "Revenue received", materials: "Materials", labour: "Labour", subcontractors: "Subcontractors", other: "Other expense" };
+const money = (cents: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(cents / 100);
+
+export default function ContractorJobFinancesPage() {
+  const { id } = useParams<{ id: string }>();
+  const { authUser, isSignedIn, authLoading } = useAuth();
+  const router = useRouter();
+  const [result, setResult] = useState<Result | null>(null);
+  const [form, setForm] = useState<Form>(emptyForm);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const base = `/api/contractor/jobs/${encodeURIComponent(id)}/finances`;
+
+  const load = async (signal?: AbortSignal) => {
+    const response = await fetch(base, { cache: "no-store", signal: signal ?? null });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Unable to load job finances.");
+    if (!data.job || typeof data.job.title !== "string" || !Array.isArray(data.entries) || !Array.isArray(data.totals)) throw new Error("Invalid job finances response.");
+    if (!signal?.aborted) setResult(data);
+  };
+  useEffect(() => {
+    if (authLoading) return;
+    if (!isSignedIn) { router.push("/sign-in"); return; }
+    if (authUser?.role !== "contractor") { router.push("/"); return; }
+    const controller = new AbortController();
+    setResult(null); setLoading(true); setError(""); setEditing(null); setForm(emptyForm()); setDirty(false);
+    load(controller.signal)
+      .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load job finances."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [authLoading, isSignedIn, authUser?.role, authUser?.id, id, router]);
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (saving) return;
+    if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(form.amount)) { setError("Enter a valid amount with at most two decimal places."); return; }
+    const [whole = "0", fraction = ""] = form.amount.split(".");
+    const amountCents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(editing ? `${base}/${encodeURIComponent(editing)}` : base, {
+        method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: form.category, amountCents, description: form.description, occurredOn: form.occurredOn }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save the entry.");
+      setEditing(null); setForm(emptyForm()); setDirty(false); setNotice("Entry saved.");
+      try { await load(); } catch { setResult(null); setError("Entry saved, but the list could not be refreshed. Reload the page."); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to save the entry."); }
+    finally { setSaving(false); }
+  };
+  const totals = result?.totals ?? [];
+  const revenue = totals.find((item) => item.category === "revenue")?.amountCents ?? 0;
+  const expenses = totals.filter((item) => item.category !== "revenue").reduce((sum, item) => sum + item.amountCents, 0);
+
+  return <main className="min-h-screen bg-slate-50 px-4 py-8"><div className="mx-auto max-w-3xl space-y-5">
+    <Link href="/profile?tab=accepted-jobs" className="text-sm font-semibold text-rose-700 underline">Back to accepted jobs</Link>
+    <h1 className="text-2xl font-bold">{result ? `${result.job.title} — private finances` : "Private job finances"}</h1>
+    {loading && <p role="status">Loading finances...</p>}
+    {error && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{error}</p>}
+    {notice && <p role="status" className="rounded bg-emerald-50 p-3 text-emerald-800">{notice}</p>}
+    {!loading && result && <>
+      <section className="rounded-xl bg-white p-5 shadow-sm">
+        <h2 className="font-bold">Recorded amounts</h2>
+        <p className="mt-1 text-sm text-slate-600">Only manually entered amounts are included. A quote is not received revenue; these figures are not a complete profit or tax calculation.</p>
+        <p className="mt-2">Revenue received: <strong>{money(revenue)}</strong></p>
+        <p>Recorded expenses: <strong>{money(expenses)}</strong></p>
+        <p>Recorded balance: <strong>{money(revenue - expenses)}</strong></p>
+        <ul className="mt-2 text-sm text-slate-600">{FINANCIAL_CATEGORIES.filter((category) => category !== "revenue").map((category) => <li key={category}>{labels[category]}: {money(totals.find((item) => item.category === category)?.amountCents ?? 0)}</li>)}</ul>
+      </section>
+      <section className="rounded-xl bg-white p-5 shadow-sm">
+        <h2 className="font-bold">{editing ? "Edit entry" : "Add entry"}</h2>
+        <form onSubmit={save} className="mt-3 space-y-3">
+          <fieldset disabled={saving} onChange={() => setDirty(true)} className="space-y-3">
+          <label className="block text-sm">Category
+            <select className="mt-1 w-full rounded border p-2" value={form.category} onChange={(event) => {
+              const category = FINANCIAL_CATEGORIES.find((item) => item === event.target.value);
+              if (category) setForm((current) => ({ ...current, category }));
+            }}>{FINANCIAL_CATEGORIES.map((category) => <option key={category} value={category}>{labels[category]}</option>)}</select>
+          </label>
+          <label className="block text-sm">Amount (CAD)
+            <input required inputMode="decimal" className="mt-1 w-full rounded border p-2" value={form.amount} onChange={(event) => setForm((current) => ({ ...current, amount: event.target.value }))} />
+          </label>
+          <label className="block text-sm">Description
+            <input required maxLength={250} className="mt-1 w-full rounded border p-2" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
+          </label>
+          <label className="block text-sm">Date
+            <input required type="date" className="mt-1 w-full rounded border p-2" value={form.occurredOn} onChange={(event) => setForm((current) => ({ ...current, occurredOn: event.target.value }))} />
+          </label>
+          </fieldset>
+          <div className="flex gap-3"><button disabled={saving} className="rounded bg-rose-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? "Saving..." : "Save entry"}</button>
+            {editing && <button type="button" disabled={saving} className="text-rose-700 underline" onClick={() => {
+              if (dirty && !window.confirm("Discard your unsaved entry changes?")) return;
+              setEditing(null); setForm(emptyForm()); setDirty(false);
+            }}>Cancel editing</button>}</div>
+        </form>
+      </section>
+      <section><h2 className="font-bold">Entries</h2>
+        {result.hasMore && <p className="text-sm text-amber-800">Showing the most recent 200 entries; totals include all entries.</p>}
+        {!result.entries.length && <p className="text-sm text-slate-600">No entries recorded.</p>}
+        <ul className="mt-2 space-y-2">{result.entries.map((entry) => <li key={entry.id} className="rounded-xl bg-white p-4 shadow-sm">
+          <p className="font-semibold">{labels[entry.category]}: {money(entry.amountCents)}</p>
+          <p className="text-sm">{entry.occurredOn.slice(0, 10)} · {entry.description}</p>
+          <button type="button" disabled={saving} className="text-sm font-semibold text-rose-700 underline" onClick={() => {
+            if (dirty && !window.confirm("Discard your unsaved entry changes?")) return;
+            setEditing(entry.id); setForm({ category: entry.category, amount: (entry.amountCents / 100).toFixed(2), description: entry.description, occurredOn: entry.occurredOn.slice(0, 10) }); setDirty(false); setNotice(""); setError("");
+          }}>Edit</button>
+        </li>)}</ul>
+      </section>
+    </>}
+  </div></main>;
+}
