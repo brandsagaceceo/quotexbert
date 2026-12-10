@@ -345,8 +345,10 @@ deleted jobs and accounts, review private-storage costs and test in isolation.
 Optional browser text recognition can suggest clearly labelled merchant, ISO
 date, subtotal, tax and total fields from an attached receipt for review in
 the expense form. It omits ambiguous values, never saves automatically, and
-requires browser support for the experimental TextDetector API; unsupported
-browsers retain manual entry. The receipt must first be saved and attached.
+requires browser support for the experimental TextDetector API. Contractors
+can also paste text recognized by their device for local suggestions without
+calling a server; review remains mandatory and manual entry is always available.
+The receipt must first be saved and attached.
 Mocked browser and parser checks passed; actual device recognition accuracy
 and browser availability have not been verified. This is not paid AI receipt
 extraction, which is not implemented or enabled.

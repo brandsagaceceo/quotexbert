@@ -9,6 +9,7 @@ type BrowserTextDetector = new () => {
 
 export function ReceiptTextSuggestions({ url, onApply, disabled }: { url: string; onApply: (value: ReceiptSuggestions) => void; disabled: boolean }) {
   const [suggestions, setSuggestions] = useState<ReceiptSuggestions | null>(null);
+  const [pastedText, setPastedText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -16,7 +17,7 @@ export function ReceiptTextSuggestions({ url, onApply, disabled }: { url: string
     if (busy) return;
     const Detector = (window as Window & { TextDetector?: BrowserTextDetector }).TextDetector;
     if (!Detector || typeof createImageBitmap !== "function") {
-      setError("This browser does not support receipt text recognition. Enter receipt details manually.");
+      setError("This browser does not support receipt text recognition. Paste recognized text or enter receipt details manually.");
       return;
     }
     setBusy(true); setError(""); setSuggestions(null);
@@ -36,6 +37,18 @@ export function ReceiptTextSuggestions({ url, onApply, disabled }: { url: string
   return <div className="mt-2 text-sm">
     <button type="button" disabled={busy || disabled} onClick={scan} className="font-semibold text-rose-700 underline disabled:opacity-50">{busy ? "Reading receipt..." : "Suggest receipt details"}</button>
     <p className="mt-1 text-slate-600">Uses your browser&apos;s optional text recognition, not a paid AI service. Results may be incomplete or wrong; review every field before saving.</p>
+    <details className="mt-2">
+      <summary className="cursor-pointer font-semibold text-rose-700">Paste recognized receipt text</summary>
+      <p className="mt-1 text-slate-600">Copy text from your device&apos;s photo or accessibility tools and paste it here. It stays in this browser; only reviewed fields are saved when you save the expense.</p>
+      <label className="mt-2 block">Receipt text
+        <textarea disabled={busy || disabled} maxLength={50000} rows={5} value={pastedText} onChange={(event) => {
+          setPastedText(event.target.value); setSuggestions(null); setError("");
+        }} className="mt-1 block w-full rounded border p-2" />
+      </label>
+      <button type="button" disabled={busy || disabled || !pastedText.trim()} onClick={() => {
+        setError(""); setSuggestions(extractReceiptTextSuggestions(pastedText));
+      }} className="mt-2 font-semibold text-rose-700 underline disabled:opacity-50">Suggest from pasted text</button>
+    </details>
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {suggestions && <>
       {Object.values(suggestions).some((value) => value !== null) ? <>

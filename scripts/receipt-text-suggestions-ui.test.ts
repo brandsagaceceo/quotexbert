@@ -43,6 +43,19 @@ async function main() {
         if (!supported) {
           await page.getByRole("alert").getByText("This browser does not support receipt text recognition.", { exact: false }).waitFor();
           assert.equal((await page.evaluate(() => (window as unknown as { calls: unknown[] }).calls)).length, 0);
+          await page.getByText("Paste recognized receipt text").click();
+          await page.getByLabel("Receipt text").fill("Merchant: Local Shop\nDate: 2026-03-01\nSubtotal 10.00\nTax 1.30\nTotal 11.30");
+          await page.getByRole("button", { name: "Suggest from pasted text" }).click();
+          await page.getByText("Total: 11.30").waitFor();
+          await page.getByRole("button", { name: "Review suggestions in expense form" }).click();
+          const result = await page.evaluate(() => {
+            const state = window as unknown as { calls: string[]; applied: { merchant: string; occurredOn: string; total: string } };
+            return { calls: state.calls, applied: state.applied };
+          });
+          assert.deepEqual(result.calls, []);
+          assert.equal(result.applied.merchant, "Local Shop");
+          assert.equal(result.applied.occurredOn, "2026-03-01");
+          assert.equal(result.applied.total, "11.30");
         } else {
           await page.getByText("Total: 11.30").waitFor();
           await page.getByRole("button", { name: "Review suggestions in expense form" }).click();
