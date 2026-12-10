@@ -77,7 +77,9 @@ fragments, and implement link-record retention. A proposed customer schema
 extension records server time and consent version transactionally on the new
 record; version `inquiry-share-v1` is “I agree to share these details with the
 contractor for this inquiry.” It is not identity verification or marketing
-consent and is not yet displayed in the CRM. Existing tables need the
+consent. The owning contractor can see the recorded time and known wording
+when the consent database-readiness flag is on; unknown wording is not
+inferred. Existing tables need the
 unapplied [consent upgrade](./proposals/contractor-customer-inquiry-consent-upgrade.sql).
 Focused mocked API/browser checks, Prisma validation/generation and TypeScript
 passed; real database transactions, concurrency and production are unverified.

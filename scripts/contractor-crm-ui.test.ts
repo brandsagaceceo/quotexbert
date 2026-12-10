@@ -23,7 +23,7 @@ async function main() {
             customers: [{ id: "older-record", name: "Older record", email: null, phone: null, notes: "", source: "manual", status: "new", nextFollowUpAt: null, projects: [] }],
             hasMoreCustomers: false, nextCustomerCursor: null, followUps: [],
           })} : ${JSON.stringify({
-            customers: Array.from({ length: 100 }, (_, i) => ({ id: `c${i}`, name: `Contact ${i}`, email: null, phone: null, notes: "", source: "manual", status: "new", nextFollowUpAt: null, projects: [] })),
+            customers: Array.from({ length: 100 }, (_, i) => ({ id: `c${i}`, name: `Contact ${i}`, email: null, phone: null, notes: "", source: i === 0 ? "external" : "manual", status: "new", nextFollowUpAt: null, projects: [], ...(i === 0 ? { inquiryConsentAt: "2026-03-01T12:00:00.000Z", inquiryConsentVersion: "inquiry-share-v1" } : {}) })),
             hasMoreCustomers: true, nextCustomerCursor: "c99", projectHistoryLimited: false, customerRemindersEnabled: true,
             followUps: [{ id: "old", name: "Older customer", email: "customer@example.test", phone: "", notes: "Private", source: "manual", status: "active", nextFollowUpAt: "2020-01-01T12:00:00.000Z" }], hasMoreFollowUps: false,
           })}` : JSON.stringify({ error: "Private customer records are not enabled." })}) });
@@ -38,6 +38,7 @@ async function main() {
             if (name === "@/components/contractor/PrivateCustomerProjects") return { PrivateCustomerProjects: () => null };
             if (name === "@/components/contractor/CustomerNoteHistory") return { CustomerNoteHistory: () => null };
             if (name === "@/lib/contractor-crm/policy") return { CUSTOMER_SOURCES: ["manual", "external", "quotexbert"], CUSTOMER_STATUSES: ["new", "active", "completed", "inactive"] };
+            if (name === "@/lib/contractor-crm/inquiries") return { INQUIRY_CONSENT_VERSION: "inquiry-share-v1", INQUIRY_CONSENT_TEXT: "I agree to share these details with the contractor for this inquiry." };
             throw new Error("Unexpected import: " + name);
           };
           ${compiled}
@@ -45,6 +46,8 @@ async function main() {
         ` });
         if (enabled) {
           await page.getByText("Older customer", { exact: false }).waitFor();
+          await page.getByText("I agree to share these details with the contractor for this inquiry.").waitFor();
+          await page.getByText("This is not verified identity or marketing consent.").waitFor();
           await page.getByText("In-app reminders are configured", { exact: false }).waitFor();
           await page.getByRole("listitem").filter({ hasText: "Older customer" }).getByRole("button", { name: "Edit" }).click();
           assert.equal(await page.getByLabel("Customer name").inputValue(), "Older customer");

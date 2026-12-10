@@ -90,7 +90,9 @@ the server receipt time and consent version on the newly created customer in
 the same transaction as link consumption. Version `inquiry-share-v1` means:
 “I agree to share these details with the contractor for this inquiry.”
 This records an asserted agreement for this inquiry only, not verified
-identity or marketing consent; the existing CRM does not display it yet.
+identity or marketing consent. The owning contractor can see the recorded time
+and known wording in the CRM when the consent database-readiness flag is on;
+unknown versions are not interpreted.
 
 The CRM gates and `CONTRACTOR_CUSTOMER_INQUIRIES_ENABLED`,
 `CONTRACTOR_CUSTOMER_INQUIRIES_DATABASE_READY`,

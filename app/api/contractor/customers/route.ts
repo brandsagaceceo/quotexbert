@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { CUSTOMER_SOURCES, parseCustomerInput } from "@/lib/contractor-crm/policy";
-import { areCustomerInquiriesEnabled } from "@/lib/contractor-crm/inquiries";
+import { areCustomerInquiriesEnabled, isInquiryConsentDatabaseReady } from "@/lib/contractor-crm/inquiries";
 import { arePrivateCustomerProjectsEnabled } from "@/lib/contractor-crm/private-projects";
 import { areCustomerFollowUpRemindersEnabled } from "@/lib/contractor-crm/customer-follow-up-reminders";
 import { areCustomerNotesEnabled } from "@/lib/contractor-crm/customer-notes";
@@ -30,6 +30,7 @@ export async function GET(request?: Request) {
       select: {
         id: true, homeownerId: true, name: true, email: true, phone: true,
         source: true, status: true, notes: true, nextFollowUpAt: true, updatedAt: true,
+        ...(isInquiryConsentDatabaseReady() ? { inquiryConsentAt: true, inquiryConsentVersion: true } : {}),
       },
     });
     const visible = customers.slice(0, 100);

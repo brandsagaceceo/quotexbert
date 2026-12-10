@@ -12,6 +12,7 @@ function mock(name: string, exports: object) {
 
 let actor = "contractor-1";
 let role = "contractor";
+let customerSelect: Record<string, boolean> = {};
 type RecordRow = {
   id: string; contractorId: string; homeownerId: string | null; name: string;
   email: string | null; phone: string | null; source: string; status: string;
@@ -29,7 +30,8 @@ mock("@/lib/prisma", { prisma: {
   contractorCustomer: {
     findFirst: async ({ where }: { where: { id: string; contractorId: string } }) =>
       rows.find((row) => row.id === where.id && row.contractorId === where.contractorId) ?? null,
-    findMany: async ({ where, cursor }: { where: { contractorId: string; nextFollowUpAt?: { lte: Date } }; cursor?: { id: string } }) => {
+    findMany: async ({ where, cursor, select }: { where: { contractorId: string; nextFollowUpAt?: { lte: Date } }; cursor?: { id: string }; select: Record<string, boolean> }) => {
+      if (!where.nextFollowUpAt) customerSelect = select;
       const filtered = rows.filter((row) =>
         row.contractorId === where.contractorId && (!where.nextFollowUpAt ||
           (row.nextFollowUpAt !== null && row.nextFollowUpAt <= where.nextFollowUpAt.lte && ["new", "active"].includes(row.status))));
@@ -84,6 +86,12 @@ async function main() {
   assert.equal(rows[1]?.homeownerId, null);
   assert.equal(rows[2]?.homeownerId, "homeowner");
   const list = await (await routes.GET()).json();
+  assert.equal(customerSelect.inquiryConsentAt, undefined);
+  process.env.CONTRACTOR_CUSTOMER_INQUIRIES_CONSENT_DATABASE_READY = "true";
+  await routes.GET();
+  assert.equal(customerSelect.inquiryConsentAt, true);
+  assert.equal(customerSelect.inquiryConsentVersion, true);
+  delete process.env.CONTRACTOR_CUSTOMER_INQUIRIES_CONSENT_DATABASE_READY;
   assert.equal(list.customers.length, 3);
   assert.equal(list.customers[2].projects[0].conversationId, "owned");
   actor = "contractor-2";

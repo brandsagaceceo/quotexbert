@@ -4,11 +4,15 @@ export const INQUIRY_TIMEFRAMES = ["Not sure", "Flexible", "Within a month", "1 
 export const INQUIRY_CONSENT_VERSION = "inquiry-share-v1";
 export const INQUIRY_CONSENT_TEXT = "I agree to share these details with the contractor for this inquiry.";
 
+export function isInquiryConsentDatabaseReady(): boolean {
+  return process.env.CONTRACTOR_CUSTOMER_INQUIRIES_CONSENT_DATABASE_READY === "true";
+}
+
 export function areCustomerInquiriesEnabled(): boolean {
   return isContractorCrmEnabled() &&
     process.env.CONTRACTOR_CUSTOMER_INQUIRIES_ENABLED === "true" &&
     process.env.CONTRACTOR_CUSTOMER_INQUIRIES_DATABASE_READY === "true" &&
-    process.env.CONTRACTOR_CUSTOMER_INQUIRIES_CONSENT_DATABASE_READY === "true" &&
+    isInquiryConsentDatabaseReady() &&
     process.env.CONTRACTOR_CUSTOMER_INQUIRIES_RATE_LIMIT_READY === "true";
 }
 

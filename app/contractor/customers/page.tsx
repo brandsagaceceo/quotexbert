@@ -8,6 +8,7 @@ import { CustomerInquiryLinks } from "@/components/contractor/CustomerInquiryLin
 import { PrivateCustomerProjects } from "@/components/contractor/PrivateCustomerProjects";
 import { CustomerNoteHistory } from "@/components/contractor/CustomerNoteHistory";
 import { CUSTOMER_SOURCES, CUSTOMER_STATUSES, type CustomerSource, type CustomerStatus } from "@/lib/contractor-crm/policy";
+import { INQUIRY_CONSENT_TEXT, INQUIRY_CONSENT_VERSION } from "@/lib/contractor-crm/inquiries";
 
 type Customer = {
   id: string;
@@ -18,6 +19,8 @@ type Customer = {
   status: CustomerStatus;
   notes: string;
   nextFollowUpAt: string | null;
+  inquiryConsentAt?: string | null;
+  inquiryConsentVersion?: string | null;
   projects: Array<{ conversationId: string; job: { id: string; title: string; status: string } }>;
 };
 type Project = { id: string; job: { title: string }; otherParticipant: { name: string | null; email: string } };
@@ -257,6 +260,11 @@ export default function ContractorCustomersPage() {
                   </div>
                   {customer.email && <p className="mt-2 break-all text-sm">{customer.email}</p>}
                   {customer.phone && <p className="text-sm">{customer.phone}</p>}
+                  {(customer.inquiryConsentAt || customer.inquiryConsentVersion) && <div className="mt-2 text-sm text-slate-600">
+                    <p>Inquiry consent recorded: {customer.inquiryConsentAt && Number.isFinite(Date.parse(customer.inquiryConsentAt)) ? new Date(customer.inquiryConsentAt).toLocaleString() : "time unavailable"}</p>
+                    <p>{customer.inquiryConsentVersion === INQUIRY_CONSENT_VERSION ? INQUIRY_CONSENT_TEXT : "Consent wording unavailable for this version."}</p>
+                    <p>This is not verified identity or marketing consent.</p>
+                  </div>}
                   {customer.nextFollowUpAt && <p className="mt-2 text-sm text-slate-700">Follow up: {new Date(customer.nextFollowUpAt).toLocaleString()}</p>}
                   {customer.notes && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-700">{customer.notes}</p>}
                   {customerNotesEnabled && <CustomerNoteHistory customerId={customer.id} />}
