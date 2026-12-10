@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import { areAutoPilotConversationPausesEnabled, lockAutoPilotConversation } from "@/lib/contractor-autopilot/conversation-pause";
 import { processAiCreditBalanceAlerts } from "@/lib/ai-credit-balance-alerts";
 import {
   calculateActualAiCredits,
@@ -226,6 +227,13 @@ export async function processContractorAutoPilotMessage(input: {
   );
   if (mode === "off") return;
   const shouldSendReply = mode === "on";
+
+  if (areAutoPilotConversationPausesEnabled()) {
+    const pause = await prisma.contractorAutoPilotConversationPause.findUnique({
+      where: { conversationId: inbound.conversationId }, select: { paused: true },
+    });
+    if (pause?.paused) return;
+  }
 
   const latestMessage = await prisma.conversationMessage.findFirst({
     where: { conversationId: input.conversationId },
@@ -668,6 +676,11 @@ export async function processContractorAutoPilotMessage(input: {
     }
     const result = await prisma.$transaction(
       async (tx) => {
+        if (areAutoPilotConversationPausesEnabled()) {
+          if (await lockAutoPilotConversation(tx, inbound.conversationId, inbound.conversation.contractorId)) {
+            throw new Error("AUTOPILOT_CONVERSATION_PAUSED");
+          }
+        }
         const [
           currentConversation,
           latestMessage,

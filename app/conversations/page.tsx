@@ -30,6 +30,7 @@ import QuoteMessageCard, {
 } from "@/components/QuoteMessageCard";
 import ContractorAiEstimateApprovalPanel from "@/components/contractor/ContractorAiEstimateApprovalPanel";
 import AutoPilotDraftPanel from "@/components/contractor/AutoPilotDraftPanel";
+import { AutoPilotConversationTakeover } from "@/components/contractor/AutoPilotConversationTakeover";
 import { resolveRequestedConversation } from "@/lib/conversations/requested-conversation";
 import { conversationImageFromAttachments } from "@/lib/conversations/attachments";
 import ConversationMessageImage from "@/components/ConversationMessageImage";
@@ -1190,6 +1191,9 @@ export default function ConversationsPage() {
                           ))}
                         </div>
                       </div>
+                    )}
+                    {user?.role === "contractor" && selectedConversation && (
+                      <AutoPilotConversationTakeover key={`takeover-${selectedConversation.id}`} conversationId={selectedConversation.id} />
                     )}
                     {user?.role === "contractor" && selectedConversation && (
                       <AutoPilotDraftPanel

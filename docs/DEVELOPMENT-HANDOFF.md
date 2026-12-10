@@ -2,6 +2,24 @@
 
 ## Contractor Virtual Office — private customer increment
 
+Per-conversation AutoPilot takeover is prepared behind the existing AutoPilot
+database gates and default-off `CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_ENABLED`
+and `CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_DATABASE_READY`; preview also
+requires isolated-preview and
+`CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_PREVIEW_ENABLED` gates. The contractor
+can pause or allow AutoPilot in an existing conversation; the runner checks
+before generation and locks pause state before committing a draft or reply.
+A response committed before takeover may still appear, and an in-flight
+provider request may already have incurred costs. This control sends no
+message and enables no AI or spending. The
+[SQL proposal](./proposals/contractor-autopilot-conversation-pauses.sql) is
+unapplied. Disable global AutoPilot before disabling the takeover gate, since
+the runner otherwise preserves legacy behavior and ignores stored pauses.
+Focused mocked API/runner and browser checks, Prisma validation and TypeScript
+passed; real database locking, concurrency and production are unverified.
+Production schema changes require explicit approval, migration-history review
+and a verified recovery point.
+
 One-use 24-hour inquiry links are prepared in the existing private CRM.
 Contractors can create up to 10 links per rolling day, share them manually and
 revoke unused links. A consenting customer submits contact details and a

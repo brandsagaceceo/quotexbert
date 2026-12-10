@@ -13,7 +13,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Requested capability | Classification | Existing foundation / remaining work |
 | --- | --- | --- |
 | AutoPilot responses, qualification, trades, service area, availability and rates | **IMPLEMENTED / DISABLED** | Existing contractor settings, profile, policy and opt-in runner; requires its existing flags, schema, credit and spending approvals. Do not build another AutoPilot. |
-| Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals, private quote drafts, manual conversation and handoff controls. Complete remaining office workflow without enabling generation or outgoing automation. |
+| Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation manual takeover is prepared behind separate gates. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status and follow-up dates are prepared; external-provider integration, note history, reminders and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manual confirmation and calendar export for private customers. Customer self-confirmation, pagination and real database concurrency checks remain outstanding. |
@@ -125,6 +125,30 @@ is unapplied. Focused mocked API and browser checks, Prisma validation and
 TypeScript passed; real database transactions, concurrency and production
 remain unverified. Review schema and migration history, verify a recoverable
 backup and obtain explicit approval before any production schema change.
+
+### Conversation AutoPilot takeover — prepared, not enabled
+
+The existing contractor conversation page can pause and later allow AutoPilot
+for one conversation, independently of other conversations. When the gate
+is enabled, the runner checks the pause before starting and locks the same
+state in its serializable final transaction before committing a draft or
+reply. A response committed before takeover may still appear; an in-flight
+provider request may already have incurred costs before its result is blocked.
+Taking over sends no message, and allowing AutoPilot does not itself enable
+the global setting, AI or spending.
+
+The existing AutoPilot database gates and default-off
+`CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_ENABLED` and
+`CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_DATABASE_READY` flags are required;
+outside production, `QUOTEXBERT_PREVIEW_ISOLATED` and
+`CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_PREVIEW_ENABLED` are also required.
+The [SQL proposal](./proposals/contractor-autopilot-conversation-pauses.sql)
+is unapplied. Disable global AutoPilot before disabling the takeover gate:
+when the gate is off the runner preserves legacy behavior and does not read
+stored pauses. Focused mocked API, runner and browser checks, Prisma validation
+and TypeScript passed; real database locking/concurrency and production are
+unverified. Review schema and migration history, verify a recoverable backup
+and obtain explicit approval before any production schema change.
 
 ### Private job financial entries — prepared, not enabled
 

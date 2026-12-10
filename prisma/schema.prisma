@@ -65,6 +65,7 @@ model User {
   aiTaskApprovals      ContractorAiTaskApproval[] @relation("ContractorAiTaskApprovals")
   privateCustomers     ContractorCustomer[] @relation("ContractorCustomerOwner")
   customerInquiryLinks  ContractorCustomerInquiryLink[]
+  autoPilotPauses      ContractorAutoPilotConversationPause[]
   contractorCustomerLinks ContractorCustomer[] @relation("ContractorCustomerHomeowner")
   jobFinancialEntries  ContractorJobFinancialEntry[]
   customerAppointments ContractorCustomerAppointment[]
@@ -878,6 +879,7 @@ model Conversation {
   messages     ConversationMessage[]
   quotes       Quote[]
   autoPilotRuns ContractorAutoPilotRun[]
+  autoPilotPause ContractorAutoPilotConversationPause?
   aiTaskApprovals ContractorAiTaskApproval[]
   
   createdAt    DateTime @default(now())
@@ -1021,6 +1023,19 @@ model ContractorAutoPilotSettings {
   updatedAt                       DateTime @updatedAt
 
   @@map("contractor_autopilot_settings")
+}
+
+model ContractorAutoPilotConversationPause {
+  conversationId String   @id
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  contractorId   String
+  contractor     User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  paused         Boolean  @default(false)
+  revision       Int      @default(0)
+  updatedAt      DateTime @updatedAt
+
+  @@index([contractorId])
+  @@map("contractor_autopilot_conversation_pauses")
 }
 
 model ContractorAutoPilotRun {
