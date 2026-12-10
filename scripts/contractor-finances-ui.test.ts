@@ -23,7 +23,7 @@ async function main() {
           window.fetch = async (url, options) => {
             window.calls.push({ url, method: options?.method || "GET", body: typeof options?.body === "string" ? JSON.parse(options.body) : options?.body instanceof Blob ? { type: options.body.type, size: options.body.size } : null });
             return { ok: ${enabled}, json: async () => (${enabled ? JSON.stringify({
-            job: { title: "Kitchen" }, entries: [{ id: "expense", basis: "actual", category: "materials", amountCents: 12500, description: "Supplies", occurredOn: "2026-03-01T00:00:00.000Z", merchant: "Store", subtotalCents: 10000, taxCents: 2500, hasReceipt: false }], totals: [
+            job: { title: "Kitchen" }, entries: [{ id: "expense", basis: "actual", category: "materials", amountCents: 12500, description: "Supplies", occurredOn: "2026-03-01T00:00:00.000Z", merchant: "Store", subtotalCents: 10000, taxCents: 2500, hasReceipt: false }, { id: "scanned", basis: "actual", category: "other", amountCents: 900, description: "Receipt expense", occurredOn: "2026-03-01T00:00:00.000Z", merchant: null, subtotalCents: null, taxCents: null, hasReceipt: true }], totals: [
               { basis: "actual", category: "revenue", amountCents: 50000 },
               { basis: "actual", category: "materials", amountCents: 12500 },
               { basis: "estimated", category: "materials", amountCents: 20000 },
@@ -39,6 +39,7 @@ async function main() {
             if (name === "next/navigation") return { useParams: () => ({ id: "job-1" }), useRouter: () => router };
             if (name === "@/lib/hooks/useAuth") return { useAuth: () => ({ authUser: { id: "contractor", role: "contractor" }, isSignedIn: true, authLoading: false }) };
             if (name === "@/lib/contractor-finances/policy") return { FINANCIAL_CATEGORIES: ["revenue", "materials", "labour", "subcontractors", "other"] };
+            if (name === "@/components/contractor/ReceiptTextSuggestions") return { ReceiptTextSuggestions: ({ onApply }) => React.createElement("button", { onClick: () => onApply({ merchant: "Shop", occurredOn: null, subtotal: null, tax: "1.25", total: "11.25" }) }, "Apply test suggestions") };
             throw new Error("Unexpected import: " + name);
           };
           ${compiled}
@@ -52,7 +53,7 @@ async function main() {
           assert.match(await page.getByRole("listitem").filter({ hasText: "Renovation · version 1" }).innerText(), /1,000\.00/);
           await page.getByLabel("Quote for this calculation").selectOption("quote");
           assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /800\.00/);
-          await page.getByRole("button", { name: "Edit", exact: true }).click();
+          await page.getByRole("button", { name: "Edit", exact: true }).first().click();
           assert.equal(await page.getByLabel("Merchant (optional)").inputValue(), "Store");
           assert.equal(await page.getByLabel("Subtotal (optional, CAD)").inputValue(), "100.00");
           await page.getByLabel("Taxes (optional, CAD)").fill("26.25");
@@ -66,6 +67,12 @@ async function main() {
           await page.getByLabel("Receipt photo").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("photo") });
           await page.getByRole("button", { name: "Attach receipt" }).click();
           await page.getByText("Receipt saved privately.").waitFor();
+          await page.getByRole("button", { name: "Apply test suggestions" }).click();
+          assert.equal(await page.getByLabel("Merchant (optional)").inputValue(), "Shop");
+          assert.equal(await page.getByLabel("Taxes (optional, CAD)").inputValue(), "1.25");
+          assert.equal(await page.getByLabel("Amount (CAD)").inputValue(), "11.25");
+          assert.equal(await page.getByLabel("Date (incurred or planned)").inputValue(), "2026-03-01");
+          await page.getByText("Review the suggested details in the expense form before saving.").waitFor();
         } else {
           await page.getByRole("alert").getByText("Job finances are not enabled.").waitFor();
           assert.equal(await page.getByRole("button", { name: "Save entry" }).count(), 0);

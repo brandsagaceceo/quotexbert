@@ -18,7 +18,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status and follow-up dates are prepared; external-provider integration, note history, reminders and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manual confirmation and calendar export for private customers. Customer self-confirmation, pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates and notes and a manually checked dashboard queue are prepared; automatic reminder delivery and database-backed verification remain outstanding. |
-| Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable merchant/subtotal/tax details and one private original receipt photo per expense are prepared. AI-assisted extraction remains missing and paid extraction is disabled. |
+| Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
 | Unified assistant and contractor dashboard | **PARTIAL** | The existing dashboard and QuoteXbert AI assistant provide gated office navigation and guidance, including inquiry links, manual quote follow-ups, private appointment rescheduling and manual receipt details; the assistant cannot operate these workflows. |
 
@@ -217,7 +217,14 @@ uncertain outcome the uploaded object is retained rather than risking deletion
 of a referenced receipt. Before enabling uploads, implement and validate safe
 orphan reconciliation and retention/deletion handling for failed writes,
 deleted jobs and accounts, review private-storage costs and test in isolation.
-AI receipt extraction is not implemented or enabled.
+Optional browser text recognition can suggest clearly labelled merchant, ISO
+date, subtotal, tax and total fields from an attached receipt for review in
+the expense form. It omits ambiguous values, never saves automatically, and
+requires browser support for the experimental TextDetector API; unsupported
+browsers retain manual entry. The receipt must first be saved and attached.
+Mocked browser and parser checks passed; actual device recognition accuracy
+and browser availability have not been verified. This is not paid AI receipt
+extraction, which is not implemented or enabled.
 
 ## Connected content continuation — 2026-12-10
 

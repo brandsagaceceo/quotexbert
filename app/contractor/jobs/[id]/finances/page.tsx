@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { FINANCIAL_CATEGORIES, type FinancialBasis, type FinancialCategory } from "@/lib/contractor-finances/policy";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { ReceiptTextSuggestions } from "@/components/contractor/ReceiptTextSuggestions";
 
 type Entry = {
   id: string; basis: FinancialBasis; category: FinancialCategory; amountCents: number; description: string; occurredOn: string;
@@ -200,7 +201,7 @@ export default function ContractorJobFinancesPage() {
             <input required type="date" className="mt-1 w-full rounded border p-2" value={form.occurredOn} onChange={(event) => setForm((current) => ({ ...current, occurredOn: event.target.value }))} />
           </label>
           {form.basis === "actual" && form.category !== "revenue" && <>
-            <p className="text-sm text-slate-600">Receipt details are optional and editable. Enter the total above; subtotal and taxes are not added to it. AI extraction is not enabled.</p>
+            <p className="text-sm text-slate-600">Receipt details are optional and editable. Enter the total above; subtotal and taxes are not added to it. Browser text suggestions may be available after attaching a photo; paid AI extraction is not enabled.</p>
             <label className="block text-sm">Merchant (optional)
               <input maxLength={200} className="mt-1 w-full rounded border p-2" value={form.merchant} onChange={(event) => setForm((current) => ({ ...current, merchant: event.target.value }))} />
             </label>
@@ -240,7 +241,23 @@ export default function ContractorJobFinancesPage() {
           }}>Edit</button>
           {entry.basis === "actual" && entry.category !== "revenue" && (result.receiptUploadsEnabled
             ? entry.hasReceipt
-              ? <a href={`${base}/${encodeURIComponent(entry.id)}/receipt`} target="_blank" rel="noopener noreferrer" className="ml-3 text-sm font-semibold text-rose-700 underline">View receipt</a>
+              ? <>
+                <a href={`${base}/${encodeURIComponent(entry.id)}/receipt`} target="_blank" rel="noopener noreferrer" className="ml-3 text-sm font-semibold text-rose-700 underline">View receipt</a>
+                <ReceiptTextSuggestions url={`${base}/${encodeURIComponent(entry.id)}/receipt`} disabled={saving} onApply={(suggestions) => {
+                  if (dirty && !window.confirm("Discard your unsaved entry changes and review these suggestions?")) return;
+                  setEditing(entry.id);
+                  setForm({
+                    basis: entry.basis, category: entry.category,
+                    amount: suggestions.total ?? (entry.amountCents / 100).toFixed(2),
+                    description: entry.description,
+                    occurredOn: suggestions.occurredOn ?? entry.occurredOn.slice(0, 10),
+                    merchant: suggestions.merchant ?? entry.merchant ?? "",
+                    subtotal: suggestions.subtotal ?? (entry.subtotalCents === null ? "" : (entry.subtotalCents / 100).toFixed(2)),
+                    tax: suggestions.tax ?? (entry.taxCents === null ? "" : (entry.taxCents / 100).toFixed(2)),
+                  });
+                  setDirty(true); setError(""); setNotice("Review the suggested details in the expense form before saving.");
+                }} />
+              </>
               : <ReceiptUpload url={`${base}/${encodeURIComponent(entry.id)}/receipt`} onUploaded={() => load()} />
             : <p className="mt-1 text-sm text-slate-600">Receipt photos are unavailable.</p>)}
         </li>)}</ul>

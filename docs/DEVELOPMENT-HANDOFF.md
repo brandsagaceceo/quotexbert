@@ -91,7 +91,13 @@ entered receipt details are editable before saving; one original JPEG, PNG or
 WebP photo can be attached after saving an actual expense. Only the owning
 contractor of a currently assigned job can upload or read it. Focused mocked
 storage/API and browser checks passed; no real storage, database concurrency
-or production verification was performed. An uncertain database write leaves
+or production verification was performed. Experimental browser text recognition
+can suggest unambiguous labelled merchant, ISO date, subtotal, tax and total
+fields from an attached photo; the contractor must review and save them in
+the expense form. Unsupported browsers fall back to manual entry. Parser
+and mocked browser checks passed; real browser/device availability and
+recognition accuracy are unverified. This does not implement paid AI
+extraction. An uncertain database write leaves
 the object in private storage to avoid deleting a possibly referenced receipt.
 Before enabling, implement and test safe orphan reconciliation and retention
 for failed writes, job/account deletion and storage costs. No paid extraction
