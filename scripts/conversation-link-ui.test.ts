@@ -35,6 +35,12 @@ async function main() {
               contractor: { id: "contractor", name: "Contractor", email: "" },
               otherParticipant: { id: "owner", name: "Homeowner", email: "" },
               status: "active", lastMessage: null, unreadCount: 0
+            }, {
+              id: "other", jobId: "job-2", job: { title: "Bathroom", budget: "" },
+              homeowner: { id: "owner-2", name: "Other homeowner", email: "" },
+              contractor: { id: "contractor", name: "Contractor", email: "" },
+              otherParticipant: { id: "owner-2", name: "Other homeowner", email: "" },
+              status: "active", lastMessage: null, unreadCount: 0
             }] : [] });
           const helperExports = {};
           { const exports = helperExports; ${helper} }
@@ -62,6 +68,22 @@ async function main() {
     const back = page.getByRole("button", { name: "Back to messages" });
     await back.waitFor();
     assert.match(await back.locator("xpath=ancestor::div[contains(@class,'lg:col-span-2')]").getAttribute("class") ?? "", /\bflex\b/);
+    await page.getByPlaceholder("Type your message...").fill("Private unsent message");
+    assert.equal(await back.isDisabled(), true);
+    const other = page.getByRole("button", { name: /Other homeowner.*Bathroom/ });
+    assert.equal(await other.isDisabled(), true);
+    await page.getByPlaceholder("Type your message...").fill("");
+    assert.equal(await back.isDisabled(), false);
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "photo.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("photo"),
+    });
+    await page.getByAltText("Preview").waitFor();
+    assert.equal(await back.isDisabled(), true);
+    assert.equal(await other.isDisabled(), true);
+    await page.getByAltText("Preview").locator("..").locator("button").click();
+    assert.equal(await back.isDisabled(), false);
     await back.click();
     assert.equal(await back.count(), 0);
     assert.equal(await page.getByRole("button", { name: /Homeowner.*Kitchen/ }).count(), 1);

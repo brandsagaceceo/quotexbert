@@ -457,6 +457,7 @@ export default function ConversationsPage() {
       conv.otherParticipant.email.toLowerCase().includes(search)
     );
   });
+  const composerBusy = Boolean(newMessage.trim() || imageFile || sending || aiEnhancing);
 
   if (!user) {
     return (
@@ -523,6 +524,11 @@ export default function ConversationsPage() {
               {conversationLinkError && (
                 <p role="alert" className="m-4 text-sm text-red-700">{conversationLinkError}</p>
               )}
+              {selectedConversation && composerBusy && (
+                <p className="m-4 text-sm text-slate-700">
+                  Finish sending, or clear your message and attachment before switching conversations.
+                </p>
+              )}
               {/* Search */}
               <div className="p-4">
                 {/* Search */}
@@ -577,7 +583,8 @@ export default function ConversationsPage() {
                       <button
                         key={conv.id}
                         onClick={() => setSelectedConversation(conv)}
-                        className={`w-full p-4 text-left hover:bg-orange-50 transition-colors ${
+                        disabled={composerBusy && selectedConversation?.id !== conv.id}
+                        className={`w-full p-4 text-left hover:bg-orange-50 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                           selectedConversation?.id === conv.id
                             ? "bg-orange-50"
                             : ""
@@ -628,11 +635,17 @@ export default function ConversationsPage() {
                       <div className="flex items-center gap-4">
                         <button
                           type="button"
-                          className="text-sm font-semibold text-rose-700 underline lg:hidden"
+                          className="text-sm font-semibold text-rose-700 underline disabled:opacity-50 lg:hidden"
+                          disabled={composerBusy}
                           onClick={() => setSelectedConversation(null)}
                         >
                           Back to messages
                         </button>
+                        {composerBusy && (
+                          <span className="text-xs text-slate-600 lg:hidden">
+                            Finish sending, or clear your message and attachment to go back.
+                          </span>
+                        )}
                         <div className="relative">
                           {/* Profile Picture */}
                           <div className="w-14 h-14 rounded-full bg-brand flex items-center justify-center text-white font-bold text-xl shadow-lg ring-2 ring-white">

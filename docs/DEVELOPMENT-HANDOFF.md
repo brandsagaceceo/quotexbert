@@ -6,7 +6,10 @@
   dependencies remain blocked. The AutoPilot dashboard links recent private
   drafts and handoffs to conversations in the contractor's existing message
   list. Missing or inaccessible links display an error, and mobile users can
-  return to the message list. Items may already be handled; this is not an
+  return to the message list. Switching conversations is blocked until an
+  unsent message or attachment is cleared or sent, and while send or AI
+  enhancement is in progress, to prevent recipient mix-ups. Items may already
+  be handled; this is not an
   outstanding-work queue. Focused local checks and TypeScript passed; no
   automation, messaging, AI operation or paid service was enabled. Production
   and end-to-end account behavior remain unverified.
