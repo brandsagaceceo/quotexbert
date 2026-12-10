@@ -45,3 +45,10 @@ export function privatePhotoThumbnailUrl(photoUrl: string): string {
   if (!pathname) return photoUrl;
   return `${privatePhotoUrl(pathname)}&variant=thumbnail`;
 }
+
+export function privatePhotoResponsiveSourceSet(photoUrl: string): string | undefined {
+  const pathname = privatePhotoPath(photoUrl);
+  if (!pathname) return undefined;
+  const url = privatePhotoUrl(pathname);
+  return `${url}&variant=thumbnail 480w, ${url}&variant=medium 960w`;
+}

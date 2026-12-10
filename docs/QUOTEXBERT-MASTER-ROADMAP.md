@@ -6,6 +6,15 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Private photo display sizes — IMPLEMENTED / LOCAL TESTED:** The existing
+  authorized private-photo route now also produces a 960px maximum WebP
+  display variant. Saved-project cards, job galleries and private upload
+  previews offer 480px and 960px candidates; legacy external and local
+  previews retain their existing sources. On derivative failure they retry
+  the original, which remains unchanged for evidence and analysis. Both
+  variants are generated on demand, private and no-store, not precomputed.
+  Browser selection and fallback passed with mocked image responses; deployed
+  network behavior and production image-quality checks remain outstanding.
 - **Contractor office activity — PARTIAL / GATED:** The existing AutoPilot
   dashboard links recent private drafts and handoffs to their corresponding
   authorized conversation, with a mobile back-to-messages control. This is

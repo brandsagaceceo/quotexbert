@@ -93,7 +93,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unsupported photo type" }, { status: 415 });
     }
 
-    if (request.nextUrl.searchParams.get("variant") === "thumbnail") {
+    const variant = request.nextUrl.searchParams.get("variant");
+    if (variant === "thumbnail" || variant === "medium") {
       if (!result.stream) {
         return NextResponse.json({ error: "Photo not found" }, { status: 404 });
       }
@@ -113,8 +114,8 @@ export async function GET(request: NextRequest) {
       }
       const thumbnail = await optimizeDisplayPhoto(Buffer.concat(chunks), {
         maxBytes: 5 * 1024 * 1024,
-        width: 480,
-        height: 480,
+        width: variant === "thumbnail" ? 480 : 960,
+        height: variant === "thumbnail" ? 480 : 960,
         declaredType: contentType,
       });
       return new NextResponse(new Uint8Array(thumbnail), {

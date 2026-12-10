@@ -1,8 +1,7 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
-import { privatePhotoThumbnailUrl } from "@/lib/private-photo-path";
+import { privatePhotoResponsiveSourceSet, privatePhotoThumbnailUrl } from "@/lib/private-photo-path";
 
 export function PrivatePhotoThumbnail({
   src,
@@ -14,16 +13,19 @@ export function PrivatePhotoThumbnail({
   sizes?: string;
 }) {
   return (
-    <Image
-      src={privatePhotoThumbnailUrl(src)}
+    <img
       alt={alt}
-      fill
-      unoptimized
       sizes={sizes}
-      className="object-cover"
+      srcSet={privatePhotoResponsiveSourceSet(src)}
+      src={privatePhotoThumbnailUrl(src)}
+      loading="lazy"
+      decoding="async"
+      className="absolute inset-0 h-full w-full object-cover"
       onError={(event) => {
-        if (event.currentTarget.getAttribute("src") !== src)
+        if (event.currentTarget.getAttribute("src") !== src) {
+          event.currentTarget.removeAttribute("srcset");
           event.currentTarget.src = src;
+        }
       }}
     />
   );

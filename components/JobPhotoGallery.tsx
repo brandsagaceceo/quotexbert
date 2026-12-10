@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { X } from "lucide-react";
-import { privatePhotoThumbnailUrl } from "@/lib/private-photo-path";
+import { privatePhotoResponsiveSourceSet, privatePhotoThumbnailUrl } from "@/lib/private-photo-path";
 
 interface JobPhotoGalleryProps {
   photos?: string[] | string | null | undefined;
@@ -50,12 +50,16 @@ export default function JobPhotoGallery({ photos, title = "Project photos", clas
             aria-label={`Open ${title.toLowerCase()} ${index + 1}`}
           >
             <img
-              src={privatePhotoThumbnailUrl(photo)}
               alt={`${title} ${index + 1}`}
+              sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 25vw"
+              srcSet={privatePhotoResponsiveSourceSet(photo)}
+              src={privatePhotoThumbnailUrl(photo)}
               className="h-full w-full object-cover transition-transform group-hover:scale-105"
               loading="lazy"
+              decoding="async"
               onError={(event) => {
                 if (event.currentTarget.getAttribute("src") !== photo) {
+                  event.currentTarget.removeAttribute("srcset");
                   event.currentTarget.src = photo;
                 } else {
                   setFailedPhotos((prev) => new Set(prev).add(photo));

@@ -2,6 +2,14 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Added an authorized 960px maximum private-photo display variant alongside
+  the existing 480px thumbnail. Saved-project cards, job galleries and
+  private upload previews offer responsive candidates and retry the original
+  if a derivative fails. Variants remain on-demand and private/no-store;
+  originals and legacy external/local paths are unchanged. Focused
+  authorization, dimensions, mocked-browser selection/fallback and
+  TypeScript checks passed locally.
+  Production and deployed image quality remain unverified.
 - Began the contractor office continuation while Amazon, schema and hosting
   dependencies remain blocked. The AutoPilot dashboard links recent private
   drafts and handoffs to conversations in the contractor's existing message

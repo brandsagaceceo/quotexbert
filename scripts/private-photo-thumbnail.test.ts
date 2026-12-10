@@ -56,6 +56,7 @@ async function main() {
   }).png().toBuffer();
   actor = "other";
   assert.equal((await GET(request("&variant=thumbnail"))).status, 404);
+  assert.equal((await GET(request("&variant=medium"))).status, 404);
   assert.equal(reads, 0);
   actor = "owner";
   const thumb = await GET(request("&variant=thumbnail"));
@@ -65,6 +66,13 @@ async function main() {
   const metadata = await sharp(Buffer.from(await thumb.arrayBuffer())).metadata();
   assert.equal(metadata.format, "webp");
   assert.ok(metadata.width && metadata.width <= 480);
+  const medium = await GET(request("&variant=medium"));
+  assert.equal(medium.status, 200);
+  assert.equal(medium.headers.get("content-type"), "image/webp");
+  assert.equal(medium.headers.get("cache-control"), "private, no-store");
+  const mediumMetadata = await sharp(Buffer.from(await medium.arrayBuffer())).metadata();
+  assert.equal(mediumMetadata.width, 960);
+  assert.equal(mediumMetadata.height, 640);
   const original = await GET(request());
   assert.equal(original.headers.get("content-type"), "image/png");
   assert.deepEqual(Buffer.from(await original.arrayBuffer()), source);
