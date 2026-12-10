@@ -10,9 +10,10 @@ import type { SeoTopic } from "@/lib/seo/topics";
 
 export async function selectSeoCatalogueProductIds(topic: SeoTopic): Promise<string[]> {
   if (!canWriteInspirationContent()) return [];
-  const category = getRecommendationCategory(
-    `${topic.category} ${topic.query} ${topic.titleBrief}`,
-  );
+  const category =
+    getRecommendationCategory(topic.category) ||
+    getRecommendationCategory(topic.query) ||
+    getRecommendationCategory(topic.titleBrief);
   if (!category) return [];
   const products = await prisma.affiliateProduct.findMany({
     where: {

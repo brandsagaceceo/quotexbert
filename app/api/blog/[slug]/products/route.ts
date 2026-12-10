@@ -28,12 +28,15 @@ export async function GET(
           where: { slug: params.slug, status: "published", publishedAt: { not: null } },
           select: {
             category: true,
+            title: true,
             affiliateProducts: { select: { productId: true } },
           },
         });
     if (!staticArticle && !article)
       return NextResponse.json({ error: "Article not found." }, { status: 404 });
-    const category = getRecommendationCategory(staticArticle?.category || article?.category || "");
+    const category =
+      getRecommendationCategory(staticArticle?.category || article?.category || "") ||
+      getRecommendationCategory(staticArticle?.title || article?.title || "");
     const selectedIds = article?.affiliateProducts.map((item) => item.productId) || [];
     const productSelect = {
       id: true,

@@ -14,6 +14,9 @@ let published = true;
 let productQueries = 0;
 let selected = false;
 let selectedActive = true;
+let articleCategory = "Kitchen";
+let articleTitle = "Cabinet planning";
+let expectedCategory = "kitchen-renovation";
 const product = {
   id: "approved",
   name: "Verified cabinet",
@@ -25,7 +28,7 @@ const product = {
 };
 mock("@/lib/prisma", {
   prisma: {
-    seoArticle: { findFirst: async () => published ? { category: "Kitchen", affiliateProducts: selected ? [{ productId: "selected" }] : [] } : null },
+    seoArticle: { findFirst: async () => published ? { category: articleCategory, title: articleTitle, affiliateProducts: selected ? [{ productId: "selected" }] : [] } : null },
     affiliateProduct: {
       findMany: async ({ where }: { where: Record<string, unknown> }) => {
         productQueries++;
@@ -33,7 +36,7 @@ mock("@/lib/prisma", {
           assert.deepEqual(where, { id: { in: ["selected"] }, active: true, editorialStatus: "approved", verificationStatus: "verified" });
           return selectedActive ? [{ ...product, id: "selected" }] : [];
         }
-        assert.deepEqual(where, { OR: [{ relatedBlogSlug: "dynamic-article" }, { category: "kitchen-renovation" }], active: true, editorialStatus: "approved", verificationStatus: "verified" });
+        assert.deepEqual(where, { OR: [{ relatedBlogSlug: "dynamic-article" }, { category: expectedCategory }], active: true, editorialStatus: "approved", verificationStatus: "verified" });
         return [product, { ...product, id: "bad", trackingUrl: "https://other.example/?tag=x" }];
       },
     },
@@ -62,6 +65,11 @@ async function main() {
   selectedActive = false;
   const afterDeactivation = await (await GET(new Request("http://localhost"), context)).json();
   assert.deepEqual(afterDeactivation.products.map((item: { id: string }) => item.id), ["approved"]);
+  selected = false;
+  articleCategory = "Outdoor";
+  articleTitle = "Planning a deck repair";
+  expectedCategory = "decks-fences";
+  assert.equal((await GET(new Request("http://localhost"), context)).status, 200);
   console.log("Published blog category recommendations tests passed");
 }
 

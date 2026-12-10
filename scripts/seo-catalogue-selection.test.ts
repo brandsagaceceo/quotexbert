@@ -11,6 +11,7 @@ function mock(name: string, exports: object) {
 }
 let enabled = false;
 let reads = 0;
+let expectedCategory = "kitchen-renovation";
 const product = {
   id: "p1",
   name: "Approved cabinet",
@@ -21,7 +22,7 @@ mock("@/lib/inspiration/feature-flags", { canWriteInspirationContent: () => enab
 mock("@/lib/prisma", { prisma: { affiliateProduct: {
   findMany: async ({ where }: { where: Record<string, unknown> }) => {
     reads++;
-    assert.deepEqual(where, { category: "kitchen-renovation", active: true, editorialStatus: "approved", verificationStatus: "verified" });
+    assert.deepEqual(where, { category: expectedCategory, active: true, editorialStatus: "approved", verificationStatus: "verified" });
     return [
       product,
       { ...product, id: "bad", trackingUrl: "https://example.com/?tag=x" },
@@ -41,8 +42,12 @@ async function main() {
   assert.equal(reads, 0);
   enabled = true;
   assert.deepEqual(await selectSeoCatalogueProductIds(topic), ["p1", "p2", "p3"]);
+  expectedCategory = "flooring-installation-repair";
+  assert.deepEqual(await selectSeoCatalogueProductIds({ ...topic, category: "Flooring", query: "basement flooring", titleBrief: "Basement flooring" }), ["p1", "p2", "p3"]);
+  expectedCategory = "decks-fences";
+  assert.deepEqual(await selectSeoCatalogueProductIds({ ...topic, category: "Outdoor", query: "deck repair", titleBrief: "Deck repairs" }), ["p1", "p2", "p3"]);
   assert.deepEqual(await selectSeoCatalogueProductIds({ ...topic, category: "General", query: "unknown", titleBrief: "general renovation" }), []);
-  assert.equal(reads, 1);
+  assert.equal(reads, 3);
   console.log("SEO catalogue selection tests passed");
 }
 main().catch((error: unknown) => { console.error(error); process.exitCode = 1; });

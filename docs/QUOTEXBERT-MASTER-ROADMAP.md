@@ -98,6 +98,9 @@ This is the single development checklist for the existing QuoteXbert platform.
   existing content-writing gates and a future approved SEO drafting flow are
   enabled, a new SEO draft can associate up to three active, verified,
   editor-approved category matches via the existing article/product relation.
+  Selection respects a recognized primary category before falling back to
+  the topic query/title; published blog matching likewise falls back to the
+  article title when its category is broad.
   Selection is deterministic; catalogue products and URLs are not sent to the
   drafting model or embedded in article Markdown. Blog Studio displays linked
   products for review, and the published recommendation component prioritizes
