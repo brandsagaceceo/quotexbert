@@ -6,13 +6,23 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
-- **Project conversation images — SAFEGUARDED / NOT IMPLEMENTED:** The
-  conversation composer previously allowed an image to be selected but sent
-  only text, silently discarding the image. Sending is now blocked while an
-  image is selected, with instructions to remove it; the text is retained.
-  Focused mocked-browser checks and TypeScript passed. Actual private image
-  attachment storage, participant authorization and delivery remain to be
-  implemented and verified; no upload or storage was added.
+- **Project conversation images — PREPARED / DEFAULT OFF:** The existing
+  conversation message flow can now store one validated JPEG, PNG or WebP
+  original privately, authorize reads to the exact conversation participants,
+  and display an on-demand 960px WebP variant in both conversation interfaces.
+  Photo messages do not trigger AutoPilot; an authorized user can open the
+  unchanged original. The existing message attachment field is reused.
+  Uploads require `CONVERSATION_IMAGES_ENABLED=true` and, in Production,
+  `CONVERSATION_IMAGES_LIVE_APPROVED=true`; outside Production they require
+  `QUOTEXBERT_PREVIEW_ISOLATED=true` and
+  `CONVERSATION_IMAGES_PREVIEW_ENABLED=true`. All remain unset. With uploads
+  disabled, the composer still prevents silently dropping a selected image.
+  Mocked storage, API authorization, browser and TypeScript checks passed;
+  no real upload, database transaction, live delivery or production
+  verification occurred. Before enabling, verify the existing schema and
+  private Blob configuration in an isolated environment, implement a safe
+  orphan-retention/cleanup process for failed message writes and conversation
+  deletion, address retry idempotency and review storage costs and retention.
 - **Affiliate category matching — IMPLEMENTED / LOCAL TESTED:** The shared
   matcher recognizes plural renovation labels such as Kitchens, Bathrooms,
   Living rooms and Decks, as well as the existing `living-room` category ID.

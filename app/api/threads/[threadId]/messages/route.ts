@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import { conversationImageFromAttachments } from "@/lib/conversations/attachments";
 import { prisma } from "@/lib/prisma";
 import { logEventServer } from "@/lib/analytics";
 import { resolveAuthUser } from "@/lib/server-auth";
@@ -121,6 +122,7 @@ export async function GET(
         messages: conversationMessages.map((message) => ({
           id: message.id,
           body: message.content,
+          imageConversationId: conversationImageFromAttachments(message.attachments, conversation.id) ? conversation.id : null,
           createdAt: message.createdAt,
           readAt: message.readAt,
           fromUser: message.sender,

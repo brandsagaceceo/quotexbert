@@ -7,6 +7,7 @@ import { startVisiblePolling } from "@/lib/visible-polling";
 import { getAutoDraftQuoteState, type AutoDraftState } from "@/lib/quote-context";
 import { ReviewModal } from "@/components/ReviewModal";
 import { HomeownerRatingModal } from "@/components/HomeownerRatingModal";
+import ConversationMessageImage from "@/components/ConversationMessageImage";
 
 interface UserProfile {
   id: string;
@@ -21,6 +22,7 @@ interface Message {
   body: string;
   createdAt: string;
   readAt?: string | null;
+  imageConversationId?: string | null;
   fromUser: UserProfile;
   toUser: UserProfile;
 }
@@ -300,6 +302,7 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
         if (prev.length === data.messages.length && prev.every((message, index) =>
           message.id === data.messages[index].id &&
           message.body === data.messages[index].body &&
+          message.imageConversationId === data.messages[index].imageConversationId &&
           message.readAt === data.messages[index].readAt
         )) return prev;
         return data.messages;
@@ -911,6 +914,9 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
                       : "bg-white border border-slate-200 text-slate-800 rounded-bl-md shadow-sm"
                   }`}>
                     {msg.body}
+                    {msg.imageConversationId && (
+                      <ConversationMessageImage conversationId={msg.imageConversationId} messageId={msg.id} />
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <span className={`text-[10px] text-slate-400 transition-opacity ${seenByRecipient ? 'opacity-100' : 'opacity-60 group-hover:opacity-100'}`}>

@@ -2,6 +2,7 @@ import { del, get, put } from "@vercel/blob";
 import { getVercelOidcTokenSync } from "@vercel/oidc";
 import { nanoid } from "nanoid";
 import { isPrivatePhotoPathname, privatePhotoUrl } from "@/lib/private-photo-path";
+import { conversationImagePath, isConversationImagePath } from "@/lib/conversations/attachments";
 
 export {
   isPrivatePhotoOwnedBy,
@@ -85,6 +86,36 @@ export async function deletePrivateImage(pathname: string): Promise<void> {
   await del(pathname, {
     ...getPrivateBlobCredentials(),
   });
+}
+
+export async function uploadConversationImage(
+  file: Buffer,
+  conversationId: string,
+  contentType: string,
+): Promise<string> {
+  const extensions: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+  };
+  const extension = extensions[contentType];
+  if (!extension) throw new Error("UNSUPPORTED_IMAGE_TYPE");
+  const pathname = conversationImagePath(conversationId, `${nanoid()}.${extension}`);
+  const blob = await put(pathname, file, {
+    access: "private",
+    ...getPrivateBlobCredentials(),
+    contentType,
+    addRandomSuffix: false,
+    cacheControlMaxAge: 60,
+  });
+  if (blob.pathname !== pathname) throw new Error("UNEXPECTED_CONVERSATION_IMAGE_PATH");
+  return pathname;
+}
+
+export async function getConversationImage(pathname: string, conversationId: string) {
+  if (!isConversationImagePath(pathname, conversationId)) throw new Error("INVALID_CONVERSATION_IMAGE_PATH");
+  return get(pathname, { access: "private", ...getPrivateBlobCredentials(), useCache: false });
 }
 
 export async function uploadImage(

@@ -31,6 +31,8 @@ import QuoteMessageCard, {
 import ContractorAiEstimateApprovalPanel from "@/components/contractor/ContractorAiEstimateApprovalPanel";
 import AutoPilotDraftPanel from "@/components/contractor/AutoPilotDraftPanel";
 import { resolveRequestedConversation } from "@/lib/conversations/requested-conversation";
+import { conversationImageFromAttachments } from "@/lib/conversations/attachments";
+import ConversationMessageImage from "@/components/ConversationMessageImage";
 
 const ATTACHMENT_UNAVAILABLE_MESSAGE = "Images cannot currently be sent in project conversations. Remove the image before sending your message.";
 
@@ -77,6 +79,7 @@ interface Message {
   receiverRole: string;
   createdAt: string;
   type?: string;
+  attachments?: string;
   sender: {
     id: string;
     name: string;
@@ -101,6 +104,7 @@ export default function ConversationsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageUploads, setImageUploads] = useState<{ conversationId: string; enabled: boolean } | null>(null);
   const [previousMessageCount, setPreviousMessageCount] = useState(0);
   const [aiEnhancing, setAiEnhancing] = useState(false);
   const [aiEnhanced, setAiEnhanced] = useState(false);
@@ -115,6 +119,7 @@ export default function ConversationsPage() {
   >({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageReadVersion = useRef(0);
 
   // Initialize message notifications
   const {
@@ -153,6 +158,8 @@ export default function ConversationsPage() {
     scrollToBottom();
   }, [messages]);
 
+  useEffect(() => () => { imageReadVersion.current++; }, []);
+
   const fetchConversations = async () => {
     if (!user) {
       return;
@@ -189,6 +196,10 @@ export default function ConversationsPage() {
       );
       if (response.ok) {
         const data = await response.json();
+        setImageUploads({
+          conversationId,
+          enabled: response.headers.get("X-Conversation-Image-Uploads") === "enabled",
+        });
 
         // Check for new messages and notify
         if (
@@ -257,10 +268,10 @@ export default function ConversationsPage() {
 
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if ((!newMessage.trim() && !imageFile) || !selectedConversation || !user) {
+    if ((!newMessage.trim() && !imageFile) || !selectedConversation || !user || sending) {
       return;
     }
-    if (imageFile) {
+    if (imageFile && !(imageUploads?.conversationId === selectedConversation.id && imageUploads.enabled)) {
       setSendError(ATTACHMENT_UNAVAILABLE_MESSAGE);
       return;
     }
@@ -301,12 +312,19 @@ export default function ConversationsPage() {
     setNewMessage("");
 
     try {
+      const body = imageFile ? new FormData() : null;
+      if (body && imageFile) {
+        body.set("senderId", user.id);
+        body.set("receiverId", selectedConversation.otherParticipant.id);
+        body.set("content", messageContent);
+        body.set("image", imageFile);
+      }
       const response = await fetch(
         `/api/conversations/${selectedConversation.id}/messages`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+          ...(body ? {} : { headers: { "Content-Type": "application/json" } }),
+          body: body || JSON.stringify({
             senderId: user.id,
             receiverId: selectedConversation.otherParticipant.id,
             content: messageContent,
@@ -358,18 +376,34 @@ export default function ConversationsPage() {
   };
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (sending) return;
     const file = e.target.files?.[0];
-    if (file && file.type.startsWith("image/")) {
+    if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size === 0 || file.size > 5 * 1024 * 1024)) {
+      setSendError("Choose a JPEG, PNG or WebP image up to 5 MB.");
+      e.target.value = "";
+      return;
+    }
+    if (file) {
+      setSendError(null);
+      setImagePreview(null);
       setImageFile(file);
+      const version = ++imageReadVersion.current;
       const reader = new FileReader();
-      reader.onloadend = () => {
-        setImagePreview(reader.result as string);
+      reader.onload = () => {
+        if (imageReadVersion.current === version && typeof reader.result === "string") setImagePreview(reader.result);
+      };
+      reader.onerror = () => {
+        if (imageReadVersion.current !== version) return;
+        setImageFile(null);
+        setSendError("Could not read the selected image. Please try again.");
+        if (fileInputRef.current) fileInputRef.current.value = "";
       };
       reader.readAsDataURL(file);
     }
   };
 
   const clearImagePreview = () => {
+    imageReadVersion.current++;
     setImagePreview(null);
     setImageFile(null);
     setSendError((current) => current === ATTACHMENT_UNAVAILABLE_MESSAGE ? null : current);
@@ -493,6 +527,8 @@ export default function ConversationsPage() {
     );
   });
   const composerBusy = Boolean(newMessage.trim() || imageFile || sending || aiEnhancing);
+  const imageUploadEnabled = Boolean(imageUploads && selectedConversation &&
+    imageUploads.conversationId === selectedConversation.id && imageUploads.enabled);
 
   if (!user) {
     return (
@@ -898,6 +934,9 @@ export default function ConversationsPage() {
                               <p className="break-words leading-relaxed text-[15px]">
                                 {message.content}
                               </p>
+                              {selectedConversation && conversationImageFromAttachments(message.attachments, selectedConversation.id) && (
+                                <ConversationMessageImage conversationId={selectedConversation.id} messageId={message.id} />
+                              )}
 
                               {/* Timestamp on hover */}
                               <div
@@ -1015,15 +1054,26 @@ export default function ConversationsPage() {
                           type="button"
                           onClick={clearImagePreview}
                           aria-label="Remove image"
+                          disabled={sending}
                           className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 hover:bg-red-700 transition-colors"
                         >
                           <XMarkIcon className="w-4 h-4" />
                         </button>
                       </div>
                     )}
+                    {imageFile && !imagePreview && (
+                      <p className="mb-3 text-sm text-slate-600">
+                        Preparing image...{" "}
+                        <button type="button" onClick={clearImagePreview} disabled={sending} className="font-semibold underline disabled:opacity-50">
+                          Remove image
+                        </button>
+                      </p>
+                    )}
                     {imageFile && (
                       <p role="status" className="mb-3 text-sm text-amber-800">
-                        {ATTACHMENT_UNAVAILABLE_MESSAGE}
+                        {imageUploadEnabled
+                          ? "Photos are private to the conversation and require manual review; AutoPilot will not reply to photo messages."
+                          : ATTACHMENT_UNAVAILABLE_MESSAGE}
                       </p>
                     )}
 
@@ -1031,13 +1081,15 @@ export default function ConversationsPage() {
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         onChange={handleImageSelect}
+                        disabled={sending}
                         className="hidden"
                       />
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
+                        disabled={sending}
                         className="flex-shrink-0 p-2.5 hover:bg-gray-100 rounded-xl transition-all hover:scale-105 active:scale-95"
                         title="Attach Image"
                       >
@@ -1082,7 +1134,7 @@ export default function ConversationsPage() {
                       )}
                       <button
                         type="submit"
-                        disabled={!newMessage.trim() || Boolean(imageFile) || sending}
+                        disabled={(!newMessage.trim() && !imageFile) || Boolean(imageFile && !imageUploadEnabled) || sending}
                         className="flex-shrink-0 bg-brand text-white p-3 rounded-xl font-semibold hover:bg-brand-dark disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg transition-all hover:scale-105 active:scale-95"
                         title="Send Message"
                       >

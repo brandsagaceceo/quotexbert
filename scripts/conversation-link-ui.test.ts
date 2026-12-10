@@ -20,10 +20,12 @@ async function main() {
       compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS },
     }).outputText;
     const helper = compile(join(process.cwd(), "lib", "conversations", "requested-conversation.ts"));
+    const attachments = compile(join(process.cwd(), "lib", "conversations", "attachments.ts"));
     const approvalPanel = compile(join(process.cwd(), "components", "contractor", "ContractorAiEstimateApprovalPanel.tsx"));
+    const conversationImage = compile(join(process.cwd(), "components", "ConversationMessageImage.tsx"));
     const source = compile(join(process.cwd(), "app", "conversations", "page.tsx"));
 
-    async function render(id: string) {
+    async function render(id: string, imageEnabled = false) {
       await page.goto(`https://example.test/conversations?conversationId=${id}`);
       await page.addScriptTag({ path: join(dirname(require.resolve("react")), "umd", "react.development.js") });
       await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
@@ -32,7 +34,15 @@ async function main() {
           window.messagePosts = [];
           window.markReadFails = true;
           window.fetch = async (url, options) => {
-            if (options?.method === "POST") window.messagePosts.push({ url, body: JSON.parse(options.body) });
+            if (options?.method === "POST") {
+              const body = options.body instanceof FormData
+                ? { senderId: options.body.get("senderId"), receiverId: options.body.get("receiverId"), content: options.body.get("content"), image: options.body.get("image").name }
+                : JSON.parse(options.body);
+              window.messagePosts.push({ url, body });
+              if (url === "/api/conversations/owned/messages") {
+                return { ok: true, json: async () => ({ id: "image-message", content: body.content, senderId: "contractor", receiverId: "owner", createdAt: "2099-12-10T12:00:00Z", attachments: JSON.stringify(["conversation-images/owned/photo.png"]), sender: { id: "contractor", name: "Contractor", email: "" } }) };
+              }
+            }
             if (url === "/api/messages/mark-read") {
               return { ok: !window.markReadFails, json: async () => ({ success: !window.markReadFails, markedAsRead: 1 }) };
             }
@@ -43,7 +53,7 @@ async function main() {
               }
               return { ok: true, json: async () => ({ tasks: [task("owned-task", 5)] }) };
             }
-            return { ok: true, json: async () =>
+            return { ok: true, headers: new Headers({ "X-Conversation-Image-Uploads": ${JSON.stringify(imageEnabled ? "enabled" : "disabled")} }), json: async () =>
             url.startsWith("/api/conversations?") ? [{
               id: "owned", jobId: "job", job: { title: "Kitchen", budget: "" },
               homeowner: { id: "owner", name: "Homeowner", email: "" },
@@ -60,7 +70,10 @@ async function main() {
           };
           const helperExports = {};
           { const exports = helperExports; ${helper} }
+          const attachmentExports = {};
+          { const exports = attachmentExports; ${attachments} }
           const approvalExports = {};
+          const imageExports = {};
           const exports = {};
           const Empty = () => null;
           const user = { id: "contractor", role: "contractor" };
@@ -71,12 +84,15 @@ async function main() {
             if (name === "@/lib/hooks/useAuth") return { useAuth: () => ({ authUser: user }) };
             if (name === "@/lib/hooks/useMessageNotifications") return { useMessageNotifications: () => ({ notifyNewMessage: () => {}, notificationPermission: "denied", requestNotificationPermission: () => {} }) };
             if (name === "@/lib/conversations/requested-conversation") return helperExports;
+            if (name === "@/lib/conversations/attachments") return attachmentExports;
             if (name === "@/components/contractor/ContractorAiEstimateApprovalPanel") return approvalExports;
+            if (name === "@/components/ConversationMessageImage") return imageExports;
             if (name.includes("@heroicons/")) return new Proxy({}, { get: () => Empty });
             if (name.startsWith("@/components/")) return { default: Empty };
             throw new Error("Unexpected import: " + name);
           };
           { const exports = approvalExports; ${approvalPanel} }
+          { const exports = imageExports; ${conversationImage} }
           ${source}
           ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default));
         `,
@@ -129,6 +145,21 @@ async function main() {
       { url: "/api/messages/mark-read", body: { conversationId: "other", userId: "contractor" } },
       { url: "/api/messages/mark-read", body: { conversationId: "other", userId: "contractor" } },
     ]);
+    await render("owned", true);
+    await page.getByRole("button", { name: "Back to messages" }).waitFor();
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "photo.png", mimeType: "image/png", buffer: Buffer.from("photo"),
+    });
+    await page.getByText(/Photos are private to the conversation/).waitFor();
+    await page.getByPlaceholder("Type your message...").fill("Please review");
+    await page.getByRole("button", { name: "Send Message" }).click();
+    const imageLink = page.getByRole("link", { name: "Open original conversation photo" });
+    await imageLink.waitFor();
+    assert.equal(await imageLink.getAttribute("href"), "/api/conversations/owned/messages/image-message/image");
+    assert.deepEqual(await page.evaluate(() => (window as unknown as { messagePosts: unknown[] }).messagePosts), [{
+      url: "/api/conversations/owned/messages",
+      body: { senderId: "contractor", receiverId: "owner", content: "Please review", image: "photo.png" },
+    }]);
     await render("not-owned");
     await page.getByRole("alert").getByText("This conversation is unavailable in your messages.").waitFor();
     assert.equal(await page.getByRole("button", { name: "Back to messages" }).count(), 0);

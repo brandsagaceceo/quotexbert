@@ -9,6 +9,9 @@ import {
   suppressExternalMarketplaceNotifications,
 } from "@/lib/marketplace-test-isolation";
 import { processContractorAutoPilotMessage } from "@/lib/contractor-autopilot/runner";
+import { canUploadConversationImages } from "@/lib/conversations/attachments";
+import { validateOriginalPhoto } from "@/lib/image-optimization";
+import { uploadConversationImage } from "@/lib/upload";
 
 export async function GET(
   request: NextRequest,
@@ -72,7 +75,9 @@ export async function GET(
       }
     });
 
-    return NextResponse.json(messages);
+    return NextResponse.json(messages, {
+      headers: { "X-Conversation-Image-Uploads": canUploadConversationImages() ? "enabled" : "disabled" },
+    });
 
   } catch (error) {
     console.error("Error fetching conversation messages:", error);
@@ -95,11 +100,27 @@ export async function POST(
     const { dbUserId } = authResult.user;
     const resolvedParams = await params;
     const conversationId = resolvedParams.id;
-    const body = await request.json();
+    let body: { senderId?: unknown; receiverId?: unknown; content?: unknown; type?: unknown };
+    let imageFile: File | null = null;
+    if (request.headers.get("content-type")?.startsWith("multipart/form-data")) {
+      if (!canUploadConversationImages()) {
+        return NextResponse.json({ error: "Image attachments are not enabled." }, { status: 503 });
+      }
+      const form = await request.formData();
+      const image = form.get("image");
+      if (!(image instanceof File)) {
+        return NextResponse.json({ error: "An image is required." }, { status: 400 });
+      }
+      imageFile = image;
+      body = { senderId: form.get("senderId"), receiverId: form.get("receiverId"), content: form.get("content"), type: "image" };
+    } else {
+      body = await request.json();
+    }
     
     const { senderId, receiverId, content, type = 'text' } = body;
 
-    if (!senderId || !receiverId || typeof content !== "string" || !content) {
+    if (typeof senderId !== "string" || !senderId || typeof receiverId !== "string" || !receiverId ||
+      typeof content !== "string" || (!content && !imageFile) || typeof type !== "string") {
       return NextResponse.json(
         { error: "Missing required fields: senderId, receiverId, content" },
         { status: 400 }
@@ -155,41 +176,65 @@ export async function POST(
     const receiverRole = requestedReceiver.id === conversation.homeownerId ? 'homeowner' : 'contractor';
 
     // Create message
-    const message = await prisma.conversationMessage.create({
-      data: {
-        conversationId,
-        senderId: dbUserId,
-        senderRole,
-        receiverId: requestedReceiver.id,
-        receiverRole,
-        content,
-        type
-      },
-      include: {
-        sender: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            role: true
-          }
-        },
-        receiver: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            role: true
-          }
-        }
+    let imagePath: string | null = null;
+    if (imageFile) {
+      if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(imageFile.type) ||
+        imageFile.size === 0 || imageFile.size > 5 * 1024 * 1024) {
+        return NextResponse.json({ error: "Choose a JPEG, PNG or WebP image up to 5 MB." }, { status: 400 });
       }
-    });
+      const imageBytes = Buffer.from(await imageFile.arrayBuffer());
+      try {
+        await validateOriginalPhoto(imageBytes, 5 * 1024 * 1024, imageFile.type);
+      } catch (error) {
+        console.error("[CONVERSATION IMAGE] Image validation failed", {
+          errorType: error instanceof Error ? error.name : "UnknownError",
+        });
+        return NextResponse.json({ error: "The image could not be validated." }, { status: 400 });
+      }
+      imagePath = await uploadConversationImage(imageBytes, conversationId, imageFile.type);
+    }
+
+    let message;
+    try {
+      const createArgs = {
+        data: {
+          conversationId,
+          senderId: dbUserId,
+          senderRole,
+          receiverId: requestedReceiver.id,
+          receiverRole,
+          content: imageFile && !content.trim() ? "Photo" : content,
+          type,
+          ...(imagePath ? { attachments: JSON.stringify([imagePath]) } : {}),
+        },
+        include: {
+          sender: { select: { id: true, email: true, name: true, role: true } },
+          receiver: { select: { id: true, email: true, name: true, role: true } },
+        },
+      } as const;
+      if (imagePath) {
+        message = await prisma.$transaction(async (tx) => {
+          const created = await tx.conversationMessage.create(createArgs);
+          await tx.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: new Date() } });
+          return created;
+        });
+      } else {
+        message = await prisma.conversationMessage.create(createArgs);
+      }
+    } catch (error) {
+      if (imagePath) {
+        console.error("[CONVERSATION IMAGE] Message write failed; image retained for reconciliation");
+      }
+      throw error;
+    }
 
     // Update conversation lastMessageAt
-    await prisma.conversation.update({
-      where: { id: conversationId },
-      data: { lastMessageAt: new Date() }
-    });
+    if (!imagePath) {
+      await prisma.conversation.update({
+        where: { id: conversationId },
+        data: { lastMessageAt: new Date() }
+      });
+    }
 
     // Fetch receiver notification preferences (default true if not found)
     const receiverPrefs = await prisma.user.findUnique({
@@ -205,7 +250,7 @@ export async function POST(
             userId: requestedReceiver.id,
             type: 'NEW_MESSAGE',
             title: `New message from ${message.sender.name || 'User'}`,
-            message: content.substring(0, 100) + (content.length > 100 ? '...' : ''),
+            message: message.content.substring(0, 100) + (message.content.length > 100 ? '...' : ''),
             payload: {
               conversationId,
               messageId: message.id,
@@ -236,7 +281,7 @@ export async function POST(
             recipientName: message.receiver.name || null,
             senderName: message.sender.name || message.sender.email,
             jobTitle: conversation.job?.title || 'Job Conversation',
-            messagePreview: content.substring(0, 100),
+            messagePreview: message.content.substring(0, 100),
             conversationId,
             conversationUrl
           }
@@ -248,7 +293,7 @@ export async function POST(
       }
     }
 
-    if (senderRole === "homeowner" && receiverRole === "contractor") {
+    if (!imageFile && senderRole === "homeowner" && receiverRole === "contractor") {
       try {
         await processContractorAutoPilotMessage({
           conversationId,

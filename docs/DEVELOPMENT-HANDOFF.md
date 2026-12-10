@@ -2,11 +2,22 @@
 
 ## Connected content continuation — 2026-12-10
 
-- Project conversations previously let users select an image but only sent the
-  text. The composer now blocks sending and explains that the image must be
-  removed, preventing silent loss while retaining the text. A mocked-browser
-  check and TypeScript passed. Actual private attachment storage,
-  participant authorization and delivery are still unimplemented.
+- Project conversation image delivery is prepared behind default-off
+  `CONVERSATION_IMAGES_ENABLED`, with separate explicit Production approval
+  or isolated-preview gates. It reuses the message attachment field and the
+  existing private Blob credentials. The original is retained, read access
+  checks the exact conversation participants, and an on-demand 960px display
+  image appears in both messaging interfaces. Photo messages do not trigger
+  AutoPilot. Disabled environments continue blocking the earlier silent image
+  loss. Mocked storage/API, browser and TypeScript checks passed; no real
+  upload or database transaction was run. Before enabling, verify schema,
+  private storage and both inboxes in isolation; implement safe orphan
+  reconciliation/retention for failed writes and deletion, handle retry
+  idempotency, and review storage costs. No flag or service was enabled.
+  The unrelated `multi-contractor-isolation.test.ts` source assertion failed:
+  it expects `prisma.conversation.upsert` in job acceptance, which currently
+  uses `tx.conversation.upsert`. The focused attachment and authorization
+  checks passed; this outdated assertion was not changed.
 - The shared affiliate recommendation category matcher recognizes plural
   renovation labels and the existing `living-room` category ID. Catalogue
   approval and safe-link checks remain unchanged. Focused category and
