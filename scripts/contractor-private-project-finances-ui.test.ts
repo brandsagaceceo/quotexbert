@@ -39,6 +39,7 @@ async function main() {
         if (name === "@/lib/hooks/useAuth") return { useAuth: () => ({ authUser: { id: "contractor", role: "contractor" }, isSignedIn: true, authLoading: false }) };
         if (name === "@/lib/contractor-finances/policy") return { FINANCIAL_CATEGORIES: ["revenue", "materials", "labour", "subcontractors", "other"] };
         if (name === "@/components/contractor/ReceiptTextSuggestions") return { ReceiptTextSuggestions: () => null };
+        if (name === "@/components/contractor/PreliminaryLaborCalculator") return { PreliminaryLaborCalculator: ({ onUse }) => React.createElement("button", { onClick: () => onUse(12500) }, "Use test labor amount") };
         throw new Error("Unexpected import: " + name);
       };
       ${compiled}
@@ -58,6 +59,10 @@ async function main() {
     await page.getByLabel("Date (incurred or planned)").fill("2026-03-01");
     await page.getByRole("button", { name: "Save entry" }).click();
     await page.getByText("Entry saved.").waitFor();
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "Use test labor amount" }).click();
+    assert.equal(await page.getByLabel("Quoted value (CAD)").inputValue(), "125.00");
+    await page.getByText("Labor amount added to the form. Review and adjust it before saving.").waitFor();
     await page.getByLabel("Receipt photo").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("photo") });
     await page.getByRole("button", { name: "Attach receipt" }).click();
     const receiptLink = page.getByRole("link", { name: "View receipt" });

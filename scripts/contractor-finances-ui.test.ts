@@ -44,6 +44,7 @@ async function main() {
             if (name === "@/lib/hooks/useAuth") return { useAuth: () => ({ authUser: { id: "contractor", role: "contractor" }, isSignedIn: true, authLoading: false }) };
             if (name === "@/lib/contractor-finances/policy") return { FINANCIAL_CATEGORIES: ["revenue", "materials", "labour", "subcontractors", "other"] };
             if (name === "@/components/contractor/ReceiptTextSuggestions") return { ReceiptTextSuggestions: ({ onApply }) => React.createElement("button", { onClick: () => onApply({ merchant: "Shop", occurredOn: null, subtotal: null, tax: "1.25", total: "11.25" }) }, "Apply test suggestions") };
+            if (name === "@/components/contractor/PreliminaryLaborCalculator") return { PreliminaryLaborCalculator: () => null };
             throw new Error("Unexpected import: " + name);
           };
           ${compiled}

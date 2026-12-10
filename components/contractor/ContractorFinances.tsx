@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { FINANCIAL_CATEGORIES, type FinancialBasis, type FinancialCategory } from "@/lib/contractor-finances/policy";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { ReceiptTextSuggestions } from "@/components/contractor/ReceiptTextSuggestions";
+import { PreliminaryLaborCalculator } from "@/components/contractor/PreliminaryLaborCalculator";
 
 type Entry = {
   id: string; basis: FinancialBasis; category: FinancialCategory; amountCents: number; description: string; occurredOn: string;
@@ -257,6 +258,10 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
           <input disabled={savingQuote} inputMode="decimal" value={privateQuoteInput} onChange={(event) => { setPrivateQuoteInput(event.target.value); setQuoteNotice(""); }} className="mt-1 w-full rounded border p-2" />
         </label>
         <button type="button" disabled={savingQuote} onClick={savePrivateQuote} className="mt-2 text-sm font-semibold text-rose-700 underline disabled:opacity-50">Save quoted value</button>
+        <PreliminaryLaborCalculator disabled={savingQuote} onUse={(value) => {
+          if (privateQuoteInput && !window.confirm("Replace the current quoted value with this labor-only amount? Review and adjust it before saving.")) return;
+          setPrivateQuoteInput((value / 100).toFixed(2)); setQuoteError(""); setQuoteNotice("Labor amount added to the form. Review and adjust it before saving.");
+        }} />
         {quoteError && <p role="alert" className="mt-2 text-sm text-red-700">{quoteError}</p>}
         {quoteNotice && <p role="status" className="mt-2 text-sm text-green-700">{quoteNotice}</p>}
         <p className="mt-2">Planned costs: <strong>{money(estimatedCosts)}</strong></p>

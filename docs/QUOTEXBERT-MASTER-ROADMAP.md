@@ -13,7 +13,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Requested capability | Classification | Existing foundation / remaining work |
 | --- | --- | --- |
 | AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours. An explicit Ontario city allowlist and manual handoff are prepared behind separate gates; the profile radius is not distance-verified or enforced. Retain existing credit and spending gates. |
-| Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation manual takeover is prepared behind separate gates. Complete remaining office workflow without enabling generation or outgoing automation. |
+| Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation takeover and a manual labor-only calculator using saved AutoPilot rates are prepared. Automatic draft generation remains blocked without task-specific approval. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use inquiry links, editable summary notes, dated note history, status, follow-up dates, gated in-app reminders and private projects are prepared; external-provider integration and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with monthly pagination, optional private-project links, rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Real database concurrency checks remain outstanding. |
@@ -327,6 +327,12 @@ finance screen behind the finance and private-project gates plus default-off
 and edit revenue received and actual or planned expenses, delete entries and
 save a manual quoted value for estimated profit. The planning value is not a
 quote document, is not synchronized with one and is never recorded as revenue.
+When AutoPilot settings are available, a contractor can enter estimated hours
+to calculate a labor-only amount using their saved hourly rate and minimum
+callout. The value is not saved until explicitly reviewed and saved, and it
+excludes materials, taxes, markup and final scope. It uses no AI or credits
+and sends no quote. Focused mocked-browser and existing rate-policy checks
+passed; production is unverified.
 Only recorded amounts contribute to actual profit. Private-project receipt
 photos use the same private upload and local suggestion workflow as job
 receipts, but remain disabled behind the existing receipt gate and additional

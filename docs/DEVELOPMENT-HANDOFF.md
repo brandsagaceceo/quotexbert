@@ -146,6 +146,12 @@ default-off `CONTRACTOR_CUSTOMER_PROJECT_FINANCES_ENABLED` and
 `CONTRACTOR_CUSTOMER_PROJECT_FINANCES_DATABASE_READY`. Manual quoted values
 are planning numbers, not quote documents or received revenue; the screen
 separates estimated profit from profit based on recorded revenue and expenses.
+When AutoPilot settings and a saved hourly rate are available, contractors can
+manually calculate a labor-only amount from entered hours and the existing
+minimum callout. It excludes materials, taxes, markup and final scope. Applying
+it only fills the planning-value form; a separate save is required, and no AI,
+credits or customer communication are involved. Focused mocked-browser and
+rate-policy checks passed; production is unverified.
 Private-project receipt photos reuse the existing private upload and local
 suggestion workflow but remain disabled behind the receipt gate and default-off
 `CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED` and

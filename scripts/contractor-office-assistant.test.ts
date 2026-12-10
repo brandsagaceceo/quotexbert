@@ -5,6 +5,7 @@ const prompt = buildAssistantSystemPrompt("contractor");
 assert.match(prompt, /one-use, expire after 24 hours, and must be shared manually/);
 assert.match(prompt, /private customer projects can be managed from the customer record/i);
 assert.match(prompt, /quoted value is a planning amount, not a quote document or received revenue/i);
+assert.match(prompt, /manually calculate a labor-only amount in private-project finances/i);
 assert.match(prompt, /customer follow-up reminders, when enabled, are in-app reminders to the contractor/i);
 assert.match(prompt, /private customer appointment can optionally be linked to that customer's private project/i);
 assert.match(prompt, /manually checked queue; when enabled, a scheduled check can also create an in-app reminder/);
