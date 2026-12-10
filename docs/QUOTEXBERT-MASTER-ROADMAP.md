@@ -162,8 +162,9 @@ This is the single development checklist for the existing QuoteXbert platform.
   recommendation, curated-draft and SEO-publishing tests passed, as did
   `npm run typecheck`. No production deployment or runtime behavior is claimed.
   Continue remaining image paths, authorized Amazon/reporting and connected
-  editorial scheduling before transitioning to contractor AutoPilot/private
-  office, which remains a separate unfinished roadmap item.
+  editorial scheduling. Contractor AutoPilot/private-office navigation has
+  begun while external dependencies remain blocked, but the office remains
+  an unfinished roadmap item.
 
 ## Development continuation — 2026-12-10
 
