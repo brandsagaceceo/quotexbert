@@ -2,6 +2,12 @@
 
 ## Connected content continuation — 2026-12-10
 
+- The contractor dashboard now shows up to five recent unread project
+  conversations via the existing authenticated conversation API, with links
+  to the existing conversation page. This is separate from the Messages inbox,
+  not a unified inbox; viewing the panel does not send or mark messages read.
+  Mocked-browser populated, empty and error checks and TypeScript passed; real
+  account and production behavior remain unverified.
 - The conversation estimate-approval panel now resets between conversations;
   previously a prior approval could remain visible while the next conversation
   loaded. A mocked-browser delayed-load switch and TypeScript check passed.
