@@ -66,6 +66,7 @@ model User {
   privateCustomers     ContractorCustomer[] @relation("ContractorCustomerOwner")
   customerInquiryLinks  ContractorCustomerInquiryLink[]
   autoPilotPauses      ContractorAutoPilotConversationPause[]
+  autoPilotServiceArea ContractorAutoPilotServiceArea?
   contractorCustomerLinks ContractorCustomer[] @relation("ContractorCustomerHomeowner")
   jobFinancialEntries  ContractorJobFinancialEntry[]
   customerAppointments ContractorCustomerAppointment[]
@@ -1036,6 +1037,16 @@ model ContractorAutoPilotConversationPause {
 
   @@index([contractorId])
   @@map("contractor_autopilot_conversation_pauses")
+}
+
+model ContractorAutoPilotServiceArea {
+  contractorId String   @id
+  contractor   User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  cities       Json
+  revision     Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  @@map("contractor_autopilot_service_areas")
 }
 
 model ContractorAutoPilotRun {

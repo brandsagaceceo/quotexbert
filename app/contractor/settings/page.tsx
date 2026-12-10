@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/hooks/useAuth";
 import Link from "next/link";
 import { Bell, Mail, Smartphone, ArrowLeft, Loader2, Volume2, VolumeX } from "lucide-react";
 import AutoPilotSettingsPanel from "@/components/contractor/AutoPilotSettingsPanel";
+import { AutoPilotServiceArea } from "@/components/contractor/AutoPilotServiceArea";
 
 interface NotificationPrefs {
   notifyJobEmail: boolean;
@@ -172,6 +173,7 @@ export default function ContractorSettingsPage() {
         ) : (
           <div className="space-y-6">
             <AutoPilotSettingsPanel />
+            <AutoPilotServiceArea />
 
             {/* Job Alerts */}
             <div className="bg-white rounded-xl border border-gray-200 p-5">

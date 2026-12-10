@@ -19,10 +19,19 @@ Focused mocked API/runner and browser checks, Prisma validation and TypeScript
 passed; real database locking, concurrency and production are unverified.
 Production schema changes require explicit approval, migration-history review
 and a verified recovery point.
-AutoPilot's existing profile city and radius are supplied as context when
-profile answers are enabled; the runner does not calculate distances or
-enforce service-area boundaries. Do not claim service-area qualification is
-complete.
+An explicit Ontario service-city allowlist is now prepared for AutoPilot.
+Unlisted, unknown and non-Ontario project locations hand off before
+generation when the separate default-off service-area gates are enabled;
+the runner rechecks the list and location before committing output. The
+profile radius remains informational and is not a distance calculation.
+`CONTRACTOR_AUTOPILOT_SERVICE_AREAS_ENABLED` and
+`CONTRACTOR_AUTOPILOT_SERVICE_AREAS_DATABASE_READY`, existing AutoPilot
+database gates, and isolated-preview gates outside production are required.
+The [SQL proposal](./proposals/contractor-autopilot-service-areas.sql) is
+unapplied. Disable global AutoPilot before disabling this gate, because legacy
+behavior does not enforce the list. Mocked API/runner and browser checks,
+Prisma validation and TypeScript passed; real database concurrency and
+production remain unverified. No AI or outgoing communication was enabled.
 
 One-use 24-hour inquiry links are prepared in the existing private CRM.
 Contractors can create up to 10 links per rolling day, share them manually and

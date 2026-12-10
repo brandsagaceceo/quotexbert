@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { areAutoPilotConversationPausesEnabled, lockAutoPilotConversation } from "@/lib/contractor-autopilot/conversation-pause";
+import { areAutoPilotServiceAreasEnabled, isAutoPilotServiceCityEligible } from "@/lib/contractor-autopilot/service-area";
 import { processAiCreditBalanceAlerts } from "@/lib/ai-credit-balance-alerts";
 import {
   calculateActualAiCredits,
@@ -344,6 +345,17 @@ export async function processContractorAutoPilotMessage(input: {
       return;
     }
 
+    if (areAutoPilotServiceAreasEnabled()) {
+      const area = await prisma.contractorAutoPilotServiceArea.findUnique({
+        where: { contractorId: inbound.conversation.contractorId }, select: { cities: true },
+      });
+      if (!area || !isAutoPilotServiceCityEligible(area.cities, inbound.conversation.job.city, inbound.conversation.job.province)) {
+        await markForHandoff(run.id, inbound.conversation.contractorId, inbound.conversationId,
+          "The project location is outside the configured cities or needs manual review.");
+        return;
+      }
+    }
+
     const schedule = parseAutoPilotSchedule(settings.businessHours);
     if (
       !schedule ||
@@ -681,6 +693,12 @@ export async function processContractorAutoPilotMessage(input: {
             throw new Error("AUTOPILOT_CONVERSATION_PAUSED");
           }
         }
+        const area = areAutoPilotServiceAreasEnabled()
+          ? await tx.contractorAutoPilotServiceArea.update({
+              where: { contractorId: inbound.conversation.contractorId },
+              data: { revision: { increment: 1 } }, select: { cities: true },
+            })
+          : null;
         const [
           currentConversation,
           latestMessage,
@@ -702,6 +720,8 @@ export async function processContractorAutoPilotMessage(input: {
                   contractorId: true,
                   acceptedById: true,
                   isSeeded: true,
+                  city: true,
+                  province: true,
                 },
               },
             },
@@ -765,6 +785,9 @@ export async function processContractorAutoPilotMessage(input: {
           currentConversation.job.isSeeded ||
           currentConversation.job.status === "completed" ||
           currentConversation.job.status === "closed" ||
+          (area !== null && (currentConversation.job.city !== inbound.conversation.job.city ||
+            currentConversation.job.province !== inbound.conversation.job.province ||
+            !isAutoPilotServiceCityEligible(area.cities, currentConversation.job.city, currentConversation.job.province))) ||
           currentConversation.homeownerId !==
             inbound.conversation.homeownerId ||
           currentConversation.contractorId !==

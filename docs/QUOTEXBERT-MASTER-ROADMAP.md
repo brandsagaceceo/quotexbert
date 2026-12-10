@@ -12,7 +12,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 
 | Requested capability | Classification | Existing foundation / remaining work |
 | --- | --- | --- |
-| AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours; city and radius can be supplied as context but are not distance-verified or enforced. Complete service-area qualification without assuming cities or distances, and retain existing credit and spending gates. |
+| AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours. An explicit Ontario city allowlist and manual handoff are prepared behind separate gates; the profile radius is not distance-verified or enforced. Retain existing credit and spending gates. |
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation manual takeover is prepared behind separate gates. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status and follow-up dates are prepared; external-provider integration, note history, reminders and database-backed verification remain outstanding. |
@@ -149,6 +149,30 @@ stored pauses. Focused mocked API, runner and browser checks, Prisma validation
 and TypeScript passed; real database locking/concurrency and production are
 unverified. Review schema and migration history, verify a recoverable backup
 and obtain explicit approval before any production schema change.
+
+### AutoPilot service cities — prepared, not enabled
+
+The existing contractor settings page can prepare an explicit list of 1–30
+Ontario service cities. When the separate service-area gate is enabled,
+AutoPilot hands off unknown, non-Ontario or unlisted project locations before
+generation. Matching ignores case and repeated whitespace but does not infer
+aliases or distances. It rechecks and locks the list and project location
+before committing a draft or reply. The existing profile radius remains
+informational and is not enforced; city matching is not a radius calculation.
+No messages or paid calls are enabled by saving the list.
+
+The existing AutoPilot database gates and default-off
+`CONTRACTOR_AUTOPILOT_SERVICE_AREAS_ENABLED` and
+`CONTRACTOR_AUTOPILOT_SERVICE_AREAS_DATABASE_READY` flags are required;
+outside production, `QUOTEXBERT_PREVIEW_ISOLATED` and
+`CONTRACTOR_AUTOPILOT_SERVICE_AREAS_PREVIEW_ENABLED` are also required.
+The [SQL proposal](./proposals/contractor-autopilot-service-areas.sql) is
+unapplied. Disable global AutoPilot before disabling this gate; when off, the
+runner preserves legacy behavior and does not enforce the list. Focused
+mocked API, runner and browser checks, Prisma validation and TypeScript
+passed; real database locking/concurrency and production are unverified.
+Review schema and migration history, verify a recoverable backup and obtain
+explicit approval before any production schema change.
 
 ### Private job financial entries — prepared, not enabled
 
