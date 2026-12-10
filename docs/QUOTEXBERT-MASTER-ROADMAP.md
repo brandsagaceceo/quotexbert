@@ -46,8 +46,8 @@ The API requires `CONTRACTOR_CRM_ENABLED` and
 `CONTRACTOR_CRM_DATABASE_READY`; non-production additionally requires
 `QUOTEXBERT_PREVIEW_ISOLATED` and `CONTRACTOR_CRM_PREVIEW_ENABLED`. All
 remain off. The [SQL proposal](./proposals/contractor-customers.sql) is
-unapplied. Focused mocked API checks, Prisma validation and TypeScript
-passed; browser, real database, concurrent duplicate and production checks
+unapplied. Focused mocked API and browser checks, Prisma validation and
+TypeScript passed; real database, concurrent duplicate and production checks
 have not been performed. Before activation, review the proposal and migration
 history, verify a recoverable backup, obtain explicit production schema
 approval and test in an isolated environment. This increment does not

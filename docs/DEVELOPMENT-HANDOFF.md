@@ -35,8 +35,8 @@ it is not quote-specific, and its records can be edited directly. CRM and databa
 preview flags outside production, are required and remain disabled.
 
 The [review-only SQL proposal](./proposals/contractor-customers.sql) has not
-been applied. Mocked API ownership, input and gate tests, Prisma validation
-and TypeScript passed; browser, real database, concurrency and production
+been applied. Mocked API ownership, input and gate tests, focused browser
+checks, Prisma validation and TypeScript passed; real database, concurrency and production
 checks remain outstanding. Explicit approval, migration-history review and a
 verified recovery point are prerequisites for any production schema change.
 Scheduling, expense and profitability features remain unfinished.
