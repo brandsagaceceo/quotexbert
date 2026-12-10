@@ -5,12 +5,11 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { Plus, Sparkles, BookOpen, Upload, Trash2, ExternalLink, Pencil } from "lucide-react";
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 import BlogProductRecommendations from "@/components/BlogProductRecommendations";
 import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
-import { privatePhotoThumbnailUrl } from "@/lib/private-photo-path";
+import { SavedProjectPhoto } from "@/components/SavedProjectPhoto";
 
 interface SavedProject {
   id: string;
@@ -345,7 +344,7 @@ export default function SavedProjectsPage() {
                         {originalPhoto && (
                           <div>
                             <div className="relative h-32 overflow-hidden rounded-lg bg-gray-100">
-                              <Image src={privatePhotoThumbnailUrl(originalPhoto)} alt={`Original photo for ${project.title}`} fill unoptimized sizes="(max-width: 640px) 50vw, 288px" className="object-cover" />
+                              <SavedProjectPhoto src={originalPhoto} alt={`Original photo for ${project.title}`} />
                             </div>
                             <p className="mt-1 text-xs text-gray-500">Original photo</p>
                           </div>
@@ -353,7 +352,7 @@ export default function SavedProjectsPage() {
                         {visualizerImage && (
                           <div>
                             <div className="relative h-32 overflow-hidden rounded-lg bg-gray-100">
-                              <Image src={visualizerImage} alt={`AI concept for ${project.title}`} fill unoptimized className="object-cover" />
+                              <SavedProjectPhoto src={visualizerImage} alt={`AI concept for ${project.title}`} />
                             </div>
                             <p className="mt-1 text-xs text-gray-500">AI concept</p>
                           </div>

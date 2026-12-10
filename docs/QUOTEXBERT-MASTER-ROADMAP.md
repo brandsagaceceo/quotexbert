@@ -57,6 +57,11 @@ This is the single development checklist for the existing QuoteXbert platform.
   does not repair broken source URLs or verify image rights. Images outside
   that exact supported host/format remain unchanged. Production visual and
   network behavior remains unverified.
+- **Saved project concepts — IMPLEMENTED / LOCAL TESTED:** Saved-project
+  cards now request the existing authorized 480px thumbnail for private AI
+  concept images as well as original photos. If the derivative fails, cards
+  retry the original; external legacy URLs remain unchanged. The original
+  private image and AI-analysis data are not modified.
 - **Amazon — PARTIAL / GATED:** The existing content dashboard now has an
   administrator-only Canada tracking-ID setting and an opt-in way to prepare
   canonical direct product links for manual review. A supplied manual tagged
