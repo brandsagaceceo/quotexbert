@@ -15,6 +15,8 @@ let serializableFailure = false;
 let revisionUpdates = 0;
 let projectMismatch = false;
 let selectedProjectRelation = false;
+let jobRange: { gte: Date; lt?: Date } | null = null;
+let customerRange: { gte: Date; lt?: Date } | null = null;
 let customerAppointment: { id: string; contractorId: string; customerId: string; startsAt: Date; durationMinutes: number; status: string; officeType: string; note: string | null; privateProjectId?: string } | null = null;
 const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
 const findAppointment = async ({ where }: { where: { id: string; contractorId: string; customer: { contractorId: string } } }) =>
@@ -63,14 +65,16 @@ mock("@/lib/prisma", { prisma: {
     return run(tx);
   },
   jobAppointment: {
-    findMany: async ({ where }: { where: { contractorId: string } }) => {
+    findMany: async ({ where }: { where: { contractorId: string; startsAt: { gte: Date; lt?: Date } } }) => {
       assert.equal(where.contractorId, actor);
+      jobRange = where.startsAt;
       return [];
     },
   },
   contractorCustomerAppointment: {
-    findMany: async ({ where, select }: { where: { contractorId: string; customer?: { contractorId: string } }; select: { privateProject?: object } }) => {
+    findMany: async ({ where, select }: { where: { contractorId: string; startsAt: { gte: Date; lt?: Date }; customer?: { contractorId: string } }; select: { privateProject?: object } }) => {
       assert.equal(where.contractorId, actor);
+      customerRange = where.startsAt;
       assert.equal(where.customer?.contractorId, actor);
       selectedProjectRelation = Boolean(select.privateProject);
       return customerAppointment && customerAppointment.contractorId === actor
@@ -100,6 +104,14 @@ async function main() {
   process.env.CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED = "true";
   process.env.CONTRACTOR_CUSTOMER_CONFIRMATION_DATABASE_READY = "true";
   assert.equal((await routes.GET()).status, 200);
+  const from = new Date(Date.now() + 60 * 86400_000);
+  const until = new Date(from.getTime() + 30 * 86400_000);
+  const query = new URLSearchParams({ from: from.toISOString(), until: until.toISOString() });
+  assert.equal((await routes.GET(new Request(`http://localhost/appointments?${query}`))).status, 200);
+  assert.deepEqual(jobRange, { gte: from, lt: until });
+  assert.deepEqual(customerRange, { gte: from, lt: until });
+  assert.equal((await routes.GET(new Request("http://localhost/appointments?from=invalid&until=invalid"))).status, 400);
+  assert.equal((await routes.GET(new Request(`http://localhost/appointments?from=${encodeURIComponent(from.toISOString())}`))).status, 400);
   assert.equal(selectedProjectRelation, false);
   assert.equal((await routes.POST(request({ ...input, privateProjectId: "project-1" }))).status, 503);
   process.env.CONTRACTOR_CUSTOMER_PROJECTS_ENABLED = "true";

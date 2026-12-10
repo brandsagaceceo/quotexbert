@@ -106,7 +106,11 @@ received separately; cancel; and download an iCalendar event. Rescheduling reset
 the recorded confirmation and requires the customer to confirm the new time
 separately. No private
 appointment message is sent. The customer selector currently shows at most
-the 100 most recently updated CRM records. The calendar displays upcoming events only.
+the 100 most recently updated CRM records. The calendar displays upcoming
+events in the selected month using device-time month boundaries; it loads at
+most 100 for that month and warns when there are more. Pagination within a
+month is not yet implemented. Focused mocked API/browser checks and TypeScript
+passed; production and real database behavior are unverified.
 
 Private appointments extend the same calendar and conflict-check policy using
 a separate internal record type because existing marketplace appointments

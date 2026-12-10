@@ -70,6 +70,11 @@ async function main() {
           await page.getByLabel("New date and time (your device time)").fill(`${key}T13:00`);
           await page.getByRole("button", { name: "Save new time" }).click();
           await page.getByText("Appointment rescheduled. Confirm the new time with the customer separately; no message was sent.").waitFor();
+          const later = new Date(tomorrow.getFullYear(), tomorrow.getMonth() + 2, 1);
+          const laterKey = `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, "0")}`;
+          await page.getByLabel("Month", { exact: true }).fill(laterKey);
+          await page.waitForFunction((expected) => (window as unknown as { calls: Array<{ url: string; method: string }> }).calls.some((call) =>
+            call.method === "GET" && call.url.includes("/api/contractor/appointments?") && new URL(call.url, "http://localhost").searchParams.get("from") === expected), later.toISOString());
           const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string; body: { customerId?: string; privateProjectId?: string; action?: string } | null }> }).calls);
           assert.equal(calls.find((call) => call.method === "POST")?.body?.customerId, "customer");
           assert.equal(calls.find((call) => call.method === "POST")?.body?.privateProjectId, "project");

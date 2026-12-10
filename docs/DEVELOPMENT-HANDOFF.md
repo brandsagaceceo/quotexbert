@@ -132,6 +132,13 @@ TypeScript passed; real database concurrency and production remain unverified.
 Production schema changes require explicit approval, migration-history review
 and a verified recovery point.
 
+The shared contractor calendar requests upcoming appointments for the
+selected device-time month rather than only the earliest 100 across all
+months. A month still shows at most 100 upcoming entries and warns if more
+exist; pagination within a month remains outstanding. Focused mocked
+API/browser and TypeScript checks passed, but real database behavior and
+production are unverified. No schema change or flag activation was required.
+
 Private customer project finances reuse the same financial-entry model and
 finance screen behind the existing CRM, project and finance gates plus
 default-off `CONTRACTOR_CUSTOMER_PROJECT_FINANCES_ENABLED` and

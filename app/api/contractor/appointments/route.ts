@@ -11,11 +11,27 @@ import { resolveAuthUser } from "@/lib/server-auth";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request?: Request) {
   if (!areJobAppointmentsEnabled()) {
     return NextResponse.json({ error: "Appointment scheduling is unavailable." }, { status: 503 });
   }
   try {
+    const search = request ? new URL(request.url).searchParams : null;
+    const from = search?.get("from") ?? null;
+    const until = search?.get("until") ?? null;
+    const now = new Date();
+    const startsAt: Prisma.DateTimeFilter = { gte: now };
+    if (from !== null || until !== null) {
+      if (!from || !until) return NextResponse.json({ error: "Both calendar boundaries are required." }, { status: 400 });
+      const start = new Date(from);
+      const end = new Date(until);
+      if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) ||
+        end <= start || end.getTime() - start.getTime() > 32 * 24 * 60 * 60 * 1000) {
+        return NextResponse.json({ error: "Invalid calendar range." }, { status: 400 });
+      }
+      startsAt.gte = start > now ? start : now;
+      startsAt.lt = end;
+    }
     const auth = await resolveAuthUser();
     if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const user = await prisma.user.findUnique({
@@ -28,7 +44,7 @@ export async function GET() {
     const appointments = await prisma.jobAppointment.findMany({
       where: {
         contractorId: user.id,
-        startsAt: { gte: new Date() },
+        startsAt,
         status: { in: ["requested", "confirmed"] },
         job: {
           isSeeded: false,
@@ -47,7 +63,7 @@ export async function GET() {
     const customerAppointments = externalSchedulingEnabled ? await prisma.contractorCustomerAppointment.findMany({
       where: {
         contractorId: user.id, customer: { contractorId: user.id },
-        startsAt: { gte: new Date() }, status: { in: ["requested", "confirmed"] },
+        startsAt, status: { in: ["requested", "confirmed"] },
       },
       orderBy: [{ startsAt: "asc" }, { id: "asc" }], take: 101,
       select: {

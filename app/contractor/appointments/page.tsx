@@ -54,7 +54,14 @@ export default function ContractorAppointmentsPage() {
   const [selectedDate, setSelectedDate] = useState("");
 
   const load = async (signal?: AbortSignal) => {
-    const response = await fetch("/api/contractor/appointments", { cache: "no-store", signal: signal ?? null });
+    const [yearText, monthText] = month.split("-");
+    const year = Number(yearText);
+    const monthIndex = Number(monthText) - 1;
+    const range = new URLSearchParams({
+      from: new Date(year, monthIndex, 1).toISOString(),
+      until: new Date(year, monthIndex + 1, 1).toISOString(),
+    });
+    const response = await fetch(`/api/contractor/appointments?${range}`, { cache: "no-store", signal: signal ?? null });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Unable to load appointments.");
     if (!Array.isArray(data.appointments)) throw new Error("Invalid appointment response.");
@@ -88,7 +95,7 @@ export default function ContractorAppointmentsPage() {
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load appointments."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [authLoading, isSignedIn, authUser?.role, authUser?.id, router]);
+  }, [authLoading, isSignedIn, authUser?.role, authUser?.id, router, month]);
 
   useEffect(() => {
     setPrivateProjects([]); setPrivateProjectId(""); setProjectError(""); setProjectLimited(false);
@@ -235,7 +242,7 @@ export default function ContractorAppointmentsPage() {
         </form>
       </section>}
       {!loading && available && <>
-        {hasMore && <p className="text-sm text-amber-800">Showing the next 100 appointments.</p>}
+        {hasMore && <p className="text-sm text-amber-800">Showing the first 100 upcoming appointments in this month.</p>}
         <section className="rounded-xl bg-white p-5 shadow-sm" aria-label="Appointment calendar">
           <label className="block text-sm">Month
             <input type="month" min="2000-01" value={month} onChange={(event) => {
