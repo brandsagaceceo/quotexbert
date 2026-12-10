@@ -21,6 +21,7 @@ export async function GET() {
 
     const savedProjects = await prisma.savedProject.findMany({
       where: { homeownerId: { in: resolved.homeownerIds } },
+      omit: { privateCustomerId: true },
       include: {
         aiEstimate: { include: { items: true } },
         postedAsLead: true,
@@ -103,6 +104,7 @@ export async function POST(request: NextRequest) {
     }
 
     const savedProject = await prisma.savedProject.create({
+      omit: { privateCustomerId: true },
       data: {
         homeownerId: resolved.user.dbUserId,
         title: title.trim().slice(0, 120),
@@ -288,6 +290,7 @@ export async function PUT(request: NextRequest) {
 
     const savedProject = await prisma.savedProject.findFirst({
       where: { id, homeownerId: { in: resolved.homeownerIds } },
+      omit: { privateCustomerId: true },
       include: { aiEstimate: { include: { items: true } }, postedAsLead: true },
     });
     if (!savedProject)

@@ -23,6 +23,7 @@ export async function GET(
 
     const savedProject = await prisma.savedProject.findUnique({
       where: { id: projectId },
+      omit: { privateCustomerId: true },
       include: {
         aiEstimate: { include: { items: true } },
         postedAsLead: { include: { applications: true, acceptances: true } },
@@ -31,7 +32,7 @@ export async function GET(
 
     if (!savedProject)
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
-    if (!resolved.homeownerIds.includes(savedProject.homeownerId))
+    if (!savedProject.homeownerId || !resolved.homeownerIds.includes(savedProject.homeownerId))
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     return NextResponse.json({ success: true, savedProject });
@@ -127,6 +128,7 @@ export async function PUT(
         id: projectId,
         homeownerId: { in: resolved.homeownerIds },
       },
+      omit: { privateCustomerId: true },
       include: { aiEstimate: { include: { items: true } }, postedAsLead: true },
     });
     if (!updatedProject)

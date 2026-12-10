@@ -2,6 +2,8 @@ import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { CUSTOMER_SOURCES, parseCustomerInput } from "@/lib/contractor-crm/policy";
 import { areCustomerInquiriesEnabled } from "@/lib/contractor-crm/inquiries";
+import { arePrivateCustomerProjectsEnabled } from "@/lib/contractor-crm/private-projects";
+import { areCustomerFollowUpRemindersEnabled } from "@/lib/contractor-crm/customer-follow-up-reminders";
 import { getCrmContractor, readCrmBody } from "@/lib/contractor-crm/server";
 import { prisma } from "@/lib/prisma";
 
@@ -58,6 +60,8 @@ export async function GET() {
       followUps: followUps.slice(0, 20),
       hasMoreFollowUps: followUps.length > 20,
       externalInquiryEnabled: areCustomerInquiriesEnabled(),
+      privateProjectsEnabled: arePrivateCustomerProjectsEnabled(),
+      customerRemindersEnabled: areCustomerFollowUpRemindersEnabled(),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[CONTRACTOR CRM] Failed to load customers", { errorType: error instanceof Error ? error.name : "UnknownError" });

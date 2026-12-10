@@ -197,6 +197,7 @@ async function saveEstimateToDatabase(
     const projectTitle = generateProjectTitle(description, projectCategory);
     
     await prisma.savedProject.create({
+      select: { id: true },
       data: {
         homeownerId,
         title: projectTitle,

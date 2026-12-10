@@ -58,6 +58,9 @@ export async function POST(request: NextRequest) {
       savedProjectId,
       identity.homeownerIds,
       (project) => {
+        if (!project.homeownerId || !identity.homeownerIds.includes(project.homeownerId)) {
+          throw new SavedProjectPublishValidationError("Project ownership could not be verified.");
+        }
         const location = resolveSavedProjectPostingLocation(project);
         const photos = approvedProjectPhotos(project.photos, approvedPhotos);
         if (!photos) {

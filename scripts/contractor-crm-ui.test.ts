@@ -20,7 +20,7 @@ async function main() {
         await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
         await page.addScriptTag({ content: `
           window.fetch = async () => ({ ok: ${enabled}, json: async () => (${enabled ? JSON.stringify({
-            customers: [], hasMoreCustomers: false, projectHistoryLimited: false,
+            customers: [], hasMoreCustomers: false, projectHistoryLimited: false, customerRemindersEnabled: true,
             followUps: [{ id: "old", name: "Older customer", email: "customer@example.test", phone: "", notes: "Private", source: "manual", status: "active", nextFollowUpAt: "2020-01-01T12:00:00.000Z" }], hasMoreFollowUps: false,
           }) : JSON.stringify({ error: "Private customer records are not enabled." })}) });
           const exports = {};
@@ -31,6 +31,7 @@ async function main() {
             if (name === "next/navigation") return { useRouter: () => router };
             if (name === "@/lib/hooks/useAuth") return { useAuth: () => ({ authUser: { id: "contractor", role: "contractor" }, isSignedIn: true, authLoading: false }) };
             if (name === "@/components/contractor/CustomerInquiryLinks") return { CustomerInquiryLinks: () => null };
+            if (name === "@/components/contractor/PrivateCustomerProjects") return { PrivateCustomerProjects: () => null };
             if (name === "@/lib/contractor-crm/policy") return { CUSTOMER_SOURCES: ["manual", "external", "quotexbert"], CUSTOMER_STATUSES: ["new", "active", "completed", "inactive"] };
             throw new Error("Unexpected import: " + name);
           };
@@ -39,6 +40,7 @@ async function main() {
         ` });
         if (enabled) {
           await page.getByText("Older customer", { exact: false }).waitFor();
+          await page.getByText("In-app reminders are configured", { exact: false }).waitFor();
           await page.getByRole("button", { name: "Edit" }).click();
           assert.equal(await page.getByLabel("Customer name").inputValue(), "Older customer");
           assert.equal(await page.getByLabel("Private notes").inputValue(), "Private");

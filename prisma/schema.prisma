@@ -976,6 +976,7 @@ model ContractorCustomer {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   appointments    ContractorCustomerAppointment[]
+  privateProjects SavedProject[] @relation("ContractorCustomerSavedProjects")
 
   @@unique([contractorId, homeownerId])
   @@index([contractorId, updatedAt])
@@ -1473,8 +1474,10 @@ model SavedProject {
   id                  String           @id @default(cuid())
   
   // User relationship
-  homeownerId         String
-  homeowner           User             @relation("HomeownerSavedProjects", fields: [homeownerId], references: [id], onDelete: Cascade)
+  homeownerId         String?
+  homeowner           User?            @relation("HomeownerSavedProjects", fields: [homeownerId], references: [id], onDelete: Cascade)
+  privateCustomerId   String?
+  privateCustomer     ContractorCustomer? @relation("ContractorCustomerSavedProjects", fields: [privateCustomerId], references: [id], onDelete: Cascade)
   
   // Project details
   title               String           // User-friendly project name
@@ -1506,6 +1509,7 @@ model SavedProject {
   updatedAt           DateTime         @updatedAt
   
   @@index([homeownerId])
+  @@index([privateCustomerId])
   @@index([status])
   @@index([category])
   @@index([createdAt])

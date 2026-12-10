@@ -50,11 +50,12 @@ export async function publishSavedProject(
   homeownerIds: string[],
   createLeadData: (
     project: Prisma.SavedProjectGetPayload<{
+      omit: { privateCustomerId: true };
       include: {
         aiEstimate: { select: { homeownerId: true } };
         postedAsLead: true;
       };
-    }>,
+    }> & { homeownerId: string },
   ) => Prisma.LeadUncheckedCreateInput,
   client: PublishingClient = prisma,
 ) {
@@ -62,6 +63,7 @@ export async function publishSavedProject(
     return await client.$transaction(async (tx) => {
       const project = await tx.savedProject.findFirst({
         where: { id: projectId, homeownerId: { in: homeownerIds } },
+        omit: { privateCustomerId: true },
         include: {
           aiEstimate: { select: { homeownerId: true } },
           postedAsLead: true,
@@ -74,6 +76,9 @@ export async function publishSavedProject(
           select: { id: true },
         });
         return { kind: exists ? "forbidden" : "not_found" } as const;
+      }
+      if (!project.homeownerId || !homeownerIds.includes(project.homeownerId)) {
+        return { kind: "forbidden" } as const;
       }
 
       if (project.postedAsLeadId && project.postedAsLead) {
@@ -97,7 +102,7 @@ export async function publishSavedProject(
         );
       }
 
-      const lead = await tx.lead.create({ data: createLeadData(project) });
+      const lead = await tx.lead.create({ data: createLeadData({ ...project, homeownerId: project.homeownerId }) });
       const claimed = await tx.savedProject.updateMany({
         where: {
           id: project.id,
@@ -132,6 +137,7 @@ export async function publishSavedProject(
 
       const savedProject = await tx.savedProject.findUniqueOrThrow({
         where: { id: project.id },
+        omit: { privateCustomerId: true },
         include: {
           postedAsLead: true,
           aiEstimate: { include: { items: true } },

@@ -2,9 +2,13 @@ import { Prisma } from "@prisma/client";
 import { isContractorCrmEnabled } from "@/lib/contractor-crm/policy";
 import { prisma } from "@/lib/prisma";
 
+export function areCustomerFollowUpRemindersEnabled(): boolean {
+  return isContractorCrmEnabled() && process.env.CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_ENABLED === "true" &&
+    process.env.CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_DATABASE_READY === "true";
+}
+
 export async function sendCustomerFollowUpReminders(now = new Date()): Promise<{ sent: number; failed: number } | null> {
-  if (!isContractorCrmEnabled() || process.env.CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_ENABLED !== "true" ||
-    process.env.CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_DATABASE_READY !== "true") return null;
+  if (!areCustomerFollowUpRemindersEnabled()) return null;
   const candidates = await prisma.contractorCustomer.findMany({
     where: {
       status: { in: ["new", "active"] }, nextFollowUpAt: { lte: now },

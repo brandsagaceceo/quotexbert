@@ -15,7 +15,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours. An explicit Ontario city allowlist and manual handoff are prepared behind separate gates; the profile radius is not distance-verified or enforced. Retain existing credit and spending gates. |
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation manual takeover is prepared behind separate gates. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
-| Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status, follow-up dates and gated in-app contractor reminders are prepared; external-provider integration, note history and database-backed verification remain outstanding. |
+| Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status, follow-up dates, gated in-app contractor reminders and private external-customer projects are prepared; external-provider integration, note history and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates, private notes, a manually checked dashboard queue and scheduled in-app contractor reminders are prepared. Real database concurrency and scheduled delivery verification remain outstanding; no customer message is sent. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
@@ -230,6 +230,25 @@ exact-time delivery service. Focused mocked checks and TypeScript passed; real
 database concurrency, cron delivery and production remain unverified. Review
 schema and migration history, verify a recoverable backup and obtain explicit
 approval before any production schema change.
+
+### Private customer projects — prepared, not enabled
+
+The existing saved-project model now supports contractor-owned CRM customer
+projects without inventing a homeowner account or creating a second project
+system. Contractors can privately create, edit and archive project descriptions
+for their own customers; the API does not publish to the job board. It lists
+up to 100 recently updated projects per customer. Photos, quotes, appointments,
+financial entries and external-project profitability are not linked yet.
+The existing CRM gates and default-off `CONTRACTOR_CUSTOMER_PROJECTS_ENABLED`
+and `CONTRACTOR_CUSTOMER_PROJECTS_DATABASE_READY` flags are required. The
+[SQL proposal](./proposals/contractor-private-saved-projects.sql) is unapplied;
+it makes the existing homeowner reference nullable, enforces exactly one
+owner, prevents publishing private projects and cascades customer deletion.
+Existing homeowner queries exclude the new column while the upgrade is absent.
+Focused mocked API/browser and homeowner access checks, Prisma validation and
+TypeScript passed; actual SQL execution, database concurrency and production
+are unverified. Review this schema change and migration history, verify a
+recoverable backup and obtain explicit approval before production DDL.
 
 ### Private job financial entries — prepared, not enabled
 

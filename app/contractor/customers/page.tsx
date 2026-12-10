@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { CustomerInquiryLinks } from "@/components/contractor/CustomerInquiryLinks";
+import { PrivateCustomerProjects } from "@/components/contractor/PrivateCustomerProjects";
 import { CUSTOMER_SOURCES, CUSTOMER_STATUSES, type CustomerSource, type CustomerStatus } from "@/lib/contractor-crm/policy";
 
 type Customer = {
@@ -48,6 +49,8 @@ export default function ContractorCustomersPage() {
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState(false);
   const [inquiriesEnabled, setInquiriesEnabled] = useState(false);
+  const [privateProjectsEnabled, setPrivateProjectsEnabled] = useState(false);
+  const [customerRemindersEnabled, setCustomerRemindersEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -62,6 +65,8 @@ export default function ContractorCustomersPage() {
     if (signal?.aborted) return;
     setCustomers(data.customers);
     setInquiriesEnabled(data.externalInquiryEnabled === true);
+    setPrivateProjectsEnabled(data.privateProjectsEnabled === true);
+    setCustomerRemindersEnabled(data.customerRemindersEnabled === true);
     setFollowUps(data.followUps);
     setHasMoreFollowUps(data.hasMoreFollowUps === true);
     setLimits({ customers: data.hasMoreCustomers === true, projects: data.projectHistoryLimited === true });
@@ -157,7 +162,9 @@ export default function ContractorCustomersPage() {
           {inquiriesEnabled && <CustomerInquiryLinks />}
           <section className="rounded-xl bg-white p-5 shadow-sm">
             <h2 className="text-lg font-bold">Follow-ups due within seven days</h2>
-            <p className="mt-1 text-sm text-slate-600">Includes overdue active and new customers. Check this list manually; no reminders are sent.</p>
+            <p className="mt-1 text-sm text-slate-600">{customerRemindersEnabled
+              ? "Includes overdue active and new customers. In-app reminders are configured; scheduled delivery is not guaranteed."
+              : "Includes overdue active and new customers. Check this list manually; in-app reminders are not enabled."}</p>
             {hasMoreFollowUps && <p className="mt-2 text-sm text-amber-800">Showing the first 20 follow-ups.</p>}
             {!followUps.length && <p className="mt-2 text-sm text-slate-600">No follow-ups due.</p>}
             <ul className="mt-2 space-y-1 text-sm">{followUps.map((followUp) => <li key={followUp.id}>
@@ -234,6 +241,7 @@ export default function ContractorCustomersPage() {
                       <Link href={`/conversations?conversationId=${encodeURIComponent(project.conversationId)}`} className="text-rose-700 underline">{project.job.title}</Link> <span className="text-slate-500">({project.job.status})</span>
                     </li>)}</ul>
                   </div>}
+                  {privateProjectsEnabled && <PrivateCustomerProjects customerId={customer.id} />}
                 </article>
               ))}
             </section>
