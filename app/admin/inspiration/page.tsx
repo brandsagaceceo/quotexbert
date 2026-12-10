@@ -52,6 +52,10 @@ interface SeoOverviewArticle {
   scheduledFor: string | null;
   autoScheduleAuthorized: boolean | null;
 }
+interface SeoOverviewProposal {
+  id: string;
+  article: { title: string } | null;
+}
 
 interface ReviewQueue {
   enabled: boolean;
@@ -116,6 +120,8 @@ export default function InspirationAdminPage() {
   const [amazonSettingsLoaded, setAmazonSettingsLoaded] = useState(false);
   const [seoArticles, setSeoArticles] = useState<SeoOverviewArticle[] | null>(null);
   const [seoOverviewError, setSeoOverviewError] = useState("");
+  const [seoProposals, setSeoProposals] = useState<SeoOverviewProposal[] | null>(null);
+  const [seoProposalError, setSeoProposalError] = useState("");
   const [productChecks, setProductChecks] = useState<
     Record<
       string,
@@ -165,6 +171,21 @@ export default function InspirationAdminPage() {
   useEffect(() => {
     void loadQueue();
   }, [loadQueue]);
+
+  const loadProposalSummary = useCallback(async () => {
+    try {
+      const response = await fetch("/api/admin/seo-articles/proposals?summary=1", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to load guide updates.");
+      setSeoProposals(data.proposals);
+      setSeoProposalError("");
+    } catch (cause) {
+      setSeoProposals(null);
+      setSeoProposalError(cause instanceof Error ? cause.message : "Unable to load guide updates.");
+    }
+  }, []);
+
+  useEffect(() => { void loadProposalSummary(); }, [loadProposalSummary]);
 
   useEffect(() => {
     let active = true;
@@ -303,6 +324,7 @@ export default function InspirationAdminPage() {
         throw new Error(data.error || "Unable to save the bundle.");
       setNotice(data.message || "Bundle saved.");
       await loadQueue();
+      if (data.proposalId) await loadProposalSummary();
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to save the bundle.",
@@ -553,7 +575,7 @@ export default function InspirationAdminPage() {
         {queue && (
           <>
             <AmazonReportReview />
-            <ContentOverview posts={queue.posts} articles={seoArticles} bundles={queue.bundles} error={seoOverviewError} />
+            <ContentOverview posts={queue.posts} articles={seoArticles} bundles={queue.bundles} products={queue.products} proposals={seoProposals} proposalError={seoProposalError} error={seoOverviewError} />
             <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
               <h2 className="text-xl font-black text-[#260611]">Amazon Canada Associates</h2>
               <p className="mt-1 text-sm text-slate-600">
@@ -941,7 +963,7 @@ export default function InspirationAdminPage() {
               </div>
             </section>
 
-            <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+            <section id="product-approval" className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
               <h2 className="text-xl font-black text-[#260611]">
                 Product approval queue
               </h2>

@@ -6,6 +6,7 @@ import { APPROVED_AFFILIATE_PRODUCTS, CATALOGUE_GUIDE_SLOT_PREFIX } from "@/lib/
 import SeoArticleMarkdown from "@/components/blog/SeoArticleMarkdown";
 import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
 import { SeoCatalogueReview } from "@/components/admin/SeoCatalogueReview";
+import { SeoProposalReview } from "@/components/admin/SeoProposalReview";
 import { APPROVED_SEO_TOPICS } from "@/lib/seo/topics";
 
 interface SeoArticle {
@@ -340,7 +341,7 @@ export default function SeoArticleReviewPage() {
               Blog AI Studio
             </h1>
             <p className="mt-2 max-w-3xl text-slate-600">
-              Generated articles remain private drafts. Approval does not
+              Generated articles remain private drafts. New-article approval does not
               publish; an explicit publish or scheduled-publication authorization is required.
             </p>
             <Link href="/admin/inspiration" className="mt-2 inline-block text-sm font-semibold text-rose-800 hover:underline">
@@ -369,6 +370,8 @@ export default function SeoArticleReviewPage() {
             {message}
           </p>
         )}
+
+        <SeoProposalReview onChanged={refresh} />
 
         <section className="mb-6 rounded-lg border border-rose-100 bg-white p-4 text-sm text-slate-700" aria-label="Preferred SEO schedule">
           <h2 className="font-bold text-slate-900">Preferred publication schedule</h2>

@@ -15,6 +15,12 @@ const html = renderToStaticMarkup(React.createElement(ContentOverview, {
     { id: "feed-scheduled", title: "Feed scheduled", status: "scheduled", scheduledFor: "2026-12-11T14:00:00Z" },
     { id: "feed-invalid", title: "Feed invalid", status: "scheduled", scheduledFor: null },
   ],
+  products: [
+    { id: "product", name: "Pending product", editorialStatus: "pending" },
+    { id: "approved-product", name: "Approved product", editorialStatus: "approved" },
+  ],
+  proposals: [{ id: "proposal", article: { title: "Kitchen guide" } }],
+  proposalError: null,
   bundles: [
     { id: "waiting", status: "pending_review", shareTitle: "Cabinet draft", product: null, post: null },
     { id: "fallback", status: "pending_review", shareTitle: null, product: { name: "Verified cabinet" }, post: null },
@@ -46,6 +52,9 @@ assert.match(scheduled, /Feed scheduled.*2026-12-11 14:00:00 UTC/);
 assert.doesNotMatch(scheduled, /missing-date|Feed invalid/);
 assert.doesNotMatch(scheduled, /needs-authorization|unknown-authorization/);
 assert.match(awaiting, /Curated draft: Cabinet draft/);
+assert.match(awaiting, /href="#product-approval">Product: Pending product/);
+assert.match(awaiting, /href="\/admin\/blog\/seo#guide-updates">Guide update: Kitchen guide/);
+assert.doesNotMatch(html, /Approved product/);
 assert.match(awaiting, /href="#content-bundles">Curated draft: Verified cabinet/);
 assert.doesNotMatch(html, /Already linked/);
 assert.doesNotMatch(html, /Linked draft/);

@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { isSafeBundleSectionUpdate, replaceBundleSection } from "../lib/seo/bundle-sections";
+import SeoArticleMarkdown from "../components/blog/SeoArticleMarkdown";
+
+const first = replaceBundleSection("Original article", "bundle-1", "First update");
+assert.ok(first);
+const second = replaceBundleSection(first, "bundle-2", "Second update");
+assert.ok(second);
+const revised = replaceBundleSection(second, "bundle-1", "Revised update");
+assert.ok(revised);
+assert.match(revised, /Original article/);
+assert.match(revised, /Revised update/);
+assert.match(revised, /Second update/);
+assert.doesNotMatch(revised, /First update/);
+assert.equal(isSafeBundleSectionUpdate(second, revised, "Inspiration bundle bundle-1 editorial update"), true);
+assert.equal(isSafeBundleSectionUpdate(second, revised.replace("Second update", "Removed information"), "Inspiration bundle bundle-1 editorial update"), false);
+assert.equal(replaceBundleSection(first, "bundle-1", "<!-- Inspiration bundle update: other -->"), null);
+assert.equal(replaceBundleSection("Original\n\n<!-- Inspiration bundle update: bundle-1 -->\n\nExisting text", "bundle-1", "New text"), null);
+assert.equal(replaceBundleSection("A literal <!-- Inspiration bundle update: bundle-1 --> marker", "bundle-1", "New text"), null);
+assert.equal(replaceBundleSection(`${first}\n\n${first}`, "bundle-1", "New text"), null);
+const html = renderToStaticMarkup(React.createElement(SeoArticleMarkdown, { content: revised }));
+assert.match(html, /Revised update/);
+assert.match(html, /Second update/);
+assert.doesNotMatch(html, /Inspiration bundle update/);
+assert.doesNotMatch(html, /End inspiration bundle update/);
+console.log("SEO bundle section preservation and rendering tests passed.");

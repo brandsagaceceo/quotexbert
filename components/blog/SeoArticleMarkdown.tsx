@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import { APPROVED_AFFILIATE_PRODUCTS } from "@/lib/seo/affiliate-products";
 import { isApprovedSeoImageUrl } from "@/lib/seo/content-image-url";
+import { isBundleSectionMarker } from "@/lib/seo/bundle-sections";
 
 interface Props {
   content: string;
@@ -16,6 +17,7 @@ export default function SeoArticleMarkdown({ content }: Props) {
           .map((line) => line.trim())
           .filter(Boolean);
         if (!lines.length) return null;
+        if (lines.length === 1 && isBundleSectionMarker(lines[0]!)) return null;
 
         const image = lines[0]?.match(/^!\[([^\]]+)\]\(([^)]+)\)$/);
         if (

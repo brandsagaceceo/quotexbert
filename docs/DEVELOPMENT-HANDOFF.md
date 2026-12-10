@@ -2,6 +2,20 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Completed the missing manual Blog Studio review path for curated guide
+  proposals. An admin can compare current/proposed content and explicitly
+  approve a live article update or reject it; the unified overview surfaces
+  guide proposals and pending catalogue candidates. The reviewed proposal
+  and article content are checked under row locks, and bounded bundle
+  sections avoid overwriting unrelated article text. Legacy unbounded
+  proposals require recreation; an existing unbounded published section
+  cannot safely be replaced automatically. No article was changed.
+  [Proposed SQL](./proposals/seo-content-update-proposals.sql) is unapplied;
+  this checkout has no matching migration for that existing Prisma model.
+  Review all prerequisite schemas, migration history and recoverability, and
+  obtain explicit approval before any Production DDL. Browser and mocked
+  transaction checks passed; real database transactions and Production
+  operation remain unverified. Existing write gates remain unchanged.
 - The gated contractor dashboard now shows timestamps and recorded handoff
   reasons for recent private activity. The list is historical, not an
   outstanding-task queue. Mocked-browser and TypeScript checks passed; no

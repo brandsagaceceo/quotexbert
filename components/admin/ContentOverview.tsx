@@ -22,6 +22,15 @@ interface OverviewBundle {
   product: { name: string } | null;
   post: { id: string } | null;
 }
+interface OverviewProduct {
+  id: string;
+  name: string;
+  editorialStatus: string;
+}
+interface OverviewProposal {
+  id: string;
+  article: { title: string } | null;
+}
 
 function scheduledTime(value: string | null): string | null {
   if (!value) return null;
@@ -39,11 +48,17 @@ export function ContentOverview({
   posts,
   articles,
   bundles,
+  products,
+  proposals,
+  proposalError,
   error,
 }: {
   posts: OverviewPost[];
   articles: OverviewArticle[] | null;
   bundles: OverviewBundle[];
+  products: OverviewProduct[];
+  proposals: OverviewProposal[] | null;
+  proposalError: string | null;
   error: string | null;
 }) {
   const groups = [
@@ -52,6 +67,8 @@ export function ContentOverview({
       posts: posts.filter((post) => post.status === "pending"),
       articles: (articles || []).filter((article) => article.status === "draft"),
       bundles: bundles.filter((bundle) => bundle.status === "pending_review" && !bundle.post),
+      products: products.filter((product) => product.editorialStatus === "pending"),
+      proposals: proposals || [],
     },
     {
       label: "Schedule review",
@@ -61,6 +78,8 @@ export function ContentOverview({
           (article.autoScheduleAuthorized !== true || !scheduledTime(article.scheduledFor)),
       ),
       bundles: [],
+      products: [],
+      proposals: [],
     },
     {
       label: "Scheduled",
@@ -70,12 +89,16 @@ export function ContentOverview({
           scheduledTime(article.scheduledFor),
       ),
       bundles: [],
+      products: [],
+      proposals: [],
     },
     {
       label: "Published",
       posts: posts.filter((post) => post.status === "published"),
       articles: (articles || []).filter((article) => article.status === "published"),
       bundles: [],
+      products: [],
+      proposals: [],
     },
   ];
 
@@ -83,10 +106,12 @@ export function ContentOverview({
     <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
       <h2 className="text-xl font-black text-[#260611]">Content overview</h2>
       <p className="mt-1 text-sm text-slate-600">
-        Recent curated drafts, Feed posts and SEO articles. Publication still requires existing approvals, flags and a scheduler.
+        Recent curated drafts, product candidates, guide updates, Feed posts and SEO articles. Publication still requires existing approvals, flags and a scheduler.
       </p>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      {proposalError && <p role="alert" className="mt-2 text-sm text-red-700">{proposalError}</p>}
       {!articles && !error && <p role="status" className="mt-2 text-sm text-slate-600">Loading SEO articles…</p>}
+      {!proposals && !proposalError && <p role="status" className="mt-2 text-sm text-slate-600">Loading guide updates…</p>}
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {groups.map((group) => (
           <div key={group.label} className="rounded-xl bg-slate-50 p-4">
@@ -113,13 +138,19 @@ export function ContentOverview({
                   <a className="underline" href="#content-bundles">Curated draft: {bundle.shareTitle || bundle.product?.name || "Untitled draft"}</a>
                 </li>
               ))}
-              {!group.posts.length && !group.articles.length && !group.bundles.length && articles && <li>No recent items.</li>}
+              {group.products.slice(0, 5).map((product) => (
+                <li key={product.id}><a className="underline" href="#product-approval">Product: {product.name}</a></li>
+              ))}
+              {group.proposals.slice(0, 5).map((proposal) => (
+                <li key={proposal.id}><a className="underline" href="/admin/blog/seo#guide-updates">Guide update: {proposal.article?.title || "Article unavailable"}</a></li>
+              ))}
+              {!group.posts.length && !group.articles.length && !group.bundles.length && !group.products.length && !group.proposals.length && articles && (proposals || group.label !== "Awaiting review") && <li>No recent items.</li>}
             </ul>
           </div>
         ))}
       </div>
       <p className="mt-3 text-xs text-slate-500">
-        Showing up to five recent items of each kind per group. Manage curated drafts and Feed items below and articles in{" "}
+        Showing up to five recent items of each kind per group. Manage products, curated drafts and Feed items below and articles in{" "}
         <a className="underline" href="/admin/blog/seo">SEO Blog Studio</a>.
       </p>
     </section>

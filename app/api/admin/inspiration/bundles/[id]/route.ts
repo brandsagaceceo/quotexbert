@@ -5,10 +5,9 @@ import { isSafeInspirationText, isApprovedAmazonCaUrl } from "@/lib/inspiration/
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { parseSeoArticleEdits } from "@/lib/seo/article-validation";
 import { APPROVED_SEO_TOPICS } from "@/lib/seo/topics";
+import { replaceBundleSection } from "@/lib/seo/bundle-sections";
 
 export const dynamic = "force-dynamic";
-
-const UPDATE_MARKER_PREFIX = "<!-- Inspiration bundle update:";
 
 interface RouteContext {
   params: { id: string };
@@ -110,7 +109,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       | {
           articleId: string;
           baseUpdatedAt: Date;
-          proposedData: NonNullable<ReturnType<typeof parseSeoArticleEdits>>;
+          proposedData: NonNullable<ReturnType<typeof parseSeoArticleEdits>> & { baseContent: string };
           reason: string;
         }
       | null = null;
@@ -132,6 +131,16 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         bundle.id,
         fields.articleUpdateDraft,
       );
+      if (articleContent === null)
+        return NextResponse.json(
+          { error: "The existing bundle section has no safe boundaries. Review the published article before preparing another update." },
+          { status: 409 },
+        );
+      if (articleContent === bundle.article.content)
+        return NextResponse.json(
+          { error: "This guide already contains the same bundle update." },
+          { status: 409 },
+        );
       const edits = parseSeoArticleEdits(
         {
           title: bundle.article.title,
@@ -157,7 +166,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       proposal = {
         articleId: bundle.article.id,
         baseUpdatedAt: bundle.article.updatedAt,
-        proposedData: edits,
+        proposedData: { ...edits, baseContent: bundle.article.content },
         reason: `Inspiration bundle ${bundle.id} editorial update`,
       };
     }
@@ -203,7 +212,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
               status: "pending",
               reason: proposal.reason,
             },
-            select: { id: true },
+            select: { id: true, updatedAt: true },
           });
         const otherPendingProposal =
           await tx.seoContentUpdateProposal.findFirst({
@@ -217,26 +226,33 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         if (otherPendingProposal)
           throw new PendingArticleProposalError();
 
-        const savedProposal = sameBundleProposal
-          ? await tx.seoContentUpdateProposal.update({
-              where: { id: sameBundleProposal.id },
-              data: {
-                baseUpdatedAt: proposal.baseUpdatedAt,
-                proposedData: proposal.proposedData,
-              },
-              select: { id: true },
-            })
-          : await tx.seoContentUpdateProposal.create({
-              data: {
-                articleId: proposal.articleId,
-                baseUpdatedAt: proposal.baseUpdatedAt,
-                proposedData: proposal.proposedData,
-                reason: proposal.reason,
-                proposedBy: admin.id,
-              },
-              select: { id: true },
-            });
-        proposalId = savedProposal.id;
+        if (sameBundleProposal) {
+          const updated = await tx.seoContentUpdateProposal.updateMany({
+            where: {
+              id: sameBundleProposal.id,
+              status: "pending",
+              updatedAt: sameBundleProposal.updatedAt,
+            },
+            data: {
+              baseUpdatedAt: proposal.baseUpdatedAt,
+              proposedData: proposal.proposedData,
+            },
+          });
+          if (updated.count !== 1) throw new PendingArticleProposalError();
+          proposalId = sameBundleProposal.id;
+        } else {
+          const savedProposal = await tx.seoContentUpdateProposal.create({
+            data: {
+              articleId: proposal.articleId,
+              baseUpdatedAt: proposal.baseUpdatedAt,
+              proposedData: proposal.proposedData,
+              reason: proposal.reason,
+              proposedBy: admin.id,
+            },
+            select: { id: true },
+          });
+          proposalId = savedProposal.id;
+        }
         if (!sameBundleProposal) {
           await tx.seoPublishingEvent.create({
             data: {
@@ -276,7 +292,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json(
         {
           error:
-            "This article already has another pending Blog Studio update. Review it before proposing a second update.",
+            "The pending Blog Studio update changed or another update already exists. Refresh and review it before saving.",
         },
         { status: 409 },
       );
@@ -370,14 +386,6 @@ function readProductEdit(
     destinationUrl,
     trackingUrl,
   };
-}
-
-function replaceBundleSection(content: string, bundleId: string, draft: string) {
-  const marker = `${UPDATE_MARKER_PREFIX} ${bundleId} -->`;
-  const markerIndex = content.indexOf(marker);
-  const baseContent =
-    markerIndex >= 0 ? content.slice(0, markerIndex).trimEnd() : content.trimEnd();
-  return `${baseContent}\n\n${marker}\n\n${draft.trim()}`;
 }
 
 function parseStringArray(value: string) {

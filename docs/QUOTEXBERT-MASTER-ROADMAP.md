@@ -6,6 +6,25 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Curated guide-update review — IMPLEMENTED / GATED / SCHEMA UNVERIFIED:**
+  Blog Studio now lists pending bundle proposals, lets an administrator
+  compare current and proposed content, and requires explicit review and
+  confirmation before changing a published article. The content overview
+  also lists pending guide updates and catalogue candidates. Approval locks
+  and checks the reviewed proposal and article snapshots, validates the
+  article fields and bounded bundle section, and records the decision;
+  rejection does not change the article. Internal section markers are hidden
+  from article rendering, and an unchanged section does not create another
+  proposal. Older unbounded proposals must be rejected and recreated; an
+  already-published unbounded section cannot be automatically replaced.
+  The existing Prisma proposal model has no matching migration in this
+  checkout. A [SQL proposal](./proposals/seo-content-update-proposals.sql)
+  is **unapplied** and also depends on the existing SEO-event and Inspiration
+  schemas. Check actual schema/migration history and recovery, then obtain
+  explicit approval before any Production DDL. Existing write gates remain
+  unchanged. Local browser, validation and mocked transaction checks passed;
+  real database locking, end-to-end account behavior and production remain
+  unverified. No article was published or changed by this development.
 - **Contractor handoff context — IMPLEMENTED / GATED:** Recent AutoPilot
   dashboard activity now shows its recorded UTC time and, for handoffs, the
   existing recorded reason. These are historical events, not confirmed
