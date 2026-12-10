@@ -161,6 +161,8 @@ export async function PUT(request: NextRequest) {
       visualizerImages,
       estimateSummary,
       status,
+      attachEstimateId,
+      attachGenerationId,
     } = body;
     const submittedPhotos = photos === null ? [] : photos;
     const submittedVisualizerImages =
@@ -186,10 +188,69 @@ export async function PUT(request: NextRequest) {
 
     const previousProject = await prisma.savedProject.findFirst({
       where: { id, homeownerId: { in: resolved.homeownerIds } },
-      select: { photos: true, visualizerImages: true },
+      select: { photos: true, visualizerImages: true, aiEstimateId: true },
     });
     if (!previousProject) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    }
+    if (attachEstimateId !== undefined || attachGenerationId !== undefined) {
+      if (
+        (attachEstimateId !== undefined && attachGenerationId !== undefined) ||
+        Object.keys(body).some((key) => !["id", "attachEstimateId", "attachGenerationId"].includes(key))
+      ) {
+        return NextResponse.json({ error: "Attach one result at a time." }, { status: 400 });
+      }
+      const attachmentId = attachEstimateId ?? attachGenerationId;
+      if (typeof attachmentId !== "string" || !attachmentId.trim() || attachmentId.length > 128) {
+        return NextResponse.json({ error: "Invalid result ID." }, { status: 400 });
+      }
+      if (attachEstimateId !== undefined) {
+        const estimate = await prisma.aIEstimate.findFirst({
+          where: { id: attachmentId, homeownerId: { in: resolved.homeownerIds } },
+          select: { id: true },
+        });
+        if (!estimate) return NextResponse.json({ error: "Estimate not found." }, { status: 404 });
+        if (previousProject.aiEstimateId && previousProject.aiEstimateId !== attachmentId) {
+          return NextResponse.json({ error: "This project already has an estimate. It was not replaced." }, { status: 409 });
+        }
+        try {
+          const updated = await prisma.savedProject.updateMany({
+            where: { id, homeownerId: { in: resolved.homeownerIds }, aiEstimateId: previousProject.aiEstimateId },
+            data: { aiEstimateId: attachmentId },
+          });
+          if (updated.count !== 1) return NextResponse.json({ error: "Project changed. Please try again." }, { status: 409 });
+        } catch (error) {
+          if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+            return NextResponse.json({ error: "This estimate is already linked to another project." }, { status: 409 });
+          }
+          throw error;
+        }
+      } else {
+        if (isMarketplaceTestHomeowner(resolved.user.dbUserId)) {
+          return NextResponse.json({ error: "Test project photos are retained until cleanup is explicitly approved." }, { status: 409 });
+        }
+        const generation = await prisma.visualizerGeneration.findFirst({
+          where: { id: attachmentId, userId: { in: resolved.homeownerIds } },
+          select: { afterImageUrl: true },
+        });
+        if (!generation) return NextResponse.json({ error: "Design not found." }, { status: 404 });
+        let images: unknown;
+        try {
+          images = JSON.parse(previousProject.visualizerImages);
+        } catch {
+          return NextResponse.json({ error: "Project images could not be read; nothing was changed." }, { status: 409 });
+        }
+        if (!Array.isArray(images) || !images.every((image) => typeof image === "string")) {
+          return NextResponse.json({ error: "Project images could not be read; nothing was changed." }, { status: 409 });
+        }
+        const nextImages = Array.from(new Set([...images, generation.afterImageUrl]));
+        const updated = await prisma.savedProject.updateMany({
+          where: { id, homeownerId: { in: resolved.homeownerIds }, visualizerImages: previousProject.visualizerImages },
+          data: { visualizerImages: JSON.stringify(nextImages) },
+        });
+        if (updated.count !== 1) return NextResponse.json({ error: "Project changed. Please try again." }, { status: 409 });
+      }
+      return NextResponse.json({ success: true });
     }
     if (
       isMarketplaceTestHomeowner(resolved.user.dbUserId) &&

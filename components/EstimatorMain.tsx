@@ -1,12 +1,13 @@
 // LIVE PRODUCTION COMPONENT — renamed for clarity (was IPhoneEstimatorMockup.tsx)
 "use client";
 
-import { useState, useRef, ChangeEvent } from "react";
+import { useState, useEffect, useRef, ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import Image from "next/image";
 import { CloudArrowUpIcon, XMarkIcon, PhotoIcon, DevicePhoneMobileIcon, SparklesIcon, MicrophoneIcon } from "@heroicons/react/24/outline";
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
+import { getVisibleAssistantDescription, takeAssistantEstimatorHandoff, type PendingAssistantDescription } from "@/lib/assistant-visualizer-handoff";
 
 interface EstimatorMainProps {
   onEstimateComplete: (result: any, photos: string[]) => void;
@@ -68,9 +69,12 @@ interface UploadedPhoto {
 
 export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked }: EstimatorMainProps) {
   const router = useRouter();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, isLoaded, userId: clerkUserId } = useAuth();
   const [photos, setPhotos] = useState<UploadedPhoto[]>([]);
   const [description, setDescription] = useState("");
+  const [assistantDescription, setAssistantDescription] = useState<PendingAssistantDescription | null>(null);
+  const [appliedAssistantOwner, setAppliedAssistantOwner] = useState<string | null>(null);
+  const [assistantError, setAssistantError] = useState("");
   const [projectType, setProjectType] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -81,6 +85,56 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
   const [isListening, setIsListening] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    const receive = () => {
+      try {
+        const ownerId = isSignedIn ? clerkUserId ?? null : null;
+        const result = takeAssistantEstimatorHandoff(sessionStorage, ownerId);
+        if (result.status === "ready" && ownerId) {
+          setAssistantDescription({ ownerId, description: result.description });
+          setAssistantError("");
+        } else {
+          setAssistantDescription(null);
+          setAssistantError("The assistant details are unavailable or belong to another account. You can enter them below.");
+        }
+      } catch {
+        setAssistantDescription(null);
+        setAssistantError("Could not read the assistant details in this browser. You can enter them below.");
+      }
+    };
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("assistantEstimator") === "1") {
+      receive();
+      url.searchParams.delete("assistantEstimator");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    }
+    window.addEventListener("assistant-estimator-handoff", receive);
+    return () => window.removeEventListener("assistant-estimator-handoff", receive);
+  }, [isLoaded, isSignedIn, clerkUserId]);
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    setAssistantDescription((pending) =>
+      pending && (!isSignedIn || pending.ownerId !== clerkUserId) ? null : pending,
+    );
+    if (appliedAssistantOwner && (!isSignedIn || clerkUserId !== appliedAssistantOwner)) {
+      setDescription("");
+      setAppliedAssistantOwner(null);
+    }
+  }, [isLoaded, isSignedIn, clerkUserId, appliedAssistantOwner]);
+
+  const visibleAssistantDescription = getVisibleAssistantDescription(
+    assistantDescription,
+    isLoaded && isSignedIn ? clerkUserId ?? null : null,
+  );
+  const visibleDescription = appliedAssistantOwner
+    ? getVisibleAssistantDescription(
+        { ownerId: appliedAssistantOwner, description },
+        isLoaded && isSignedIn ? clerkUserId ?? null : null,
+      ) ?? ""
+    : description;
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -223,7 +277,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
     if (!isSignedIn) {
       // Save form data to sessionStorage so it can be restored after sign-in
       try {
-        sessionStorage.setItem('estimate_form', JSON.stringify({ description, projectType, postalCode }));
+        sessionStorage.setItem('estimate_form', JSON.stringify({ description: visibleDescription, projectType, postalCode }));
       } catch {
         // sessionStorage not available — ignore
       }
@@ -237,7 +291,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
       return;
     }
 
-    if (photos.length === 0 && !description.trim()) {
+    if (photos.length === 0 && !visibleDescription.trim()) {
       setError("Please upload at least one photo or provide a description");
       return;
     }
@@ -298,7 +352,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            description: description.trim(),
+            description: visibleDescription.trim(),
             photos: photoBase64,
             projectType,
             postalCode: postalCode.trim().toUpperCase(),
@@ -314,13 +368,8 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
 
       if (!response.ok) {
         console.error("Estimate failed:", data);
-        // If the API still sent a usable estimate shape despite non-ok, use it
-        if (data?.totals || data?.estimate) {
-          onEstimateComplete(data, photoBase64);
-        } else {
-          setError(data?.error || "Something went wrong. Please try again.");
-          return;
-        }
+        setError(data?.error || "Something went wrong. Please try again.");
+        return;
       }
 
       setLoadingStage("Matching contractors...");
@@ -342,23 +391,7 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
       if (err?.name === 'AbortError') {
         setError("Analysis timed out. Try adding a description instead of (or alongside) a photo, then try again.");
       } else {
-        // Never show a dead-end — fall back to a rough estimate
-        onEstimateComplete({
-          success: true,
-          summary: "Rough estimate based on typical project pricing.",
-          totals: {
-            materials: 500,
-            labor: 700,
-            permit_or_fees: 0,
-            overhead_profit: 150,
-            subtotal: 1350,
-            tax_estimate: 175,
-            total_low: 500,
-            total_high: 1500,
-          },
-          confidence: 0.3,
-          warning: "Rough estimate (upload issue fallback)",
-        }, photoBase64);
+        setError("The estimate could not be generated. Please try again.");
       }
     } finally {
       setIsLoading(false);
@@ -446,13 +479,23 @@ export function EstimatorMain({ onEstimateComplete, userId, isBlocked, onBlocked
 
           {/* Description - Compact for mobile */}
           <div>
+            {assistantError && <p role="alert" className="mb-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{assistantError}</p>}
+            {visibleAssistantDescription && (
+              <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm">
+                <p className="font-semibold text-brand">Project details from your assistant</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-slate-700">{visibleAssistantDescription}</p>
+                <p className="mt-1 text-xs text-slate-600">Review these details and add photos here if needed. No estimate is requested automatically.</p>
+                <button type="button" onClick={() => { setDescription(visibleAssistantDescription); setAppliedAssistantOwner(assistantDescription?.ownerId ?? null); setAssistantDescription(null); }} className="mt-2 font-semibold text-brand underline">{visibleDescription ? "Replace my description" : "Use these details"}</button>
+                <button type="button" onClick={() => setAssistantDescription(null)} className="ml-4 mt-2 text-slate-600 underline">Dismiss</button>
+              </div>
+            )}
             <label htmlFor="description" className="block text-xs md:text-sm font-bold text-slate-900 mb-1.5 md:mb-2 flex items-center gap-1.5">
               Describe your project <span className="font-normal text-slate-500">(optional with a photo)</span>
             </label>
             <div className="relative">
               <textarea
                 id="description"
-                value={description}
+                value={visibleDescription}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Examples:
 • Patch a drywall hole (about 6 inches)

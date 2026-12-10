@@ -16,7 +16,7 @@ available.
 
 | Priority | Feature | Current status and remaining work |
 | --- | --- | --- |
-| 1 | Unified renovation assistant | **PARTIAL:** Existing `AIAssistantPopup` and `/api/ai/assistant` support role-aware help, photo context, private job drafts and owned estimate, project, job, profile and quote context. Guided AI stays behind its existing flag and spending controls. The assistant now offers an explicit, same-account, one-use visualizer description handoff; users review it and choose a photo and generation themselves. Conversation continuity across workflows and broader guided actions remain to build. |
+| 1 | Unified renovation assistant | **PARTIAL:** Existing `AIAssistantPopup` and `/api/ai/assistant` support role-aware help, photo context, private job drafts and owned estimate, project, job, profile and quote context. This phase adds account-isolated, same-tab chat/notes/attachments/draft continuity, bounded earlier context, role-specific prompts, editable privately saved drafts, explicit contractor AI-credit confirmation and reviewed one-use text handoffs to the existing estimator and visualizer. Homeowners can explicitly attach a saved estimate or generated design to an existing owned project without replacing existing results. Guided AI remains gated. Cross-device conversation history, direct photo transfer and live acceptance testing remain outstanding. |
 | 2 | Advanced photo estimator and finished visualizer | **PARTIAL:** Existing Quick Estimator, photo uploads, `/visualizer`, generation and private Saved Project before/after concepts exist. Deeper workflow integration and advanced estimator/visualizer capabilities remain; image generation and usage limits retain existing controls. |
 | 3 | Renovation Inspiration Feed | **PARTIAL / GATED:** Existing Feed posts, images, comments, likes, saves, follows, moderation and product links are implemented. The Feed remains dependent on existing feature/database flags, approved migration and storage readiness. PR #31's daily bundle automation and its migration are not present on `live`. |
 | 4 | Amazon Associates and affiliate articles | **PARTIAL:** Existing product links, Amazon URL validation/disclosures, affiliate records, Blog and SEO review infrastructure exist. Complete approved product/article workflows and verification without automatically publishing or inventing commissions. |
@@ -51,6 +51,31 @@ available.
 The PR comparison is against repository history and current files, not a
 production deployment verification. The existing branches and drafts remain
 untouched.
+
+### Current implementation phase and next feature
+
+- Conversation state stays in the current browser tab, is not synchronized to
+  other devices and is cleared on sign-out or **Start over**. Project notes are
+  user-editable and are sent with guided AI requests. Users can review proposed
+  descriptions before using them; neither handoff uploads photos, generates an
+  estimate, creates an image or spends credits.
+- Job drafts remain private until the homeowner confirms publication. Saving
+  edited draft fields is explicit. Contractor quote and profile assistance is
+  advisory and does not submit or modify those records. Existing usage and
+  billing flags remain unchanged.
+- Attaching a saved estimate or visualizer generation uses the existing
+  `SavedProject` model and owner-scoped result records. It rejects replacement
+  of an existing estimate and checks for concurrent project changes; no schema
+  migration is introduced.
+- Failed estimator requests now show an error instead of presenting a fabricated
+  fixed-price fallback. Focused tests cover these changes; a deployed end-to-end
+  assistant, estimator, visualizer and project journey still requires production
+  availability and appropriate AI authorization.
+- **Next priority:** advance the existing photo estimator and finished
+  visualizer. Assess the current estimator/visualizer capabilities and saved
+  project media flow, then add focused photo-to-design and estimate refinement
+  improvements using the existing services. Any new paid usage or schema change
+  remains subject to owner approval.
 
 ## Marketplace transition checkpoint — 2026-12-09
 

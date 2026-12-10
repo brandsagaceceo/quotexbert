@@ -2,10 +2,12 @@
 
 import { useState, useEffect, useRef, type ChangeEvent } from 'react';
 import { X, MessageCircle, Sparkles, Home, Briefcase, Send, Paperclip } from 'lucide-react';
+import { useAuth as useClerkAuth } from '@clerk/nextjs';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { getAssistantNavigationIntent } from '@/lib/ai-assistant-navigation';
-import { saveAssistantVisualizerHandoff } from '@/lib/assistant-visualizer-handoff';
+import { saveAssistantEstimatorHandoff, saveAssistantVisualizerHandoff } from '@/lib/assistant-visualizer-handoff';
+import { buildAssistantHistory, buildAssistantProjectBrief, clearAssistantConversation, readAssistantConversation, saveAssistantConversation } from '@/lib/assistant-conversation';
 
 interface Message {
   role: 'assistant' | 'user';
@@ -29,7 +31,13 @@ interface GuidedJobDraft {
 }
 
 export default function AIAssistantPopup() {
-  const { authUser, isSignedIn } = useAuth();
+  const auth = useAuth();
+  const { userId, isLoaded } = useClerkAuth();
+  if (!isLoaded || (auth.isSignedIn && (auth.authLoading || !auth.authUser || auth.authUser.id !== userId))) return null;
+  return <AssistantSession key={auth.isSignedIn ? userId : 'guest'} auth={auth} />;
+}
+
+function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType<typeof useAuth> }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -59,10 +67,47 @@ export default function AIAssistantPopup() {
   const [assistantProfileContext, setAssistantProfileContext] = useState(false);
   const [assistantContractorQuoteId, setAssistantContractorQuoteId] = useState<string | null>(null);
   const [jobDraft, setJobDraft] = useState<GuidedJobDraft | null>(null);
+  const [projectNotes, setProjectNotes] = useState('');
+  const [showProjectNotes, setShowProjectNotes] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [storageError, setStorageError] = useState('');
+  const [storageAvailable, setStorageAvailable] = useState(true);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const chatWindowRef = useRef<HTMLDivElement>(null);
   const assistantPhotoInputRef = useRef<HTMLInputElement>(null);
   const activeAssistantContextRef = useRef<string | null>(null);
+  const ownerId = isSignedIn ? authUser?.id ?? null : null;
+
+  useEffect(() => {
+    try {
+      if (!ownerId) {
+        clearAssistantConversation(sessionStorage);
+      } else {
+        const saved = readAssistantConversation(sessionStorage, ownerId);
+        if (saved) {
+          setMessages(saved.messages);
+          setProjectNotes(saved.notes);
+          setAssistantPhotos(saved.photos);
+          setJobDraft(saved.jobDraft);
+        }
+      }
+    } catch {
+      setStorageAvailable(false);
+      setStorageError('Conversation storage is unavailable or invalid. Your chat may not be retained in this tab.');
+    }
+    setSessionReady(true);
+  }, [ownerId]);
+
+  useEffect(() => {
+    if (!sessionReady || !ownerId || !storageAvailable) return;
+    try {
+      saveAssistantConversation(sessionStorage, ownerId, { messages, notes: projectNotes, photos: assistantPhotos, jobDraft });
+      setStorageError('');
+    } catch {
+      setStorageAvailable(false);
+      setStorageError('Your conversation could not be saved in this tab. Keep this page open or check browser storage.');
+    }
+  }, [sessionReady, ownerId, messages, projectNotes, assistantPhotos, jobDraft, storageAvailable]);
 
   useEffect(() => {
     fetch('/api/ai/assistant')
@@ -246,7 +291,7 @@ export default function AIAssistantPopup() {
         ? userType === 'homeowner'
           ? [
               { label: '📸 Get Instant Quote', href: '/#instant-quote', variant: 'primary' },
-              { label: '📄 AI Quote Generator', href: '/ai-quote', variant: 'secondary' },
+              { label: '📄 Quote Generator', href: '/ai-quote', variant: 'secondary' },
               { label: 'Visualize a Renovation', href: '/visualizer', variant: 'secondary' },
               { label: 'Prepare a Project', href: '/create-lead', variant: 'secondary' },
               { label: '👷 Browse Contractors', href: '/contractors', variant: 'secondary' },
@@ -262,7 +307,7 @@ export default function AIAssistantPopup() {
             { label: '👷 I am a Contractor', href: '#contractor', variant: 'secondary' },
           ]
     };
-    setMessages([welcomeMessage]);
+    setMessages((current) => current.length ? current : [welcomeMessage]);
   };
 
   useEffect(() => {
@@ -342,14 +387,24 @@ export default function AIAssistantPopup() {
   const handleActionClick = (href: string, label: string, draft?: string, ownerId?: string) => {
     if (href.startsWith('#assistant-question:')) {
       setInputValue(decodeURIComponent(href.slice('#assistant-question:'.length)));
-    } else if (href === '#visualizer-description') {
+    } else if (href === '#visualizer-description' || href === '#estimator-description') {
       if (!isSignedIn || !authUser?.id || authUser.id !== ownerId || !draft) {
         setMessages((prev) => [...prev, { role: 'assistant', content: 'Please sign in to the same account and request the visualization again.' }]);
         return;
       }
       try {
-        saveAssistantVisualizerHandoff(sessionStorage, authUser.id, draft);
-        router.push('/visualizer?assistantDraft=1');
+        if (href === '#estimator-description') {
+          saveAssistantEstimatorHandoff(sessionStorage, authUser.id, draft);
+          if (pathname === '/') {
+            window.dispatchEvent(new Event('assistant-estimator-handoff'));
+            document.getElementById('estimator-tool')?.scrollIntoView({ behavior: 'smooth' });
+          } else {
+            router.push('/?assistantEstimator=1#estimator-tool');
+          }
+        } else {
+          saveAssistantVisualizerHandoff(sessionStorage, authUser.id, draft);
+          router.push('/visualizer?assistantDraft=1');
+        }
         setIsOpen(false);
       } catch (error) {
         setMessages((prev) => [...prev, {
@@ -357,16 +412,16 @@ export default function AIAssistantPopup() {
           content: error instanceof Error && error.message.includes('1,000 characters')
             ? error.message
             : 'Could not transfer the description in this browser. You can open the visualizer and enter it there.',
-          actions: [{ label: 'Open Visualizer', href: '/visualizer', variant: 'primary' }],
+          actions: [{ label: href === '#estimator-description' ? 'Open Quick Estimator' : 'Open Visualizer', href: href === '#estimator-description' ? '/#estimator-tool' : '/visualizer', variant: 'primary' }],
         }]);
       }
     } else if (href === '#homeowner') {
       const msg: Message = {
         role: 'assistant',
-        content: "Perfect! As a homeowner, I can help you:\n\n✨ Get instant AI-powered quotes by uploading photos\n📄 Generate professional contracts instantly\n👷 Connect with verified contractors\n💰 100% free - no hidden fees!\n\nReady to get started?",
+        content: "As a homeowner, you can plan your project, explore the estimator, prepare a private draft, and connect with contractors. Review the details before using each tool.",
         actions: [
           { label: '📸 Upload Photos for Quote', href: '/#instant-quote', variant: 'primary' },
-          { label: '📄 Generate Free Contract', href: '/ai-quote', variant: 'secondary' },
+          { label: '📄 Open Quote Generator', href: '/ai-quote', variant: 'secondary' },
           { label: '📖 Read Blog Tips', href: '/blog', variant: 'secondary' },
         ]
       };
@@ -446,6 +501,38 @@ export default function AIAssistantPopup() {
     }
   };
 
+  const saveJobDraft = async (draft: GuidedJobDraft) => {
+    const response = await fetch('/api/saved-projects', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: draft.id,
+        title: draft.title,
+        description: draft.description,
+        category: draft.category,
+        city: draft.city,
+        province: draft.province,
+        zipCode: draft.zipCode,
+        budget: draft.budget,
+        location: [draft.city, draft.province].filter(Boolean).join(', '),
+      }),
+    });
+    if (!response.ok) throw new Error('Draft update failed');
+  };
+
+  const handleSaveJobDraft = async () => {
+    if (!jobDraft) return;
+    setAssistantBusy(true);
+    try {
+      await saveJobDraft(jobDraft);
+      setMessages((prev) => [...prev, { role: 'assistant', content: 'Your changes were saved to your private project draft.', actions: [{ label: 'Open Saved Projects', href: '/homeowner/saved-projects', variant: 'secondary' }] }]);
+    } catch {
+      setMessages((prev) => [...prev, { role: 'assistant', content: 'Could not save your draft changes. They remain in this tab; please try again.' }]);
+    } finally {
+      setAssistantBusy(false);
+    }
+  };
+
   const handlePublishJobDraft = async () => {
     if (!jobDraft) return;
     if (!jobDraft.city?.trim() || !jobDraft.province?.trim()) {
@@ -459,23 +546,7 @@ export default function AIAssistantPopup() {
 
     setAssistantBusy(true);
     try {
-      const update = await fetch('/api/saved-projects', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: jobDraft.id,
-          title: jobDraft.title,
-          description: jobDraft.description,
-          category: jobDraft.category,
-          city: jobDraft.city,
-          province: jobDraft.province,
-          zipCode: jobDraft.zipCode,
-          budget: jobDraft.budget,
-          location: [jobDraft.city, jobDraft.province].filter(Boolean).join(', '),
-          photos: jobDraft.photos,
-        }),
-      });
-      if (!update.ok) throw new Error('Draft update failed');
+      await saveJobDraft(jobDraft);
 
       const response = await fetch(`/api/saved-projects/${encodeURIComponent(jobDraft.id)}/publish`, {
         method: 'POST',
@@ -501,6 +572,9 @@ export default function AIAssistantPopup() {
   const handleSendMessage = async () => {
     const message = inputValue.trim();
     if ((!message && assistantPhotos.length === 0) || assistantBusy || photoUploadBusy) return;
+    const navigationIntent = getAssistantNavigationIntent(message);
+    if (navigationIntent !== 'visualizer' && guidedAiEnabled && isSignedIn && userType === 'contractor' &&
+        !window.confirm('This AI request may use contractor AI credits. Continue?')) return;
 
     const userMsg: Message = {
       role: 'user',
@@ -510,13 +584,14 @@ export default function AIAssistantPopup() {
     setMessages(prev => [...prev, userMsg]);
     setInputValue('');
 
-    if (getAssistantNavigationIntent(message) === 'visualizer') {
+    if (navigationIntent === 'visualizer') {
+      const brief = buildAssistantProjectBrief(projectNotes, [...messages, userMsg]);
       setMessages((prev) => [...prev, {
         role: 'assistant',
         content: 'Open the existing renovation visualizer to upload a room photo and review your idea. Opening it does not generate an image.',
         actions: [
-          ...(isSignedIn && authUser?.id && message.length <= 1000
-            ? [{ label: 'Bring this description to the visualizer', href: '#visualizer-description', draft: message, ownerId: authUser.id, variant: 'primary' as const }]
+          ...(isSignedIn && authUser?.id && brief
+            ? [{ label: 'Bring project details to the visualizer', href: '#visualizer-description', draft: brief, ownerId: authUser.id, variant: 'primary' as const }]
             : []),
           { label: 'Open Visualizer', href: '/visualizer', variant: 'secondary' },
         ],
@@ -527,9 +602,7 @@ export default function AIAssistantPopup() {
     if (guidedAiEnabled && isSignedIn && userType) {
       setAssistantBusy(true);
       try {
-        const history = [...messages, userMsg]
-          .slice(-8)
-          .map(({ role, content }) => ({ role, content }));
+        const history = buildAssistantHistory(projectNotes, [...messages, userMsg]);
         const response = await fetch('/api/ai/assistant', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -590,6 +663,7 @@ export default function AIAssistantPopup() {
         setMessages((prev) => [...prev, responseMessage]);
         if (result.jobDraft && typeof result.jobDraft.id === 'string') {
           setJobDraft({ ...result.jobDraft, photos: assistantPhotos });
+          setMessages((prev) => [...prev, { role: 'assistant', content: 'Your draft was saved privately. Review it below or return to Saved Projects later.', actions: [{ label: 'Open Saved Projects', href: '/homeowner/saved-projects', variant: 'secondary' }] }]);
         }
         return;
       } catch (error) {
@@ -624,7 +698,6 @@ export default function AIAssistantPopup() {
     }
 
     const lowerInput = message.toLowerCase();
-    const navigationIntent = getAssistantNavigationIntent(message);
     try {
       let response: Message;
 
@@ -677,7 +750,7 @@ export default function AIAssistantPopup() {
       ) {
         response = {
           role: 'assistant',
-          content: "QuoteXbert is a GTA-based home renovation platform that connects homeowners with verified contractors.\n\n🏠 **For Homeowners:** Upload photos to get instant AI-powered quotes, generate professional contracts, and receive bids from local contractors — 100% free.\n\n👷 **For Contractors:** Access qualified leads, build your portfolio, and grow your renovation business.",
+          content: "QuoteXbert helps homeowners plan renovations and connect with contractors. Contractors can build profiles, browse eligible work, and prepare quotes.",
           actions: isSignedIn
             ? [{ label: '📸 Get an Instant Quote', href: '/#instant-quote', variant: 'primary' }]
             : [
@@ -694,7 +767,7 @@ export default function AIAssistantPopup() {
       ) {
         response = {
           role: 'assistant',
-          content: "Our AI estimator works in 3 steps:\n\n1. 📸 **Upload photos** of your renovation project\n2. 📝 **Describe the work** you need done\n3. ⚡ **Get instant estimates** — our AI analyses your photos and description to provide accurate cost ranges based on real GTA market data\n\nNo account required to try it!",
+          content: "Use the Quick Estimator to describe your project, choose a project type, and optionally add photos. Sign in before requesting an estimate. Include measurements, materials, existing conditions and location when known; an estimate is not a contractor quote.",
           actions: [{ label: '📸 Try the AI Estimator', href: '/#instant-quote', variant: 'primary' }]
         };
       } else if (
@@ -753,7 +826,7 @@ export default function AIAssistantPopup() {
       ) {
         response = {
           role: 'assistant',
-          content: "To get an instant AI-powered quote, simply upload photos of your project and describe what you need. Our AI analyses your photos and gives you accurate cost estimates in seconds!",
+          content: "Use the Quick Estimator to describe the work and optionally add photos. The result is an approximate range, not a contractor quote; review its assumptions and confirm details with a professional.",
           actions: [{ label: '📸 Get Instant Quote Now', href: '/#instant-quote', variant: 'primary' }]
         };
       } else if (
@@ -821,8 +894,8 @@ export default function AIAssistantPopup() {
         response = {
           role: 'assistant',
           content: userType === 'contractor'
-            ? "QuoteXbert offers contractor subscription plans with access to unlimited leads, priority listing, and AI tools. Head to your subscription page to compare plans."
-            : "QuoteXbert is completely free for homeowners — no subscription needed. Contractors pay to access leads.",
+            ? "Review the available contractor plans and lead-access options on your subscription page. Availability and entitlements depend on your account and the current settings."
+            : "Review the current options and any applicable limits before using a paid feature.",
           actions: userType === 'contractor'
             ? [{ label: '💳 View Plans', href: '/contractor/subscriptions', variant: 'primary' }]
             : [{ label: '📸 Get Free Quote', href: '/#instant-quote', variant: 'primary' }]
@@ -890,6 +963,9 @@ export default function AIAssistantPopup() {
       setMessages(prev => [...prev, fallback]);
     }
   };
+
+  if (!sessionReady) return null;
+  const projectBrief = buildAssistantProjectBrief(projectNotes, messages);
 
   return (
     <>
@@ -995,6 +1071,42 @@ export default function AIAssistantPopup() {
             </p>
           )}
 
+          {storageError && <p role="alert" className="border-b bg-amber-50 px-4 py-2 text-xs text-amber-900">{storageError}</p>}
+          {ownerId && (
+            <div className="border-b border-rose-100 bg-white px-4 py-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <button type="button" onClick={() => setShowProjectNotes(!showProjectNotes)} className="font-semibold text-brand underline">
+                  {showProjectNotes ? 'Hide project notes' : 'Project notes'}
+                </button>
+                <span className="text-slate-500">Saved in this tab only</span>
+                <button type="button" disabled={assistantBusy || photoUploadBusy} onClick={() => {
+                  if (!window.confirm('Start a new conversation and clear this tab’s notes and attachments? Saved projects will not be deleted.')) return;
+                  try {
+                    clearAssistantConversation(sessionStorage);
+                    setStorageAvailable(true);
+                    setStorageError('');
+                    setMessages([]);
+                    setProjectNotes('');
+                    setAssistantPhotos([]);
+                    setJobDraft(null);
+                    setInputValue('');
+                  } catch {
+                    setStorageError('Could not clear the conversation from this browser.');
+                  }
+                }} className="font-semibold text-slate-600 underline disabled:opacity-50">Start over</button>
+              </div>
+              {showProjectNotes && (
+                <div className="mt-2">
+                  <label htmlFor="assistant-project-notes" className="block text-xs text-slate-600">
+                    Keep scope, measurements, budget, materials or design preferences together.
+                  </label>
+                  <textarea id="assistant-project-notes" value={projectNotes} onChange={(event) => setProjectNotes(event.target.value)} maxLength={1000} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm text-slate-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-rose-100" />
+                  <p className="text-xs text-slate-500">Notes are included in guided AI requests. Do not include sensitive information.</p>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Messages */}
           <div className="flex-1 p-4 space-y-4 overflow-y-auto bg-gradient-to-b from-gray-50 to-white" style={{ minHeight: '120px', maxHeight: 'calc(80vh - 160px)' }}>
             {messages.map((msg, idx) => (
@@ -1040,32 +1152,63 @@ export default function AIAssistantPopup() {
             )}
           </div>
 
+          {ownerId && (
+            <div className="flex flex-wrap gap-2 border-t border-rose-100 bg-rose-50/60 px-4 py-2" aria-label="Suggested actions">
+              {(userType === 'contractor' ? [
+                { label: 'Improve my profile', question: 'Help me improve my contractor profile without inventing credentials.' },
+                { label: 'Prepare a quote', question: 'Help me prepare a clear quote scope and identify missing details.' },
+              ] : [
+                { label: 'Plan my project', question: 'Help me plan my renovation and ask about missing scope, budget, materials and design details.' },
+                { label: 'Photo guidance', question: 'What photos and measurements would help improve my renovation estimate?' },
+                { label: 'Prepare a job draft', question: 'Prepare a private editable job draft using the details I provided. Ask about anything missing.' },
+              ]).map((action) => (
+                <button key={action.label} type="button" onClick={() => setInputValue(action.question)} className="rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-semibold text-brand hover:bg-rose-100">{action.label}</button>
+              ))}
+              {userType !== 'contractor' && projectBrief && (
+                <>
+                  <button type="button" onClick={() => handleActionClick('#estimator-description', 'Quick Estimator', projectBrief, ownerId)} className="rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-semibold text-brand hover:bg-rose-100">Use in estimator</button>
+                  <button type="button" onClick={() => handleActionClick('#visualizer-description', 'Visualizer', projectBrief, ownerId)} className="rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-semibold text-brand hover:bg-rose-100">Use in visualizer</button>
+                </>
+              )}
+            </div>
+          )}
+
           {jobDraft && (
             <section className="max-h-64 overflow-y-auto border-t bg-rose-50 p-3 space-y-2" aria-label="Editable private project draft">
               <h4 className="font-semibold text-sm text-gray-900">Review your private project draft</h4>
               <input
                 aria-label="Project title"
+                maxLength={120}
                 value={jobDraft.title}
                 onChange={(event) => setJobDraft({ ...jobDraft, title: event.target.value })}
                 className="w-full rounded border px-2 py-1 text-sm"
               />
               <textarea
                 aria-label="Project description"
+                maxLength={3000}
                 value={jobDraft.description}
                 onChange={(event) => setJobDraft({ ...jobDraft, description: event.target.value })}
                 className="w-full rounded border px-2 py-1 text-sm"
                 rows={3}
               />
               <div className="grid grid-cols-2 gap-2">
-                <input aria-label="Category" value={jobDraft.category} onChange={(event) => setJobDraft({ ...jobDraft, category: event.target.value })} className="rounded border px-2 py-1 text-sm" />
-                <input aria-label="City" value={jobDraft.city || ''} onChange={(event) => setJobDraft({ ...jobDraft, city: event.target.value || null })} placeholder="City" className="rounded border px-2 py-1 text-sm" />
-                <input aria-label="Province" value={jobDraft.province || ''} onChange={(event) => setJobDraft({ ...jobDraft, province: event.target.value || null })} placeholder="Province" className="rounded border px-2 py-1 text-sm" />
-                <input aria-label="Postal code" value={jobDraft.zipCode || ''} onChange={(event) => setJobDraft({ ...jobDraft, zipCode: event.target.value || null })} placeholder="Postal code (optional)" className="rounded border px-2 py-1 text-sm" />
-                <input aria-label="Budget" value={jobDraft.budget || ''} onChange={(event) => setJobDraft({ ...jobDraft, budget: event.target.value || null })} placeholder="Budget (optional)" className="rounded border px-2 py-1 text-sm" />
+                <input aria-label="Category" maxLength={80} value={jobDraft.category} onChange={(event) => setJobDraft({ ...jobDraft, category: event.target.value })} className="rounded border px-2 py-1 text-sm" />
+                <input aria-label="City" maxLength={100} value={jobDraft.city || ''} onChange={(event) => setJobDraft({ ...jobDraft, city: event.target.value || null })} placeholder="City" className="rounded border px-2 py-1 text-sm" />
+                <input aria-label="Province" maxLength={50} value={jobDraft.province || ''} onChange={(event) => setJobDraft({ ...jobDraft, province: event.target.value || null })} placeholder="Province" className="rounded border px-2 py-1 text-sm" />
+                <input aria-label="Postal code" maxLength={20} value={jobDraft.zipCode || ''} onChange={(event) => setJobDraft({ ...jobDraft, zipCode: event.target.value || null })} placeholder="Postal code (optional)" className="rounded border px-2 py-1 text-sm" />
+                <input aria-label="Budget" maxLength={120} value={jobDraft.budget || ''} onChange={(event) => setJobDraft({ ...jobDraft, budget: event.target.value || null })} placeholder="Budget (optional)" className="rounded border px-2 py-1 text-sm" />
               </div>
               <p className="text-xs text-gray-600">
                 Private draft · {jobDraft.photos.length} attached photo{jobDraft.photos.length === 1 ? '' : 's'} · {jobDraft.timeline || 'Timeline not set'}
               </p>
+              <button
+                type="button"
+                onClick={handleSaveJobDraft}
+                disabled={assistantBusy || !jobDraft.title.trim() || !jobDraft.description.trim()}
+                className="w-full rounded border border-brand bg-white px-3 py-2 text-sm font-semibold text-brand disabled:opacity-50"
+              >
+                Save draft changes privately
+              </button>
               <button
                 type="button"
                 onClick={handlePublishJobDraft}
@@ -1095,12 +1238,14 @@ export default function AIAssistantPopup() {
                   />
                 </label>
                 <span>Only you can access photos until you choose to post.</span>
+                {assistantPhotos.length > 0 && <button type="button" onClick={() => setAssistantPhotos([])} className="font-semibold text-brand underline">Remove all</button>}
               </div>
             )}
             <div className="flex gap-2">
               <input
                 type="text"
                 value={inputValue}
+                maxLength={1200}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSendMessage()}
                 placeholder={guidedAiEnabled ? "Ask about your renovation plan..." : "Ask me anything about QuoteXbert..."}
@@ -1112,6 +1257,7 @@ export default function AIAssistantPopup() {
                 onClick={() => void handleSendMessage()}
                 disabled={(!inputValue.trim() && assistantPhotos.length === 0) || assistantBusy || photoUploadBusy}
                 className="bg-brand hover:bg-brand-dark text-white p-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-label="Send message"
               >
                 <Send className="h-5 w-5" />
               </button>

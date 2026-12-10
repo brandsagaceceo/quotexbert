@@ -5,10 +5,11 @@ import vm from "node:vm";
 import ts from "typescript";
 import { getAssistantNavigationIntent } from "../lib/ai-assistant-navigation";
 import { saveAssistantVisualizerHandoff, takeAssistantVisualizerHandoff } from "../lib/assistant-visualizer-handoff";
+import { buildAssistantHistory, buildAssistantProjectBrief } from "../lib/assistant-conversation";
 
 const source = ts.createSourceFile("AIAssistantPopup.tsx", readFileSync("components/AIAssistantPopup.tsx", "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const page = source.statements.find((node): node is ts.FunctionDeclaration =>
-  ts.isFunctionDeclaration(node) && node.name?.text === "AIAssistantPopup");
+  ts.isFunctionDeclaration(node) && node.name?.text === "AssistantSession");
 assert.ok(page?.body);
 const handlers = page.body.statements.filter((node): node is ts.VariableStatement =>
   ts.isVariableStatement(node) && node.declarationList.declarations.some((declaration) =>
@@ -31,12 +32,13 @@ test("assistant hands a requested design to the existing visualizer without gene
   const navigations: string[] = [];
   const context = {
     inputValue: "Visualize my kitchen with white cabinets",
+    projectNotes: "Keep the existing layout.", messages: [],
     assistantPhotos: [], assistantBusy: false, photoUploadBusy: false,
-    isSignedIn: true, authUser: { id: "owner-1" }, guidedAiEnabled: true,
+    isSignedIn: true, authUser: { id: "owner-1" }, guidedAiEnabled: true, userType: "homeowner",
     setMessages: (update: (previous: Message[]) => Message[]) => { messages = update(messages); },
     setInputValue: () => {}, setIsOpen: () => {},
     router: { push: (href: string) => navigations.push(href) }, pathname: "/homeowner/dashboard",
-    getAssistantNavigationIntent, saveAssistantVisualizerHandoff, sessionStorage: storage,
+    getAssistantNavigationIntent, saveAssistantVisualizerHandoff, buildAssistantHistory, buildAssistantProjectBrief, sessionStorage: storage,
     fetch: () => { throw new Error("Visualization must not be generated automatically"); },
   };
   const { handleSendMessage, handleActionClick } = vm.runInNewContext(code, context) as {
@@ -51,7 +53,7 @@ test("assistant hands a requested design to the existing visualizer without gene
   handleActionClick(action.href, action.label, action.draft, action.ownerId);
   assert.deepEqual(navigations, ["/visualizer?assistantDraft=1"]);
   assert.deepEqual(takeAssistantVisualizerHandoff(storage, "owner-1"), {
-    status: "ready", description: context.inputValue,
+    status: "ready", description: `Keep the existing layout.\n${context.inputValue}`,
   });
 
   context.authUser = { id: "owner-2" };
@@ -61,4 +63,42 @@ test("assistant hands a requested design to the existing visualizer without gene
   assert.match(messages[messages.length - 1]?.content ?? "", /same account/);
   handleActionClick("/#instant-quote", "Estimate");
   assert.equal(navigations[1], "/#instant-quote");
+});
+
+test("contractor must confirm before a request that could spend AI credits", async () => {
+  let fetches = 0;
+  const context = {
+    inputValue: "Help me prepare my quote",
+    assistantPhotos: [], assistantBusy: false, photoUploadBusy: false,
+    isSignedIn: true, authUser: { id: "contractor-1" }, guidedAiEnabled: true, userType: "contractor",
+    getAssistantNavigationIntent,
+    window: { confirm: () => false },
+    fetch: () => { fetches++; },
+  };
+  const { handleSendMessage } = vm.runInNewContext(code, context) as { handleSendMessage: () => Promise<void> };
+  await handleSendMessage();
+  assert.equal(fetches, 0);
+});
+
+test("saving edits to a private job draft does not publish or replace photos", async () => {
+  const draftHandlers = page.body!.statements.filter((node): node is ts.VariableStatement =>
+    ts.isVariableStatement(node) && node.declarationList.declarations.some((declaration) =>
+      ["saveJobDraft", "handleSaveJobDraft"].includes(declaration.name.getText(source))));
+  assert.equal(draftHandlers.length, 2);
+  const draftCode = ts.transpileModule(`${draftHandlers.map((node) => node.getText(source)).join("\n")}\nhandleSaveJobDraft;`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const requests: { url: string; init: RequestInit }[] = [];
+  const save = vm.runInNewContext(draftCode, {
+    jobDraft: { id: "p1", title: "Kitchen", description: "New cabinets", category: "kitchen", city: "Toronto", province: "ON", zipCode: null, budget: null, photos: ["private"] },
+    fetch: async (url: string, init: RequestInit) => { requests.push({ url, init }); return { ok: true }; },
+    setAssistantBusy: () => {}, setMessages: () => {},
+  }) as () => Promise<void>;
+  await save();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0]?.url, "/api/saved-projects");
+  assert.equal(requests[0]?.init.method, "PUT");
+  const body = JSON.parse(String(requests[0]?.init.body)) as Record<string, unknown>;
+  assert.equal("photos" in body, false);
+  assert.equal("status" in body, false);
 });

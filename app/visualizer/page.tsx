@@ -2,12 +2,14 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useAuth as useClerkAuth } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { BeforeAfterSlider } from "@/components/visualizer/BeforeAfterSlider";
 import { QuoteCtaModal } from "@/components/visualizer/QuoteCtaModal";
 import { UpgradeModal } from "@/components/visualizer/UpgradeModal";
+import { AttachResultToProject } from "@/components/AttachResultToProject";
 import {
   getVisibleAssistantDescription,
   takeAssistantVisualizerHandoff,
@@ -17,6 +19,7 @@ import type { RoomType, FlooringStyle, FlooringColor, WallColor, DesignStyle } f
 
 export default function VisualizerPage() {
   const { authUser, isSignedIn, authLoading } = useAuth();
+  const { userId: clerkUserId, isLoaded: clerkLoaded } = useClerkAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -36,6 +39,7 @@ export default function VisualizerPage() {
   // Simplified: Just description
   const [description, setDescription] = useState("");
   const [assistantDescription, setAssistantDescription] = useState<PendingAssistantDescription | null>(null);
+  const [appliedAssistantOwner, setAppliedAssistantOwner] = useState<string | null>(null);
   const [assistantHandoffError, setAssistantHandoffError] = useState("");
   const [isRecording, setIsRecording] = useState(false);
   const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
@@ -53,7 +57,7 @@ export default function VisualizerPage() {
       assistantHandoffHandled.current = false;
       return;
     }
-    if (authLoading || assistantHandoffHandled.current) return;
+    if (!clerkLoaded || authLoading || (isSignedIn && authUser?.id !== clerkUserId) || assistantHandoffHandled.current) return;
     assistantHandoffHandled.current = true;
     try {
       const ownerId = isSignedIn ? authUser?.id ?? null : null;
@@ -79,19 +83,29 @@ export default function VisualizerPage() {
     remaining.delete("assistantDraft");
     const query = remaining.toString();
     router.replace(query ? `/visualizer?${query}` : "/visualizer", { scroll: false });
-  }, [authLoading, authUser?.id, isSignedIn, router, searchParams]);
+  }, [authLoading, authUser?.id, isSignedIn, clerkLoaded, clerkUserId, router, searchParams]);
 
   useEffect(() => {
-    if (authLoading) return;
+    if (!clerkLoaded || authLoading) return;
     setAssistantDescription((pending) =>
-      pending && (!isSignedIn || pending.ownerId !== authUser?.id) ? null : pending,
+      pending && (!isSignedIn || pending.ownerId !== clerkUserId || pending.ownerId !== authUser?.id) ? null : pending,
     );
-  }, [authLoading, authUser?.id, isSignedIn]);
+    if (appliedAssistantOwner && (!isSignedIn || clerkUserId !== appliedAssistantOwner || authUser?.id !== appliedAssistantOwner)) {
+      setDescription("");
+      setAppliedAssistantOwner(null);
+    }
+  }, [authLoading, authUser?.id, isSignedIn, clerkLoaded, clerkUserId, appliedAssistantOwner]);
 
   const visibleAssistantDescription = getVisibleAssistantDescription(
     assistantDescription,
-    !authLoading && isSignedIn ? authUser?.id ?? null : null,
+    clerkLoaded && !authLoading && isSignedIn && authUser?.id === clerkUserId ? clerkUserId ?? null : null,
   );
+  const visibleDescription = appliedAssistantOwner
+    ? getVisibleAssistantDescription(
+        { ownerId: appliedAssistantOwner, description },
+        clerkLoaded && !authLoading && isSignedIn && authUser?.id === clerkUserId ? clerkUserId ?? null : null,
+      ) ?? ""
+    : description;
 
   useEffect(() => {
     if (searchParams.get("success") === "true") {
@@ -151,7 +165,7 @@ export default function VisualizerPage() {
       return;
     }
 
-    if (!description.trim()) {
+    if (!visibleDescription.trim()) {
       setError("Please describe what you want done to the space");
       return;
     }
@@ -168,7 +182,7 @@ export default function VisualizerPage() {
     try {
       const formData = new FormData();
       formData.append("beforeImage", beforeImage);
-      formData.append("description", description);
+      formData.append("description", visibleDescription);
 
       const response = await fetch("/api/visualizer/generate", {
         method: "POST",
@@ -223,7 +237,7 @@ export default function VisualizerPage() {
       setSaveProjectError("Sign in as a homeowner to save this concept.");
       return;
     }
-    if (!beforeImageUrl || !afterImage || !description.trim()) {
+    if (!beforeImageUrl || !afterImage || !visibleDescription.trim()) {
       setSaveProjectError("The generated concept is missing required project details.");
       return;
     }
@@ -236,8 +250,8 @@ export default function VisualizerPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: `Visualizer concept: ${description.trim()}`.slice(0, 120),
-          description: description.trim(),
+          title: `Visualizer concept: ${visibleDescription.trim()}`.slice(0, 120),
+          description: visibleDescription.trim(),
           category: "general",
           photos: [beforeImageUrl],
           visualizerImages: [afterImage],
@@ -449,14 +463,14 @@ export default function VisualizerPage() {
                   {visibleAssistantDescription && <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm">
                     <p className="font-semibold text-brand">Your assistant description</p>
                     <p className="mt-1 whitespace-pre-wrap break-words text-slate-700">{visibleAssistantDescription}</p>
-                    <button type="button" onClick={() => { setDescription(visibleAssistantDescription); setAssistantDescription(null); }} className="mt-2 font-semibold text-brand underline">
-                      {description ? "Replace my description with this" : "Use this description"}
+                    <button type="button" onClick={() => { setDescription(visibleAssistantDescription); setAppliedAssistantOwner(assistantDescription?.ownerId ?? null); setAssistantDescription(null); }} className="mt-2 font-semibold text-brand underline">
+                      {visibleDescription ? "Replace my description with this" : "Use this description"}
                     </button>
                     <button type="button" onClick={() => setAssistantDescription(null)} className="ml-4 mt-2 text-slate-600 underline">Dismiss</button>
                   </div>}
                   <div className="relative">
                     <textarea
-                      value={description}
+                      value={visibleDescription}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="e.g., Change the wall color to white, keep everything else the same..."
                       rows={5}
@@ -505,7 +519,7 @@ export default function VisualizerPage() {
               {/* Generate Button */}
               <button
                 onClick={handleGenerate}
-                disabled={loading || !beforeImage || !description.trim()}
+                disabled={loading || !beforeImage || !visibleDescription.trim()}
                 className="w-full mt-6 bg-brand text-white py-5 rounded-2xl font-black text-xl shadow-2xl hover:shadow-3xl transform hover:scale-105 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-3"
               >
                 {loading ? (
@@ -709,6 +723,9 @@ export default function VisualizerPage() {
                     >
                       {savingProject ? "Saving privately..." : "Save Concept Privately"}
                     </button>
+                  )}
+                  {generationId && (
+                    <AttachResultToProject key={`${authUser.id}:${generationId}`} ownerId={authUser.id} resultId={generationId} kind="design" />
                   )}
                 </div>
               )}

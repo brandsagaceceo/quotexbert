@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import HomepageJourneyCarousel from "@/components/HomepageJourneyCarousel";
 import { EstimatorMain } from "@/components/EstimatorMain";
 import { EstimateResults, type EstimateResultData } from "@/components/EstimateResults";
+import { AttachResultToProject } from "@/components/AttachResultToProject";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { LocalBusinessSchema } from "@/components/LocalBusinessSchema";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -303,6 +304,11 @@ export default function Home() {
               onSaveEstimate={handleSaveEstimate}
               savingEstimate={savingEstimate}
             />
+            {isSignedIn && user?.role === 'homeowner' && savedEstimate && savedEstimate.result === estimateResult && savedEstimate.homeownerId === user.id && (
+              <div className="mx-auto max-w-5xl px-4">
+                <AttachResultToProject key={`${user.id}:${savedEstimate.id}`} ownerId={user.id} resultId={savedEstimate.id} kind="estimate" />
+              </div>
+            )}
           </section>
         )}
 
