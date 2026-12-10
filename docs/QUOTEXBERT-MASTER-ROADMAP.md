@@ -6,6 +6,14 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Curated Feed scheduling — PREPARED / OFF:** The content dashboard can
+  store a daily or three-, four-, or five-weekday drafting preference in the
+  proposed settings columns. Weekday slots start at 14:00 UTC. The existing
+  daily behavior is unchanged unless
+  `INSPIRATION_CONFIGURED_DRAFT_SCHEDULE_ENABLED=true`; enabling it also
+  requires the existing drafting, environment and cron gates. No scheduler or
+  flag was enabled. Without the proposed schema, settings display/write fails
+  explicitly and the configured scheduling mode must remain off.
 - **Images — PARTIAL:** Feed cards now request a 960-by-1200 maximum WebP
   variant; full Feed images retain their existing dimensions and private,
   no-store policy. Job-board and saved-project thumbnails are generated at
@@ -26,7 +34,7 @@ This is the single development checklist for the existing QuoteXbert platform.
   and does not establish Amazon account approval, link-format eligibility or
   entitlement to use Amazon content. No account, tag or product was configured.
   The setting requires the proposed
-  [schema addition](./proposals/amazon-associates-settings.sql) and the existing
+  [schema additions](./proposals/amazon-associates-settings.sql) and the existing
   publishing settings/event tables; **no SQL was executed**. Verify migration
   history, actual definitions, a recoverable backup and explicit approval
   before any Production DDL.

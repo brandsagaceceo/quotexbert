@@ -1800,6 +1800,7 @@ model SeoPublishingSettings {
   paused          Boolean   @default(false)
   weeklyLimit     Int       @default(3)
   amazonCanadaTag String?
+  inspirationDraftDays Int?
   lastPublishedAt DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt

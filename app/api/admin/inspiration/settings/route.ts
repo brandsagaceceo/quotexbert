@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
 import { isValidAmazonCanadaTag } from "@/lib/inspiration/amazon-associates";
+import { isInspirationDraftSchedule } from "@/lib/inspiration/curated-drafts";
 
 export const dynamic = "force-dynamic";
 
@@ -12,10 +13,10 @@ export async function GET() {
   try {
     const settings = await prisma.seoPublishingSettings.findUnique({
       where: { id: "default" },
-      select: { amazonCanadaTag: true },
+      select: { amazonCanadaTag: true, inspirationDraftDays: true },
     });
     return NextResponse.json(
-      { amazonCanadaTag: settings?.amazonCanadaTag ?? "" },
+      { amazonCanadaTag: settings?.amazonCanadaTag ?? "", inspirationDraftDays: settings?.inspirationDraftDays ?? 7 },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
@@ -45,25 +46,33 @@ export async function PUT(request: Request) {
     body && typeof body === "object" && "amazonCanadaTag" in body
       ? body.amazonCanadaTag
       : null;
-  if (typeof value !== "string" || (value.trim() && !isValidAmazonCanadaTag(value.trim())))
-    return NextResponse.json({ error: "Enter a valid Amazon Canada tracking ID or leave it blank." }, { status: 400 });
+  const draftDays =
+    body && typeof body === "object" && "inspirationDraftDays" in body
+      ? body.inspirationDraftDays
+      : null;
+  if (
+    typeof value !== "string" ||
+    (value.trim() && !isValidAmazonCanadaTag(value.trim())) ||
+    !isInspirationDraftSchedule(draftDays)
+  )
+    return NextResponse.json({ error: "Enter a valid Amazon Canada tracking ID and choose a draft schedule." }, { status: 400 });
   const amazonCanadaTag = value.trim() || null;
   try {
     await prisma.$transaction(async (tx) => {
       await tx.seoPublishingSettings.upsert({
         where: { id: "default" },
-        create: { id: "default", amazonCanadaTag },
-        update: { amazonCanadaTag },
+        create: { id: "default", amazonCanadaTag, inspirationDraftDays: draftDays },
+        update: { amazonCanadaTag, inspirationDraftDays: draftDays },
       });
       await tx.seoPublishingEvent.create({
         data: {
           actorId: admin.id,
           action: "amazon_tracking_id_updated",
-          detail: amazonCanadaTag ? "Amazon Canada tracking ID configured." : "Amazon Canada tracking ID removed.",
+          detail: `${amazonCanadaTag ? "Amazon Canada tracking ID configured" : "Amazon Canada tracking ID removed"}; curated drafts: ${draftDays} days per week.`,
         },
       });
     });
-    return NextResponse.json({ amazonCanadaTag: amazonCanadaTag ?? "" });
+    return NextResponse.json({ amazonCanadaTag: amazonCanadaTag ?? "", inspirationDraftDays: draftDays });
   } catch (error) {
     console.error("[AMAZON_SETTINGS] Failed to save", error instanceof Error ? error.name : "Error");
     return NextResponse.json(

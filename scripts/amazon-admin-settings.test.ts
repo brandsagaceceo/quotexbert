@@ -14,12 +14,14 @@ function mock(name: string, exports: object) {
 let admin = false;
 let writesAllowed = false;
 let tag: string | null = null;
+let draftDays = 7;
 let lastProduct: Record<string, unknown> | null = null;
 const tx = {
   seoPublishingSettings: {
-    findUnique: async () => ({ amazonCanadaTag: tag }),
-    upsert: async ({ update }: { update: { amazonCanadaTag: string | null } }) => {
+    findUnique: async () => ({ amazonCanadaTag: tag, inspirationDraftDays: draftDays }),
+    upsert: async ({ update }: { update: { amazonCanadaTag: string | null; inspirationDraftDays: number } }) => {
       tag = update.amazonCanadaTag;
+      draftDays = update.inspirationDraftDays;
     },
   },
   seoPublishingEvent: { create: async () => ({}) },
@@ -42,9 +44,9 @@ const settings = require("../app/api/admin/inspiration/settings/route") as {
 const products = require("../app/api/admin/inspiration/products/route") as {
   POST: (request: NextRequest) => Promise<Response>;
 };
-const put = (amazonCanadaTag: string) => settings.PUT(new Request("http://localhost", {
+const put = (amazonCanadaTag: string, inspirationDraftDays = 7) => settings.PUT(new Request("http://localhost", {
   method: "PUT",
-  body: JSON.stringify({ amazonCanadaTag }),
+  body: JSON.stringify({ amazonCanadaTag, inspirationDraftDays }),
 }));
 const create = (trackingUrl: string, useConfiguredTag: string) => products.POST(new NextRequest("http://localhost", {
   method: "POST",
@@ -68,7 +70,9 @@ async function main() {
   assert.equal((await put("example-20")).status, 403);
   writesAllowed = true;
   assert.equal((await put("bad&tag")).status, 400);
-  assert.equal((await put("example-20")).status, 200);
+  assert.equal((await put("example-20", 2)).status, 400);
+  assert.equal((await put("example-20", 3)).status, 200);
+  assert.equal(draftDays, 3);
   assert.equal((await settings.GET()).status, 200);
   assert.equal((await create("", "on")).status, 201);
   assert.ok(lastProduct);

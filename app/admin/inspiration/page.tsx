@@ -109,6 +109,7 @@ export default function InspirationAdminPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [amazonTag, setAmazonTag] = useState("");
+  const [inspirationDraftDays, setInspirationDraftDays] = useState(7);
   const [amazonSettingsError, setAmazonSettingsError] = useState("");
   const [amazonSettingsLoaded, setAmazonSettingsLoaded] = useState(false);
   const [seoArticles, setSeoArticles] = useState<SeoOverviewArticle[] | null>(null);
@@ -185,6 +186,7 @@ export default function InspirationAdminPage() {
         if (!response.ok) throw new Error(data.error || "Unable to load Amazon settings.");
         if (active) {
           setAmazonTag(data.amazonCanadaTag);
+          setInspirationDraftDays(data.inspirationDraftDays);
           setAmazonSettingsLoaded(true);
         }
       })
@@ -202,12 +204,13 @@ export default function InspirationAdminPage() {
       const response = await fetch("/api/admin/inspiration/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amazonCanadaTag: amazonTag }),
+        body: JSON.stringify({ amazonCanadaTag: amazonTag, inspirationDraftDays }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save Amazon settings.");
       setAmazonTag(data.amazonCanadaTag);
-      setNotice("Tracking ID saved. Every product and link still requires manual approval.");
+      setInspirationDraftDays(data.inspirationDraftDays);
+      setNotice("Content preferences saved. Products still require approval; scheduling needs separate deployment gates and a cron.");
     } catch (cause) {
       setAmazonSettingsError(cause instanceof Error ? cause.message : "Unable to save Amazon settings.");
     } finally {
@@ -599,8 +602,18 @@ export default function InspirationAdminPage() {
                   Canada tracking ID
                   <input value={amazonTag} onChange={(event) => setAmazonTag(event.target.value)} maxLength={64} className={`${inputClass} mt-1`} />
                 </label>
-                <button disabled={saving || !amazonSettingsLoaded} className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">Save tracking ID</button>
+                <label className="text-sm font-medium text-slate-700">
+                  Curated Feed drafts
+                  <select value={inspirationDraftDays} onChange={(event) => setInspirationDraftDays(Number(event.target.value))} className={`${inputClass} mt-1`}>
+                    <option value={7}>Daily (existing behavior)</option>
+                    <option value={3}>Monday, Wednesday, Friday</option>
+                    <option value={4}>Monday, Tuesday, Thursday, Friday</option>
+                    <option value={5}>Weekdays</option>
+                  </select>
+                </label>
+                <button disabled={saving || !amazonSettingsLoaded} className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">Save content preferences</button>
               </form>
+              <p className="mt-2 text-xs text-slate-600">Weekday drafts are eligible after 14:00 UTC. This preference does not enable generation, a scheduler, or publishing.</p>
             </section>
             <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[

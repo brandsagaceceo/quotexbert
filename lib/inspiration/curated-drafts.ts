@@ -8,6 +8,11 @@ import {
   isApprovedAmazonTrackingUrl,
   isSafeInspirationText,
 } from "@/lib/inspiration/safety";
+import { isSeoPublicationDay, isSeoWeeklySchedule } from "@/lib/seo/publication-schedule";
+
+export function isInspirationDraftSchedule(value: unknown): value is 3 | 4 | 5 | 7 {
+  return value === 7 || isSeoWeeklySchedule(value);
+}
 
 export function isCuratedInspirationDraftingEnabled(): boolean {
   if (
@@ -22,6 +27,19 @@ export function isCuratedInspirationDraftingEnabled(): boolean {
 }
 
 export async function createCuratedInspirationDraft(now = new Date()) {
+  if (process.env.INSPIRATION_CONFIGURED_DRAFT_SCHEDULE_ENABLED === "true") {
+    const settings = await prisma.seoPublishingSettings.findUnique({
+      where: { id: "default" },
+      select: { inspirationDraftDays: true },
+    });
+    if (!settings)
+      throw new Error("INSPIRATION_DRAFT_SCHEDULE_UNAVAILABLE");
+    const draftDays = settings.inspirationDraftDays ?? 7;
+    if (!isInspirationDraftSchedule(draftDays))
+      throw new Error("INSPIRATION_DRAFT_SCHEDULE_UNAVAILABLE");
+    if (draftDays !== 7 && !isSeoPublicationDay(now, draftDays))
+      return { kind: "outside-schedule" as const };
+  }
   const key = `curated-inspiration-v1-${now.toISOString().slice(0, 10)}`;
   const existing = await prisma.inspirationContentBundle.findUnique({
     where: { idempotencyKey: key },

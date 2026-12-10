@@ -25,8 +25,13 @@ let recentlyFeatured = false;
 let existing = false;
 let created: Record<string, unknown> | null = null;
 let failUnique = false;
+let scheduleDays = 3;
+let settingsAvailable = true;
 mock("@/lib/prisma", {
   prisma: {
+    seoPublishingSettings: {
+      findUnique: async () => settingsAvailable ? { inspirationDraftDays: scheduleDays } : null,
+    },
     affiliateProduct: {
       findMany: async ({ where }: { where: Record<string, unknown> }) => {
         assert.equal(where.active, true);
@@ -77,6 +82,27 @@ async function main() {
   process.env.INSPIRATION_DRAFT_AUTOMATION_LIVE_APPROVED = "true";
   assert.equal(isCuratedInspirationDraftingEnabled(), true);
   const now = new Date("2026-04-06T15:00:00Z");
+  delete process.env.INSPIRATION_CONFIGURED_DRAFT_SCHEDULE_ENABLED;
+  settingsAvailable = false;
+  products = [];
+  assert.equal((await createCuratedInspirationDraft(now)).kind, "no-eligible-product");
+  products = [product];
+  settingsAvailable = true;
+  process.env.INSPIRATION_CONFIGURED_DRAFT_SCHEDULE_ENABLED = "true";
+  assert.equal(
+    (await createCuratedInspirationDraft(new Date("2026-04-06T13:59:00Z"))).kind,
+    "outside-schedule",
+  );
+  assert.equal(
+    (await createCuratedInspirationDraft(new Date("2026-04-07T15:00:00Z"))).kind,
+    "outside-schedule",
+  );
+  settingsAvailable = false;
+  await assert.rejects(() => createCuratedInspirationDraft(now), /INSPIRATION_DRAFT_SCHEDULE_UNAVAILABLE/);
+  settingsAvailable = true;
+  scheduleDays = 6;
+  await assert.rejects(() => createCuratedInspirationDraft(now), /INSPIRATION_DRAFT_SCHEDULE_UNAVAILABLE/);
+  scheduleDays = 3;
   recentlyFeatured = true;
   assert.equal(
     (await createCuratedInspirationDraft(now)).kind,
@@ -112,6 +138,10 @@ async function main() {
     (await createCuratedInspirationDraft(now)).kind,
     "already-created",
   );
+  scheduleDays = 7;
+  existing = false;
+  failUnique = false;
+  assert.equal((await createCuratedInspirationDraft(new Date("2026-04-07T10:00:00Z"))).kind, "created");
   delete process.env.CRON_SECRET;
   assert.equal((await call("Bearer test-secret")).status, 503);
   console.log(

@@ -5,6 +5,9 @@
 - The [master roadmap](./QUOTEXBERT-MASTER-ROADMAP.md#connected-content-continuation--2026-12-10)
   records the image variants, tracking-ID settings proposal, catalogue
   recommendations, curated guide draft and unified content overview.
+- Curated Feed drafting now has a separately gated daily or weekday schedule
+  preference; it needs the proposed schema and a scheduler. The flag is off,
+  so the existing daily behavior is unchanged.
 - Tracking-ID storage requires unapplied schema work and account/link approval.
   Product API access, licensed imagery, commission reconciliation, generation
   scheduling and additional image paths remain incomplete. No Production DDL,
