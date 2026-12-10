@@ -21,6 +21,7 @@ type AutoPilotDashboardState = {
     id: string;
     conversationId: string;
     status: string;
+    jobTitle: string;
   }>;
   usage: {
     dailySpentCredits: number | null;
@@ -156,6 +157,9 @@ export default function AutoPilotDashboardControl() {
       )
     : "off";
   const canEnable = operational && state?.creditStatus?.canEnable === true;
+  const recentReviewActivity = state?.recentActivity
+    .filter((item) => item.status === "drafted" || item.status === "handoff")
+    .slice(0, 5) ?? [];
 
   return (
     <section className="mb-6 rounded-xl border border-rose-100 bg-white p-4 shadow-sm sm:p-5">
@@ -325,6 +329,29 @@ export default function AutoPilotDashboardControl() {
           {inProgressCount === 1 ? "is" : "are"} in progress. Changes to
           AutoPilot settings prevent an unfinished response from being sent.
         </p>
+      )}
+      {recentReviewActivity.length > 0 && (
+        <div className="mt-4 rounded-lg bg-slate-50 p-3">
+          <h3 className="text-sm font-semibold text-slate-900">
+            Recent private drafts and handoffs
+          </h3>
+          <p className="mt-1 text-xs text-slate-600">
+            Recent activity may already have been handled. Open the conversation
+            to review it; drafts are not sent from this list.
+          </p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {recentReviewActivity.map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={`/conversations?conversationId=${encodeURIComponent(item.conversationId)}`}
+                  className="font-semibold text-rose-700 underline"
+                >
+                  {item.status === "drafted" ? "Private draft" : "Human handoff"}: {item.jobTitle}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {error && (
         <p role="alert" className="mt-3 text-sm text-red-700">

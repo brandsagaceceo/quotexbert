@@ -30,6 +30,7 @@ import QuoteMessageCard, {
 } from "@/components/QuoteMessageCard";
 import ContractorAiEstimateApprovalPanel from "@/components/contractor/ContractorAiEstimateApprovalPanel";
 import AutoPilotDraftPanel from "@/components/contractor/AutoPilotDraftPanel";
+import { resolveRequestedConversation } from "@/lib/conversations/requested-conversation";
 
 interface Conversation {
   id: string;
@@ -90,6 +91,7 @@ export default function ConversationsPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [conversationLinkError, setConversationLinkError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -155,8 +157,16 @@ export default function ConversationsPage() {
     try {
       const response = await fetch(`/api/conversations?userId=${user.id}`);
       if (response.ok) {
-        const data = await response.json();
+        const data: Conversation[] = await response.json();
         setConversations(data);
+        const requested = resolveRequestedConversation(window.location.search, data);
+        if (requested.requested) {
+          if (requested.conversation) {
+            setSelectedConversation((current) => current ?? requested.conversation);
+          } else {
+            setConversationLinkError("This conversation is unavailable in your messages.");
+          }
+        }
       } else {
         const error = await response.json();
         console.error("[Conversations] Failed to fetch conversations:", error);
@@ -509,7 +519,10 @@ export default function ConversationsPage() {
         <div className="flex-1 max-w-7xl mx-auto w-full overflow-hidden">
           <div className="h-full grid grid-cols-1 lg:grid-cols-3 gap-0">
             {/* Conversations Sidebar */}
-            <div className="bg-white border-r border-gray-200 flex flex-col h-full">
+            <div className={`bg-white border-r border-gray-200 flex-col h-full ${selectedConversation ? "hidden lg:flex" : "flex"}`}>
+              {conversationLinkError && (
+                <p role="alert" className="m-4 text-sm text-red-700">{conversationLinkError}</p>
+              )}
               {/* Search */}
               <div className="p-4">
                 {/* Search */}
@@ -606,13 +619,20 @@ export default function ConversationsPage() {
             </div>
 
             {/* Messages Area */}
-            <div className="lg:col-span-2 flex flex-col min-h-0">
+            <div className={`lg:col-span-2 flex-col min-h-0 ${selectedConversation ? "flex" : "hidden lg:flex"}`}>
               {selectedConversation ? (
                 <>
                   {/* Chat Header */}
                   <div className="px-6 py-4 bg-white">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
+                        <button
+                          type="button"
+                          className="text-sm font-semibold text-rose-700 underline lg:hidden"
+                          onClick={() => setSelectedConversation(null)}
+                        >
+                          Back to messages
+                        </button>
                         <div className="relative">
                           {/* Profile Picture */}
                           <div className="w-14 h-14 rounded-full bg-brand flex items-center justify-center text-white font-bold text-xl shadow-lg ring-2 ring-white">

@@ -6,6 +6,13 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Contractor office activity — PARTIAL / GATED:** The existing AutoPilot
+  dashboard links recent private drafts and handoffs to their corresponding
+  authorized conversation, with a mobile back-to-messages control. This is
+  recent activity, not an outstanding-work queue: items may already have
+  been handled. No AI operation or message is triggered by opening a link.
+  Focused local checks passed; this does not complete the private office or
+  verify the production workflow.
 - **Curated content overview — IMPLEMENTED / LOCAL TESTED:** The existing
   dashboard shows unlinked, pending-review curated bundles alongside Feed
   posts and SEO articles awaiting review. Once a bundle is linked to a post,

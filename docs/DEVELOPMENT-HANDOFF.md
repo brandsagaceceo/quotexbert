@@ -2,6 +2,14 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Began the contractor office continuation while Amazon, schema and hosting
+  dependencies remain blocked. The AutoPilot dashboard links recent private
+  drafts and handoffs to conversations in the contractor's existing message
+  list. Missing or inaccessible links display an error, and mobile users can
+  return to the message list. Items may already be handled; this is not an
+  outstanding-work queue. Focused local checks and TypeScript passed; no
+  automation, messaging, AI operation or paid service was enabled. Production
+  and end-to-end account behavior remain unverified.
 - The content overview includes unlinked curated bundles awaiting review and
   links to the existing bundle editor. Linked bundles remain represented by
   their Feed posts rather than duplicated. Focused rendering checks and
