@@ -224,7 +224,7 @@ assert.match(
 );
 assert.match(
   buildAssistantSystemPrompt("homeowner"),
-  /never claim to inspect an account, saved project, estimate, job, or quote/i,
+  /never claim to inspect an account, saved project, estimate, job, customer, appointment, financial record, or quote/i,
 );
 assert.match(
   buildAssistantSystemPrompt("contractor"),

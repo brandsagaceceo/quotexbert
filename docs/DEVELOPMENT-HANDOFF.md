@@ -55,7 +55,9 @@ and a verified recovery point.
 The existing interactive contractor assistant now has guidance for one-use
 inquiry links, quote follow-ups, rescheduling and receipt details. It
 does not check feature availability, access private records or perform these
-actions. The guidance does not enable AI or any office feature.
+actions. Its private-project guidance distinguishes planning values from quote
+documents and received revenue, and describes optional contractor-only in-app
+follow-up reminders. The guidance does not enable AI or any office feature.
 
 Quote-specific follow-up dates and notes and a manually checked dashboard
 queue are prepared behind the default-off `CONTRACTOR_QUOTE_FOLLOWUPS_ENABLED`
