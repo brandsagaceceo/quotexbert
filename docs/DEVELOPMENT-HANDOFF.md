@@ -4,7 +4,7 @@
 
 The dashboard also links to a gated read-only list of upcoming requested and
 confirmed appointments across currently assigned, non-seeded jobs. It links
-back to existing job-specific controls and does not send communications.
+to existing job-specific controls and viewing it does not send communications.
 Mocked scope/gate tests, the existing appointment policy test and TypeScript
 passed. Browser, database and production behavior remain unverified; a full
 calendar and scheduling for external customers remain missing.

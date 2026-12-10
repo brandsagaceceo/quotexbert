@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { JobAppointments } from "@/components/JobAppointments";
 import { useAuth } from "@/lib/hooks/useAuth";
 
 type Appointment = {
@@ -21,13 +22,14 @@ export default function ContractorAppointmentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [hasMore, setHasMore] = useState(false);
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
     if (!isSignedIn) { router.push("/sign-in"); return; }
     if (authUser?.role !== "contractor") { router.push("/"); return; }
     const controller = new AbortController();
-    setLoading(true); setError(""); setAppointments([]); setHasMore(false);
+    setLoading(true); setError(""); setAppointments([]); setHasMore(false); setSelectedAppointmentId(null);
     fetch("/api/contractor/appointments", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const data = await response.json();
@@ -45,7 +47,7 @@ export default function ContractorAppointmentsPage() {
       <Link href="/contractor/dashboard" className="text-sm font-semibold text-rose-700 underline">Back to dashboard</Link>
       <header>
         <h1 className="text-2xl font-bold text-slate-900">Upcoming appointments</h1>
-        <p className="mt-1 text-sm text-slate-600">Requested and confirmed appointments for your assigned QuoteXbert jobs. Open a job to respond, cancel or export its appointment.</p>
+        <p className="mt-1 text-sm text-slate-600">Requested and confirmed appointments for your assigned QuoteXbert jobs. Open the job controls to respond, cancel or export. Refresh this page after changes to update the list.</p>
       </header>
       {loading && <p role="status">Loading appointments...</p>}
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
@@ -56,7 +58,10 @@ export default function ContractorAppointmentsPage() {
           <h2 className="font-bold">{appointment.job.title}</h2>
           <p className="mt-1 text-sm">{new Date(appointment.startsAt).toLocaleString()} (your device time) · {appointment.durationMinutes} minutes</p>
           <p className="text-sm text-slate-600">{appointment.status}</p>
-          <Link className="mt-2 inline-block text-sm font-semibold text-rose-700 underline" href={`/profile?tab=accepted-jobs&appointmentJobId=${encodeURIComponent(appointment.job.id)}`}>Manage job appointment</Link>
+          <button type="button" className="mt-2 text-sm font-semibold text-rose-700 underline" onClick={() => setSelectedAppointmentId((current) => current === appointment.id ? null : appointment.id)}>
+            {selectedAppointmentId === appointment.id ? "Close job controls" : "Manage job appointments"}
+          </button>
+          {selectedAppointmentId === appointment.id && <JobAppointments jobId={appointment.job.id} />}
         </li>)}</ul>
       </>}
     </div>

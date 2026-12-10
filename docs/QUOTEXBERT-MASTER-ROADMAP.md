@@ -53,7 +53,8 @@ complete the contractor virtual office.
 
 The contractor dashboard links to a read-only list of up to 100 upcoming
 requested or confirmed appointments across currently assigned, non-seeded
-jobs. Each links to the existing job-specific appointment controls. It
+jobs. Each opens the existing job-specific appointment controls; refresh the
+list after changing an appointment. It
 requires the existing `JOB_APPOINTMENTS_ENABLED` and
 `JOB_APPOINTMENTS_DATABASE_READY` flags; neither was changed. Viewing the
 list sends no communications. Focused mocked API, existing appointment policy
