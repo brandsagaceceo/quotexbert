@@ -10,11 +10,14 @@ This is the single development checklist for the existing QuoteXbert platform.
   browser compression and server-side WebP normalization, with a 500 KiB
   target where practical. Existing lead/evidence photographs and logos retain
   their original bytes; image contents are validated before upload. A broken
-  portfolio upload was repaired, and Feed/portfolio displays have loading and
-  failure states. Sharp is a production dependency. Existing stored images
-  are not retroactively converted. Blog images, all other photo inputs,
-  dedicated thumbnails, broader responsive-image work and a production image
-  audit remain outstanding. A local size scan found several legacy profile
+  portfolio upload was repaired, and Feed, portfolio and blog cards/heroes
+  have loading and failure states. Blog cards request responsive sizes. All 27
+  public blog metadata image URLs returned successful HEAD responses in a
+  targeted check; that does not verify every article image or loading speed.
+  Sharp is a production dependency. Existing stored images are not
+  retroactively converted. Blog photo uploads, other photo inputs, dedicated
+  thumbnails, broader responsive-image work and a production image audit remain
+  outstanding. A local size scan found several legacy profile
   PNGs around 1.7 MiB; they were not replaced or recompressed. Private Feed images remain `private, no-store` so
   moderation and revocation are not undermined. Browser support, storage and
   actual image size/quality require deployed verification.
@@ -26,7 +29,7 @@ This is the single development checklist for the existing QuoteXbert platform.
   It requires the Feed/database flags plus
   `INSPIRATION_SCHEDULED_PUBLISHING_ENABLED=true` and, in Production,
   `INSPIRATION_SCHEDULED_PUBLISHING_LIVE_APPROVED=true`; previews also require
-  the existing isolated-write flags. No cron was added or flag enabled. The
+  the existing isolated-write flags. No cron was added or flag enabled.
   A separate, disabled curated-draft cron can assemble a pending-review bundle
   from an approved product and published guide without invoking paid AI,
   creating an image or publishing a post. It avoids recent product reuse and

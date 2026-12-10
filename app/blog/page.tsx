@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import Script from "next/script";
+import { PhotoWithFallback } from "@/components/PhotoWithFallback";
 import { CalendarDaysIcon, ClockIcon } from "@heroicons/react/24/outline";
 
 // Default fallback image for blog posts without images
@@ -833,18 +833,11 @@ export default function BlogPage() {
                 className="bg-white rounded-xl shadow-md hover:shadow-2xl transition-all duration-300 overflow-hidden group hover:-translate-y-2 hover:scale-[1.01]"
               >
                 <div className="relative h-48 overflow-hidden">
-                  <Image
+                  <PhotoWithFallback
                     src={imageUrl}
                     alt={post.title}
-                    fill
+                    sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
                     className="object-cover group-hover:scale-110 transition-transform duration-300"
-                    onError={(e) => {
-                      // Additional fallback if image fails to load
-                      const target = e.target as HTMLImageElement;
-                      if (target.src !== DEFAULT_BLOG_IMAGE) {
-                        target.src = DEFAULT_BLOG_IMAGE;
-                      }
-                    }}
                   />
                   <div className="absolute top-3 right-3">
                     <span className="bg-rose-700 text-white px-3 py-1 rounded-full text-xs font-semibold">
@@ -932,10 +925,10 @@ export default function BlogPage() {
                   className="bg-white/90 backdrop-blur-sm rounded-xl border border-rose-100 shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden group hover:-translate-y-1 hover:scale-[1.005]"
                 >
                   <div className="relative h-40 overflow-hidden">
-                    <Image
-                      src={post.imageUrl}
+                    <PhotoWithFallback
+                      src={post.imageUrl || DEFAULT_BLOG_IMAGE}
                       alt={post.title}
-                      fill
+                      sizes="(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw"
                       className="object-cover group-hover:scale-110 transition-transform duration-300"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-black/10 to-transparent opacity-80" />

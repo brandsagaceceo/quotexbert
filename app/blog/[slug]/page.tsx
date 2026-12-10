@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import Head from "next/head";
+import { PhotoWithFallback } from "@/components/PhotoWithFallback";
 import SeoArticleMarkdown from "@/components/blog/SeoArticleMarkdown";
 import BlogProductRecommendations from "@/components/BlogProductRecommendations";
 import { 
@@ -14393,13 +14394,13 @@ export default function BlogPostPage() {
           <article className="bg-gradient-to-br from-white/90 to-orange-50/90 backdrop-blur-sm rounded-xl shadow-lg overflow-hidden">
             {/* Hero Image */}
             <div className="h-64 bg-gradient-to-br from-orange-200 to-red-200 relative overflow-hidden">
-              <img
+              <PhotoWithFallback
                 src={post.imageUrl || "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200&h=500&fit=crop"}
                 alt={post.title}
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  e.currentTarget.src = "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200&h=500&fit=crop";
-                }}
+                sizes="(max-width: 896px) 100vw, 896px"
+                className="object-cover"
+                priority
+                unoptimized
               />
               <div className="absolute inset-0 bg-black/20"></div>
               <div className="absolute bottom-6 left-6">
