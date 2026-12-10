@@ -11,9 +11,10 @@ type Entry = {
   id: string; basis: FinancialBasis; category: FinancialCategory; amountCents: number; description: string; occurredOn: string;
   merchant: string | null; subtotalCents: number | null; taxCents: number | null; hasReceipt: boolean;
 };
+type PlanningQuote = { id: string; title: string; status: string; version: number; totalCost: number };
 type Result = {
   job: { title: string }; entries: Entry[]; totals: Array<{ basis: FinancialBasis; category: FinancialCategory; amountCents: number }>; hasMore: boolean;
-  quotes: Array<{ id: string; title: string; status: string; version: number; totalCost: number }>; hasMoreQuotes: boolean;
+  quotes: PlanningQuote[]; hasMoreQuotes: boolean;
   receiptUploadsEnabled: boolean;
 };
 type Form = { basis: FinancialBasis; category: FinancialCategory; amount: string; description: string; occurredOn: string; merchant: string; subtotal: string; tax: string };
@@ -69,6 +70,12 @@ export default function ContractorJobFinancesPage() {
   const [form, setForm] = useState<Form>(emptyForm);
   const [editing, setEditing] = useState<string | null>(null);
   const [selectedQuoteId, setSelectedQuoteId] = useState("");
+  const [savedQuote, setSavedQuote] = useState<PlanningQuote | null>(null);
+  const [quoteSelectionEnabled, setQuoteSelectionEnabled] = useState(false);
+  const [savingQuote, setSavingQuote] = useState(false);
+  const [loadingQuote, setLoadingQuote] = useState(true);
+  const [quoteError, setQuoteError] = useState("");
+  const [quoteNotice, setQuoteNotice] = useState("");
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -88,10 +95,24 @@ export default function ContractorJobFinancesPage() {
     if (!isSignedIn) { router.push("/sign-in"); return; }
     if (authUser?.role !== "contractor") { router.push("/"); return; }
     const controller = new AbortController();
-    setResult(null); setLoading(true); setError(""); setEditing(null); setForm(emptyForm()); setDirty(false); setSelectedQuoteId("");
+    setResult(null); setLoading(true); setError(""); setEditing(null); setForm(emptyForm()); setDirty(false); setSelectedQuoteId(""); setSavedQuote(null); setQuoteSelectionEnabled(false); setLoadingQuote(true); setQuoteError(""); setQuoteNotice("");
     load(controller.signal)
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load job finances."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    fetch(`${base}/quote`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 503) return;
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to load the planning quote.");
+        const quote = data.quote;
+        if (quote !== null && (!quote || typeof quote.id !== "string" || typeof quote.title !== "string" ||
+          typeof quote.status !== "string" || typeof quote.version !== "number" || typeof quote.totalCost !== "number")) {
+          throw new Error("Invalid planning quote response.");
+        }
+        if (!controller.signal.aborted) { setSavedQuote(quote); setSelectedQuoteId(quote?.id ?? ""); setQuoteSelectionEnabled(true); }
+      })
+      .catch((cause: unknown) => { if (!controller.signal.aborted) setQuoteError(cause instanceof Error ? cause.message : "Unable to load the planning quote."); })
+      .finally(() => { if (!controller.signal.aborted) setLoadingQuote(false); });
     return () => controller.abort();
   }, [authLoading, isSignedIn, authUser?.role, authUser?.id, id, router]);
 
@@ -124,13 +145,29 @@ export default function ContractorJobFinancesPage() {
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to save the entry."); }
     finally { setSaving(false); }
   };
+  const savePlanningQuote = async () => {
+    if (savingQuote) return;
+    setSavingQuote(true); setQuoteError(""); setQuoteNotice("");
+    try {
+      const response = await fetch(`${base}/quote`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ quoteId: selectedQuoteId || null }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save the planning quote.");
+      const quote = result?.quotes.find((item) => item.id === selectedQuoteId) ?? (savedQuote?.id === selectedQuoteId ? savedQuote : null);
+      setSavedQuote(quote); setQuoteNotice("Planning quote saved. A quote is not received revenue.");
+    } catch (cause) { setQuoteError(`${cause instanceof Error ? cause.message : "Unable to save the planning quote."} Reload before retrying if the result is uncertain.`); }
+    finally { setSavingQuote(false); }
+  };
   const totals = result?.totals ?? [];
   const actual = totals.filter((item) => item.basis === "actual");
   const estimated = totals.filter((item) => item.basis === "estimated");
   const revenue = actual.find((item) => item.category === "revenue")?.amountCents ?? 0;
   const expenses = actual.filter((item) => item.category !== "revenue").reduce((sum, item) => sum + item.amountCents, 0);
   const estimatedCosts = estimated.reduce((sum, item) => sum + item.amountCents, 0);
-  const selectedQuote = result?.quotes.find((quote) => quote.id === selectedQuoteId);
+  const planningQuotes = savedQuote && !result?.quotes.some((quote) => quote.id === savedQuote.id)
+    ? [savedQuote, ...(result?.quotes ?? [])] : result?.quotes ?? [];
+  const selectedQuote = planningQuotes.find((quote) => quote.id === selectedQuoteId);
   const editingHasReceipt = Boolean(result?.entries.find((entry) => entry.id === editing)?.hasReceipt);
 
   return <main className="min-h-screen bg-slate-50 px-4 py-8"><div className="mx-auto max-w-3xl space-y-5">
@@ -154,11 +191,14 @@ export default function ContractorJobFinancesPage() {
         <h2 className="font-bold">Estimated project profit</h2>
         <p className="mt-1 text-sm text-slate-600">Choose a quote and enter planned costs below. This is a planning estimate, not received revenue or actual profit; draft and unaccepted quotes may change. Quote values are rounded to cents.</p>
         <label className="mt-2 block text-sm">Quote for this calculation
-          <select value={selectedQuoteId} onChange={(event) => setSelectedQuoteId(event.target.value)} className="mt-1 w-full rounded border p-2">
+          <select disabled={savingQuote || loadingQuote} value={selectedQuoteId} onChange={(event) => { setSelectedQuoteId(event.target.value); setQuoteNotice(""); }} className="mt-1 w-full rounded border p-2">
             <option value="">Select a quote</option>
-            {result.quotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.title} · version {quote.version} · {quote.status}</option>)}
+            {planningQuotes.map((quote) => <option key={quote.id} value={quote.id}>{quote.title} · version {quote.version} · {quote.status}</option>)}
           </select>
         </label>
+        {quoteSelectionEnabled && <button type="button" disabled={savingQuote} onClick={savePlanningQuote} className="mt-2 text-sm font-semibold text-rose-700 underline disabled:opacity-50">Save planning quote</button>}
+        {quoteError && <p role="alert" className="mt-2 text-sm text-red-700">{quoteError}</p>}
+        {quoteNotice && <p role="status" className="mt-2 text-sm text-green-700">{quoteNotice}</p>}
         <p className="mt-2 text-sm">Planned costs: {money(estimatedCosts)}</p>
         {selectedQuote && estimated.length > 0
           ? <p>Estimated profit: <strong>{money(Math.round(selectedQuote.totalCost * 100) - estimatedCosts)}</strong></p>

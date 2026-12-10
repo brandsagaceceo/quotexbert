@@ -13,6 +13,12 @@ export function areContractorReceiptsEnabled(): boolean {
   return areContractorFinancesEnabled() && process.env.CONTRACTOR_RECEIPTS_ENABLED === "true";
 }
 
+export function areContractorFinanceQuoteSelectionsEnabled(): boolean {
+  return areContractorFinancesEnabled() &&
+    process.env.CONTRACTOR_FINANCE_QUOTES_ENABLED === "true" &&
+    process.env.CONTRACTOR_FINANCE_QUOTES_DATABASE_READY === "true";
+}
+
 export function parseFinancialEntry(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;

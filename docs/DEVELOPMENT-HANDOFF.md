@@ -75,8 +75,15 @@ non-seeded jobs. Amounts are integer CAD cents; the display distinguishes
 recorded-only profit from complete profit and does not infer revenue from quotes.
 Up to 10 existing matching quote values are displayed separately with status
 and version. Planned costs are kept separate from actual entries; the user may
-temporarily select a quote to calculate a planning estimate. No quote is
-automatically selected or saved as the project value.
+select a quote to calculate a planning estimate. No quote is automatically
+selected. An optionally saved planning-quote selection is prepared behind
+default-off `CONTRACTOR_FINANCE_QUOTES_ENABLED` and
+`CONTRACTOR_FINANCE_QUOTES_DATABASE_READY` flags and the finance gates. It
+references the current quote, not a price snapshot, and deleting the quote
+removes the selection. The
+[SQL proposal](./proposals/contractor-job-finance-quotes.sql) is unapplied;
+mocked API/browser checks, Prisma validation and TypeScript passed. Real
+database concurrency and production remain unverified.
 The [SQL proposal](./proposals/contractor-job-financial-entries.sql) is
 unapplied. Focused mocked API/browser tests, Prisma validation and TypeScript
 passed; database, concurrent edits and production remain unverified. Receipt

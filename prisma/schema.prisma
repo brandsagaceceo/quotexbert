@@ -69,6 +69,7 @@ model User {
   autoPilotServiceArea ContractorAutoPilotServiceArea?
   contractorCustomerLinks ContractorCustomer[] @relation("ContractorCustomerHomeowner")
   jobFinancialEntries  ContractorJobFinancialEntry[]
+  jobFinanceQuotes     ContractorJobFinanceQuote[]
   customerAppointments ContractorCustomerAppointment[]
   quoteFollowUps       ContractorQuoteFollowUp[]
   homeownerProfile     HomeownerProfile?
@@ -221,6 +222,7 @@ model Lead {
   acceptances      JobAcceptance[]  // Multiple contractor acceptances (max 3)
   appointments     JobAppointment[]
   financialEntries ContractorJobFinancialEntry[]
+  financeQuotes    ContractorJobFinanceQuote[]
   Thread           Thread?
   savedBy          SavedJob[]
   charges          Charge[]
@@ -943,6 +945,20 @@ model ContractorJobFinancialEntry {
   @@map("contractor_job_financial_entries")
 }
 
+model ContractorJobFinanceQuote {
+  contractorId String
+  contractor   User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  jobId        String
+  job          Lead     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  quoteId      String
+  quote        Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  updatedAt    DateTime @updatedAt
+
+  @@id([contractorId, jobId])
+  @@index([quoteId])
+  @@map("contractor_job_finance_quotes")
+}
+
 model ContractorCustomer {
   id              String   @id @default(cuid())
   contractorId    String
@@ -1128,6 +1144,7 @@ model Quote {
   
   items          QuoteItem[]
   contractorFollowUps ContractorQuoteFollowUp[]
+  financeSelections ContractorJobFinanceQuote[]
   
   // AI analysis metadata
   aiAnalysis     String?      // AI's analysis of the conversation

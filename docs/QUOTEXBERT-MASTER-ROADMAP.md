@@ -19,7 +19,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manual confirmation and calendar export for private customers. Customer self-confirmation, pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates and notes and a manually checked dashboard queue are prepared; automatic reminder delivery and database-backed verification remain outstanding. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
-| Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
+| Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, an optionally saved planning quote, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
 | Unified assistant and contractor dashboard | **PARTIAL** | The existing dashboard and QuoteXbert AI assistant provide gated office navigation and guidance, including inquiry links, manual quote follow-ups, private appointment rescheduling and manual receipt details; the assistant cannot operate these workflows. |
 
 Open draft PR #30 contains contractor credit/reward and subscription changes,
@@ -186,9 +186,17 @@ profit based only on recorded amounts when both are present; it is not a
 complete profit or tax calculation. It does not infer revenue from a quote or
 send communications. Up to 10 existing matching quotes are shown with status
 and version; none is automatically selected as the project value. A contractor
-can temporarily select a quote and compare its rounded value with entered
-planned costs for an estimated profit. The selection is not saved and draft or
-unaccepted quotes may change. It does not yet support external projects,
+can select a quote and compare its rounded value with entered planned costs
+for an estimated profit. The additional default-off
+`CONTRACTOR_FINANCE_QUOTES_ENABLED` and `CONTRACTOR_FINANCE_QUOTES_DATABASE_READY`
+gates prepare saving that selection; the
+[SQL proposal](./proposals/contractor-job-finance-quotes.sql) is unapplied.
+The saved selection references the current quote rather than a price snapshot;
+draft or unaccepted quotes may change, and deleting the quote removes the
+selection. Focused mocked API/browser checks, Prisma validation and TypeScript
+passed, but real database concurrency and production remain unverified.
+Review schema and migration history, verify a recoverable backup and obtain
+explicit approval before production schema changes. It does not yet support external projects,
 deleting entries, automated extraction or a complete actual profit calculation.
 Actual expenses can include manually entered merchant, subtotal and tax values;
 the total is entered separately and is the only amount included in expenses.

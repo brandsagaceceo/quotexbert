@@ -22,6 +22,10 @@ async function main() {
           window.calls = [];
           window.fetch = async (url, options) => {
             window.calls.push({ url, method: options?.method || "GET", body: typeof options?.body === "string" ? JSON.parse(options.body) : options?.body instanceof Blob ? { type: options.body.type, size: options.body.size } : null });
+            if (url.endsWith("/quote")) {
+              if (!${enabled}) return { status: 503, ok: false };
+              return { status: 200, ok: true, json: async () => ({ quote: { id: "older-quote", title: "Older quote", status: "accepted", version: 1, totalCost: 750 } }) };
+            }
             return { ok: ${enabled}, json: async () => (${enabled ? JSON.stringify({
             job: { title: "Kitchen" }, entries: [{ id: "expense", basis: "actual", category: "materials", amountCents: 12500, description: "Supplies", occurredOn: "2026-03-01T00:00:00.000Z", merchant: "Store", subtotalCents: 10000, taxCents: 2500, hasReceipt: false }, { id: "scanned", basis: "actual", category: "other", amountCents: 900, description: "Receipt expense", occurredOn: "2026-03-01T00:00:00.000Z", merchant: null, subtotalCents: null, taxCents: null, hasReceipt: true }], totals: [
               { basis: "actual", category: "revenue", amountCents: 50000 },
@@ -51,19 +55,25 @@ async function main() {
           assert.match(await page.getByText("Recorded expenses:", { exact: false }).innerText(), /125\.00/);
           assert.match(await page.getByText("Profit based on recorded amounts:", { exact: false }).innerText(), /375\.00/);
           assert.match(await page.getByRole("listitem").filter({ hasText: "Renovation · version 1" }).innerText(), /1,000\.00/);
+          await page.getByLabel("Quote for this calculation").waitFor({ state: "visible" });
+          await page.waitForFunction(() => document.querySelector("select")?.value === "older-quote");
+          assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /550\.00/);
           await page.getByLabel("Quote for this calculation").selectOption("quote");
           assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /800\.00/);
+          await page.getByRole("button", { name: "Save planning quote" }).click();
+          await page.getByText("Planning quote saved. A quote is not received revenue.").waitFor();
           await page.getByRole("button", { name: "Edit", exact: true }).first().click();
           assert.equal(await page.getByLabel("Merchant (optional)").inputValue(), "Store");
           assert.equal(await page.getByLabel("Subtotal (optional, CAD)").inputValue(), "100.00");
           await page.getByLabel("Taxes (optional, CAD)").fill("26.25");
           await page.getByRole("button", { name: "Save entry" }).click();
           await page.getByText("Entry saved.").waitFor();
-          const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ method: string; body: { taxCents?: number; subtotalCents?: number; amountCents?: number } }> }).calls);
+          const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ method: string; body: { taxCents?: number; subtotalCents?: number; amountCents?: number; quoteId?: string } }> }).calls);
           const patch = calls.find((call) => call.method === "PATCH");
           assert.equal(patch?.body.taxCents, 2625);
           assert.equal(patch?.body.subtotalCents, 10000);
           assert.equal(patch?.body.amountCents, 12500);
+          assert.equal(calls.find((call) => call.method === "PUT")?.body.quoteId, "quote");
           await page.getByLabel("Receipt photo").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("photo") });
           await page.getByRole("button", { name: "Attach receipt" }).click();
           await page.getByText("Receipt saved privately.").waitFor();
