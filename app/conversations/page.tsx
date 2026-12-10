@@ -1084,6 +1084,7 @@ export default function ConversationsPage() {
                     )}
                     {user?.role === "contractor" && selectedConversation && (
                       <ContractorAiEstimateApprovalPanel
+                        key={selectedConversation.id}
                         conversationId={selectedConversation.id}
                       />
                     )}

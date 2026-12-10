@@ -2,6 +2,11 @@
 
 ## Connected content continuation — 2026-12-10
 
+- The conversation estimate-approval panel now resets between conversations;
+  previously a prior approval could remain visible while the next conversation
+  loaded. A mocked-browser delayed-load switch and TypeScript check passed.
+  Production and database-backed behavior remain unverified; gates are
+  unchanged.
 - The contractor dashboard now links to up to ten unexpired pending estimate
   approvals in eligible active conversations. The authenticated summary
   returns only the display fields needed and does not generate estimates or

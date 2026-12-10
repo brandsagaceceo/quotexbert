@@ -14,6 +14,12 @@ This is the single development checklist for the existing QuoteXbert platform.
   environments display an unavailable message. Mocked API and browser checks
   and TypeScript passed; database-backed and production behavior remain
   unverified. This does not complete the contractor virtual office.
+- **Conversation approval isolation — IMPLEMENTED / LOCAL TESTED:** The
+  existing estimate-approval panel now resets when the contractor switches
+  conversations, so an earlier conversation's approval cannot remain
+  visible while another conversation loads. A mocked-browser switch with a
+  delayed response passed; production behavior remains unverified. Existing
+  AI, approval and spending gates remain unchanged.
 - **Curated draft worker concurrency — IMPLEMENTED / GATED:** Gated worker
   runs now acquire a PostgreSQL transaction advisory lock before checking
   eligibility, duplicate text and creating a bundle, so concurrent runs of
