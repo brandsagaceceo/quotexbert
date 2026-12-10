@@ -72,7 +72,8 @@ assigned, non-seeded marketplace jobs. Contractors can manually add and edit
 CAD revenue received and actual or planned materials, labour, subcontractor
 or other expenses. Planned costs are stored separately from actual entries.
 Amounts use integer cents; totals cover all entries even if the visible list is
-limited to 200. The screen labels the difference as a recorded balance, not a
+limited to 200. The screen shows recorded revenue minus recorded expenses as
+profit based only on recorded amounts when both are present; it is not a
 complete profit or tax calculation. It does not infer revenue from a quote or
 send communications. Up to 10 existing matching quotes are shown with status
 and version; none is automatically selected as the project value. A contractor

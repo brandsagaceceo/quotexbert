@@ -114,6 +114,9 @@ export default function ContractorJobFinancesPage() {
         <p className="mt-2">Revenue received: <strong>{money(revenue)}</strong></p>
         <p>Recorded expenses: <strong>{money(expenses)}</strong></p>
         <p>Recorded balance: <strong>{money(revenue - expenses)}</strong></p>
+        {actual.some((item) => item.category === "revenue") && actual.some((item) => item.category !== "revenue")
+          ? <p>Profit based on recorded amounts: <strong>{money(revenue - expenses)}</strong></p>
+          : <p className="text-sm text-slate-600">Add received revenue and expenses to see profit based on recorded amounts.</p>}
         <ul className="mt-2 text-sm text-slate-600">{FINANCIAL_CATEGORIES.filter((category) => category !== "revenue").map((category) => <li key={category}>{labels[category]}: {money(actual.find((item) => item.category === category)?.amountCents ?? 0)}</li>)}</ul>
       </section>
       <section className="rounded-xl bg-white p-5 shadow-sm">

@@ -44,6 +44,7 @@ async function main() {
           await page.getByText("Recorded balance:", { exact: false }).waitFor();
           assert.match(await page.getByText("Recorded balance:", { exact: false }).innerText(), /375\.00/);
           assert.match(await page.getByText("Recorded expenses:", { exact: false }).innerText(), /125\.00/);
+          assert.match(await page.getByText("Profit based on recorded amounts:", { exact: false }).innerText(), /375\.00/);
           assert.match(await page.getByRole("listitem").filter({ hasText: "Renovation · version 1" }).innerText(), /1,000\.00/);
           await page.getByLabel("Quote for this calculation").selectOption("quote");
           assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /800\.00/);

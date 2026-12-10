@@ -7,7 +7,7 @@ Manual private financial entries are prepared behind default-off
 flags, with isolated preview gates outside production. Existing accepted jobs
 link to manual revenue and categorized expenses for currently assigned,
 non-seeded jobs. Amounts are integer CAD cents; the display distinguishes
-recorded balance from complete profit and does not infer revenue from quotes.
+recorded-only profit from complete profit and does not infer revenue from quotes.
 Up to 10 existing matching quote values are displayed separately with status
 and version. Planned costs are kept separate from actual entries; the user may
 temporarily select a quote to calculate a planning estimate. No quote is
