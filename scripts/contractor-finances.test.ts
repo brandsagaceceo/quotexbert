@@ -49,6 +49,16 @@ mock("@/lib/prisma", { prisma: {
       if (!entry) return { count: 0 };
       Object.assign(entry, data); return { count: 1 };
     },
+    deleteMany: async ({ where }: { where: { id: string; jobId: string; contractorId: string; receiptPath: null; job: { isSeeded: boolean; OR: Array<{ acceptedById: string | null; contractorId?: string }> } } }) => {
+      assert.equal(where.job.isSeeded, false);
+      assert.deepEqual(where.job.OR, [{ acceptedById: actor }, { acceptedById: null, contractorId: actor }]);
+      const index = entries.findIndex((entry) => entry.id === where.id && entry.jobId === where.jobId && entry.contractorId === where.contractorId && !entry.receiptPath);
+      if (index < 0) return { count: 0 };
+      entries.splice(index, 1);
+      return { count: 1 };
+    },
+    findFirst: async ({ where }: { where: { id: string; jobId: string; contractorId: string } }) =>
+      entries.find((entry) => entry.id === where.id && entry.jobId === where.jobId && entry.contractorId === where.contractorId) ?? null,
   },
 } });
 const route = require("../app/api/contractor/jobs/[id]/finances/route") as typeof import("../app/api/contractor/jobs/[id]/finances/route");
@@ -93,9 +103,17 @@ async function main() {
   actor = "contractor-2";
   assert.equal((await route.GET(new Request("http://localhost"), params)).status, 404);
   assert.equal((await update.PATCH(request(body, "PATCH"), entryParams)).status, 404);
+  assert.equal((await update.DELETE(new Request("http://localhost", { method: "DELETE" }), entryParams)).status, 404);
   actor = "contractor-1";
   assert.equal((await update.PATCH(request({ ...body, amountCents: 20000 }, "PATCH"), entryParams)).status, 200);
   assert.equal(entries[0]?.amountCents, 20000);
+  assert.equal((await update.DELETE(new Request("http://localhost", { method: "DELETE" }), entryParams)).status, 409);
+  assert.equal(entries.length, 3);
+  const revenueParams = { params: Promise.resolve({ id: "job-1", entryId: "entry-2" }) };
+  assert.equal((await update.DELETE(new Request("http://localhost", { method: "DELETE" }), revenueParams)).status, 200);
+  assert.equal((await update.DELETE(new Request("http://localhost", { method: "DELETE" }), revenueParams)).status, 404);
+  const afterDelete = await (await route.GET(new Request("http://localhost"), params)).json();
+  assert.equal(afterDelete.totals.some((total: { category: string }) => total.category === "revenue"), false);
   console.log("Contractor financial entry gate, scope, amounts and date checks passed");
 }
 

@@ -232,8 +232,10 @@ draft or unaccepted quotes may change, and deleting the quote removes the
 selection. Focused mocked API/browser checks, Prisma validation and TypeScript
 passed, but real database concurrency and production remain unverified.
 Review schema and migration history, verify a recoverable backup and obtain
-explicit approval before production schema changes. It does not yet support external projects,
-deleting entries, automated extraction or a complete actual profit calculation.
+explicit approval before production schema changes. Manual entries without receipt
+photos can be deleted after confirmation; entries with receipts are retained until
+safe receipt deletion and retention are implemented. It does not yet support external projects,
+automated extraction or a complete actual profit calculation.
 Actual expenses can include manually entered merchant, subtotal and tax values;
 the total is entered separately and is the only amount included in expenses.
 Receipt information is editable before saving; the photo is attached after

@@ -83,6 +83,15 @@ async function main() {
           assert.equal(await page.getByLabel("Amount (CAD)").inputValue(), "11.25");
           assert.equal(await page.getByLabel("Date (incurred or planned)").inputValue(), "2026-03-01");
           await page.getByText("Review the suggested details in the expense form before saving.").waitFor();
+          assert.equal(await page.getByRole("button", { name: "Delete", exact: true }).count(), 1);
+          await page.getByText("Entries with receipt photos cannot be deleted yet.").waitFor();
+          page.once("dialog", (dialog) => dialog.dismiss());
+          await page.getByRole("button", { name: "Delete", exact: true }).click();
+          assert.equal(await page.evaluate(() => (window as unknown as { calls: Array<{ method: string }> }).calls.filter((call) => call.method === "DELETE").length), 0);
+          page.once("dialog", (dialog) => dialog.accept());
+          await page.getByRole("button", { name: "Delete", exact: true }).click();
+          await page.getByText("Entry deleted.").waitFor();
+          assert.equal(await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string }> }).calls.filter((call) => call.method === "DELETE" && call.url.endsWith("/expense")).length), 1);
         } else {
           await page.getByRole("alert").getByText("Job finances are not enabled.").waitFor();
           assert.equal(await page.getByRole("button", { name: "Save entry" }).count(), 0);

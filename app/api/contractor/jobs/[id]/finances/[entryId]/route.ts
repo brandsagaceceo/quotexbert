@@ -29,9 +29,32 @@ export async function PATCH(request: Request, { params }: Context) {
       if (existing?.receiptPath) return NextResponse.json({ error: "An entry with a receipt must remain an actual expense." }, { status: 409 });
       return NextResponse.json({ error: "Entry not found." }, { status: 404 });
     }
+
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[CONTRACTOR FINANCES] Failed to update entry", { errorType: error instanceof Error ? error.name : "UnknownError" });
     return NextResponse.json({ error: "Unable to update the entry." }, { status: 500 });
+  }
+}
+
+export async function DELETE(_request: Request, { params }: Context) {
+  try {
+    const { id, entryId } = await params;
+    const actor = await getFinancialJob(id);
+    if ("response" in actor) return actor.response;
+    const where = {
+      id: entryId, jobId: actor.job.id, contractorId: actor.contractorId,
+      job: { isSeeded: false, OR: [{ acceptedById: actor.contractorId }, { acceptedById: null, contractorId: actor.contractorId }] },
+    };
+    const result = await prisma.contractorJobFinancialEntry.deleteMany({ where: { ...where, receiptPath: null } });
+    if (result.count !== 1) {
+      const existing = await prisma.contractorJobFinancialEntry.findFirst({ where, select: { receiptPath: true } });
+      if (existing?.receiptPath) return NextResponse.json({ error: "Entries with receipt photos cannot be deleted yet." }, { status: 409 });
+      return NextResponse.json({ error: "Entry not found." }, { status: 404 });
+    }
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("[CONTRACTOR FINANCES] Failed to delete entry", { errorType: error instanceof Error ? error.name : "UnknownError" });
+    return NextResponse.json({ error: "Unable to delete the entry. Reload before retrying." }, { status: 500 });
   }
 }

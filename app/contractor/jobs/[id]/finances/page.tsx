@@ -159,6 +159,23 @@ export default function ContractorJobFinancesPage() {
     } catch (cause) { setQuoteError(`${cause instanceof Error ? cause.message : "Unable to save the planning quote."} Reload before retrying if the result is uncertain.`); }
     finally { setSavingQuote(false); }
   };
+  const deleteEntry = async (entry: Entry) => {
+    if (saving || entry.hasReceipt) return;
+    const message = editing === entry.id && dirty
+      ? "Delete this entry and discard its unsaved changes? This cannot be undone."
+      : "Delete this entry? This cannot be undone.";
+    if (!window.confirm(message)) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${base}/${encodeURIComponent(entry.id)}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to delete the entry.");
+      if (editing === entry.id) { setEditing(null); setForm(emptyForm()); setDirty(false); }
+      setNotice("Entry deleted.");
+      try { await load(); } catch { setResult(null); setError("Entry deleted, but the list could not be refreshed. Reload the page."); }
+    } catch (cause) { setError(`${cause instanceof Error ? cause.message : "Unable to delete the entry."} Reload before retrying if the result is uncertain.`); }
+    finally { setSaving(false); }
+  };
   const totals = result?.totals ?? [];
   const actual = totals.filter((item) => item.basis === "actual");
   const estimated = totals.filter((item) => item.basis === "estimated");
@@ -279,6 +296,9 @@ export default function ContractorJobFinancesPage() {
               tax: entry.taxCents === null ? "" : (entry.taxCents / 100).toFixed(2),
             }); setDirty(false); setNotice(""); setError("");
           }}>Edit</button>
+          {!entry.hasReceipt
+            ? <button type="button" disabled={saving} className="ml-3 text-sm font-semibold text-rose-700 underline disabled:opacity-50" onClick={() => deleteEntry(entry)}>Delete</button>
+            : <p className="mt-1 text-sm text-slate-600">Entries with receipt photos cannot be deleted yet.</p>}
           {entry.basis === "actual" && entry.category !== "revenue" && (result.receiptUploadsEnabled
             ? entry.hasReceipt
               ? <>
