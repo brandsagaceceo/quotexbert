@@ -4,6 +4,7 @@ interface OverviewPost {
   id: string;
   title: string;
   status: string;
+  scheduledFor: string | null;
 }
 
 interface OverviewArticle {
@@ -20,6 +21,18 @@ interface OverviewBundle {
   shareTitle: string | null;
   product: { name: string } | null;
   post: { id: string } | null;
+}
+
+function scheduledTime(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+}
+
+function ScheduleTime({ value }: { value: string | null }) {
+  const time = scheduledTime(value);
+  if (!time) return <> (scheduled time unavailable)</>;
+  return <> — <time dateTime={time}>{time.replace("T", " ").replace(/\.\d{3}Z$/, " UTC")}</time></>;
 }
 
 export function ContentOverview({
@@ -42,17 +55,19 @@ export function ContentOverview({
     },
     {
       label: "Schedule review",
-      posts: [],
+      posts: posts.filter((post) => post.status === "scheduled" && !scheduledTime(post.scheduledFor)),
       articles: (articles || []).filter(
-        (article) => article.status === "approved" && article.autoScheduleAuthorized !== true,
+        (article) => article.status === "approved" &&
+          (article.autoScheduleAuthorized !== true || !scheduledTime(article.scheduledFor)),
       ),
       bundles: [],
     },
     {
       label: "Scheduled",
-      posts: posts.filter((post) => post.status === "scheduled"),
+      posts: posts.filter((post) => post.status === "scheduled" && scheduledTime(post.scheduledFor)),
       articles: (articles || []).filter(
-        (article) => article.status === "approved" && article.autoScheduleAuthorized === true,
+        (article) => article.status === "approved" && article.autoScheduleAuthorized === true &&
+          scheduledTime(article.scheduledFor),
       ),
       bundles: [],
     },
@@ -78,12 +93,19 @@ export function ContentOverview({
             <h3 className="font-bold text-slate-900">{group.label}</h3>
             <ul className="mt-2 space-y-1 text-sm text-slate-700">
               {group.posts.slice(0, 5).map((post) => (
-                <li key={post.id}>Feed: {post.title}</li>
+                <li key={post.id}>
+                  Feed: {post.title}
+                  {post.status === "scheduled" && <ScheduleTime value={post.scheduledFor} />}
+                </li>
               ))}
               {group.articles.slice(0, 5).map((article) => (
                 <li key={article.id}>
                   Blog: {article.title}
                   {article.status === "approved" && article.autoScheduleAuthorized === null && " (authorization unavailable)"}
+                  {article.status === "approved" &&
+                    (article.autoScheduleAuthorized === true || !scheduledTime(article.scheduledFor)) && (
+                    <ScheduleTime value={article.scheduledFor} />
+                  )}
                 </li>
               ))}
               {group.bundles.slice(0, 5).map((bundle) => (

@@ -2,6 +2,10 @@
 
 ## Connected content continuation — 2026-12-10
 
+- The content overview shows valid Feed and authorized SEO schedule times in
+  UTC and flags missing or invalid dates for review. It does not enable any
+  scheduler or override approvals. Focused rendering and TypeScript checks
+  passed; production behavior remains unverified.
 - Business-logo uploads now attempt lossless WebP only for supported 8-bit
   sRGB images without embedded metadata, and keep the original if the result
   is not smaller. Profiled or orientation-bearing logos retain their bytes;

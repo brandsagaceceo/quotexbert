@@ -6,6 +6,12 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Scheduled content overview — IMPLEMENTED / LOCAL TESTED:** The existing
+  overview displays Feed and authorized SEO schedule times in UTC and places
+  items with missing or invalid dates under schedule review rather than
+  presenting them as scheduled. A displayed time does not activate a
+  scheduler or override the existing publication gates. Production behavior
+  remains unverified.
 - **Business-logo uploads — IMPLEMENTED / LOCAL TESTED:** The existing upload
   route attempts lossless WebP conversion for supported 8-bit sRGB logos
   without embedded metadata and stores it only when smaller. Other logos
