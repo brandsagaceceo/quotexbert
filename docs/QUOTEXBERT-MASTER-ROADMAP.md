@@ -94,6 +94,18 @@ This is the single development checklist for the existing QuoteXbert platform.
   overview separately shows approved articles that need schedule review or
   whose authorization could not be loaded instead of omitting them.
   Existing drafting and publishing gates remain unchanged.
+- **SEO catalogue selection — PREPARED / DRAFTING HARD OFF:** When both
+  existing content-writing gates and a future approved SEO drafting flow are
+  enabled, a new SEO draft can associate up to three active, verified,
+  editor-approved category matches via the existing article/product relation.
+  Selection is deterministic; catalogue products and URLs are not sent to the
+  drafting model or embedded in article Markdown. Blog Studio displays linked
+  products for review, and the published recommendation component prioritizes
+  those links while rechecking catalogue status and URLs. Category fallback
+  recommendations remain dynamic; per-article exclusions are not implemented.
+  Selection, review/error handling and deactivation behavior have mock-based
+  focused tests. No real draft, provider call, publication or paid service was
+  run; drafting remains hard-disabled and end-to-end operation is unverified.
 - **Amazon integration and reconciliation remain unfinished:** Obtain the
   approved Amazon.ca Associates tracking ID, site/account approval, permitted
   linking format, product-image usage rights and Canadian Creators API

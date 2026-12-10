@@ -17,6 +17,7 @@ import {
 } from "@/lib/seo/affiliate-products";
 import { APPROVED_SEO_TOPICS, type SeoTopic } from "@/lib/seo/topics";
 import { isSeoWeeklySchedule, nextSeoPublicationSlot } from "@/lib/seo/publication-schedule";
+import { selectSeoCatalogueProductIds } from "@/lib/seo/catalogue-selection";
 
 const articleSchema = {
   type: "object",
@@ -106,6 +107,7 @@ export async function generateNextSeoDraft() {
     const client = getSeoDraftingClient();
     if (!client)
       return recordFailure(reservation.id, slotKey, "SeoDraftingKeyUnavailable");
+    const catalogueProductIds = await selectSeoCatalogueProductIds(topic);
     if (!(await reserveGlobalAiRequest("seo_drafting"))) {
       return recordFailure(reservation.id, slotKey, "GlobalAiUsageBudgetReached");
     }
@@ -172,27 +174,39 @@ export async function generateNextSeoDraft() {
       return recordFailure(reservation.id, slotKey, "DuplicateArticle");
     }
 
-    const article = await prisma.seoArticle.update({
-      where: { id: reservation.id },
-      data: {
-        title: generated.title,
-        slug: draftSlug,
-        excerpt: generated.excerpt,
-        content: appendAffiliateRecommendations(
-          generated.content,
-          generated.affiliateProductIds,
-          topic,
-        ),
-        category: topic.category,
-        tags: JSON.stringify(generated.tags),
-        seoTitle: generated.seoTitle,
-        seoDescription: generated.seoDescription,
-        canonicalUrl: `${baseUrl}/blog/${draftSlug}`,
-        affiliateProductIds: JSON.stringify(generated.affiliateProductIds),
-        sourceNotes: "[]",
-        status: "draft",
-      },
-      select: { id: true, slug: true, title: true, status: true },
+    const article = await prisma.$transaction(async (tx) => {
+      const saved = await tx.seoArticle.update({
+        where: { id: reservation.id },
+        data: {
+          title: generated.title,
+          slug: draftSlug,
+          excerpt: generated.excerpt,
+          content: appendAffiliateRecommendations(
+            generated.content,
+            generated.affiliateProductIds,
+            topic,
+          ),
+          category: topic.category,
+          tags: JSON.stringify(generated.tags),
+          seoTitle: generated.seoTitle,
+          seoDescription: generated.seoDescription,
+          canonicalUrl: `${baseUrl}/blog/${draftSlug}`,
+          affiliateProductIds: JSON.stringify(generated.affiliateProductIds),
+          sourceNotes: "[]",
+          status: "draft",
+        },
+        select: { id: true, slug: true, title: true, status: true },
+      });
+      if (catalogueProductIds.length) {
+        await tx.affiliateProductArticle.createMany({
+          data: catalogueProductIds.map((productId) => ({
+            productId,
+            articleId: saved.id,
+          })),
+          skipDuplicates: true,
+        });
+      }
+      return saved;
     });
 
     return { kind: "created" as const, article };

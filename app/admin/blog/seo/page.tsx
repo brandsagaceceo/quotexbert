@@ -17,6 +17,7 @@ interface SeoArticle {
   seoTitle: string;
   seoDescription: string;
   affiliateProductIds: string[];
+  catalogueProducts: { id: string; name: string; active: boolean; editorialStatus: string; verificationStatus: string }[] | null;
   status: "draft" | "approved" | "rejected" | "published" | "failed";
   scheduledFor: string | null;
   autoScheduleAuthorized: boolean | null;
@@ -56,6 +57,7 @@ export default function SeoArticleReviewPage() {
   const [dirty, setDirty] = useState(false);
   const [budget, setBudget] = useState<SeoDraftBudget | null>(null);
   const [budgetError, setBudgetError] = useState("");
+  const [catalogueError, setCatalogueError] = useState("");
   const [budgetLoaded, setBudgetLoaded] = useState(false);
   const [weeklySchedule, setWeeklySchedule] = useState<number | null>(null);
   const [scheduleMessage, setScheduleMessage] = useState("");
@@ -140,6 +142,7 @@ export default function SeoArticleReviewPage() {
     setArticles(data.articles);
     setBudget(data.budget);
     setBudgetError(data.budgetError || "");
+    setCatalogueError(data.catalogueError || "");
     setBudgetLoaded(true);
   }, []);
 
@@ -397,6 +400,7 @@ export default function SeoArticleReviewPage() {
           )}
         </section>
 
+        {catalogueError && <p role="alert" className="mb-4 text-sm text-red-700">{catalogueError}</p>}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <section aria-label="SEO article drafts" className="space-y-3">
             {loading ? (
@@ -445,6 +449,15 @@ export default function SeoArticleReviewPage() {
                   {article.generationError && (
                     <p className="mt-2 text-sm text-red-700">
                       Generation failure: {article.generationError}
+                    </p>
+                  )}
+                  {article.catalogueProducts && article.catalogueProducts.length > 0 && (
+                    <p className="mt-2 text-sm text-slate-600">
+                      Selected catalogue recommendations:{" "}
+                      {article.catalogueProducts.map((product) =>
+                        `${product.name}${product.active && product.editorialStatus === "approved" && product.verificationStatus === "verified" ? "" : " (currently unavailable)"}`,
+                      ).join(", ")}.
+                      Public recommendations also depend on current catalogue status and category.
                     </p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">

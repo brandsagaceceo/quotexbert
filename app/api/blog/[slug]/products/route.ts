@@ -26,32 +26,48 @@ export async function GET(
       ? null
       : await prisma.seoArticle.findFirst({
           where: { slug: params.slug, status: "published", publishedAt: { not: null } },
-          select: { category: true },
+          select: {
+            category: true,
+            affiliateProducts: { select: { productId: true } },
+          },
         });
     if (!staticArticle && !article)
       return NextResponse.json({ error: "Article not found." }, { status: 404 });
     const category = getRecommendationCategory(staticArticle?.category || article?.category || "");
+    const selectedIds = article?.affiliateProducts.map((item) => item.productId) || [];
+    const productSelect = {
+      id: true,
+      name: true,
+      merchant: true,
+      category: true,
+      description: true,
+      destinationUrl: true,
+      trackingUrl: true,
+    } as const;
+    const eligibility = {
+      active: true,
+      editorialStatus: "approved",
+      verificationStatus: "verified",
+    };
+    const selectedProducts = selectedIds.length
+      ? await prisma.affiliateProduct.findMany({
+          where: { ...eligibility, id: { in: selectedIds } },
+          orderBy: { name: "asc" },
+          take: 10,
+          select: productSelect,
+        })
+      : [];
     const products = await prisma.affiliateProduct.findMany({
       where: {
         OR: [
           { relatedBlogSlug: params.slug },
           ...(category ? [{ category }] : []),
         ],
-        active: true,
-        editorialStatus: "approved",
-        verificationStatus: "verified",
+        ...eligibility,
       },
       orderBy: { name: "asc" },
       take: 10,
-      select: {
-        id: true,
-        name: true,
-        merchant: true,
-        category: true,
-        description: true,
-        destinationUrl: true,
-        trackingUrl: true,
-      },
+      select: productSelect,
     });
     const feedPost = isInspirationFeedEnabled()
       ? await prisma.inspirationPost.findFirst({
@@ -65,11 +81,13 @@ export async function GET(
         })
       : null;
     return NextResponse.json({
-      products: products.filter(
-        (product) =>
+      products: [...selectedProducts, ...products]
+        .filter((product, index, list) =>
+          list.findIndex((candidate) => candidate.id === product.id) === index &&
           isApprovedAmazonCaUrl(product.destinationUrl) &&
           isApprovedAmazonTrackingUrl(product.trackingUrl),
-      ),
+        )
+        .slice(0, 10),
       feedPost,
       disclosure: AMAZON_ASSOCIATE_DISCLOSURE,
     });

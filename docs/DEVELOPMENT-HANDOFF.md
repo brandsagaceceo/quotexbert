@@ -2,6 +2,13 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Prepared deterministic selection of up to three verified, approved,
+  category-matched catalogue products for future SEO drafts using the
+  existing article/product relation. Blog Studio displays associated products
+  and published recommendations prioritize still-active associations.
+  Recommendations remain dynamic and there is no per-article exclusion
+  control. Mock tests passed; drafting remains hard-disabled, with no paid
+  generation or end-to-end live validation.
 - Saved-project cards use private thumbnails for both before photos and AI
   concepts, retrying the original if thumbnail generation fails. Focused
   thumbnail, access and fallback checks passed; original images are unchanged.

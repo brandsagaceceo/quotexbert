@@ -12,6 +12,8 @@ function mock(name: string, exports: object) {
 
 let published = true;
 let productQueries = 0;
+let selected = false;
+let selectedActive = true;
 const product = {
   id: "approved",
   name: "Verified cabinet",
@@ -23,16 +25,15 @@ const product = {
 };
 mock("@/lib/prisma", {
   prisma: {
-    seoArticle: { findFirst: async () => published ? { category: "Kitchen" } : null },
+    seoArticle: { findFirst: async () => published ? { category: "Kitchen", affiliateProducts: selected ? [{ productId: "selected" }] : [] } : null },
     affiliateProduct: {
       findMany: async ({ where }: { where: Record<string, unknown> }) => {
         productQueries++;
-        assert.deepEqual(where, {
-          OR: [{ relatedBlogSlug: "dynamic-article" }, { category: "kitchen-renovation" }],
-          active: true,
-          editorialStatus: "approved",
-          verificationStatus: "verified",
-        });
+        if ("id" in where) {
+          assert.deepEqual(where, { id: { in: ["selected"] }, active: true, editorialStatus: "approved", verificationStatus: "verified" });
+          return selectedActive ? [{ ...product, id: "selected" }] : [];
+        }
+        assert.deepEqual(where, { OR: [{ relatedBlogSlug: "dynamic-article" }, { category: "kitchen-renovation" }], active: true, editorialStatus: "approved", verificationStatus: "verified" });
         return [product, { ...product, id: "bad", trackingUrl: "https://other.example/?tag=x" }];
       },
     },
@@ -55,6 +56,12 @@ async function main() {
   const data = await response.json();
   assert.deepEqual(data.products.map((item: { id: string }) => item.id), ["approved"]);
   assert.match(data.disclosure, /Amazon Associate/);
+  selected = true;
+  const withSelection = await (await GET(new Request("http://localhost"), context)).json();
+  assert.deepEqual(withSelection.products.map((item: { id: string }) => item.id), ["selected", "approved"]);
+  selectedActive = false;
+  const afterDeactivation = await (await GET(new Request("http://localhost"), context)).json();
+  assert.deepEqual(afterDeactivation.products.map((item: { id: string }) => item.id), ["approved"]);
   console.log("Published blog category recommendations tests passed");
 }
 

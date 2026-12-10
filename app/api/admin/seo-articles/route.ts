@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSeoDraftBudget } from "@/lib/ai-usage-budget";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
+import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -78,9 +79,30 @@ export async function GET() {
       }
     }
 
+    let catalogueSelections: Array<{
+      articleId: string;
+      product: { id: string; name: string; active: boolean; editorialStatus: string; verificationStatus: string };
+    }> | null = null;
+    let catalogueError: string | null = null;
+    if (isInspirationFeedEnabled()) {
+      try {
+        catalogueSelections = await prisma.affiliateProductArticle.findMany({
+          where: { articleId: { in: articles.map((article) => article.id) } },
+          select: {
+            articleId: true,
+            product: { select: { id: true, name: true, active: true, editorialStatus: true, verificationStatus: true } },
+          },
+        });
+      } catch (error) {
+        console.error("[SEO_ADMIN] Failed to load catalogue selections", safeErrorType(error));
+        catalogueError = "Catalogue selections are unavailable; verify them before approving articles.";
+      }
+    }
+
     return NextResponse.json({
       articles: articles.map((article) => ({
         ...article,
+        catalogueProducts: catalogueSelections?.filter((item) => item.articleId === article.id).map((item) => item.product) ?? null,
         tags: parseStringArray(article.tags),
         affiliateProductIds: parseStringArray(article.affiliateProductIds),
         autoScheduleAuthorized: !authorizedSchedules
@@ -99,6 +121,7 @@ export async function GET() {
       })),
       budget,
       budgetError,
+      catalogueError,
     });
   } catch (error) {
     console.error("[SEO_ADMIN] Failed to list articles", safeErrorType(error));
