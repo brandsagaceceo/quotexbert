@@ -29,6 +29,13 @@ export default function AdminDashboard() {
 
   const adminSections = [
     {
+      title: "Revenue Management Centre",
+      description: "Review billing readiness, credits, pricing and revenue records",
+      href: "/admin/revenue",
+      icon: CurrencyDollarIcon,
+      color: "from-brand-dark to-brand"
+    },
+    {
       title: "Leads Management",
       description: "View and manage all leads in the system",
       href: "/admin/leads",

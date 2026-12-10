@@ -4,6 +4,154 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Revenue Management Centre preparation — 2026-12-09
+
+- **Implemented, pending deployment verification:** `/admin/revenue` is linked
+  from the existing admin dashboard. It presents proposed plan/category
+  mappings, links to existing pricing/refund/subscriber workflows, effective
+  feature-gate states and explicitly unreconciled existing transaction records.
+  The acquisition calculator uses only locally entered assumptions; it saves
+  nothing and cannot authorize or initiate spending.
+- **Gated implementation:** Administrators can look up a contractor and
+  separately adjust existing dedicated lead or AI wallets, with an explicit
+  reason, actor ID, timestamp, source and retry key in the existing ledger.
+  Positive adjustments use the administrative source; negative adjustments
+  require enough credits in the selected source. Purchased universal lead and
+  AI allocations are displayed separately when enabled but cannot be adjusted
+  here. The endpoint requires `ADMIN_CREDIT_ADJUSTMENTS_ENABLED=true`, both
+  ledger database-readiness flags and the selected ledger's existing enablement
+  flag. No flag was changed. Do not enable until an isolated PostgreSQL test
+  verifies concurrent same-key and different-key requests, rollback, source
+  balances, actor history and permission boundaries.
+- **Reporting limitations:** Subscription rows are historical recorded invoice
+  entries, not a collected or net revenue total. Retry duplication, currency,
+  tax, refunds, disputes and mode are not reconciled. Lead-purchase rows show
+  allocated credits, not monetary revenue. The page reports unavailable data
+  rather than substituting zero; Stripe and the database remain unverified in
+  Production. There is no attribution or verified acquisition spend tracking.
+- **Still awaiting implementation and approval:** Persistent/versioned plan
+  configuration, entitlement publishing and grandfathering; multiple locations
+  per trade; persistent proposed acquisition percentages and verified spend;
+  reconciled subscription and credit-purchase revenue; administrator management
+  of subscriber transitions, trial eligibility and promotion terms. Existing
+  subscriber records, prices, trial blocks and payment settings are unchanged.
+  The proposed plan allowances shown in the centre are existing code values,
+  not approved pricing or an activation decision.
+
+### Exact schema proposals — review only, not applied
+
+The following are proposed SQL changes, not migrations installed in Prisma.
+Review the exact Production history, dependencies, data, privileges and a
+verified restore before separately approving any migration. No values are
+seeded and no existing subscription is modified. Update the Prisma schema and
+application with a separately reviewed migration only after approval.
+
+**A. Trade/location pricing.** The current baseline creates both indexes shown
+below. After verifying the composite index exists, remove only the redundant
+single-trade index and remove `@unique` from `LeadPricing.trade` in Prisma:
+
+```sql
+DROP INDEX "public"."lead_pricing_trade_key";
+```
+
+Keep `"lead_pricing_trade_city_key"`. Rollback requires confirming that no trade
+has multiple city rows before recreating the single-trade unique index; otherwise
+rollback must stop for manual reconciliation. Verify price lookup, default-city
+fallback, concurrent writes and existing rules in an isolated database.
+
+**B. Versioned plan proposals.** Drafts are review records, not another
+subscription system, and do not grant entitlements or publish prices.
+
+```sql
+CREATE TABLE "public"."contractor_plan_drafts" (
+  "id" TEXT PRIMARY KEY,
+  "planKey" TEXT NOT NULL,
+  "revision" INTEGER NOT NULL CHECK ("revision" > 0),
+  "name" TEXT NOT NULL,
+  "categoryIds" JSONB NOT NULL CHECK (jsonb_typeof("categoryIds") = 'array'),
+  "leadCredits" INTEGER CHECK ("leadCredits" >= 0),
+  "aiCredits" INTEGER CHECK ("aiCredits" >= 0),
+  "proposedPriceCents" INTEGER CHECK ("proposedPriceCents" > 0),
+  "currency" TEXT CHECK ("currency" ~ '^[A-Z]{3}$'),
+  "status" TEXT NOT NULL DEFAULT 'draft'
+    CHECK ("status" IN ('draft', 'review', 'approved', 'rejected')),
+  "createdById" TEXT NOT NULL REFERENCES "public"."users"("id") ON DELETE RESTRICT,
+  "reviewedById" TEXT REFERENCES "public"."users"("id") ON DELETE RESTRICT,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "reviewedAt" TIMESTAMP(3),
+  UNIQUE ("planKey", "revision")
+);
+```
+
+Require audited review, immutable approved revisions, category validation,
+explicit prices, subscriber transition policy and a separate controlled
+publishing design before any draft can affect `ContractorSubscription`.
+
+**C. Acquisition proposals and manual spend records.** These track proposals
+and reported expenses only; they neither transfer funds nor automatically
+assign revenue. No percentage or amount is supplied by this migration.
+
+```sql
+CREATE TABLE "public"."acquisition_budget_proposals" (
+  "id" TEXT PRIMARY KEY,
+  "periodStart" DATE NOT NULL,
+  "periodEnd" DATE NOT NULL CHECK ("periodEnd" >= "periodStart"),
+  "proposedBasisPoints" INTEGER CHECK ("proposedBasisPoints" BETWEEN 0 AND 10000),
+  "proposedCapCents" BIGINT CHECK ("proposedCapCents" >= 0),
+  "currency" TEXT CHECK ("currency" ~ '^[A-Z]{3}$'),
+  "revenueBasis" TEXT,
+  "status" TEXT NOT NULL DEFAULT 'draft'
+    CHECK ("status" IN ('draft', 'review', 'approved', 'rejected')),
+  "createdById" TEXT NOT NULL REFERENCES "public"."users"("id") ON DELETE RESTRICT,
+  "reviewedById" TEXT REFERENCES "public"."users"("id") ON DELETE RESTRICT,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "reviewedAt" TIMESTAMP(3)
+);
+CREATE TABLE "public"."acquisition_spend_records" (
+  "id" TEXT PRIMARY KEY,
+  "budgetProposalId" TEXT NOT NULL
+    REFERENCES "public"."acquisition_budget_proposals"("id") ON DELETE RESTRICT,
+  "amountCents" BIGINT NOT NULL CHECK ("amountCents" > 0),
+  "currency" TEXT NOT NULL CHECK ("currency" ~ '^[A-Z]{3}$'),
+  "incurredOn" DATE NOT NULL,
+  "source" TEXT NOT NULL,
+  "externalReference" TEXT,
+  "status" TEXT NOT NULL DEFAULT 'reported'
+    CHECK ("status" IN ('reported', 'verified', 'void')),
+  "recordedById" TEXT NOT NULL REFERENCES "public"."users"("id") ON DELETE RESTRICT,
+  "verifiedById" TEXT REFERENCES "public"."users"("id") ON DELETE RESTRICT,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "verifiedAt" TIMESTAMP(3)
+);
+CREATE INDEX "acquisition_spend_records_budget_date_idx"
+  ON "public"."acquisition_spend_records"("budgetProposalId", "incurredOn");
+```
+
+Define approval, evidence, amendments, revenue basis and refund/dispute handling
+before enabling persistence or interpreting a record as paid expenditure.
+
+**D. Financial record provenance.** Extend the existing `transactions` table,
+not the credit ledgers, with nullable verified-event fields. Historical rows
+remain unknown until reconciled against authenticated Stripe records.
+
+```sql
+ALTER TABLE "public"."transactions"
+  ADD COLUMN "amountCents" BIGINT,
+  ADD COLUMN "currency" TEXT CHECK ("currency" ~ '^[A-Z]{3}$'),
+  ADD COLUMN "stripeLivemode" BOOLEAN,
+  ADD COLUMN "stripeCheckoutSessionId" TEXT;
+CREATE UNIQUE INDEX "transactions_stripeCheckoutSessionId_key"
+  ON "public"."transactions"("stripeCheckoutSessionId")
+  WHERE "stripeCheckoutSessionId" IS NOT NULL;
+```
+
+Before using these fields, design and test a single idempotent verified paid
+event per purchase in the existing transaction model. Reconcile existing invoice
+duplicates before considering an invoice uniqueness constraint. Keep refunds,
+disputes, fees and taxes explicit; split lead/AI allocations must not duplicate
+the payment. Never infer historical currency, mode or net revenue from these
+new nullable columns.
+
 ## Pricing security and contractor revenue architecture — 2026-12-09
 
 - Pricing administration GET, POST and DELETE now use the same authenticated

@@ -42,6 +42,14 @@ export function isAiPrepaidCreditsEnabled(): boolean {
   );
 }
 
+export function isAdminCreditAdjustmentsEnabled(): boolean {
+  return (
+    process.env.ADMIN_CREDIT_ADJUSTMENTS_ENABLED === "true" &&
+    process.env.LEAD_CREDITS_DATABASE_READY === "true" &&
+    process.env.AI_PREPAID_CREDITS_DATABASE_READY === "true"
+  );
+}
+
 export function isContractorAiCreditSpendingEnabled(): boolean {
   return (
     process.env.CONTRACTOR_AI_CREDIT_SPENDING_ENABLED === "true" &&

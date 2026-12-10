@@ -340,7 +340,11 @@ export async function postLeadCreditEntry(
       ledgerSource = originalUnlock.source;
     }
 
-    if (input.kind === "lead_unlock" && input.source !== undefined) {
+    if (
+      input.source !== undefined &&
+      (input.kind === "lead_unlock" ||
+        (input.kind === "adjustment" && input.creditsDelta < 0))
+    ) {
       const sourceBalance = await tx.leadCreditTransaction.aggregate({
         where: { walletId: wallet.id, source: ledgerSource },
         _sum: { creditsDelta: true },

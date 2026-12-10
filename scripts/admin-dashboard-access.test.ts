@@ -47,6 +47,8 @@ test("admin navigation appears after authentication and points to real SEO revie
   const result = render({ email: "admin@example.invalid" }, false);
   assert.match(result.html, /href="\/admin\/blog\/seo"/);
   assert.match(result.html, /Blog AI Studio/);
+  assert.match(result.html, /href="\/admin\/revenue"/);
+  assert.match(result.html, /Revenue Management Centre/);
   assert.doesNotMatch(result.html, /12,450|New kitchen renovation lead posted/);
   assert.deepEqual(result.redirects, []);
 });
