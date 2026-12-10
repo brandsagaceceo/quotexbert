@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { areContractorCustomerAppointmentsEnabled, areJobAppointmentsEnabled } from "@/lib/job-appointments/flags";
 import { parseAppointmentInput } from "@/lib/job-appointments/policy";
 import { hasCalendarConflict } from "@/lib/job-appointments/conflicts";
+import { areCustomerConfirmationLinksEnabled } from "@/lib/job-appointments/customer-confirmation";
 import { getCrmContractor, readCrmBody } from "@/lib/contractor-crm/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
@@ -57,7 +58,8 @@ export async function GET() {
       ...appointments.map((appointment) => ({ ...appointment, kind: "job" as const })),
       ...customerAppointments.map((appointment) => ({ ...appointment, kind: "customer" as const })),
     ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id));
-    return NextResponse.json({ appointments: combined.slice(0, 100), hasMore: combined.length > 100, externalSchedulingEnabled }, {
+    return NextResponse.json({ appointments: combined.slice(0, 100), hasMore: combined.length > 100, externalSchedulingEnabled,
+      confirmationLinksEnabled: areCustomerConfirmationLinksEnabled() }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {

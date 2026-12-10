@@ -10,6 +10,7 @@ CREATE TABLE "contractor_customer_appointments" (
   "timeZone" TEXT NOT NULL DEFAULT 'America/Toronto',
   "durationMinutes" INTEGER NOT NULL DEFAULT 60,
   "status" TEXT NOT NULL DEFAULT 'requested',
+  "confirmationRevision" INTEGER NOT NULL DEFAULT 0,
   "note" VARCHAR(1000),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,

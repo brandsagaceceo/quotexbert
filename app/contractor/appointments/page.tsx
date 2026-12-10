@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { JobAppointments } from "@/components/JobAppointments";
 import { createAppointmentIcs } from "@/lib/job-appointments/ical";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { CustomerAppointmentConfirmationLink } from "@/components/contractor/CustomerAppointmentConfirmationLink";
 
 type CommonAppointment = { id: string; startsAt: string; durationMinutes: number; status: string };
 type Appointment = CommonAppointment & (
@@ -24,6 +25,7 @@ export default function ContractorAppointmentsPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [externalEnabled, setExternalEnabled] = useState(false);
+  const [confirmationLinksEnabled, setConfirmationLinksEnabled] = useState(false);
   const [customerLimited, setCustomerLimited] = useState(false);
   const [customerError, setCustomerError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -52,6 +54,7 @@ export default function ContractorAppointmentsPage() {
     if (signal?.aborted) return;
     setAppointments(data.appointments); setHasMore(data.hasMore === true); setAvailable(true);
     setExternalEnabled(data.externalSchedulingEnabled === true);
+    setConfirmationLinksEnabled(data.confirmationLinksEnabled === true);
     setCustomers([]); setCustomerLimited(false); setCustomerError("");
     if (data.externalSchedulingEnabled === true) {
       try {
@@ -72,7 +75,7 @@ export default function ContractorAppointmentsPage() {
     if (!isSignedIn) { router.push("/sign-in"); return; }
     if (authUser?.role !== "contractor") { router.push("/"); return; }
     const controller = new AbortController();
-    setLoading(true); setAvailable(false); setError(""); setAppointments([]); setCustomers([]); setExternalEnabled(false); setSelectedAppointmentId(null); setReschedulingId(null);
+    setLoading(true); setAvailable(false); setError(""); setAppointments([]); setCustomers([]); setExternalEnabled(false); setConfirmationLinksEnabled(false); setSelectedAppointmentId(null); setReschedulingId(null);
     load(controller.signal)
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load appointments."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -233,6 +236,7 @@ export default function ContractorAppointmentsPage() {
             {selectedAppointmentId === appointment.id && <JobAppointments jobId={appointment.job.id} />}
           </> : <>
             {appointment.note && <p className="mt-1 whitespace-pre-wrap text-sm">{appointment.note}</p>}
+            {confirmationLinksEnabled && appointment.status === "requested" && <CustomerAppointmentConfirmationLink appointmentId={appointment.id} />}
             <div className="mt-2 flex gap-4">
               {appointment.status === "requested" && <button type="button" disabled={busy} onClick={() => update(appointment.id, "confirm")} className="text-sm font-semibold text-rose-700 underline">Record customer confirmation</button>}
               <button type="button" disabled={busy} onClick={() => {

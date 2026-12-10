@@ -134,6 +134,26 @@ concurrency and production remain unverified. Rescheduling clears recorded
 confirmation, checks conflicts and requires confirmation separately. The calendar
 and customer selector are limited to 100 results.
 
+Separately gated private-customer self-confirmation links are prepared. The
+contractor shares a signed link manually; the customer can preview and
+confirm, without any message or notification being sent. A successful
+confirmation or appointment change invalidates prior links. The contractor
+must refresh the calendar to see confirmation. Links expire within 24 hours or
+at the appointment time and authorize whoever possesses them, not a verified
+identity. The feature requires default-off
+`CONTRACTOR_CUSTOMER_CONFIRMATION_ENABLED`,
+`CONTRACTOR_CUSTOMER_CONFIRMATION_DATABASE_READY` and
+`CONTRACTOR_CUSTOMER_CONFIRMATION_RATE_LIMIT_READY`, plus a securely managed
+64-hex-character `CONTRACTOR_CUSTOMER_CONFIRMATION_SECRET`. The rate-limit
+flag is only a readiness gate: implement and verify distributed public
+endpoint protection and review browser-fragment privacy before activation.
+The revised appointment proposal includes the revision field; older isolated
+tables need the [review-only upgrade](./proposals/contractor-customer-appointment-confirmation-upgrade.sql).
+Keep database-ready set while appointment changes are possible after schema
+upgrade; otherwise disable confirmation and rotate the signing key before
+re-enabling. Mocked API/browser checks and TypeScript passed; actual
+concurrency, rate limiting, secret deployment and production are unverified.
+
 The contractor dashboard and existing assistant link to a new default-off
 private customer interface. Its API scopes records to active contractors;
 manual and external contacts remain unlinked, while QuoteXbert links require

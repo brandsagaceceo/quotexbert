@@ -42,6 +42,7 @@ async function main() {
             if (name === "next/navigation") return { useRouter: () => router };
             if (name === "@/lib/hooks/useAuth") return { useAuth: () => ({ authUser: { id: "contractor", role: "contractor" }, isSignedIn: true, authLoading: false }) };
             if (name === "@/components/JobAppointments") return { JobAppointments: () => null };
+            if (name === "@/components/contractor/CustomerAppointmentConfirmationLink") return { CustomerAppointmentConfirmationLink: () => null };
             if (name === "@/lib/job-appointments/ical") return { createAppointmentIcs: () => "" };
             throw new Error("Unexpected import: " + name);
           };

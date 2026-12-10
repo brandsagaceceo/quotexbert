@@ -16,7 +16,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation manual takeover is prepared behind separate gates. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status and follow-up dates are prepared; external-provider integration, note history, reminders and database-backed verification remain outstanding. |
-| Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manual confirmation and calendar export for private customers. Customer self-confirmation, pagination and real database concurrency checks remain outstanding. |
+| Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates, private notes, a manually checked dashboard queue and scheduled in-app contractor reminders are prepared. Real database concurrency and scheduled delivery verification remain outstanding; no customer message is sent. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, an optionally saved planning quote, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
@@ -101,6 +101,14 @@ confirmations, check both types inside serializable transactions when private sc
 the existing marketplace schema remains unchanged. This is not a second
 dashboard or scheduling workflow.
 
+Private customer self-confirmation is prepared through a separately gated,
+short-lived signed link the contractor must share manually. The customer can
+review the date and confirm; a confirmation or appointment change invalidates
+the link, and no notification or external message is sent. Possession of the
+link is the authorization; it is not identity verification. Links expire within
+24 hours or at the appointment time. The contractor must refresh the calendar
+to see a customer confirmation. The link fragment is removed on opening.
+
 Marketplace scheduling retains `JOB_APPOINTMENTS_ENABLED` and
 `JOB_APPOINTMENTS_DATABASE_READY`. Private scheduling additionally requires the
 CRM flags, `CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED=true` and the
@@ -111,6 +119,23 @@ validation and TypeScript passed; real database transactions, concurrent
 writes and production behavior remain unverified. Review schema and migration
 history, verify a recoverable backup and obtain explicit approval before any
 production schema change.
+
+Customer confirmation additionally requires default-off
+`CONTRACTOR_CUSTOMER_CONFIRMATION_ENABLED`,
+`CONTRACTOR_CUSTOMER_CONFIRMATION_DATABASE_READY` and
+`CONTRACTOR_CUSTOMER_CONFIRMATION_RATE_LIMIT_READY`, plus a securely managed
+64-hex-character signing secret in `CONTRACTOR_CUSTOMER_CONFIRMATION_SECRET`.
+The readiness flag is not an implementation of distributed rate limiting:
+implement and verify public endpoint protection, review fragment access by
+third-party scripts and configure the secret securely before activation.
+The [appointment proposal](./proposals/contractor-customer-appointments.sql)
+includes the revision field; an older isolated table also needs the
+[review-only upgrade](./proposals/contractor-customer-appointment-confirmation-upgrade.sql).
+Keep the database-ready flag on while appointment changes are possible after
+the upgrade; otherwise disable confirmations and rotate the signing secret
+before re-enabling, so old links cannot become valid again. Mocked API and
+browser checks and TypeScript passed; real database concurrency, secret
+deployment, rate limiting and production are unverified.
 
 ### Quote follow-ups — prepared, not enabled
 

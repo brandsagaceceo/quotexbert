@@ -12,14 +12,17 @@ function mock(name: string, exports: object) {
 let actor = "contractor-1";
 let conflict = false;
 let serializableFailure = false;
+let revisionUpdates = 0;
 let customerAppointment: { id: string; contractorId: string; customerId: string; startsAt: Date; durationMinutes: number; status: string; officeType: string; note: string | null } | null = null;
 const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
 const findAppointment = async ({ where }: { where: { id: string; contractorId: string; customer: { contractorId: string } } }) =>
   customerAppointment && where.id === customerAppointment.id && where.contractorId === customerAppointment.contractorId && where.customer.contractorId === actor
     ? { status: customerAppointment.status } : null;
-const updateAppointment = async ({ where, data }: { where: { contractorId: string; status: string }; data: { status: string; startsAt?: Date; durationMinutes?: number; note?: string | null } }) => {
+const updateAppointment = async ({ where, data }: { where: { contractorId: string; status: string }; data: { status: string; startsAt?: Date; durationMinutes?: number; note?: string | null; confirmationRevision?: { increment: number } } }) => {
   if (!customerAppointment || where.contractorId !== customerAppointment.contractorId || where.status !== customerAppointment.status) return { count: 0 };
-  Object.assign(customerAppointment, data);
+  const { confirmationRevision, ...fields } = data;
+  if (confirmationRevision) revisionUpdates += confirmationRevision.increment;
+  Object.assign(customerAppointment, fields);
   return { count: 1 };
 };
 const tx = {
@@ -87,6 +90,7 @@ async function main() {
   delete process.env.CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED;
   assert.equal((await routes.POST(request(input))).status, 503);
   process.env.CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED = "true";
+  process.env.CONTRACTOR_CUSTOMER_CONFIRMATION_DATABASE_READY = "true";
   assert.equal((await routes.POST(request({ ...input, customerId: "other-customer" }))).status, 404);
   assert.equal((await routes.POST(request({ ...input, officeType: "invalid" }))).status, 400);
   conflict = true;
@@ -120,6 +124,7 @@ async function main() {
   assert.equal(rescheduled.note, "Visit");
   assert.equal((await individual.PATCH(request({ action: "cancel" }, "PATCH"), params)).status, 200);
   assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 409);
+  assert.equal(revisionUpdates, 3);
   console.log("Private customer appointment gates, ownership and conflicts passed");
 }
 

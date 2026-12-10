@@ -4,6 +4,7 @@ import { getCrmContractor, readCrmBody } from "@/lib/contractor-crm/server";
 import { areContractorCustomerAppointmentsEnabled } from "@/lib/job-appointments/flags";
 import { hasCalendarConflict } from "@/lib/job-appointments/conflicts";
 import { parseAppointmentInput } from "@/lib/job-appointments/policy";
+import { isCustomerConfirmationRevisionReady } from "@/lib/job-appointments/customer-confirmation";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +38,8 @@ export async function PATCH(request: Request, { params }: Context) {
         if (await hasCalendarConflict(tx, parsed.value, actor.contractorId, { excludeCustomerAppointmentId: appointmentId })) return 409;
         const updated = await tx.contractorCustomerAppointment.updateMany({
           where: { ...where, status: appointment.status },
-          data: { startsAt: parsed.value.startsAt, durationMinutes: parsed.value.durationMinutes, timeZone: parsed.value.timeZone, status: "requested" },
+          data: { startsAt: parsed.value.startsAt, durationMinutes: parsed.value.durationMinutes, timeZone: parsed.value.timeZone, status: "requested",
+            ...(isCustomerConfirmationRevisionReady() ? { confirmationRevision: { increment: 1 } } : {}) },
         });
         return updated.count === 1 ? 200 : 409;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -51,7 +53,8 @@ export async function PATCH(request: Request, { params }: Context) {
       return NextResponse.json({ error: "This appointment can no longer be changed." }, { status: 409 });
     }
     const status = action === "confirm" ? "confirmed" : "cancelled";
-    const updated = await prisma.contractorCustomerAppointment.updateMany({ where: { ...where, status: appointment.status }, data: { status } });
+    const updated = await prisma.contractorCustomerAppointment.updateMany({ where: { ...where, status: appointment.status },
+      data: { status, ...(isCustomerConfirmationRevisionReady() ? { confirmationRevision: { increment: 1 } } : {}) } });
     if (updated.count !== 1) return NextResponse.json({ error: "The appointment changed. Reload and try again." }, { status: 409 });
     return NextResponse.json({ success: true, status });
   } catch (error) {
