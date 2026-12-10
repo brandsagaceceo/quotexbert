@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -55,18 +55,25 @@ export default function ContractorCustomersPage() {
   const [customerRemindersEnabled, setCustomerRemindersEnabled] = useState(false);
   const [customerNotesEnabled, setCustomerNotesEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const paginationRequest = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [projectsError, setProjectsError] = useState("");
   const [limits, setLimits] = useState({ customers: false, projects: false });
 
-  const loadCustomers = async (signal?: AbortSignal) => {
-    const response = await fetch("/api/contractor/customers", { cache: "no-store", signal: signal ?? null });
+  const loadCustomers = async (signal?: AbortSignal, cursor?: string) => {
+    const url = cursor ? `/api/contractor/customers?cursor=${encodeURIComponent(cursor)}` : "/api/contractor/customers";
+    const response = await fetch(url, { cache: "no-store", signal: signal ?? null });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Unable to load private customers.");
-    if (!Array.isArray(data.customers) || !Array.isArray(data.followUps)) throw new Error("The customer response is invalid.");
+    if (!Array.isArray(data.customers) || !Array.isArray(data.followUps) ||
+      (data.hasMoreCustomers === true && typeof data.nextCustomerCursor !== "string")) throw new Error("The customer response is invalid.");
     if (signal?.aborted) return;
-    setCustomers(data.customers);
+    const incoming: Customer[] = data.customers;
+    setCustomers((current) => cursor ? [...current, ...incoming.filter((item) => !current.some((existing) => existing.id === item.id))] : incoming);
+    setNextCursor(data.nextCustomerCursor ?? null);
     setInquiriesEnabled(data.externalInquiryEnabled === true);
     setPrivateProjectsEnabled(data.privateProjectsEnabled === true);
     setPrivateProjectFinancesEnabled(data.privateProjectFinancesEnabled === true);
@@ -74,21 +81,32 @@ export default function ContractorCustomersPage() {
     setCustomerNotesEnabled(data.customerNotesEnabled === true);
     setFollowUps(data.followUps);
     setHasMoreFollowUps(data.hasMoreFollowUps === true);
-    setLimits({ customers: data.hasMoreCustomers === true, projects: data.projectHistoryLimited === true });
+    setLimits((current) => ({ customers: data.hasMoreCustomers === true, projects: (Boolean(cursor) && current.projects) || data.projectHistoryLimited === true }));
     setAvailable(true);
   };
 
   useEffect(() => {
+    paginationRequest.current?.abort();
     if (authLoading) return;
     if (!isSignedIn) { router.push("/sign-in"); return; }
     if (authUser?.role !== "contractor") { router.push("/"); return; }
     const controller = new AbortController();
-    setLoading(true); setAvailable(false); setError("");
+    setLoading(true); setLoadingMore(false); setAvailable(false); setError("");
     loadCustomers(controller.signal)
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load customers."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+    return () => { controller.abort(); paginationRequest.current?.abort(); };
   }, [authLoading, isSignedIn, authUser?.role, authUser?.id, router]);
+
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore || saving) return;
+    const controller = new AbortController();
+    paginationRequest.current = controller;
+    setLoadingMore(true); setError("");
+    try { await loadCustomers(controller.signal, nextCursor); }
+    catch (cause) { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load more customers."); }
+    finally { if (!controller.signal.aborted) setLoadingMore(false); }
+  };
 
   useEffect(() => {
     if (editing || form.source !== "quotexbert" || !authUser?.id) return;
@@ -126,7 +144,7 @@ export default function ContractorCustomersPage() {
   };
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || loadingMore) return;
     const followUp = form.nextFollowUpAt ? new Date(form.nextFollowUpAt) : null;
     if (followUp && !Number.isFinite(followUp.getTime())) { setError("Enter a valid follow-up date."); return; }
     setSaving(true); setError(""); setNotice("");
@@ -221,14 +239,14 @@ export default function ContractorCustomersPage() {
                   <textarea rows={4} maxLength={10_000} value={form.notes} onChange={(event) => change("notes", event.target.value)} className="mt-1 w-full rounded border border-slate-300 p-2" />
                 </label>
                 <div className="flex flex-wrap gap-3">
-                  <button disabled={saving} className="rounded bg-rose-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving..." : "Save customer"}</button>
+                  <button disabled={saving || loadingMore} className="rounded bg-rose-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving..." : "Save customer"}</button>
                   {editing && <button type="button" disabled={saving} onClick={reset} className="text-sm font-semibold text-rose-700 underline">Cancel editing</button>}
                 </div>
               </form>
             </section>
             <section className="space-y-3">
               <h2 className="text-lg font-bold">Your customers</h2>
-              {limits.customers && <p className="text-sm text-amber-800">Showing the 100 most recently updated customers.</p>}
+              {limits.customers && <p className="text-sm text-amber-800">More customers are available.</p>}
               {limits.projects && <p className="text-sm text-amber-800">Project history is limited to 200 recent conversations.</p>}
               {!customers.length && <p className="text-sm text-slate-600">No private customer records yet.</p>}
               {customers.map((customer) => (
@@ -250,6 +268,7 @@ export default function ContractorCustomersPage() {
                   {privateProjectsEnabled && <PrivateCustomerProjects customerId={customer.id} financesEnabled={privateProjectFinancesEnabled} />}
                 </article>
               ))}
+              {limits.customers && <button type="button" disabled={saving || loadingMore} onClick={() => void loadMore()} className="text-sm font-semibold text-rose-700 underline disabled:opacity-50">{loadingMore ? "Loading customers..." : "Load more customers"}</button>}
             </section>
           </div>
           </>

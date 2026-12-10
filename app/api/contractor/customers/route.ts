@@ -12,14 +12,21 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET() {
+export async function GET(request?: Request) {
   try {
     const actor = await getCrmContractor();
     if ("response" in actor) return actor.response;
+    const cursor = request ? new URL(request.url).searchParams.get("cursor") : null;
+    if (cursor !== null && (!cursor || cursor.length > 200)) return NextResponse.json({ error: "Invalid customer cursor." }, { status: 400 });
+    if (cursor) {
+      const existing = await prisma.contractorCustomer.findFirst({ where: { id: cursor, contractorId: actor.contractorId }, select: { id: true } });
+      if (!existing) return NextResponse.json({ error: "Customer list changed. Reload it to continue." }, { status: 409 });
+    }
     const customers = await prisma.contractorCustomer.findMany({
       where: { contractorId: actor.contractorId },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       take: 101,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       select: {
         id: true, homeownerId: true, name: true, email: true, phone: true,
         source: true, status: true, notes: true, nextFollowUpAt: true, updatedAt: true,
@@ -58,6 +65,7 @@ export async function GET() {
           .map(({ id, job }) => ({ conversationId: id, job })) : [],
       })),
       hasMoreCustomers: customers.length > 100,
+      nextCustomerCursor: customers.length > 100 ? visible[visible.length - 1]?.id ?? null : null,
       projectHistoryLimited: conversations.length > 200,
       followUps: followUps.slice(0, 20),
       hasMoreFollowUps: followUps.length > 20,

@@ -2,6 +2,13 @@
 
 ## Contractor Virtual Office — private customer increment
 
+The private CRM list and calendar customer selector load 100 customers at a
+time with an owner-validated cursor. Saving or refreshing reloads the first
+page; concurrent edits can change ordering, so a page reload may be needed to
+see records that move before the cursor. A deleted or inaccessible cursor
+requires a reload. Focused mocked API/browser checks and TypeScript passed;
+real database pagination and production remain unverified. No gates changed.
+
 Per-conversation AutoPilot takeover is prepared behind the existing AutoPilot
 database gates and default-off `CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_ENABLED`
 and `CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_DATABASE_READY`; preview also
@@ -256,7 +263,7 @@ and CRM proposal. Mocked API, conflict and browser checks, the existing
 appointment policy test, Prisma validation and TypeScript passed. Real database
 concurrency and production remain unverified. Rescheduling clears recorded
 confirmation, checks conflicts and requires confirmation separately. The calendar
-and customer selector are limited to 100 results.
+and customer selector load additional results in pages of 100.
 
 Separately gated private-customer self-confirmation links are prepared. The
 contractor shares a signed link manually; the customer can preview and

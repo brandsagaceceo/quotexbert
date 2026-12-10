@@ -34,6 +34,7 @@ export default function ContractorAppointmentsPage() {
   const [projectLimited, setProjectLimited] = useState(false);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [customerLimited, setCustomerLimited] = useState(false);
+  const [nextCustomerCursor, setNextCustomerCursor] = useState<string | null>(null);
   const [customerError, setCustomerError] = useState("");
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState(false);
@@ -75,15 +76,17 @@ export default function ContractorAppointmentsPage() {
     setExternalEnabled(data.externalSchedulingEnabled === true);
     setConfirmationLinksEnabled(data.confirmationLinksEnabled === true);
     setProjectLinksEnabled(data.privateProjectAppointmentsEnabled === true);
-    setCustomers([]); setCustomerLimited(false); setCustomerError("");
+    setCustomers([]); setCustomerId(""); setCustomerLimited(false); setNextCustomerCursor(null); setCustomerError("");
     if (data.externalSchedulingEnabled === true) {
       try {
         const customerResponse = await fetch("/api/contractor/customers", { cache: "no-store", signal: signal ?? null });
         const customerData = await customerResponse.json();
-        if (!customerResponse.ok || !Array.isArray(customerData.customers)) throw new Error(customerData.error || "Unable to load customers.");
+        if (!customerResponse.ok || !Array.isArray(customerData.customers) ||
+          (customerData.hasMoreCustomers === true && typeof customerData.nextCustomerCursor !== "string")) throw new Error(customerData.error || "Unable to load customers.");
         if (!signal?.aborted) {
           setCustomers(customerData.customers);
           setCustomerLimited(customerData.hasMoreCustomers === true);
+          setNextCustomerCursor(customerData.nextCustomerCursor ?? null);
         }
       } catch (cause) {
         if (!signal?.aborted) setCustomerError(cause instanceof Error ? cause.message : "Unable to load customers.");
@@ -123,6 +126,25 @@ export default function ContractorAppointmentsPage() {
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
+  };
+
+  const loadMoreCustomers = async () => {
+    if (busy || !nextCustomerCursor) return;
+    const controller = new AbortController();
+    paginationRequest.current = controller;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/contractor/customers?cursor=${encodeURIComponent(nextCustomerCursor)}`, { cache: "no-store", signal: controller.signal });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.customers) ||
+        (data.hasMoreCustomers === true && typeof data.nextCustomerCursor !== "string")) throw new Error(data.error || "Unable to load more customers.");
+      if (controller.signal.aborted) return;
+      const incoming: Customer[] = data.customers;
+      setCustomers((current) => [...current, ...incoming.filter((item) => !current.some((existing) => existing.id === item.id))]);
+      setCustomerLimited(data.hasMoreCustomers === true); setNextCustomerCursor(data.nextCustomerCursor ?? null);
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load more customers.");
+    } finally { if (!controller.signal.aborted) setBusy(false); }
   };
 
   useEffect(() => {
@@ -231,7 +253,7 @@ export default function ContractorAppointmentsPage() {
         <h2 className="font-bold">Schedule a private customer</h2>
         <p className="mt-1 text-sm text-slate-600">This only creates a private calendar entry. Contact the customer separately and record their confirmation below.</p>
         {customerError && <p role="alert" className="text-sm text-red-700">{customerError}</p>}
-        {customerLimited && <p className="text-sm text-amber-800">Showing the 100 most recently updated customers.</p>}
+        {customerLimited && <button type="button" disabled={busy} onClick={() => void loadMoreCustomers()} className="text-sm font-semibold text-rose-700 underline disabled:opacity-50">Load more customers</button>}
         {!customers.length && !customerError && <p className="text-sm text-slate-600">Add a private customer before scheduling.</p>}
         <form onSubmit={create} className="mt-3 space-y-3">
           <fieldset disabled={busy || Boolean(customerError) || !customers.length} className="space-y-3">

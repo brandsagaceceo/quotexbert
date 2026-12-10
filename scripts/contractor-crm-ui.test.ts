@@ -19,10 +19,14 @@ async function main() {
         await page.addScriptTag({ path: join(dirname(require.resolve("react")), "umd", "react.development.js") });
         await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
         await page.addScriptTag({ content: `
-          window.fetch = async () => ({ ok: ${enabled}, json: async () => (${enabled ? JSON.stringify({
-            customers: [], hasMoreCustomers: false, projectHistoryLimited: false, customerRemindersEnabled: true,
+          window.fetch = async (url) => ({ ok: ${enabled}, json: async () => (${enabled ? `url.includes("cursor=") ? ${JSON.stringify({
+            customers: [{ id: "older-record", name: "Older record", email: null, phone: null, notes: "", source: "manual", status: "new", nextFollowUpAt: null, projects: [] }],
+            hasMoreCustomers: false, nextCustomerCursor: null, followUps: [],
+          })} : ${JSON.stringify({
+            customers: Array.from({ length: 100 }, (_, i) => ({ id: `c${i}`, name: `Contact ${i}`, email: null, phone: null, notes: "", source: "manual", status: "new", nextFollowUpAt: null, projects: [] })),
+            hasMoreCustomers: true, nextCustomerCursor: "c99", projectHistoryLimited: false, customerRemindersEnabled: true,
             followUps: [{ id: "old", name: "Older customer", email: "customer@example.test", phone: "", notes: "Private", source: "manual", status: "active", nextFollowUpAt: "2020-01-01T12:00:00.000Z" }], hasMoreFollowUps: false,
-          }) : JSON.stringify({ error: "Private customer records are not enabled." })}) });
+          })}` : JSON.stringify({ error: "Private customer records are not enabled." })}) });
           const exports = {};
           const router = { push: () => {} };
           const require = (name) => {
@@ -42,10 +46,13 @@ async function main() {
         if (enabled) {
           await page.getByText("Older customer", { exact: false }).waitFor();
           await page.getByText("In-app reminders are configured", { exact: false }).waitFor();
-          await page.getByRole("button", { name: "Edit" }).click();
+          await page.getByRole("listitem").filter({ hasText: "Older customer" }).getByRole("button", { name: "Edit" }).click();
           assert.equal(await page.getByLabel("Customer name").inputValue(), "Older customer");
           assert.equal(await page.getByLabel("Private notes").inputValue(), "Private");
           assert.equal(await page.getByLabel("Email (optional)").inputValue(), "customer@example.test");
+          await page.getByRole("button", { name: "Load more customers" }).click();
+          await page.getByText("Older record", { exact: true }).waitFor();
+          assert.equal(await page.getByRole("button", { name: "Load more customers" }).count(), 0);
         } else {
           await page.getByRole("alert").getByText("Private customer records are not enabled.").waitFor();
           assert.equal(await page.getByRole("button", { name: "Save customer" }).count(), 0);

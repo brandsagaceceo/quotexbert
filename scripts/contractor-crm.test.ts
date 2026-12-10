@@ -27,9 +27,14 @@ mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: ac
 mock("@/lib/prisma", { prisma: {
   user: { findUnique: async () => ({ id: actor, role, isActive: true }) },
   contractorCustomer: {
-    findMany: async ({ where }: { where: { contractorId: string; nextFollowUpAt?: { lte: Date } } }) => rows.filter((row) =>
-      row.contractorId === where.contractorId && (!where.nextFollowUpAt ||
-        (row.nextFollowUpAt !== null && row.nextFollowUpAt <= where.nextFollowUpAt.lte && ["new", "active"].includes(row.status)))),
+    findFirst: async ({ where }: { where: { id: string; contractorId: string } }) =>
+      rows.find((row) => row.id === where.id && row.contractorId === where.contractorId) ?? null,
+    findMany: async ({ where, cursor }: { where: { contractorId: string; nextFollowUpAt?: { lte: Date } }; cursor?: { id: string } }) => {
+      const filtered = rows.filter((row) =>
+        row.contractorId === where.contractorId && (!where.nextFollowUpAt ||
+          (row.nextFollowUpAt !== null && row.nextFollowUpAt <= where.nextFollowUpAt.lte && ["new", "active"].includes(row.status))));
+      return cursor ? filtered.slice(filtered.findIndex((row) => row.id === cursor.id) + 1) : filtered;
+    },
     create: async ({ data }: { data: Omit<RecordRow, "id" | "updatedAt"> }) => {
       const row = { ...data, id: `customer-${rows.length + 1}`, updatedAt: new Date() };
       rows.push(row);
@@ -93,6 +98,20 @@ async function main() {
   assert.deepEqual(followUps.followUps.map((item: { id: string }) => item.id), ["customer-1"]);
   actor = "contractor-2";
   assert.equal((await (await routes.GET()).json()).followUps.length, 0);
+  actor = "contractor-1";
+  for (let i = 0; i < 103; i++) rows.push({ id: `extra-${i}`, contractorId: actor, homeownerId: null, name: `Customer ${i}`,
+    email: null, phone: null, source: "manual", status: "new", notes: "", nextFollowUpAt: null, updatedAt: new Date() });
+  const first = await (await routes.GET()).json();
+  assert.equal(first.customers.length, 100);
+  assert.equal(first.hasMoreCustomers, true);
+  const second = await (await routes.GET(new Request(`http://localhost?cursor=${encodeURIComponent(first.nextCustomerCursor)}`))).json();
+  assert.equal(second.customers.length, 6);
+  assert.equal(second.hasMoreCustomers, false);
+  assert.equal(new Set([...first.customers, ...second.customers].map((customer: { id: string }) => customer.id)).size, 106);
+  assert.equal((await routes.GET(new Request("http://localhost?cursor="))).status, 400);
+  assert.equal((await routes.GET(new Request("http://localhost?cursor=missing"))).status, 409);
+  actor = "contractor-2";
+  assert.equal((await routes.GET(new Request(`http://localhost?cursor=${encodeURIComponent(first.nextCustomerCursor)}`))).status, 409);
   console.log("Contractor CRM gate, ownership and input checks passed");
 }
 

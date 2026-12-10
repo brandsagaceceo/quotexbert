@@ -39,8 +39,10 @@ No messages or reminders are sent. External inquiries can also be prepared
 through the separately gated one-use links described below.
 The page shows up to 20 overdue or seven-day follow-ups for new and active
 customers; this is a manually checked list, not a notification scheduler or
-quote-specific reminder. Customers outside the 100 most recent records can
-also be edited from this queue.
+quote-specific reminder. The customer list loads 100 records at a time; the
+appointment selector uses the same pagination. Saving or refreshing returns
+to the first page. Concurrent customer edits can change the ordering, so reload
+to see changes that move before the cursor.
 The assistant provides navigation only and does not access customer records.
 
 The API requires `CONTRACTOR_CRM_ENABLED` and
@@ -109,8 +111,8 @@ visit, project work or other appointment; reschedule; manually record a confirma
 received separately; cancel; and download an iCalendar event. Rescheduling resets
 the recorded confirmation and requires the customer to confirm the new time
 separately. No private
-appointment message is sent. The customer selector currently shows at most
-the 100 most recently updated CRM records. The calendar displays upcoming
+appointment message is sent. The customer selector loads CRM records 100 at a
+time. The calendar displays upcoming
 events in the selected month using device-time month boundaries, loading 100
 at a time across marketplace and private appointments. Counts reflect loaded
 appointments; refreshing after changes returns to the first page. Concurrent
