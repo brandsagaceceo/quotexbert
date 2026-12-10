@@ -58,6 +58,28 @@ assert.equal(
   null,
 );
 assert.ok(parseSeoArticleEdits({ ...validArticle, content }, topic));
+const approvedImage =
+  "https://store.public.blob.vercel-storage.com/seo-content/admin/image.webp";
+assert.ok(
+  parseSeoArticleEdits(
+    { ...validArticle, content: `${content}\n\n![Kitchen](${approvedImage})` },
+    topic,
+  ),
+);
+assert.equal(
+  parseSeoArticleEdits(
+    { ...validArticle, content: `${content}\n\n![Kitchen](https://example.com/image.jpg)` },
+    topic,
+  ),
+  null,
+);
+assert.equal(
+  parseSeoArticleEdits(
+    { ...validArticle, content: `${content}\n\n[External](${approvedImage})` },
+    topic,
+  ),
+  null,
+);
 assert.equal(
   parseSeoArticleEdits(
     {

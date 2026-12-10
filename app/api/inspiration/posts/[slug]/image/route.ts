@@ -10,11 +10,12 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: { slug: string } },
 ) {
   if (!isInspirationFeedEnabled())
     return new NextResponse(null, { status: 404 });
+  const variant = request.nextUrl.searchParams.get("variant") === "feed" ? "feed" : "full";
   try {
     const post = await prisma.inspirationPost.findFirst({
       where: {
@@ -37,7 +38,7 @@ export async function GET(
       ) {
         return new NextResponse(null, { status: 404 });
       }
-      image = await normalizeInspirationImage(await readLimited(result.stream));
+      image = await normalizeInspirationImage(await readLimited(result.stream), variant);
     } else if (post.imageUrl && isAllowedPortfolioImageUrl(post.imageUrl)) {
       const response = await fetch(post.imageUrl, {
         redirect: "error",
@@ -58,7 +59,7 @@ export async function GET(
         return new NextResponse(null, { status: 404 });
       }
       const source = await readLimited(body);
-      image = await normalizeInspirationImage(source);
+      image = await normalizeInspirationImage(source, variant);
     } else {
       return new NextResponse(null, { status: 404 });
     }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import {
   buildSeoImageMarkdown,
+  isValidSeoImageMetadata,
   uploadSeoContentImage,
 } from "@/lib/seo/content-images";
 
@@ -24,8 +25,7 @@ export async function POST(request: NextRequest) {
       ) ||
       !file.size ||
       file.size > 10 * 1024 * 1024 ||
-      !alt ||
-      !credit
+      !isValidSeoImageMetadata(alt, credit)
     ) {
       return NextResponse.json(
         {

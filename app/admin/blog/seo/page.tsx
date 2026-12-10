@@ -201,6 +201,7 @@ export default function SeoArticleReviewPage() {
       return;
     }
     setImageBusy(true);
+    setBusy(true);
     setError("");
     try {
       const optimized = await optimizeBrowserPhoto(file, {
@@ -232,6 +233,7 @@ export default function SeoArticleReviewPage() {
       );
     } finally {
       setImageBusy(false);
+      setBusy(false);
     }
   }
 

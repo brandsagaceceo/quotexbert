@@ -3,6 +3,7 @@ import {
   getApprovedAffiliateProducts,
 } from "@/lib/seo/affiliate-products";
 import type { SeoTopic } from "@/lib/seo/topics";
+import { isApprovedSeoImageUrl } from "@/lib/seo/content-image-url";
 
 export interface GeneratedSeoArticle {
   title: string;
@@ -173,18 +174,27 @@ function hasOnlyApprovedInternalLinks(
   allowedLinks: string[],
   allowedAffiliateUrls: string[] = [],
 ) {
-  const links = Array.from(
-    content.matchAll(/\[[^\]]+\]\(([^)]+)\)/g),
-    (match) => match[1] || "",
-  );
   const allowed = new Set(allowedLinks);
-  return links.every(
-    (href) =>
+  return Array.from(content.matchAll(/(!?)\[[^\]]+\]\(([^)]+)\)/g)).every(
+    (match) => {
+      const href = match[2] || "";
+      if (match[1] === "!") {
+        const line = content.slice(
+          content.lastIndexOf("\n", match.index - 1) + 1,
+          content.indexOf("\n", match.index) === -1
+            ? content.length
+            : content.indexOf("\n", match.index),
+        ).trim();
+        return line === match[0] && isApprovedSeoImageUrl(href);
+      }
+      return (
       (href.startsWith("/") &&
         !href.startsWith("//") &&
         !href.includes("..") &&
         allowed.has(href.split(/[?#]/, 1)[0] || "")) ||
-      (allowedAffiliateUrls.includes(href) && isHttpsUrl(href)),
+        (allowedAffiliateUrls.includes(href) && isHttpsUrl(href))
+      );
+    },
   );
 }
 

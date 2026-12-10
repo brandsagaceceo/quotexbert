@@ -1,4 +1,11 @@
 import assert from "node:assert/strict";
+import { privatePhotoThumbnailUrl } from "../lib/private-photo-path";
+
+assert.equal(
+  privatePhotoThumbnailUrl("/api/private-photo?pathname=homeowner-photos%2Fuser%2Fphoto.jpg"),
+  "/api/private-photo?pathname=homeowner-photos%2Fuser%2Fphoto.jpg&variant=thumbnail",
+);
+assert.equal(privatePhotoThumbnailUrl("https://example.test/photo.jpg"), "https://example.test/photo.jpg");
 import {
   getPrivateBlobCredentials,
   isPrivatePhotoOwnedBy,

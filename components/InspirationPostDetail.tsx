@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { Bookmark, Heart, MessageCircle, Send, Sparkles } from "lucide-react";
 import InspirationShareButton from "@/components/InspirationShareButton";
 import { trackEvent } from "@/components/GoogleAnalytics";
+import BlogProductRecommendations from "@/components/BlogProductRecommendations";
+import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
 
 interface PostDetail {
   id: string;
@@ -177,6 +179,10 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
     );
   }
 
+  const recommendationCategory = INSPIRATION_CATEGORIES.find(
+    (category) => category.id === post.category,
+  )?.id;
+
   return (
     <article className="mx-auto max-w-6xl overflow-hidden rounded-[1.7rem] border border-rose-100 bg-white shadow-sm">
       <div className="grid md:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
@@ -257,6 +263,9 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
               </a>
             </section>
           ))}
+          {post.products.length === 0 && recommendationCategory && (
+            <BlogProductRecommendations category={recommendationCategory} surface="inspiration_category" />
+          )}
 
           <div className="mt-6 flex flex-wrap items-center gap-2 border-y border-rose-50 py-4">
             <button

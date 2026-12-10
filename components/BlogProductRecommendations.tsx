@@ -22,7 +22,7 @@ interface RecommendationResponse {
 
 type RecommendationProps =
   | { slug: string; category?: never; surface?: "blog" }
-  | { category: InspirationCategory; slug?: never; surface: "visualizer" };
+  | { category: InspirationCategory; slug?: never; surface: "visualizer" | "saved_project" | "inspiration_category" };
 
 export default function BlogProductRecommendations(props: RecommendationProps) {
   const [data, setData] = useState<RecommendationResponse | null>(null);

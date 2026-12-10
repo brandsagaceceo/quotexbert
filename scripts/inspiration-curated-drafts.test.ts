@@ -101,6 +101,8 @@ async function main() {
   assert.equal(draft.idempotencyKey, "curated-inspiration-v1-2026-04-06");
   assert.equal(draft.relatedBlogSlug, product.relatedBlogSlug);
   assert.equal(draft.productId, product.id);
+  assert.match(String(draft.articleUpdateDraft), /Approved cabinet/);
+  assert.match(String(draft.articleUpdateDraft), /As an Amazon Associate/);
   assert.equal(draft.postId, undefined);
   assert.equal(draft.imageRightsSource, undefined);
   assert.match(String(draft.imagePrompt), /original renovation scene/i);

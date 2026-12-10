@@ -4,6 +4,62 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Connected content continuation — 2026-12-10
+
+- **Images — PARTIAL:** Feed cards now request a 960-by-1200 maximum WebP
+  variant; full Feed images retain their existing dimensions and private,
+  no-store policy. Job-board and saved-project thumbnails are generated at
+  480-by-480 maximum only after the existing private-photo authorization
+  checks; the original image remains unchanged for full viewing and analysis.
+  Thumbnail generation is on demand, not precomputed or cached; other upload
+  paths, dedicated persistent thumbnail storage, and deployed visual/quality
+  checks remain outstanding. Existing portfolio and blog cards use responsive
+  Next Image sizes. Corrected SEO article validation so editorial image
+  Markdown can be saved and scheduled; only public Blob URLs under the
+  `seo-content` path are accepted as images. That hostname pattern does not
+  establish ownership of an arbitrary Blob store; editorial review is required.
+- **Amazon — PARTIAL / GATED:** The existing content dashboard now has an
+  administrator-only Canada tracking-ID setting and an opt-in way to prepare
+  canonical direct product links for manual review. A supplied manual tagged
+  URL takes precedence. Candidates remain inactive until the existing
+  destination, tag and rights checks are completed. The ID is not a credential
+  and does not establish Amazon account approval, link-format eligibility or
+  entitlement to use Amazon content. No account, tag or product was configured.
+  The setting requires the proposed
+  [schema addition](./proposals/amazon-associates-settings.sql) and the existing
+  publishing settings/event tables; **no SQL was executed**. Verify migration
+  history, actual definitions, a recoverable backup and explicit approval
+  before any Production DDL.
+- **Recommendations and content — PARTIAL / GATED:** Published blog articles
+  and Feed details can display active, verified catalogue products matched by
+  category; homeowners can request category-matched suggestions on saved
+  projects without sending project descriptions to the API. Existing
+  disclosures and click events remain. The gated curated Feed bundle worker
+  now prepares a short product-considerations guide section from verified
+  catalogue text; an admin must confirm submitting any linked published-article
+  change for review. Existing duplication and human-approval gates remain.
+  The existing content dashboard now lists recent Feed and SEO items awaiting
+  review, scheduled and published. It is an overview, not a replacement for
+  the two existing editorial workflows.
+- **Amazon integration and reconciliation remain unfinished:** Obtain the
+  approved Amazon.ca Associates tracking ID, site/account approval, permitted
+  linking format, product-image usage rights and Canadian Creators API
+  eligibility/credentials before configuring an integration. Creators API is
+  for authorized product data, not evidence of access to commission reporting.
+  Amazon.ca provides [Associates reports](https://associates.amazon.ca/welcome/topic/reports)
+  and [tracking-ID reporting](https://associates.amazon.ca/help/node/topic/K5TZZ4AWML2QSLA);
+  confirm the actual authorized export format and reconciliation policy before
+  implementing an importer. Analytics clicks are not orders, commissions or
+  payouts. No API connection, report import, commission reconciliation, paid
+  service, publication flag, scheduler or billing change was activated.
+- **Local verification:** Focused SEO validation/image, Feed media/privacy,
+  private-photo authorization/thumbnail, Amazon configuration/link,
+  recommendation, curated-draft and SEO-publishing tests passed, as did
+  `npm run typecheck`. No production deployment or runtime behavior is claimed.
+  Continue remaining image paths, authorized Amazon/reporting and connected
+  editorial scheduling before transitioning to contractor AutoPilot/private
+  office, which remains a separate unfinished roadmap item.
+
 ## Development continuation — 2026-12-10
 
 - Added an admin-only SEO editorial-image upload to the existing Blog Studio.
@@ -11,8 +67,9 @@ This is the single development checklist for the existing QuoteXbert platform.
   eligible JPEG, PNG and WebP files are normalized to bounded WebP display
   images before public Blob storage. The editor requires descriptive alt text
   and a public image credit and inserts the image into the existing article
-  Markdown. The public renderer only displays images from QuoteXbert's trusted
-  public Blob host, with lazy loading and asynchronous decoding.
+  Markdown. The public renderer displays images from public Blob hosts under the
+  `seo-content` path, with lazy loading and asynchronous decoding; the host
+  pattern alone does not verify ownership of the Blob store.
 - This closes the missing manual blog-photo upload path without a schema
   change, migration, paid generation or automatic publication. It does not
   select images automatically, license third-party images, authorize Amazon

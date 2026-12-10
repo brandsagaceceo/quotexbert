@@ -4,7 +4,12 @@ import { uploadImage } from "@/lib/upload";
 import { isApprovedSeoImageUrl } from "@/lib/seo/content-image-url";
 
 const MAX_SOURCE_BYTES = 10 * 1024 * 1024;
-const SAFE_TEXT = /^[^<>\r\n]{3,220}$/;
+const SAFE_ALT = /^[^<>\r\n\[\]\\]{3,220}$/;
+const SAFE_CREDIT = /^[^<>\r\n*\\]{3,220}$/;
+
+export function isValidSeoImageMetadata(alt: string, credit: string): boolean {
+  return SAFE_ALT.test(alt.trim()) && SAFE_CREDIT.test(credit.trim());
+}
 
 export function buildSeoImageMarkdown(
   url: string,
@@ -15,10 +20,7 @@ export function buildSeoImageMarkdown(
   const cleanCredit = credit.trim();
   if (
     !isApprovedSeoImageUrl(url) ||
-    !SAFE_TEXT.test(cleanAlt) ||
-    !SAFE_TEXT.test(cleanCredit) ||
-    cleanAlt.includes("]") ||
-    cleanCredit.includes("*")
+    !isValidSeoImageMetadata(cleanAlt, cleanCredit)
   ) {
     throw new Error("INVALID_SEO_IMAGE_METADATA");
   }

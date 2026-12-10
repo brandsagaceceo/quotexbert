@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
+import { privatePhotoThumbnailUrl } from "@/lib/private-photo-path";
 
 interface JobPhotoGalleryProps {
   photos?: string[] | string | null | undefined;
@@ -49,11 +50,17 @@ export default function JobPhotoGallery({ photos, title = "Project photos", clas
             aria-label={`Open ${title.toLowerCase()} ${index + 1}`}
           >
             <img
-              src={photo}
+              src={privatePhotoThumbnailUrl(photo)}
               alt={`${title} ${index + 1}`}
               className="h-full w-full object-cover transition-transform group-hover:scale-105"
               loading="lazy"
-              onError={() => setFailedPhotos((prev) => new Set(prev).add(photo))}
+              onError={(event) => {
+                if (event.currentTarget.getAttribute("src") !== photo) {
+                  event.currentTarget.src = photo;
+                } else {
+                  setFailedPhotos((prev) => new Set(prev).add(photo));
+                }
+              }}
             />
           </button>
         ))}

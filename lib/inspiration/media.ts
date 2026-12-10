@@ -20,11 +20,12 @@ export function isInspirationImagePath(pathname: string): boolean {
 
 export async function normalizeInspirationImage(
   input: Buffer,
+  variant: "full" | "feed" = "full",
 ): Promise<Buffer> {
   return optimizeDisplayPhoto(input, {
     maxBytes: MAX_INSPIRATION_IMAGE_BYTES,
-    width: 1600,
-    height: 2200,
+    width: variant === "feed" ? 960 : 1600,
+    height: variant === "feed" ? 1200 : 2200,
   });
 }
 

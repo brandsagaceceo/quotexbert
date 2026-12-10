@@ -1,5 +1,17 @@
 # QuoteXbert development handoff
 
+## Connected content continuation — 2026-12-10
+
+- The [master roadmap](./QUOTEXBERT-MASTER-ROADMAP.md#connected-content-continuation--2026-12-10)
+  records the image variants, tracking-ID settings proposal, catalogue
+  recommendations, curated guide draft and unified content overview.
+- Tracking-ID storage requires unapplied schema work and account/link approval.
+  Product API access, licensed imagery, commission reconciliation, generation
+  scheduling and additional image paths remain incomplete. No Production DDL,
+  paid service, billing setting or automation flag was changed.
+- Focused tests and TypeScript passed. Preserve the unrelated unstaged
+  marketplace test edit below; it is not part of this phase.
+
 ## Development continuation — 2026-12-10
 
 - Continued from `fee15f8` on `live` while preserving the unrelated unstaged

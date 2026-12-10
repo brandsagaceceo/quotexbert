@@ -26,6 +26,7 @@ export async function publishDueSeoArticle(now = new Date()) {
       await tx.$queryRaw`SELECT "id" FROM "seo_publishing_settings" WHERE "id" = ${"default"} FOR UPDATE`;
       const settings = await tx.seoPublishingSettings.findUnique({
         where: { id: "default" },
+        select: { autoPublish: true, paused: true, weeklyLimit: true },
       });
       if (!settings || !settings.autoPublish || settings.paused)
         return { publishedCount: 0, reason: "disabled" };
@@ -150,6 +151,7 @@ export async function publishDueSeoArticle(now = new Date()) {
         await tx.seoPublishingSettings.update({
           where: { id: "default" },
           data: { lastPublishedAt: now },
+          select: { id: true },
         });
         await tx.seoPublishingEvent.create({
           data: {

@@ -7,6 +7,7 @@ import {
   isSafeInspirationText,
 } from "@/lib/inspiration/safety";
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
+import { buildAmazonCanadaProductLink } from "@/lib/inspiration/amazon-associates";
 
 export const dynamic = "force-dynamic";
 const ASIN_PATTERN = /^[A-Z0-9]{10}$/;
@@ -68,8 +69,17 @@ export async function POST(request: NextRequest) {
         : "";
     const destinationUrl =
       typeof body.destinationUrl === "string" ? body.destinationUrl.trim() : "";
-    const trackingUrl =
+    let trackingUrl =
       typeof body.trackingUrl === "string" ? body.trackingUrl.trim() : "";
+    if (!trackingUrl && body.useConfiguredTag === "on") {
+      const settings = await prisma.seoPublishingSettings.findUnique({
+        where: { id: "default" },
+        select: { amazonCanadaTag: true },
+      });
+      trackingUrl = settings?.amazonCanadaTag
+        ? buildAmazonCanadaProductLink(destinationUrl, settings.amazonCanadaTag) || ""
+        : "";
+    }
     const description =
       typeof body.description === "string" ? body.description.trim() : "";
     const relatedBlogSlug =

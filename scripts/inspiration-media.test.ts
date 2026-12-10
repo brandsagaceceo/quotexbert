@@ -16,6 +16,9 @@ async function main() {
   assert.equal(metadata.format, "webp");
   assert.equal(metadata.width, 1600);
   assert.equal(metadata.height, 800);
+  const feedMetadata = await sharp(await normalizeInspirationImage(image, "feed")).metadata();
+  assert.equal(feedMetadata.width, 960);
+  assert.equal(feedMetadata.height, 480);
   await assert.rejects(() =>
     normalizeInspirationImage(Buffer.from("not an image")),
   );

@@ -8,6 +8,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { Plus, Sparkles, BookOpen, Upload, Trash2, ExternalLink, Pencil } from "lucide-react";
 import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
+import BlogProductRecommendations from "@/components/BlogProductRecommendations";
+import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
+import { privatePhotoThumbnailUrl } from "@/lib/private-photo-path";
 
 interface SavedProject {
   id: string;
@@ -64,6 +67,7 @@ export default function SavedProjectsPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [recommendationProject, setRecommendationProject] = useState<string | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -324,6 +328,7 @@ export default function SavedProjectsPage() {
             {projects.map((project) => {
               const originalPhoto = parseProjectImageUrls(project.photos)[0];
               const visualizerImage = parseProjectImageUrls(project.visualizerImages)[0];
+              const recommendationCategory = getRecommendationCategory(`${project.category} ${project.title} ${project.description}`);
               return (
               <div key={project.id} className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
                 <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
@@ -340,7 +345,7 @@ export default function SavedProjectsPage() {
                         {originalPhoto && (
                           <div>
                             <div className="relative h-32 overflow-hidden rounded-lg bg-gray-100">
-                              <Image src={originalPhoto} alt={`Original photo for ${project.title}`} fill unoptimized className="object-cover" />
+                              <Image src={privatePhotoThumbnailUrl(originalPhoto)} alt={`Original photo for ${project.title}`} fill unoptimized sizes="(max-width: 640px) 50vw, 288px" className="object-cover" />
                             </div>
                             <p className="mt-1 text-xs text-gray-500">Original photo</p>
                           </div>
@@ -422,6 +427,15 @@ export default function SavedProjectsPage() {
                         Edit Project
                       </button>
                     )}
+                    {recommendationCategory && (
+                      <button
+                        type="button"
+                        onClick={() => setRecommendationProject(recommendationProject === project.id ? null : project.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-200"
+                      >
+                        {recommendationProject === project.id ? "Hide product ideas" : "See product ideas"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() =>
@@ -449,6 +463,9 @@ export default function SavedProjectsPage() {
                     </button>
                   </div>
                 </div>
+                {recommendationProject === project.id && recommendationCategory && (
+                  <BlogProductRecommendations category={recommendationCategory} surface="saved_project" />
+                )}
                 {editing?.id === project.id && (
                   <form onSubmit={handleSaveEdit} className="mt-4 space-y-3 border-t border-gray-200 pt-4">
                     <label className="block text-sm font-medium text-gray-700">

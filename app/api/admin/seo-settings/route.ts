@@ -79,6 +79,7 @@ export async function PUT(request: Request) {
         where: { id: "default" },
         create: { id: "default", weeklyLimit, autoPublish, paused },
         update: { weeklyLimit, autoPublish, paused },
+        select: { id: true },
       });
       await tx.seoPublishingEvent.create({
         data: {

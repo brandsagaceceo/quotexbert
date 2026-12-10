@@ -1,6 +1,7 @@
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
 import { prisma } from "@/lib/prisma";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
+import { AMAZON_ASSOCIATE_DISCLOSURE } from "@/lib/inspiration/constants";
 import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
 import {
   isApprovedAmazonCaUrl,
@@ -86,12 +87,13 @@ export async function createCuratedInspirationDraft(now = new Date()) {
     if (!staticBlog && !article) continue;
 
     const caption = `Explore ${product.name} for your renovation planning. ${product.description.slice(0, 650)} Review the related guide and check current product details before deciding.`;
+    const articleUpdateDraft = `## Product considerations\n\n${product.name}: ${product.description.slice(0, 650)}\n\nCheck current product details and suitability for your project before buying.\n\n${AMAZON_ASSOCIATE_DISCLOSURE}`;
     const shareTitle = product.name.slice(0, 120);
     const shareDescription = product.description.slice(0, 500);
     const imageAlt = `Original renovation idea for ${category.label.toLowerCase()}`;
     const imagePrompt = `Create an original renovation scene inspired by ${category.label.toLowerCase()}. Do not include logos, text, people, QR codes, contact information or product photography.`;
     if (
-      ![caption, shareTitle, shareDescription, imageAlt, imagePrompt].every(
+      ![caption, articleUpdateDraft, shareTitle, shareDescription, imageAlt, imagePrompt].every(
         isSafeInspirationText,
       )
     )
@@ -105,6 +107,7 @@ export async function createCuratedInspirationDraft(now = new Date()) {
           relatedBlogSlug: product.relatedBlogSlug,
           status: "pending_review",
           caption,
+          articleUpdateDraft,
           imagePrompt,
           imageAlt,
           shareTitle,

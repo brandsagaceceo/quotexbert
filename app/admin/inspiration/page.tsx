@@ -43,6 +43,14 @@ interface PostRecord {
   }[];
 }
 
+interface SeoOverviewArticle {
+  id: string;
+  title: string;
+  status: string;
+  scheduledFor: string | null;
+  autoScheduleAuthorized: boolean | null;
+}
+
 interface ReviewQueue {
   enabled: boolean;
   posts: PostRecord[];
@@ -100,6 +108,11 @@ export default function InspirationAdminPage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [amazonTag, setAmazonTag] = useState("");
+  const [amazonSettingsError, setAmazonSettingsError] = useState("");
+  const [amazonSettingsLoaded, setAmazonSettingsLoaded] = useState(false);
+  const [seoArticles, setSeoArticles] = useState<SeoOverviewArticle[] | null>(null);
+  const [seoOverviewError, setSeoOverviewError] = useState("");
   const [productChecks, setProductChecks] = useState<
     Record<
       string,
@@ -149,6 +162,58 @@ export default function InspirationAdminPage() {
   useEffect(() => {
     void loadQueue();
   }, [loadQueue]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/seo-articles", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to load SEO articles.");
+        if (active) setSeoArticles(data.articles);
+      })
+      .catch((cause: unknown) => {
+        if (active) setSeoOverviewError(cause instanceof Error ? cause.message : "Unable to load SEO articles.");
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/inspiration/settings", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Unable to load Amazon settings.");
+        if (active) {
+          setAmazonTag(data.amazonCanadaTag);
+          setAmazonSettingsLoaded(true);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) setAmazonSettingsError(cause instanceof Error ? cause.message : "Unable to load Amazon settings.");
+      });
+    return () => { active = false; };
+  }, []);
+
+  const saveAmazonSettings = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setAmazonSettingsError("");
+    try {
+      const response = await fetch("/api/admin/inspiration/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amazonCanadaTag: amazonTag }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save Amazon settings.");
+      setAmazonTag(data.amazonCanadaTag);
+      setNotice("Tracking ID saved. Every product and link still requires manual approval.");
+    } catch (cause) {
+      setAmazonSettingsError(cause instanceof Error ? cause.message : "Unable to save Amazon settings.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const submitProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -482,6 +547,61 @@ export default function InspirationAdminPage() {
 
         {queue && (
           <>
+            <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-black text-[#260611]">Content overview</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Recent Feed posts and SEO articles. Publication still requires existing approvals, flags and a scheduler.
+              </p>
+              {seoOverviewError && <p role="alert" className="mt-2 text-sm text-red-700">{seoOverviewError}</p>}
+              {!seoArticles && !seoOverviewError && <p role="status" className="mt-2 text-sm text-slate-600">Loading SEO articles…</p>}
+              <div className="mt-4 grid gap-4 md:grid-cols-3">
+                {[
+                  {
+                    label: "Awaiting review",
+                    posts: queue.posts.filter((post) => post.status === "pending"),
+                    articles: (seoArticles || []).filter((article) => article.status === "draft"),
+                  },
+                  {
+                    label: "Scheduled",
+                    posts: queue.posts.filter((post) => post.status === "scheduled"),
+                    articles: (seoArticles || []).filter((article) => article.status === "approved" && article.autoScheduleAuthorized === true),
+                  },
+                  {
+                    label: "Published",
+                    posts: queue.posts.filter((post) => post.status === "published"),
+                    articles: (seoArticles || []).filter((article) => article.status === "published"),
+                  },
+                ].map((group) => (
+                  <div key={group.label} className="rounded-xl bg-slate-50 p-4">
+                    <h3 className="font-bold text-slate-900">{group.label}</h3>
+                    <ul className="mt-2 space-y-1 text-sm text-slate-700">
+                      {group.posts.slice(0, 5).map((post) => (
+                        <li key={post.id}>Feed: {post.title}</li>
+                      ))}
+                      {group.articles.slice(0, 5).map((article) => (
+                        <li key={article.id}>Blog: {article.title}</li>
+                      ))}
+                      {!group.posts.length && !group.articles.length && seoArticles && <li>No recent items.</li>}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-slate-500">Showing up to five recent Feed posts and five recent articles in each group. Manage Feed items below and articles in SEO Blog Studio.</p>
+            </section>
+            <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+              <h2 className="text-xl font-black text-[#260611]">Amazon Canada Associates</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Enter an ID from your approved Amazon.ca Associates account. Product links remain inactive until reviewed; verify that generated links comply with Amazon&apos;s current terms for this site.
+              </p>
+              {amazonSettingsError && <p role="alert" className="mt-3 text-sm text-red-700">{amazonSettingsError}</p>}
+              <form onSubmit={saveAmazonSettings} className="mt-4 flex flex-wrap items-end gap-3">
+                <label className="text-sm font-medium text-slate-700">
+                  Canada tracking ID
+                  <input value={amazonTag} onChange={(event) => setAmazonTag(event.target.value)} maxLength={64} className={`${inputClass} mt-1`} />
+                </label>
+                <button disabled={saving || !amazonSettingsLoaded} className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">Save tracking ID</button>
+              </form>
+            </section>
             <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
                 ["Posts awaiting review", queue.postCounts.pending || 0],
@@ -561,11 +681,14 @@ export default function InspirationAdminPage() {
                   <input
                     name="trackingUrl"
                     type="url"
-                    required
                     className={adminInput}
-                    placeholder="Exact Amazon.ca tagged link"
+                    placeholder="Exact approved Amazon.ca tagged link (optional if using configured ID)"
                   />
                 </AdminField>
+                <label className="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
+                  <input type="checkbox" name="useConfiguredTag" className="mt-1" />
+                  If no manual link is provided, prepare a link using the configured ID and a direct Amazon.ca product URL. Confirm its eligibility and format before approval.
+                </label>
                 <AdminField label="Related published blog slug">
                   <input
                     name="relatedBlogSlug"
@@ -1082,6 +1205,11 @@ function BundleReviewCard({
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    if (
+      bundle.article?.status === "published" &&
+      String(form.get("articleUpdateDraft") || "").trim() &&
+      !window.confirm("Send this guide update to Blog Studio for review? It will not be published automatically.")
+    ) return;
     const product = bundle.product
       ? {
           name: String(form.get("productName") || ""),

@@ -11,6 +11,7 @@ import { privatePhotoAccessAllowed } from "@/lib/private-photo-records";
 import {
   marketplaceTestLeadWhereForContractor,
 } from "@/lib/marketplace-test-isolation";
+import { optimizeDisplayPhoto } from "@/lib/image-optimization";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +91,39 @@ export async function GET(request: NextRequest) {
     const contentType = result.blob.contentType;
     if (typeof contentType !== "string" || !contentType.startsWith("image/")) {
       return NextResponse.json({ error: "Unsupported photo type" }, { status: 415 });
+    }
+
+    if (request.nextUrl.searchParams.get("variant") === "thumbnail") {
+      if (!result.stream) {
+        return NextResponse.json({ error: "Photo not found" }, { status: 404 });
+      }
+      const reader = result.stream.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.byteLength;
+          if (size > 5 * 1024 * 1024) throw new Error("IMAGE_SIZE_INVALID");
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      const thumbnail = await optimizeDisplayPhoto(Buffer.concat(chunks), {
+        maxBytes: 5 * 1024 * 1024,
+        width: 480,
+        height: 480,
+        declaredType: contentType,
+      });
+      return new NextResponse(new Uint8Array(thumbnail), {
+        headers: {
+          "Content-Type": "image/webp",
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "private, no-store",
+        },
+      });
     }
 
     return new NextResponse(result.stream, {

@@ -22,6 +22,7 @@ async function main() {
   const scheduledFor = new Date("2026-04-06T14:00:00Z");
   await prisma.seoPublishingSettings.create({
     data: { id: "default", autoPublish: true, weeklyLimit: 3 },
+    select: { id: true },
   });
   const makeArticle = (id: string, topicId: string) => ({
     id,
@@ -125,6 +126,7 @@ async function main() {
     (
       await prisma.seoPublishingSettings.findUniqueOrThrow({
         where: { id: "default" },
+        select: { lastPublishedAt: true },
       })
     ).lastPublishedAt,
     null,

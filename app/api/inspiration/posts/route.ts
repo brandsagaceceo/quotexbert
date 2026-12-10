@@ -172,7 +172,7 @@ export async function GET(request: NextRequest) {
           category: post.category,
           contentType: post.contentType,
           imageAlt: post.imageAlt,
-          imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image`,
+          imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image?variant=feed`,
           aiGenerated: post.aiGenerated,
           beforeAfter: post.beforeAfter,
           relatedBlogSlug: post.relatedBlogSlug,

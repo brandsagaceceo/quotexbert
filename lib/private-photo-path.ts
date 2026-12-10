@@ -39,3 +39,9 @@ export function isPrivatePhotoOwnedBy(photoUrl: string, userId: string): boolean
   const pathname = privatePhotoPath(photoUrl);
   return Boolean(pathname?.startsWith(`${PRIVATE_PHOTO_ROOT}/${userId}/`));
 }
+
+export function privatePhotoThumbnailUrl(photoUrl: string): string {
+  const pathname = privatePhotoPath(photoUrl);
+  if (!pathname) return photoUrl;
+  return `${privatePhotoUrl(pathname)}&variant=thumbnail`;
+}

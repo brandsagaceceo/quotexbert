@@ -6,6 +6,8 @@ import {
   isApprovedAmazonTrackingUrl,
 } from "@/lib/inspiration/safety";
 import { AMAZON_ASSOCIATE_DISCLOSURE } from "@/lib/inspiration/constants";
+import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
+import { blogPostMetadata } from "@/app/blog/blog-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +19,24 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   try {
+    const staticArticle = Object.prototype.hasOwnProperty.call(blogPostMetadata, params.slug)
+      ? blogPostMetadata[params.slug]
+      : null;
+    const article = staticArticle
+      ? null
+      : await prisma.seoArticle.findFirst({
+          where: { slug: params.slug, status: "published", publishedAt: { not: null } },
+          select: { category: true },
+        });
+    if (!staticArticle && !article)
+      return NextResponse.json({ error: "Article not found." }, { status: 404 });
+    const category = getRecommendationCategory(staticArticle?.category || article?.category || "");
     const products = await prisma.affiliateProduct.findMany({
       where: {
-        relatedBlogSlug: params.slug,
+        OR: [
+          { relatedBlogSlug: params.slug },
+          ...(category ? [{ category }] : []),
+        ],
         active: true,
         editorialStatus: "approved",
         verificationStatus: "verified",
