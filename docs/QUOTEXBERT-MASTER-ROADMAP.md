@@ -6,6 +6,12 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Affiliate category matching — IMPLEMENTED / LOCAL TESTED:** The shared
+  matcher recognizes plural renovation labels such as Kitchens, Bathrooms,
+  Living rooms and Decks, as well as the existing `living-room` category ID.
+  Existing catalogue verification, approval and link-validation requirements
+  still apply. Focused category and safe-link tests and TypeScript passed;
+  real catalogue and production behavior remain unverified.
 - **Project conversation inbox — IMPLEMENTED / LOCAL TESTED:** The contractor
   dashboard shows up to five recent project conversations with unread messages,
   using the existing authenticated conversation list and links to the existing

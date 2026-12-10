@@ -2,6 +2,10 @@
 
 ## Connected content continuation — 2026-12-10
 
+- The shared affiliate recommendation category matcher recognizes plural
+  renovation labels and the existing `living-room` category ID. Catalogue
+  approval and safe-link checks remain unchanged. Focused category and
+  safe-link tests and TypeScript passed; production behavior is unverified.
 - The contractor dashboard now shows up to five recent unread project
   conversations via the existing authenticated conversation API, with links
   to the existing conversation page. This is separate from the Messages inbox,

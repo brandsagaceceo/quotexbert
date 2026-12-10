@@ -74,6 +74,20 @@ async function main() {
     getRecommendationCategory("Replace bathroom tile"),
     "bathroom-renovation",
   );
+  for (const [label, expected] of [
+    ["Kitchens", "kitchen-renovation"],
+    ["Bathrooms", "bathroom-renovation"],
+    ["Basements", "basement-renovation"],
+    ["Living rooms", "living-room"],
+    ["living-room", "living-room"],
+    ["Bedrooms", "bedroom"],
+    ["Floors", "flooring-installation-repair"],
+    ["Decks", "decks-fences"],
+    ["fences", "decks-fences"],
+    ["landscapes", "landscaping"],
+  ] as const) {
+    assert.equal(getRecommendationCategory(label), expected, label);
+  }
   assert.equal(
     getRecommendationCategory("Something completely different"),
     null,
