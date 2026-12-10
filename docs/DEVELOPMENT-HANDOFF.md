@@ -2,6 +2,17 @@
 
 ## Contractor Virtual Office — private customer increment
 
+Receipt removal is prepared for registered job and private-project photos
+behind default-off `CONTRACTOR_RECEIPT_REMOVAL_ENABLED`, applicable receipt
+gates and reconciliation gates. It detaches the receipt transactionally and
+queues the registry object for existing reconciliation, without deleting the
+expense. Cleanup is unscheduled and physical deletion is not immediate or
+guaranteed; unregistered legacy photos are rejected. The existing tombstone
+retention limitation remains. Focused mocked API/browser, reconciliation and
+TypeScript checks passed; real database locking, storage and production are
+unverified. Do not enable before retention policy, cleanup operations and
+recovery are approved and verified.
+
 The existing private-project labor calculator can also add manually entered
 materials, subcontractor and other selling charges to a preliminary subtotal.
 It adds no tax or markup, does not create expense entries or quote documents,

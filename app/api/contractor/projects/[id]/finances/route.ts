@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadFinancialEntries } from "@/lib/contractor-finances/entries";
+import { isReceiptRemovalEnabled } from "@/lib/contractor-finances/receipts";
 import { parseFinancialEntry } from "@/lib/contractor-finances/policy";
 import { arePrivateProjectReceiptsEnabled, getFinancialProject, readFinancialBody } from "@/lib/contractor-finances/server";
 import { prisma } from "@/lib/prisma";
@@ -18,6 +19,7 @@ export async function GET(_request: Request, { params }: Context) {
       job: { id: actor.project.id, title: actor.project.title }, ...financials,
       quotedValueCents: actor.project.contractorQuotedValueCents,
       quotes: [], hasMoreQuotes: false, receiptUploadsEnabled: arePrivateProjectReceiptsEnabled(),
+      receiptRemovalEnabled: arePrivateProjectReceiptsEnabled() && isReceiptRemovalEnabled(),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[PRIVATE PROJECT FINANCES] Failed to load", { errorType: error instanceof Error ? error.name : "UnknownError" });

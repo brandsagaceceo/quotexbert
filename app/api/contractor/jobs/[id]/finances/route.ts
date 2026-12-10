@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { areContractorReceiptsEnabled, parseFinancialEntry } from "@/lib/contractor-finances/policy";
 import { loadFinancialEntries } from "@/lib/contractor-finances/entries";
+import { isReceiptRemovalEnabled } from "@/lib/contractor-finances/receipts";
 import { getFinancialJob, readFinancialBody } from "@/lib/contractor-finances/server";
 import { prisma } from "@/lib/prisma";
 
@@ -31,6 +32,7 @@ export async function GET(_request: Request, { params }: Context) {
     }
     return NextResponse.json({
       job: actor.job, ...financials, receiptUploadsEnabled: areContractorReceiptsEnabled(),
+      receiptRemovalEnabled: areContractorReceiptsEnabled() && isReceiptRemovalEnabled(),
       quotes: quotes.slice(0, 10), hasMoreQuotes: quotes.length > 10,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {

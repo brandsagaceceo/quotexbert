@@ -17,6 +17,7 @@ type Result = {
   job: { title: string }; entries: Entry[]; totals: Array<{ basis: FinancialBasis; category: FinancialCategory; amountCents: number }>; hasMore: boolean;
   quotes: PlanningQuote[]; hasMoreQuotes: boolean;
   receiptUploadsEnabled: boolean;
+  receiptRemovalEnabled?: boolean;
 };
 type Form = { basis: FinancialBasis; category: FinancialCategory; amount: string; description: string; occurredOn: string; merchant: string; subtotal: string; tax: string };
 const emptyForm = (): Form => ({ basis: "actual", category: "materials", amount: "", description: "", occurredOn: "", merchant: "", subtotal: "", tax: "" });
@@ -207,6 +208,20 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
     } catch (cause) { setError(`${cause instanceof Error ? cause.message : "Unable to delete the entry."} Reload before retrying if the result is uncertain.`); }
     finally { setSaving(false); }
   };
+  const removeReceipt = async (entry: Entry) => {
+    if (saving || !result?.receiptRemovalEnabled) return;
+    if (!window.confirm("Remove this receipt from the expense? The photo will be queued for storage cleanup, which is not immediate or guaranteed. The expense and its other details remain.")) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`${base}/${encodeURIComponent(entry.id)}/receipt`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to remove the receipt.");
+      setNotice("Receipt removed from the expense and queued for storage cleanup. Physical deletion is not immediate or guaranteed.");
+      try { await load(); } catch { setResult(null); setError("Receipt was removed, but the list could not be refreshed. Reload the page."); }
+    } catch (cause) {
+      setError(`${cause instanceof Error ? cause.message : "Unable to remove the receipt."} Reload before retrying if the result is uncertain.`);
+    } finally { setSaving(false); }
+  };
   const totals = result?.totals ?? [];
   const actual = totals.filter((item) => item.basis === "actual");
   const estimated = totals.filter((item) => item.basis === "estimated");
@@ -363,11 +378,12 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
           }}>Edit</button>
           {!entry.hasReceipt
             ? <button type="button" disabled={saving} className="ml-3 text-sm font-semibold text-rose-700 underline disabled:opacity-50" onClick={() => deleteEntry(entry)}>Delete</button>
-            : <p className="mt-1 text-sm text-slate-600">Entries with receipt photos cannot be deleted yet.</p>}
+            : <p className="mt-1 text-sm text-slate-600">{result.receiptRemovalEnabled ? "Remove the receipt before deleting this entry." : "Entries with receipt photos cannot be deleted yet."}</p>}
           {entry.basis === "actual" && entry.category !== "revenue" && (result.receiptUploadsEnabled
             ? entry.hasReceipt
               ? <>
                 <a href={`${base}/${encodeURIComponent(entry.id)}/receipt`} target="_blank" rel="noopener noreferrer" className="ml-3 text-sm font-semibold text-rose-700 underline">View receipt</a>
+                {result.receiptRemovalEnabled && <button type="button" disabled={saving} onClick={() => void removeReceipt(entry)} className="ml-3 text-sm font-semibold text-rose-700 underline disabled:opacity-50">Remove receipt</button>}
                 <ReceiptTextSuggestions url={`${base}/${encodeURIComponent(entry.id)}/receipt`} disabled={saving} onApply={(suggestions) => {
                   if (dirty && !window.confirm("Discard your unsaved entry changes and review these suggestions?")) return;
                   setEditing(entry.id);

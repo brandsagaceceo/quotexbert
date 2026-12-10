@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { areContractorReceiptsEnabled } from "@/lib/contractor-finances/policy";
 import { arePrivateProjectReceiptsEnabled, getFinancialJob, getFinancialProject } from "@/lib/contractor-finances/server";
+import { isReceiptReconciliationEnabled } from "@/lib/contractor-finances/receipt-reconciliation";
 import { validateOriginalPhoto } from "@/lib/image-optimization";
 import { prisma } from "@/lib/prisma";
 import { createContractorReceiptPath, getContractorReceipt, uploadContractorReceipt } from "@/lib/upload";
@@ -11,6 +12,10 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
+
+export function isReceiptRemovalEnabled(): boolean {
+  return process.env.CONTRACTOR_RECEIPT_REMOVAL_ENABLED === "true" && isReceiptReconciliationEnabled();
+}
 
 async function getReceiptScope(subject: Subject, id: string): Promise<
   { response: NextResponse } | { contractorId: string; where: Prisma.ContractorJobFinancialEntryWhereInput }
@@ -95,6 +100,7 @@ export async function postReceipt(subject: Subject, id: string, entryId: string,
       console.error("[CONTRACTOR RECEIPT] Invalid image", { errorType: error instanceof Error ? error.name : "UnknownError" });
       return NextResponse.json({ error: "The receipt image could not be validated." }, { status: 400 });
     }
+
     const pathname = createContractorReceiptPath(actor.contractorId, entryId, contentType);
     await prisma.contractorReceiptObject.create({
       data: { pathname, contractorId: actor.contractorId, entryId, nextCheckAt: new Date(Date.now() + HOUR_MS) },
@@ -131,5 +137,40 @@ export async function postReceipt(subject: Subject, id: string, entryId: string,
   } catch (error) {
     console.error("[CONTRACTOR RECEIPT] Failed to save", { errorType: error instanceof Error ? error.name : "UnknownError" });
     return NextResponse.json({ error: "Unable to save receipt." }, { status: 500 });
+  }
+}
+
+export async function removeReceipt(subject: Subject, id: string, entryId: string) {
+  try {
+    if (!isReceiptRemovalEnabled()) return NextResponse.json({ error: "Receipt removal is not enabled." }, { status: 503 });
+    const actor = await getReceiptScope(subject, id);
+    if ("response" in actor) return actor.response;
+    const entry = await prisma.contractorJobFinancialEntry.findFirst({
+      where: { ...actor.where, id: entryId, basis: "actual", category: { not: "revenue" } },
+      select: { receiptPath: true },
+    });
+    if (!entry?.receiptPath) return NextResponse.json({ error: "Receipt not found." }, { status: 404 });
+    const pathname = entry.receiptPath;
+    const removed = await prisma.$transaction(async (tx) => {
+      const objects = await tx.$queryRaw<Array<{ state: string; contractorId: string; entryId: string }>>`
+        SELECT "state", "contractorId", "entryId" FROM "contractor_receipt_objects" WHERE "pathname" = ${pathname} FOR UPDATE
+      `;
+      const object = objects[0];
+      if (!object || object.state !== "attached" || object.contractorId !== actor.contractorId || object.entryId !== entryId) return false;
+      const updated = await tx.contractorJobFinancialEntry.updateMany({
+        where: { ...actor.where, id: entryId, receiptPath: pathname, basis: "actual", category: { not: "revenue" } },
+        data: { receiptPath: null },
+      });
+      if (updated.count !== 1) return false;
+      await tx.contractorReceiptObject.update({
+        where: { pathname }, data: { state: "deleting", nextCheckAt: new Date() },
+      });
+      return true;
+    });
+    if (!removed) return NextResponse.json({ error: "The receipt changed or is not registered for removal. Reload or contact support." }, { status: 409 });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("[CONTRACTOR RECEIPT] Removal outcome uncertain", { errorType: error instanceof Error ? error.name : "UnknownError" });
+    return NextResponse.json({ error: "Receipt removal could not be confirmed. Reload before retrying." }, { status: 500 });
   }
 }

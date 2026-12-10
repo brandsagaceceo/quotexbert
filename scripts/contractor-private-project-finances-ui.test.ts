@@ -21,6 +21,7 @@ async function main() {
         const body = typeof options?.body === "string" ? JSON.parse(options.body) : null;
         window.calls.push({ url, method, body });
         if (url.endsWith("/receipt") && method === "POST") { window.hasReceipt = true; return { ok: true, json: async () => ({ success: true }) }; }
+        if (url.endsWith("/receipt") && method === "DELETE") { window.hasReceipt = false; return { ok: true, json: async () => ({ success: true }) }; }
         return { ok: true, json: async () => ({ job: { title: "Kitchen" }, entries: [
           { id: "expense-1", basis: "actual", category: "materials", amountCents: 5000, description: "Supplies",
             occurredOn: "2026-03-01", merchant: null, subtotalCents: null, taxCents: null, hasReceipt: window.hasReceipt }
@@ -28,7 +29,7 @@ async function main() {
           { basis: "actual", category: "revenue", amountCents: 15000 },
           { basis: "actual", category: "materials", amountCents: 5000 },
           { basis: "estimated", category: "labour", amountCents: 4000 }
-        ], hasMore: false, quotes: [], hasMoreQuotes: false, receiptUploadsEnabled: true, quotedValueCents: 20000 }) };
+        ], hasMore: false, quotes: [], hasMoreQuotes: false, receiptUploadsEnabled: true, receiptRemovalEnabled: true, quotedValueCents: 20000 }) };
       };
       const exports = {};
       const router = { push: () => {} };
@@ -71,8 +72,16 @@ async function main() {
     const receiptLink = page.getByRole("link", { name: "View receipt" });
     await receiptLink.waitFor();
     assert.equal(await receiptLink.getAttribute("href"), "/api/contractor/projects/project-1/finances/expense-1/receipt");
+    page.once("dialog", (dialog) => void dialog.dismiss());
+    await page.getByRole("button", { name: "Remove receipt" }).click();
+    assert.equal(await page.evaluate(() => (window as unknown as { calls: Array<{ method: string }> }).calls.filter((call) => call.method === "DELETE").length), 0);
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "Remove receipt" }).click();
+    await page.getByText("Receipt removed from the expense and queued for storage cleanup. Physical deletion is not immediate or guaranteed.").waitFor();
+    await page.getByRole("button", { name: "Delete", exact: true }).waitFor();
     const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string; body: { amountCents?: number } | null }> }).calls);
     assert.ok(calls.some((call) => call.url === "/api/contractor/projects/project-1/finances/expense-1/receipt" && call.method === "POST"));
+    assert.ok(calls.some((call) => call.url === "/api/contractor/projects/project-1/finances/expense-1/receipt" && call.method === "DELETE"));
     assert.equal(calls.find((call) => call.method === "POST" && call.url === "/api/contractor/projects/project-1/finances")?.body?.amountCents, 2500);
     console.log("Private project finance UI and recorded profit checks passed");
   } finally { await browser.close(); }

@@ -23,7 +23,7 @@ let cleanupBeforeAttach = false;
 let uploads = 0;
 let deletes = 0;
 let sequence = 0;
-const objects = new Map<string, { state: string; nextCheckAt: Date }>();
+const objects = new Map<string, { state: string; nextCheckAt: Date; contractorId: string; entryId: string }>();
 let savedBytes = Buffer.alloc(0);
 mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: actor } }) });
 const db = {
@@ -40,27 +40,30 @@ const db = {
       if (where.category && where.category.not === category) return null;
       return { receiptPath };
     },
-    updateMany: async ({ where, data }: { where: { id: string; contractorId: string; receiptPath?: null }; data: { receiptPath?: string; basis?: string; category?: string } }) => {
+    updateMany: async ({ where, data }: { where: { id: string; contractorId: string; receiptPath?: string | null }; data: { receiptPath?: string | null; basis?: string; category?: string } }) => {
       if (failWrite) throw new Error("uncertain write");
-      if (forceConflict || where.contractorId !== "contractor-1" || where.id !== "entry" || (where.receiptPath === null && receiptPath !== null)) return { count: 0 };
-      if (data.receiptPath) receiptPath = data.receiptPath;
+      if (forceConflict || where.contractorId !== "contractor-1" || where.id !== "entry" ||
+        (where.receiptPath !== undefined && where.receiptPath !== receiptPath)) return { count: 0 };
+      if (data.receiptPath !== undefined) receiptPath = data.receiptPath;
       if (data.basis) basis = data.basis;
       if (data.category) category = data.category;
       return { count: 1 };
     },
   },
   contractorReceiptObject: {
-    create: async ({ data }: { data: { pathname: string; nextCheckAt: Date } }) => {
-      objects.set(data.pathname, { state: "pending", nextCheckAt: data.nextCheckAt });
+    create: async ({ data }: { data: { pathname: string; nextCheckAt: Date; contractorId: string; entryId: string } }) => {
+      objects.set(data.pathname, { state: "pending", nextCheckAt: data.nextCheckAt, contractorId: data.contractorId, entryId: data.entryId });
     },
     update: async ({ where, data }: { where: { pathname: string }; data: { state: string; nextCheckAt: Date } }) => {
-      objects.set(where.pathname, data);
+      const object = objects.get(where.pathname);
+      if (!object) throw new Error("Missing registry object");
+      objects.set(where.pathname, { ...object, ...data });
     },
   },
   $queryRaw: async (_query: TemplateStringsArray, pathname: string) => {
     const object = objects.get(pathname);
     if (object && cleanupBeforeAttach) object.state = "deleting";
-    return object ? [{ state: object.state }] : [];
+    return object ? [object] : [];
   },
 };
 mock("@/lib/prisma", { prisma: { ...db, $transaction: async (run: (tx: typeof db) => Promise<unknown>) => run(db) } });
@@ -129,6 +132,35 @@ async function main() {
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
   const patch = new Request("http://localhost/entry", { method: "PATCH", body: JSON.stringify({ ...input, basis: "estimated", merchant: "", subtotalCents: null, taxCents: null }) });
   assert.equal((await update.PATCH(patch, params)).status, 409);
+  assert.equal((await route.DELETE(get(), params)).status, 503);
+  process.env.CONTRACTOR_RECEIPT_REMOVAL_ENABLED = "true";
+  assert.equal((await route.DELETE(get(), params)).status, 503);
+  process.env.CONTRACTOR_RECEIPT_RECONCILIATION_ENABLED = "true";
+  process.env.CONTRACTOR_RECEIPT_RECONCILIATION_PREVIEW_ENABLED = "true";
+  actor = "contractor-2";
+  assert.equal((await route.DELETE(get(), params)).status, 404);
+  actor = "contractor-1";
+  const attached = receiptPath;
+  assert.ok(attached);
+  const registered = objects.get(attached);
+  assert.ok(registered);
+  registered.entryId = "different-entry";
+  assert.equal((await route.DELETE(get(), params)).status, 409);
+  assert.equal(receiptPath, attached);
+  registered.entryId = "entry";
+  forceConflict = true;
+  assert.equal((await route.DELETE(get(), params)).status, 409);
+  assert.equal(receiptPath, attached);
+  assert.equal(objects.get(attached)?.state, "attached");
+  forceConflict = false;
+  assert.equal((await route.DELETE(get(), params)).status, 200);
+  assert.equal(receiptPath, null);
+  assert.equal(objects.get(attached)?.state, "deleting");
+  assert.equal((await route.GET(get(), params)).status, 404);
+  assert.equal(deletes, 0);
+  receiptPath = "legacy-unregistered";
+  assert.equal((await route.DELETE(get(), params)).status, 409);
+  assert.equal(receiptPath, "legacy-unregistered");
   receiptPath = null;
   failWrite = true;
   assert.equal((await route.POST(photo(bytes), params)).status, 500);
@@ -161,6 +193,8 @@ async function main() {
   assert.equal(privateResponse.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(Buffer.from(await privateResponse.arrayBuffer()), bytes);
   assert.equal((await route.GET(get(), params)).status, 404);
+  assert.equal((await projectRoute.DELETE(get(), projectParams)).status, 200);
+  assert.equal(receiptPath, null);
   console.log("Contractor receipt validation, privacy, conflict and uncertain-write checks passed");
 }
 

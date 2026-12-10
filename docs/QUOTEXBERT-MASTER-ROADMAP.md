@@ -320,8 +320,8 @@ selection. Focused mocked API/browser checks, Prisma validation and TypeScript
 passed, but real database concurrency and production remain unverified.
 Review schema and migration history, verify a recoverable backup and obtain
 explicit approval before production schema changes. Manual entries without receipt
-photos can be deleted after confirmation; entries with receipts are retained until
-safe receipt deletion and retention are implemented. It does not yet support
+photos can be deleted after confirmation; gated receipt removal must first
+detach registered photos from entries that have them. It does not yet support
 automated extraction or a complete actual profit calculation.
 Actual expenses can include manually entered merchant, subtotal and tax values;
 the total is entered separately and is the only amount included in expenses.
@@ -362,7 +362,9 @@ recoverable backup and obtain explicit approval before production DDL.
 Receipt information is editable before saving; the photo is attached after
 the expense is saved. One validated original JPEG, PNG or WebP (up to 5 MB)
 can be stored privately per expense, with owner/job or owner/project checks on upload and read.
-Replacing and deleting receipt photos are not yet supported.
+Replacing photos in one step is not supported. Separately gated removal can
+detach a registered receipt, queue it for cleanup and then allow a new upload.
+Unregistered legacy photos cannot use this removal path.
 
 The API requires `CONTRACTOR_FINANCES_ENABLED` and
 `CONTRACTOR_FINANCES_DATABASE_READY`; non-production additionally requires
@@ -393,6 +395,19 @@ catch a late-completing upload when reconciliation runs.
 Each run examines at most 100 due objects; no scheduler was added. This has
 ongoing storage/API costs and retains object paths and account IDs after
 deletion. Existing unregistered blobs are not reconciled automatically.
+
+Receipt removal is prepared behind default-off
+`CONTRACTOR_RECEIPT_REMOVAL_ENABLED`, the applicable receipt gates and the
+reconciliation gates. It locks and verifies the registry record, detaches the
+photo and queues the registered object for the existing reconciliation
+endpoint; it does not delete the expense. Removal does not itself run or
+schedule cleanup, and physical deletion is not immediate or guaranteed. A
+registered tombstone and identifying paths remain subject to the registry
+retention limitation above. Focused mocked API/browser and reconciliation
+checks and TypeScript passed; real database locking, storage cleanup and
+production remain unverified. Keep removal disabled until the policy,
+reconciliation operations and recovery prerequisites below are approved and
+verified.
 
 Before activation, approve a retention/deletion policy and associated costs,
 inventory any legacy objects, ensure older upload code is no longer serving,
