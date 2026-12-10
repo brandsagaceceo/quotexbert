@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
 import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
+import AmazonReportReview from "@/components/admin/AmazonReportReview";
 
 interface ProductRecord {
   id: string;
@@ -550,6 +551,7 @@ export default function InspirationAdminPage() {
 
         {queue && (
           <>
+            <AmazonReportReview />
             <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
               <h2 className="text-xl font-black text-[#260611]">Content overview</h2>
               <p className="mt-1 text-sm text-slate-600">

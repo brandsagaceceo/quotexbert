@@ -6,6 +6,28 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Creators API lookup — PREPARED / HARD DISABLED:** An admin-only server
+  route and Amazon.ca single-ASIN adapter are prepared using the documented
+  North American OAuth and GetItems request format. The route returns 503
+  before reading settings or contacting Amazon; no environment variable can
+  enable it. Mock tests check request construction, product identity and the
+  disabled route. It returns only a title and validated product URL when
+  eventually enabled, not images, prices or automatically approved products.
+  There is no lookup interface yet. Activation requires an approved Canadian
+  account and API access, server-side credentials, applicable content/link
+  rights, explicit service and spending approval, and implemented rate limits
+  and usage controls. Do not send credentials in chat.
+- **Amazon report review — PARTIAL:** The admin content dashboard can read a
+  user-selected UTF-8 Amazon report locally in the browser, with tab or comma
+  delimiter, explicit column and data-row selection, exact-cent sums by
+  tracking ID, and optional differences against manually supplied reference
+  totals. The administrator must confirm compatible currency, period and
+  commission basis; the tool does not infer a report type, exclude totals,
+  deduplicate periods or verify payouts. It does not upload or persist the
+  report or reference amounts. Amazon.ca documents its text download as
+  [tab-separated](https://associates.amazon.ca/help/node/topic/G5KVDATAT5RKBBBG);
+  actual account exports and operational reconciliation still require owner
+  verification. This is not an API connection or automatic accounting ledger.
 - **Curated Feed scheduling — PREPARED / OFF:** The content dashboard can
   store a daily or three-, four-, or five-weekday drafting preference in the
   proposed settings columns. Weekday slots start at 14:00 UTC. The existing
@@ -56,9 +78,9 @@ This is the single development checklist for the existing QuoteXbert platform.
   for authorized product data, not evidence of access to commission reporting.
   Amazon.ca provides [Associates reports](https://associates.amazon.ca/welcome/topic/reports)
   and [tracking-ID reporting](https://associates.amazon.ca/help/node/topic/K5TZZ4AWML2QSLA);
-  confirm the actual authorized export format and reconciliation policy before
-  implementing an importer. Analytics clicks are not orders, commissions or
-  payouts. No API connection, report import, commission reconciliation, paid
+  verify the actual authorized export format and reconciliation policy before
+  relying on the local comparison. Analytics clicks are not orders, commissions or
+  payouts. No live API call, persistent report import, automatic reconciliation, paid
   service, publication flag, scheduler or billing change was activated.
 - **Local verification:** Focused SEO validation/image, Feed media/privacy,
   private-photo authorization/thumbnail, Amazon configuration/link,

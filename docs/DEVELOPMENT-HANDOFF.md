@@ -2,6 +2,17 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Prepared a single-ASIN Amazon.ca Creators API adapter and admin route, hard
+  disabled in code. Mock-only tests cover requests and the disabled route; no
+  credentials, external API call, lookup UI, product import, service
+  activation or automatic approval was made. Before enabling, verify account
+  and usage rights, secure credentials, explicitly approved service/spending,
+  rate limits and bounded usage; retain manual catalogue review.
+- Added an admin-only browser-local Amazon report viewer and optional
+  comparison with manually entered reference amounts. It does not upload or
+  persist reports, infer report type, prove payouts, or reconcile analytics
+  clicks. Test actual authorized exports and the reconciliation policy before
+  operational use.
 - The [master roadmap](./QUOTEXBERT-MASTER-ROADMAP.md#connected-content-continuation--2026-12-10)
   records the image variants, tracking-ID settings proposal, catalogue
   recommendations, curated guide draft and unified content overview.
