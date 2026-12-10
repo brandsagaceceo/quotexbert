@@ -4,6 +4,51 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Cron security and production-readiness checkpoint — 2026-12-09
+
+- All five existing `/api/cron` routes now use one fail-closed bearer check:
+  missing, empty or whitespace-only `CRON_SECRET` returns 503; missing or
+  incorrect authorization returns 401. Authorized GET/POST behavior and all
+  existing schedules are retained. The unscheduled SEO-drafts route remains
+  disabled. The separate contractor-announcement endpoint requires either an
+  authorized admin or a configured matching cron secret.
+- Verify that the correct Production `CRON_SECRET` is configured before the
+  new code serves traffic, without revealing its value. Otherwise scheduled
+  jobs will intentionally fail with 503. Actual Vercel cron delivery and
+  Production configuration remain unverified while the site returns 402.
+- Contractor follow-up reuses the shared Prisma client and fetches only the
+  lead fields it uses, avoiding the previously unused homeowner relation.
+  Mocked tests verify both notification types and their follow-up flags without
+  changing database records. Digest per-user queries remain optimization
+  candidates; preserve per-user windows and notification semantics.
+- Message polling remains every three seconds for active conversations to
+  retain background alerts; typing sends a request on each composer change.
+  The contractor job-board notification hook polls every ten seconds and the
+  header notification bell polls every thirty seconds. Any throttling or
+  sharing needs explicit tests for alert delivery, auth isolation and stale
+  responses; these intervals were not changed.
+- SEO separation remains a design investigation, not a deployed change:
+  public cost pages have static params and local content, but inherit a
+  force-dynamic root containing Clerk and shared UI. A possible route-group
+  split requires independently verified root layouts, identical URLs and
+  metadata/JSON-LD, signed-in header hydration, protected routes, and public
+  versus private cache headers. Test generated manifests and both signed-in
+  and anonymous behavior in an existing preview before adopting it; do not
+  share-cache personalized HTML. No SEO pages or rendering rules were changed.
+- Mocked manual quote creation now verifies a missing session is rejected,
+  outsiders and inactive contractors are denied, and a $0 draft is created for
+  the authorized contractor. A sent quote still requires a positive amount.
+  Neither the historical 401 nor quote GET 500 was reproduced against the
+  real Production session/database; obtain fresh redacted logs after recovery.
+- Offline-safe remaining work includes focused nonfinancial SEO/metadata
+  regression checks and existing feature UI/privacy fixes with mocked data.
+  Inspiration activation, appointments, billing/credit work and full browser
+  acceptance remain gated by their existing approvals, infrastructure or
+  Production availability.
+- TypeScript and focused cron, quote, auth and polling regressions passed.
+  Next: verify the scheduler secret configuration and delivery when service
+  returns, then diagnose the quote errors and complete the founder-only journey.
+
 ## Cost optimization and quote investigation — 2026-12-09
 
 - Inbox thread/quote polling, chat typing checks and mobile navigation badge
@@ -17,9 +62,9 @@ This is the single development checklist for the existing QuoteXbert platform.
   and draft feature remain intact. Restore the schedule as part of any separately
   approved enablement, after the required spending cap is implemented. Other
   scheduled jobs retain their existing cadences and behavior.
-- Four existing cron routes require the bearer secret only when `CRON_SECRET`
-  is configured. Its Production configuration was not checked; verify that it
-  is present and address the fail-open behavior without disclosing the secret.
+- At this checkpoint, four cron routes failed open without `CRON_SECRET`; see
+  the later cron security checkpoint above for the fix and remaining
+  Production configuration verification.
 - The renovation-cost pages use local content and `generateStaticParams`, but
   the shared root forces dynamic rendering, wraps the site in Clerk, and the
   global headers request revalidation. Removing that root setting would affect

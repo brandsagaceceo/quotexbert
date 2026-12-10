@@ -1,18 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { authorizeCron } from '@/lib/cron-auth';
 
-const prisma = new PrismaClient();
-
-// This API endpoint should be called by a cron job every 6 hours
 export async function POST(request: NextRequest) {
+  const authError = authorizeCron(request);
+  if (authError) return authError;
   try {
-    // Verify cron secret to prevent unauthorized invocations
-    const authHeader = request.headers.get('authorization');
-    const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     // Find jobs posted more than 48 hours ago with no applications
     const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
     
@@ -32,9 +25,7 @@ export async function POST(request: NextRequest) {
           not: true
         }
       },
-      include: {
-        homeowner: true
-      }
+      select: { id: true, homeownerId: true, title: true }
     });
 
     console.log(`[AutoFollow-Up] Found ${jobsWithNoResponses.length} jobs with no responses`);
@@ -54,14 +45,6 @@ export async function POST(request: NextRequest) {
             read: false
           }
         });
-
-        // Send email notification (if email service is configured)
-        // await sendEmail({
-        //   to: job.homeowner.email,
-        //   subject: 'No responses yet - We\'re working on it',
-        //   template: 'job-no-response',
-        //   data: { jobTitle: job.title, jobId: job.id }
-        // });
 
         // Mark follow-up as sent
         await prisma.lead.update({
@@ -95,9 +78,7 @@ export async function POST(request: NextRequest) {
           not: true
         }
       },
-      include: {
-        homeowner: true
-      }
+      select: { id: true, homeownerId: true, title: true, viewCount: true }
     });
 
     console.log(`[AutoFollow-Up] Found ${jobsViewedNoBid.length} jobs viewed but no bids`);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { authorizeCron } from '@/lib/cron-auth';
 import { notifyMatchingContractors } from '@/lib/notification-helpers';
 
 export const dynamic = 'force-dynamic';
@@ -22,11 +23,8 @@ export const dynamic = 'force-dynamic';
  * Scheduled via vercel.json crons. Also callable manually (GET) for testing.
  */
 async function runRelist(request: NextRequest) {
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const authError = authorizeCron(request);
+  if (authError) return authError;
 
   const emailsEnabled = process.env.RELIST_EMAILS_ENABLED === 'true';
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);

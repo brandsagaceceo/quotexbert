@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { authorizeCron } from "@/lib/cron-auth";
 import {
   generateNextSeoDraft,
   isSeoDraftAutomationEnabled,
@@ -9,16 +9,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    return NextResponse.json(
-      { error: "Cron authentication is not configured" },
-      { status: 503 },
-    );
-  }
-  if (!isAuthorized(request.headers.get("authorization"), secret)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const authError = authorizeCron(request);
+  if (authError) return authError;
   const shouldDraft = isSeoDraftAutomationEnabled();
   if (!shouldDraft) {
     return NextResponse.json({
@@ -40,14 +32,4 @@ export async function GET(request: NextRequest) {
       { status: 500 },
     );
   }
-}
-
-function isAuthorized(authorization: string | null, secret: string) {
-  if (!authorization?.startsWith("Bearer ")) return false;
-  const token = authorization.slice("Bearer ".length);
-  const expected = Buffer.from(secret);
-  const supplied = Buffer.from(token);
-  return (
-    expected.length === supplied.length && timingSafeEqual(expected, supplied)
-  );
 }

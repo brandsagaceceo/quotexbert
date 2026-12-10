@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authorizeCron } from "@/lib/cron-auth";
 import { isGodUser } from "@/lib/god-access";
 import { sendContractorDigestEmail, sendHomeownerDigestEmail } from "@/lib/email";
 import { categoryMatchesEntitlement } from "@/lib/subscription-access";
@@ -11,9 +12,8 @@ import {
 export const dynamic = "force-dynamic";
 
 // Single shared digest job — ONE contractor digest + ONE homeowner digest.
-// Reuses the existing CRON_SECRET bearer-token auth pattern from
-// app/api/cron/contractor-followup/route.ts. Intended to be invoked once
-// daily by Vercel Cron (see vercel.json). Cadence (daily vs weekly vs off)
+// Intended to be invoked once daily by Vercel Cron (see vercel.json).
+// Cadence (daily vs weekly vs off)
 // is governed per-user by User.digestFrequency + last*DigestAt, so a single
 // daily invocation safely serves both cadences without a second scheduler.
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -209,11 +209,8 @@ async function runHomeownerDigests() {
 }
 
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const authError = authorizeCron(request);
+  if (authError) return authError;
 
   try {
     const [contractorResult, homeownerResult] = await Promise.all([

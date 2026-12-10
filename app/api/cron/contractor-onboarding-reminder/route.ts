@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { authorizeCron } from "@/lib/cron-auth";
 import { isFoundingOfferEnabled } from "@/lib/founding-contractor-config";
 import { isUnlimitedTestContractor } from "@/lib/god-access";
 import { sendContractorOnboardingReminderEmail } from "@/lib/email";
@@ -10,13 +11,9 @@ const WELCOME_CAMPAIGN = "contractor_onboarding_offer";
 const REMINDER_CAMPAIGN = "contractor_onboarding_offer_reminder";
 
 export async function POST(request: NextRequest) {
+  const authError = authorizeCron(request);
+  if (authError) return authError;
   try {
-    const authHeader = request.headers.get("authorization");
-    const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     if (!isFoundingOfferEnabled()) {
       return NextResponse.json({ success: true, sent: 0, skipped: 0, message: "Founding offer disabled" });
     }
