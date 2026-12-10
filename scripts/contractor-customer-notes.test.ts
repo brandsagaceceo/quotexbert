@@ -16,8 +16,13 @@ const txClient = {
   contractorCustomer: { findFirst: async ({ where }: { where: { id: string; contractorId: string } }) =>
     owns(where.id, where.contractorId) ? { id: where.id } : null },
   contractorCustomerNote: {
-    findMany: async ({ where }: { where: { customerId: string; customer: { contractorId: string } } }) =>
-      owns(where.customerId, where.customer.contractorId) ? notes.filter((note) => note.customerId === where.customerId).slice(0, 101) : [],
+    findFirst: async ({ where }: { where: { id: string; customerId: string; customer: { contractorId: string } } }) =>
+      owns(where.customerId, where.customer.contractorId) ? notes.find((note) => note.id === where.id && note.customerId === where.customerId) ?? null : null,
+    findMany: async ({ where, cursor }: { where: { customerId: string; customer: { contractorId: string } }; cursor?: { id: string } }) => {
+      if (!owns(where.customerId, where.customer.contractorId)) return [];
+      const visible = notes.filter((note) => note.customerId === where.customerId);
+      return visible.slice(cursor ? visible.findIndex((note) => note.id === cursor.id) + 1 : 0).slice(0, 101);
+    },
     create: async ({ data }: { data: { customerId: string; body: string } }) => {
       const note = { ...data, id: `note-${notes.length}`, createdAt: new Date() };
       notes.push(note); return { id: note.id };
@@ -71,7 +76,12 @@ async function main() {
   for (let i = 0; i < 101; i++) notes.push({ id: String(i), customerId: "customer", body: "Note", createdAt: new Date() });
   const limited = await (await route.GET(request("GET"), params)).json();
   assert.equal(limited.notes.length, 100);
-  assert.equal(limited.hasMore, true);
+  assert.equal(limited.nextCursor, "99");
+  const older = await (await route.GET(new Request("http://localhost?cursor=99"), params)).json();
+  assert.equal(older.notes.length, 1);
+  assert.equal(older.notes[0].id, "100");
+  assert.equal(older.nextCursor, null);
+  assert.equal((await route.GET(new Request("http://localhost?cursor=missing"), params)).status, 409);
   console.log("Customer note gates, ownership, validation, deletion and limit checks passed");
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

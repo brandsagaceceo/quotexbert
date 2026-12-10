@@ -58,7 +58,7 @@ complete the contractor virtual office.
 
 The existing customer page can show dated notes on demand, separate from the
 editable customer summary. Contractors can add and explicitly delete notes;
-none is sent externally. The latest 100 are displayed, with no pagination yet.
+none is sent externally. History loads 100 notes at a time, newest first.
 The CRM gates plus default-off `CONTRACTOR_CUSTOMER_NOTES_ENABLED` and
 `CONTRACTOR_CUSTOMER_NOTES_DATABASE_READY` are required. The
 [SQL proposal](./proposals/contractor-customer-notes.sql) is unapplied and

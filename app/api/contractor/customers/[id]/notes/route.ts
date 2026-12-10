@@ -7,20 +7,30 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
 
-export async function GET(_request: Request, { params }: Context) {
+export async function GET(request: Request, { params }: Context) {
   if (!areCustomerNotesEnabled()) return NextResponse.json({ error: "Customer note history is not enabled." }, { status: 503 });
   try {
     const actor = await getCrmContractor();
     if ("response" in actor) return actor.response;
     const { id } = await params;
+    const cursor = new URL(request.url).searchParams.get("cursor");
+    if (cursor !== null && (!cursor || cursor.length > 200)) return NextResponse.json({ error: "Invalid note cursor." }, { status: 400 });
     const customer = await prisma.contractorCustomer.findFirst({ where: { id, contractorId: actor.contractorId }, select: { id: true } });
     if (!customer) return NextResponse.json({ error: "Customer not found." }, { status: 404 });
+    if (cursor) {
+      const existing = await prisma.contractorCustomerNote.findFirst({
+        where: { id: cursor, customerId: id, customer: { contractorId: actor.contractorId } }, select: { id: true },
+      });
+      if (!existing) return NextResponse.json({ error: "Note history changed. Reload it to continue." }, { status: 409 });
+    }
     const notes = await prisma.contractorCustomerNote.findMany({
       where: { customerId: id, customer: { contractorId: actor.contractorId } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 101,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       select: { id: true, body: true, createdAt: true },
     });
-    return NextResponse.json({ notes: notes.slice(0, 100), hasMore: notes.length > 100 }, { headers: { "Cache-Control": "private, no-store" } });
+    const visible = notes.slice(0, 100);
+    return NextResponse.json({ notes: visible, nextCursor: notes.length > 100 ? visible[visible.length - 1]?.id ?? null : null }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[CONTRACTOR CRM NOTES] Failed to load", { errorType: error instanceof Error ? error.name : "UnknownError" });
     return NextResponse.json({ error: "Unable to load customer notes." }, { status: 500 });
