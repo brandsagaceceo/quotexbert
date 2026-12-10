@@ -120,6 +120,35 @@ export async function getConversationImage(pathname: string, conversationId: str
   return get(pathname, { access: "private", ...getPrivateBlobCredentials(), useCache: false });
 }
 
+function isContractorReceiptPath(pathname: string, contractorId: string, entryId: string): boolean {
+  if (!/^[A-Za-z0-9_-]+$/.test(contractorId) || !/^[A-Za-z0-9_-]+$/.test(entryId)) return false;
+  const prefix = `contractor-receipts/${contractorId}/${entryId}/`;
+  return pathname.startsWith(prefix) && /^[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/.test(pathname.slice(prefix.length));
+}
+
+export async function uploadContractorReceipt(file: Buffer, contractorId: string, entryId: string, contentType: string): Promise<string> {
+  const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp" };
+  const extension = extensions[contentType];
+  if (!extension) throw new Error("UNSUPPORTED_RECEIPT_IMAGE_TYPE");
+  const pathname = `contractor-receipts/${contractorId}/${entryId}/${nanoid()}.${extension}`;
+  if (!isContractorReceiptPath(pathname, contractorId, entryId)) throw new Error("INVALID_RECEIPT_PATH");
+  const blob = await put(pathname, file, {
+    access: "private", ...getPrivateBlobCredentials(), contentType, addRandomSuffix: false, cacheControlMaxAge: 60,
+  });
+  if (blob.pathname !== pathname) throw new Error("UNEXPECTED_RECEIPT_PATH");
+  return pathname;
+}
+
+export async function getContractorReceipt(pathname: string, contractorId: string, entryId: string) {
+  if (!isContractorReceiptPath(pathname, contractorId, entryId)) throw new Error("INVALID_RECEIPT_PATH");
+  return get(pathname, { access: "private", ...getPrivateBlobCredentials(), useCache: false });
+}
+
+export async function deleteContractorReceipt(pathname: string, contractorId: string, entryId: string): Promise<void> {
+  if (!isContractorReceiptPath(pathname, contractorId, entryId)) throw new Error("INVALID_RECEIPT_PATH");
+  await del(pathname, { ...getPrivateBlobCredentials() });
+}
+
 export async function uploadImage(
   file: Buffer,
   filename: string,

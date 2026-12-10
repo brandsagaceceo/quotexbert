@@ -15,10 +15,22 @@ automatically selected or saved as the project value.
 The [SQL proposal](./proposals/contractor-job-financial-entries.sql) is
 unapplied. Focused mocked API/browser tests, Prisma validation and TypeScript
 passed; database, concurrent edits and production remain unverified. Receipt
-photos/extraction, tax details, delete, external projects and complete actual profit
-are not implemented. Do not activate without the stated schema safeguards.
-Any isolated table created from an older proposal needs a reviewed upgrade
-for the added planned/actual basis.
+automated extraction, photo replacement/deletion, external projects and complete
+actual profit are not implemented. Do not activate without the stated schema safeguards.
+The finance proposal also has optional merchant/subtotal/tax and receipt-path
+fields; any isolated table created from an older proposal needs a reviewed upgrade.
+
+Receipt photos are prepared behind the additional default-off
+`CONTRACTOR_RECEIPTS_ENABLED` gate and private Blob configuration. Manually
+entered receipt details are editable before saving; one original JPEG, PNG or
+WebP photo can be attached after saving an actual expense. Only the owning
+contractor of a currently assigned job can upload or read it. Focused mocked
+storage/API and browser checks passed; no real storage, database concurrency
+or production verification was performed. An uncertain database write leaves
+the object in private storage to avoid deleting a possibly referenced receipt.
+Before enabling, implement and test safe orphan reconciliation and retention
+for failed writes, job/account deletion and storage costs. No paid extraction
+or automatic communication was enabled.
 
 The dashboard also links to a gated read-only list of upcoming requested and
 confirmed appointments across currently assigned, non-seeded jobs. It links

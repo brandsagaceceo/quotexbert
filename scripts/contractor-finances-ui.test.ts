@@ -19,14 +19,18 @@ async function main() {
         await page.addScriptTag({ path: join(dirname(require.resolve("react")), "umd", "react.development.js") });
         await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
         await page.addScriptTag({ content: `
-          window.fetch = async () => ({ ok: ${enabled}, json: async () => (${enabled ? JSON.stringify({
-            job: { title: "Kitchen" }, entries: [], totals: [
+          window.calls = [];
+          window.fetch = async (url, options) => {
+            window.calls.push({ url, method: options?.method || "GET", body: typeof options?.body === "string" ? JSON.parse(options.body) : options?.body instanceof Blob ? { type: options.body.type, size: options.body.size } : null });
+            return { ok: ${enabled}, json: async () => (${enabled ? JSON.stringify({
+            job: { title: "Kitchen" }, entries: [{ id: "expense", basis: "actual", category: "materials", amountCents: 12500, description: "Supplies", occurredOn: "2026-03-01T00:00:00.000Z", merchant: "Store", subtotalCents: 10000, taxCents: 2500, hasReceipt: false }], totals: [
               { basis: "actual", category: "revenue", amountCents: 50000 },
               { basis: "actual", category: "materials", amountCents: 12500 },
               { basis: "estimated", category: "materials", amountCents: 20000 },
-            ], hasMore: false,
+            ], hasMore: false, receiptUploadsEnabled: true,
             quotes: [{ id: "quote", title: "Renovation", status: "accepted", version: 1, totalCost: 1000 }], hasMoreQuotes: false,
-          }) : JSON.stringify({ error: "Job finances are not enabled." })}) });
+          }) : JSON.stringify({ error: "Job finances are not enabled." })}) };
+          };
           const exports = {};
           const router = { push: () => {} };
           const require = (name) => {
@@ -48,6 +52,20 @@ async function main() {
           assert.match(await page.getByRole("listitem").filter({ hasText: "Renovation · version 1" }).innerText(), /1,000\.00/);
           await page.getByLabel("Quote for this calculation").selectOption("quote");
           assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /800\.00/);
+          await page.getByRole("button", { name: "Edit", exact: true }).click();
+          assert.equal(await page.getByLabel("Merchant (optional)").inputValue(), "Store");
+          assert.equal(await page.getByLabel("Subtotal (optional, CAD)").inputValue(), "100.00");
+          await page.getByLabel("Taxes (optional, CAD)").fill("26.25");
+          await page.getByRole("button", { name: "Save entry" }).click();
+          await page.getByText("Entry saved.").waitFor();
+          const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ method: string; body: { taxCents?: number; subtotalCents?: number; amountCents?: number } }> }).calls);
+          const patch = calls.find((call) => call.method === "PATCH");
+          assert.equal(patch?.body.taxCents, 2625);
+          assert.equal(patch?.body.subtotalCents, 10000);
+          assert.equal(patch?.body.amountCents, 12500);
+          await page.getByLabel("Receipt photo").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("photo") });
+          await page.getByRole("button", { name: "Attach receipt" }).click();
+          await page.getByText("Receipt saved privately.").waitFor();
         } else {
           await page.getByRole("alert").getByText("Job finances are not enabled.").waitFor();
           assert.equal(await page.getByRole("button", { name: "Save entry" }).count(), 0);

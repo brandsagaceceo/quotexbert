@@ -12,7 +12,7 @@ function mock(name: string, exports: object) {
 
 let actor = "contractor-1";
 let role = "contractor";
-type Entry = { id: string; contractorId: string; jobId: string; basis: string; category: string; amountCents: number; description: string; occurredOn: Date };
+type Entry = { id: string; contractorId: string; jobId: string; basis: string; category: string; amountCents: number; description: string; occurredOn: Date; receiptPath?: string };
 const entries: Entry[] = [];
 mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: actor } }) });
 mock("@/lib/prisma", { prisma: {
@@ -77,6 +77,8 @@ async function main() {
   assert.equal((await route.POST(request(body), params)).status, 201);
   assert.equal((await route.POST(request({ ...body, category: "revenue", amountCents: 30000 }), params)).status, 201);
   assert.equal((await route.POST(request({ ...body, basis: "estimated", amountCents: 20000 }), params)).status, 201);
+  if (!entries[0]) throw new Error("Missing test entry");
+  entries[0].receiptPath = "private-path";
   const response = await route.GET(new Request("http://localhost"), params);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   const data = await response.json();
@@ -86,6 +88,8 @@ async function main() {
     { basis: "estimated", category: "materials", amountCents: 20000 },
   ]);
   assert.equal(data.quotes[0].totalCost, 1000);
+  assert.equal(data.entries[0].hasReceipt, true);
+  assert.equal("receiptPath" in data.entries[0], false);
   actor = "contractor-2";
   assert.equal((await route.GET(new Request("http://localhost"), params)).status, 404);
   assert.equal((await update.PATCH(request(body, "PATCH"), entryParams)).status, 404);

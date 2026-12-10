@@ -926,6 +926,10 @@ model ContractorJobFinancialEntry {
   amountCents  Int
   description  String   @db.VarChar(250)
   occurredOn   DateTime @db.Date
+  merchant     String?  @db.VarChar(200)
+  subtotalCents Int?
+  taxCents     Int?
+  receiptPath  String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

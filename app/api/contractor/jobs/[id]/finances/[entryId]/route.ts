@@ -17,9 +17,18 @@ export async function PATCH(request: Request, { params }: Context) {
     const input = parseFinancialEntry(body);
     if (!input) return NextResponse.json({ error: "Check the category, amount, description and date." }, { status: 400 });
     const result = await prisma.contractorJobFinancialEntry.updateMany({
-      where: { id: entryId, jobId: actor.job.id, contractorId: actor.contractorId }, data: input,
+      where: {
+        id: entryId, jobId: actor.job.id, contractorId: actor.contractorId,
+        ...(input.basis !== "actual" || input.category === "revenue" ? { receiptPath: null } : {}),
+      }, data: input,
     });
-    if (result.count !== 1) return NextResponse.json({ error: "Entry not found." }, { status: 404 });
+    if (result.count !== 1) {
+      const existing = await prisma.contractorJobFinancialEntry.findFirst({
+        where: { id: entryId, jobId: actor.job.id, contractorId: actor.contractorId }, select: { receiptPath: true },
+      });
+      if (existing?.receiptPath) return NextResponse.json({ error: "An entry with a receipt must remain an actual expense." }, { status: 409 });
+      return NextResponse.json({ error: "Entry not found." }, { status: 404 });
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[CONTRACTOR FINANCES] Failed to update entry", { errorType: error instanceof Error ? error.name : "UnknownError" });

@@ -18,7 +18,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, editable notes, status and follow-up dates are prepared; external intake integration, note history, reminders and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | Existing JobAppointment model, job-specific request/confirmation APIs, UI and calendar export cover assigned marketplace jobs; a cross-job upcoming list is prepared. A full calendar and external-customer scheduling remain missing. |
 | Quote follow-up reminders | **PARTIAL** | The private customer page shows a manual queue of overdue and upcoming customer follow-ups; it is not linked to specific quotes. Existing contractor follow-up cron addresses marketplace leads. No reminder delivery was enabled. |
-| Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Categorized manual expenses attached to assigned jobs are prepared. Receipt photos, merchant/subtotal/tax fields and assisted extraction remain missing. Do not enable paid extraction. |
+| Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable merchant/subtotal/tax details and one private original receipt photo per expense are prepared. AI-assisted extraction remains missing and paid extraction is disabled. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
 | Unified assistant and contractor dashboard | **PARTIAL** | Reuse the existing contractor dashboard and QuoteXbert AI assistant; expand guidance only for capabilities actually available. |
 
@@ -80,8 +80,13 @@ and version; none is automatically selected as the project value. A contractor
 can temporarily select a quote and compare its rounded value with entered
 planned costs for an estimated profit. The selection is not saved and draft or
 unaccepted quotes may change. It does not yet support external projects,
-deleting entries, receipt photos or extraction, tax breakdowns or a complete
-actual profit calculation.
+deleting entries, automated extraction or a complete actual profit calculation.
+Actual expenses can include manually entered merchant, subtotal and tax values;
+the total is entered separately and is the only amount included in expenses.
+Receipt information is editable before saving; the photo is attached after
+the expense is saved. One validated original JPEG, PNG or WebP (up to 5 MB)
+can be stored privately per expense, with owner/job checks on upload and read.
+Replacing and deleting receipt photos are not yet supported.
 
 The API requires `CONTRACTOR_FINANCES_ENABLED` and
 `CONTRACTOR_FINANCES_DATABASE_READY`; non-production additionally requires
@@ -92,8 +97,18 @@ TypeScript passed; real database, concurrent edits and production behavior
 remain unverified. Review the migration history, verify a recoverable backup
 and obtain explicit approval before any production schema change.
 The proposal includes the planned/actual basis; any isolated test database
-created from an earlier version of the proposal needs its own reviewed
-upgrade before testing this revision.
+created from an earlier version of the proposal also needs a reviewed
+upgrade for the receipt fields before testing this revision.
+
+Receipt photos additionally require `CONTRACTOR_RECEIPTS_ENABLED=true` and
+configured private Blob storage; no flag or paid service was enabled. Focused
+mocked storage/API and browser checks passed, but real storage, real database
+concurrency and production were not tested. If a database write has an
+uncertain outcome the uploaded object is retained rather than risking deletion
+of a referenced receipt. Before enabling uploads, implement and validate safe
+orphan reconciliation and retention/deletion handling for failed writes,
+deleted jobs and accounts, review private-storage costs and test in isolation.
+AI receipt extraction is not implemented or enabled.
 
 ## Connected content continuation — 2026-12-10
 

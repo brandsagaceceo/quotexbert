@@ -6,15 +6,59 @@ import { useParams, useRouter } from "next/navigation";
 import { FINANCIAL_CATEGORIES, type FinancialBasis, type FinancialCategory } from "@/lib/contractor-finances/policy";
 import { useAuth } from "@/lib/hooks/useAuth";
 
-type Entry = { id: string; basis: FinancialBasis; category: FinancialCategory; amountCents: number; description: string; occurredOn: string };
+type Entry = {
+  id: string; basis: FinancialBasis; category: FinancialCategory; amountCents: number; description: string; occurredOn: string;
+  merchant: string | null; subtotalCents: number | null; taxCents: number | null; hasReceipt: boolean;
+};
 type Result = {
   job: { title: string }; entries: Entry[]; totals: Array<{ basis: FinancialBasis; category: FinancialCategory; amountCents: number }>; hasMore: boolean;
   quotes: Array<{ id: string; title: string; status: string; version: number; totalCost: number }>; hasMoreQuotes: boolean;
+  receiptUploadsEnabled: boolean;
 };
-type Form = { basis: FinancialBasis; category: FinancialCategory; amount: string; description: string; occurredOn: string };
-const emptyForm = (): Form => ({ basis: "actual", category: "materials", amount: "", description: "", occurredOn: "" });
+type Form = { basis: FinancialBasis; category: FinancialCategory; amount: string; description: string; occurredOn: string; merchant: string; subtotal: string; tax: string };
+const emptyForm = (): Form => ({ basis: "actual", category: "materials", amount: "", description: "", occurredOn: "", merchant: "", subtotal: "", tax: "" });
 const labels: Record<FinancialCategory, string> = { revenue: "Revenue received", materials: "Materials", labour: "Labour", subcontractors: "Subcontractors", other: "Other expense" };
 const money = (cents: number) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(cents / 100);
+const optionalAmount = (value: string): number | null => {
+  if (!value) return null;
+  if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(value)) throw new Error("Enter valid receipt amounts with at most two decimal places.");
+  const [whole = "0", fraction = ""] = value.split(".");
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+};
+
+function ReceiptUpload({ url, onUploaded }: { url: string; onUploaded: () => Promise<void> }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const upload = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!file || busy) return;
+    if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
+      setError("Choose a JPEG, PNG or WebP photo up to 5 MB."); return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(url, { method: "POST", headers: { "Content-Type": file.type }, body: file });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save the receipt.");
+      setFile(null);
+      setNotice("Receipt saved privately.");
+      try { await onUploaded(); }
+      catch { setError("Receipt was saved, but the list could not be refreshed. Reload the page."); }
+    } catch (cause) {
+      setError(`${cause instanceof Error ? cause.message : "Unable to save the receipt."} Reload before retrying if the result is uncertain.`);
+    } finally { setBusy(false); }
+  };
+  return <form onSubmit={upload} className="mt-2 space-y-2">
+    <label className="block text-sm">Receipt photo
+      <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => setFile(event.target.files?.[0] ?? null)} className="block w-full text-sm" />
+    </label>
+    <button disabled={!file || busy} className="rounded bg-slate-700 px-3 py-1 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Uploading..." : "Attach receipt"}</button>
+    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
+  </form>;
+}
 
 export default function ContractorJobFinancesPage() {
   const { id } = useParams<{ id: string }>();
@@ -54,13 +98,23 @@ export default function ContractorJobFinancesPage() {
     event.preventDefault();
     if (saving) return;
     if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(form.amount)) { setError("Enter a valid amount with at most two decimal places."); return; }
-    const [whole = "0", fraction = ""] = form.amount.split(".");
-    const amountCents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+    let amountCents: number | null;
+    let subtotalCents: number | null;
+    let taxCents: number | null;
+    try {
+      amountCents = optionalAmount(form.amount);
+      const expense = form.basis === "actual" && form.category !== "revenue";
+      subtotalCents = expense ? optionalAmount(form.subtotal) : null;
+      taxCents = expense ? optionalAmount(form.tax) : null;
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Invalid receipt amounts."); return; }
     setSaving(true); setError(""); setNotice("");
     try {
       const response = await fetch(editing ? `${base}/${encodeURIComponent(editing)}` : base, {
         method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ basis: form.basis, category: form.category, amountCents, description: form.description, occurredOn: form.occurredOn }),
+        body: JSON.stringify({
+          basis: form.basis, category: form.category, amountCents, description: form.description, occurredOn: form.occurredOn,
+          merchant: form.basis === "actual" && form.category !== "revenue" ? form.merchant : "", subtotalCents, taxCents,
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to save the entry.");
@@ -76,6 +130,7 @@ export default function ContractorJobFinancesPage() {
   const expenses = actual.filter((item) => item.category !== "revenue").reduce((sum, item) => sum + item.amountCents, 0);
   const estimatedCosts = estimated.reduce((sum, item) => sum + item.amountCents, 0);
   const selectedQuote = result?.quotes.find((quote) => quote.id === selectedQuoteId);
+  const editingHasReceipt = Boolean(result?.entries.find((entry) => entry.id === editing)?.hasReceipt);
 
   return <main className="min-h-screen bg-slate-50 px-4 py-8"><div className="mx-auto max-w-3xl space-y-5">
     <Link href="/profile?tab=accepted-jobs" className="text-sm font-semibold text-rose-700 underline">Back to accepted jobs</Link>
@@ -127,13 +182,13 @@ export default function ContractorJobFinancesPage() {
             <select className="mt-1 w-full rounded border p-2" value={form.basis} onChange={(event) => {
               const basis = event.target.value === "estimated" ? "estimated" : "actual";
               setForm((current) => ({ ...current, basis, category: basis === "estimated" && current.category === "revenue" ? "materials" : current.category }));
-            }}><option value="actual">Actual recorded amount</option><option value="estimated">Planned cost</option></select>
+            }}><option value="actual">Actual recorded amount</option><option value="estimated" disabled={editingHasReceipt}>Planned cost</option></select>
           </label>
           <label className="block text-sm">Category
             <select className="mt-1 w-full rounded border p-2" value={form.category} onChange={(event) => {
               const category = FINANCIAL_CATEGORIES.find((item) => item === event.target.value);
               if (category) setForm((current) => ({ ...current, category }));
-            }}>{FINANCIAL_CATEGORIES.filter((category) => form.basis === "actual" || category !== "revenue").map((category) => <option key={category} value={category}>{labels[category]}</option>)}</select>
+            }}>{FINANCIAL_CATEGORIES.filter((category) => (form.basis === "actual" && !editingHasReceipt) || category !== "revenue").map((category) => <option key={category} value={category}>{labels[category]}</option>)}</select>
           </label>
           <label className="block text-sm">Amount (CAD)
             <input required inputMode="decimal" className="mt-1 w-full rounded border p-2" value={form.amount} onChange={(event) => setForm((current) => ({ ...current, amount: event.target.value }))} />
@@ -144,6 +199,19 @@ export default function ContractorJobFinancesPage() {
           <label className="block text-sm">Date (incurred or planned)
             <input required type="date" className="mt-1 w-full rounded border p-2" value={form.occurredOn} onChange={(event) => setForm((current) => ({ ...current, occurredOn: event.target.value }))} />
           </label>
+          {form.basis === "actual" && form.category !== "revenue" && <>
+            <p className="text-sm text-slate-600">Receipt details are optional and editable. Enter the total above; subtotal and taxes are not added to it. AI extraction is not enabled.</p>
+            <label className="block text-sm">Merchant (optional)
+              <input maxLength={200} className="mt-1 w-full rounded border p-2" value={form.merchant} onChange={(event) => setForm((current) => ({ ...current, merchant: event.target.value }))} />
+            </label>
+            <label className="block text-sm">Subtotal (optional, CAD)
+              <input inputMode="decimal" className="mt-1 w-full rounded border p-2" value={form.subtotal} onChange={(event) => setForm((current) => ({ ...current, subtotal: event.target.value }))} />
+            </label>
+            <label className="block text-sm">Taxes (optional, CAD)
+              <input inputMode="decimal" className="mt-1 w-full rounded border p-2" value={form.tax} onChange={(event) => setForm((current) => ({ ...current, tax: event.target.value }))} />
+            </label>
+            <p className="text-sm text-slate-600">Save the expense before attaching a receipt photo.</p>
+          </>}
           </fieldset>
           <div className="flex gap-3"><button disabled={saving} className="rounded bg-rose-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? "Saving..." : "Save entry"}</button>
             {editing && <button type="button" disabled={saving} className="text-rose-700 underline" onClick={() => {
@@ -158,10 +226,23 @@ export default function ContractorJobFinancesPage() {
         <ul className="mt-2 space-y-2">{result.entries.map((entry) => <li key={entry.id} className="rounded-xl bg-white p-4 shadow-sm">
           <p className="font-semibold">{entry.basis === "estimated" ? "Planned" : "Actual"} · {labels[entry.category]}: {money(entry.amountCents)}</p>
           <p className="text-sm">{entry.occurredOn.slice(0, 10)} · {entry.description}</p>
+          {entry.merchant && <p className="text-sm">Merchant: {entry.merchant}</p>}
+          {entry.subtotalCents !== null && <p className="text-sm">Subtotal: {money(entry.subtotalCents)}</p>}
+          {entry.taxCents !== null && <p className="text-sm">Taxes: {money(entry.taxCents)}</p>}
           <button type="button" disabled={saving} className="text-sm font-semibold text-rose-700 underline" onClick={() => {
             if (dirty && !window.confirm("Discard your unsaved entry changes?")) return;
-            setEditing(entry.id); setForm({ basis: entry.basis, category: entry.category, amount: (entry.amountCents / 100).toFixed(2), description: entry.description, occurredOn: entry.occurredOn.slice(0, 10) }); setDirty(false); setNotice(""); setError("");
+            setEditing(entry.id); setForm({
+              basis: entry.basis, category: entry.category, amount: (entry.amountCents / 100).toFixed(2),
+              description: entry.description, occurredOn: entry.occurredOn.slice(0, 10),
+              merchant: entry.merchant || "", subtotal: entry.subtotalCents === null ? "" : (entry.subtotalCents / 100).toFixed(2),
+              tax: entry.taxCents === null ? "" : (entry.taxCents / 100).toFixed(2),
+            }); setDirty(false); setNotice(""); setError("");
           }}>Edit</button>
+          {entry.basis === "actual" && entry.category !== "revenue" && (result.receiptUploadsEnabled
+            ? entry.hasReceipt
+              ? <a href={`${base}/${encodeURIComponent(entry.id)}/receipt`} target="_blank" rel="noopener noreferrer" className="ml-3 text-sm font-semibold text-rose-700 underline">View receipt</a>
+              : <ReceiptUpload url={`${base}/${encodeURIComponent(entry.id)}/receipt`} onUploaded={() => load()} />
+            : <p className="mt-1 text-sm text-slate-600">Receipt photos are unavailable.</p>)}
         </li>)}</ul>
       </section>
     </>}

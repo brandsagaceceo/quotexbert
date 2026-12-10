@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { FINANCIAL_BASES, FINANCIAL_CATEGORIES, parseFinancialEntry } from "@/lib/contractor-finances/policy";
+import { areContractorReceiptsEnabled, FINANCIAL_BASES, FINANCIAL_CATEGORIES, parseFinancialEntry } from "@/lib/contractor-finances/policy";
 import { getFinancialJob, readFinancialBody } from "@/lib/contractor-finances/server";
 import { prisma } from "@/lib/prisma";
 
@@ -16,7 +16,10 @@ export async function GET(_request: Request, { params }: Context) {
     const [entries, totals, quotes] = await Promise.all([
       prisma.contractorJobFinancialEntry.findMany({
         where, orderBy: [{ occurredOn: "desc" }, { id: "asc" }], take: 201,
-        select: { id: true, basis: true, category: true, amountCents: true, description: true, occurredOn: true },
+        select: {
+          id: true, basis: true, category: true, amountCents: true, description: true, occurredOn: true,
+          merchant: true, subtotalCents: true, taxCents: true, receiptPath: true,
+        },
       }),
       prisma.contractorJobFinancialEntry.groupBy({
         by: ["basis", "category"], where, _sum: { amountCents: true },
@@ -40,7 +43,8 @@ export async function GET(_request: Request, { params }: Context) {
       throw new Error("INVALID_QUOTE_AMOUNT");
     }
     return NextResponse.json({
-      job: actor.job, entries: entries.slice(0, 200), hasMore: entries.length > 200,
+      job: actor.job, entries: entries.slice(0, 200).map(({ receiptPath, ...entry }) => ({ ...entry, hasReceipt: Boolean(receiptPath) })),
+      hasMore: entries.length > 200, receiptUploadsEnabled: areContractorReceiptsEnabled(),
       totals: totals.map((item) => ({ basis: item.basis, category: item.category, amountCents: item._sum.amountCents })),
       quotes: quotes.slice(0, 10), hasMoreQuotes: quotes.length > 10,
     }, { headers: { "Cache-Control": "private, no-store" } });
