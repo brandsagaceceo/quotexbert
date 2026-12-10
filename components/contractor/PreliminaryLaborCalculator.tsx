@@ -11,6 +11,9 @@ export function PreliminaryLaborCalculator({ onUse, disabled }: { onUse: (cents:
   const [open, setOpen] = useState(false);
   const [rates, setRates] = useState<Rates | null>(null);
   const [hours, setHours] = useState("");
+  const [materials, setMaterials] = useState("");
+  const [subcontractors, setSubcontractors] = useState("");
+  const [other, setOther] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -34,6 +37,15 @@ export function PreliminaryLaborCalculator({ onUse, disabled }: { onUse: (cents:
   const value = rates && /^\d{1,4}(?:\.\d{1,2})?$/.test(hours)
     ? calculatePreliminaryLaborCostCents(Number(hours), rates.hourlyRateCents, rates.minimumCalloutFeeCents) : null;
   const usable = value !== null && value <= 1_000_000_000;
+  const charges = [materials, subcontractors, other].map((amount) => {
+    if (!amount) return 0;
+    if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(amount)) return null;
+    const [whole, fraction = ""] = amount.split(".");
+    return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  });
+  const subtotal = usable && charges.every((charge) => charge !== null)
+    ? value + charges.reduce<number>((sum, charge) => sum + (charge ?? 0), 0) : null;
+  const subtotalUsable = subtotal !== null && subtotal <= 1_000_000_000;
 
   return <section className="mt-4 rounded-lg border p-3">
     <button type="button" disabled={disabled || loading} onClick={() => void toggle()} aria-expanded={open} className="text-sm font-semibold text-rose-700 underline disabled:opacity-50">
@@ -53,6 +65,24 @@ export function PreliminaryLaborCalculator({ onUse, disabled }: { onUse: (cents:
           <p>Labor-only preliminary amount: <strong>{money(value)}</strong></p>
           <p className="text-slate-600">Materials, subcontractors, taxes, markup and final scope are not included. Review and adjust before using it as a quoted value.</p>
           <button type="button" disabled={disabled} onClick={() => onUse(value)} className="font-semibold text-rose-700 underline disabled:opacity-50">Use labor amount for planning</button>
+          <div className="space-y-2 border-t pt-2">
+            <p>Add optional customer charges below to prepare a broader preliminary subtotal. These are selling amounts, not recorded expenses.</p>
+            <label className="block">Materials charge (CAD)
+              <input inputMode="decimal" value={materials} onChange={(event) => setMaterials(event.target.value)} className="mt-1 block w-full rounded border p-2" />
+            </label>
+            <label className="block">Subcontractor charge (CAD)
+              <input inputMode="decimal" value={subcontractors} onChange={(event) => setSubcontractors(event.target.value)} className="mt-1 block w-full rounded border p-2" />
+            </label>
+            <label className="block">Other charge (CAD)
+              <input inputMode="decimal" value={other} onChange={(event) => setOther(event.target.value)} className="mt-1 block w-full rounded border p-2" />
+            </label>
+            {!subtotalUsable && <p className="text-red-700">Enter valid charges with at most two decimal places and a subtotal no greater than $10,000,000.</p>}
+            {subtotalUsable && <>
+              <p>Preliminary subtotal: <strong>{money(subtotal)}</strong></p>
+              <p className="text-slate-600">No tax or markup is added automatically. This does not save expenses or create a quote; record planned costs separately for profit calculations.</p>
+              <button type="button" disabled={disabled} onClick={() => onUse(subtotal)} className="font-semibold text-rose-700 underline disabled:opacity-50">Use subtotal for planning</button>
+            </>}
+          </div>
         </>}
       </>}
     </div>}

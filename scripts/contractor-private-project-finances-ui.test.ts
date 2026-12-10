@@ -65,7 +65,7 @@ async function main() {
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: "Use test labor amount" }).click();
     assert.equal(await page.getByLabel("Quoted value (CAD)").inputValue(), "125.00");
-    await page.getByText("Labor amount added to the form. Review and adjust it before saving.").waitFor();
+    await page.getByText("Preliminary amount added to the form. Review and adjust it before saving.").waitFor();
     await page.getByLabel("Receipt photo").setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("photo") });
     await page.getByRole("button", { name: "Attach receipt" }).click();
     const receiptLink = page.getByRole("link", { name: "View receipt" });

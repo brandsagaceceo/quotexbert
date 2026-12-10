@@ -46,6 +46,16 @@ async function main() {
     assert.match(await page.getByText("Labor-only preliminary amount:", { exact: false }).innerText(), /360\.00/);
     await page.getByRole("button", { name: "Use labor amount for planning" }).click();
     assert.equal(await page.evaluate(() => (window as unknown as { used: number }).used), 36000);
+    await page.getByLabel("Materials charge (CAD)").fill("100.25");
+    await page.getByLabel("Subcontractor charge (CAD)").fill("20.50");
+    await page.getByLabel("Other charge (CAD)").fill("3.01");
+    assert.match(await page.getByText("Preliminary subtotal:", { exact: false }).innerText(), /483\.76/);
+    await page.getByRole("button", { name: "Use subtotal for planning" }).click();
+    assert.equal(await page.evaluate(() => (window as unknown as { used: number }).used), 48376);
+    await page.getByLabel("Other charge (CAD)").fill("1.234");
+    assert.equal(await page.getByRole("button", { name: "Use subtotal for planning" }).count(), 0);
+    await page.getByLabel("Other charge (CAD)").fill("99999999");
+    assert.equal(await page.getByRole("button", { name: "Use subtotal for planning" }).count(), 0);
     const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string }> }).calls);
     assert.ok(calls.every((call) => call.url === "/api/contractor/autopilot" && call.method === "GET"));
     console.log("Preliminary labor calculator uses saved rates without AI or automatic saving");

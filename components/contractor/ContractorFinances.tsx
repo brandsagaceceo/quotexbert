@@ -260,8 +260,8 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
         </label>
         <button type="button" disabled={savingQuote} onClick={savePrivateQuote} className="mt-2 text-sm font-semibold text-rose-700 underline disabled:opacity-50">Save quoted value</button>
         <PreliminaryLaborCalculator disabled={savingQuote} onUse={(value) => {
-          if (privateQuoteInput && !window.confirm("Replace the current quoted value with this labor-only amount? Review and adjust it before saving.")) return;
-          setPrivateQuoteInput((value / 100).toFixed(2)); setQuoteError(""); setQuoteNotice("Labor amount added to the form. Review and adjust it before saving.");
+          if (privateQuoteInput && !window.confirm("Replace the current quoted value with this preliminary amount? Review and adjust it before saving.")) return;
+          setPrivateQuoteInput((value / 100).toFixed(2)); setQuoteError(""); setQuoteNotice("Preliminary amount added to the form. Review and adjust it before saving.");
         }} />
         {quoteError && <p role="alert" className="mt-2 text-sm text-red-700">{quoteError}</p>}
         {quoteNotice && <p role="status" className="mt-2 text-sm text-green-700">{quoteNotice}</p>}

@@ -2,6 +2,14 @@
 
 ## Contractor Virtual Office — private customer increment
 
+The existing private-project labor calculator can also add manually entered
+materials, subcontractor and other selling charges to a preliminary subtotal.
+It adds no tax or markup, does not create expense entries or quote documents,
+and does not save until explicitly reviewed and saved. Planned costs must be
+entered separately. Focused mocked-browser, existing rate-policy and
+TypeScript checks passed; production is unverified. No AI, communication,
+billing or feature gates changed.
+
 The private CRM list and calendar customer selector load 100 customers at a
 time with an owner-validated cursor. Saving or refreshing reloads the first
 page; concurrent edits can change ordering, so a page reload may be needed to
