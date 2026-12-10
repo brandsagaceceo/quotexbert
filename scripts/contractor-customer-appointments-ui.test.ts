@@ -30,9 +30,13 @@ async function main() {
             if (method !== "GET") return { ok: true, json: async () => ({ success: true }) };
             if (url === "/api/contractor/customers") return { ok: true, json: async () => ({ customers: [{ id: "customer", name: "Customer" }], hasMoreCustomers: false }) };
             if (url === "/api/contractor/customers/customer/projects") return { ok: true, json: async () => ({ projects: [{ id: "project", title: "Kitchen", status: "draft" }], hasMore: false }) };
+            if (url.includes("cursor=")) return { ok: true, json: async () => (${JSON.stringify({
+              appointments: [{ kind: "job", id: "later-job", startsAt: tomorrow.toISOString(), durationMinutes: 60, status: "requested", job: { id: "job", title: "Later project" } }],
+              hasMore: false, nextCursor: null,
+            })}) };
             return { ok: true, json: async () => (${JSON.stringify({
               appointments: [{ kind: "customer", id: "appointment", startsAt: tomorrow.toISOString(), durationMinutes: 60, status: "requested", officeType: "site_visit", note: "Visit", customer: { id: "customer", name: "Customer" }, privateProject: { id: "project", title: "Kitchen" } }],
-              hasMore: false, externalSchedulingEnabled: true, privateProjectAppointmentsEnabled: true,
+              hasMore: true, nextCursor: "page-2", externalSchedulingEnabled: true, privateProjectAppointmentsEnabled: true,
             })}) };
           };
           const exports = {};
@@ -70,6 +74,9 @@ async function main() {
           await page.getByLabel("New date and time (your device time)").fill(`${key}T13:00`);
           await page.getByRole("button", { name: "Save new time" }).click();
           await page.getByText("Appointment rescheduled. Confirm the new time with the customer separately; no message was sent.").waitFor();
+          await page.getByRole("button", { name: "Load more appointments" }).click();
+          await page.getByRole("heading", { name: "Later project" }).waitFor();
+          assert.equal(await page.getByRole("button", { name: "Load more appointments" }).count(), 0);
           const later = new Date(tomorrow.getFullYear(), tomorrow.getMonth() + 2, 1);
           const laterKey = `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, "0")}`;
           await page.getByLabel("Month", { exact: true }).fill(laterKey);

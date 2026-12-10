@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { JobAppointments } from "@/components/JobAppointments";
@@ -41,6 +41,8 @@ export default function ContractorAppointmentsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const paginationRequest = useRef<AbortController | null>(null);
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null);
   const [customerId, setCustomerId] = useState("");
   const [officeType, setOfficeType] = useState<keyof typeof types>("site_visit");
@@ -53,20 +55,23 @@ export default function ContractorAppointmentsPage() {
   const [month, setMonth] = useState(() => localDateKey(new Date()).slice(0, 7));
   const [selectedDate, setSelectedDate] = useState("");
 
-  const load = async (signal?: AbortSignal) => {
+  const calendarRange = () => {
     const [yearText, monthText] = month.split("-");
     const year = Number(yearText);
     const monthIndex = Number(monthText) - 1;
-    const range = new URLSearchParams({
+    return new URLSearchParams({
       from: new Date(year, monthIndex, 1).toISOString(),
       until: new Date(year, monthIndex + 1, 1).toISOString(),
     });
+  };
+  const load = async (signal?: AbortSignal) => {
+    const range = calendarRange();
     const response = await fetch(`/api/contractor/appointments?${range}`, { cache: "no-store", signal: signal ?? null });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Unable to load appointments.");
-    if (!Array.isArray(data.appointments)) throw new Error("Invalid appointment response.");
+    if (!Array.isArray(data.appointments) || (data.hasMore === true && typeof data.nextCursor !== "string")) throw new Error("Invalid appointment response.");
     if (signal?.aborted) return;
-    setAppointments(data.appointments); setHasMore(data.hasMore === true); setAvailable(true);
+    setAppointments(data.appointments); setHasMore(data.hasMore === true); setNextCursor(data.nextCursor ?? null); setAvailable(true);
     setExternalEnabled(data.externalSchedulingEnabled === true);
     setConfirmationLinksEnabled(data.confirmationLinksEnabled === true);
     setProjectLinksEnabled(data.privateProjectAppointmentsEnabled === true);
@@ -86,16 +91,39 @@ export default function ContractorAppointmentsPage() {
     }
   };
   useEffect(() => {
+    paginationRequest.current?.abort();
     if (authLoading) return;
     if (!isSignedIn) { router.push("/sign-in"); return; }
     if (authUser?.role !== "contractor") { router.push("/"); return; }
     const controller = new AbortController();
-    setLoading(true); setAvailable(false); setError(""); setAppointments([]); setCustomers([]); setExternalEnabled(false); setConfirmationLinksEnabled(false); setProjectLinksEnabled(false); setSelectedAppointmentId(null); setReschedulingId(null);
+    setLoading(true); setBusy(false); setAvailable(false); setError(""); setAppointments([]); setHasMore(false); setNextCursor(null); setCustomers([]); setExternalEnabled(false); setConfirmationLinksEnabled(false); setProjectLinksEnabled(false); setSelectedAppointmentId(null); setReschedulingId(null);
     load(controller.signal)
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load appointments."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+    return () => { controller.abort(); paginationRequest.current?.abort(); };
   }, [authLoading, isSignedIn, authUser?.role, authUser?.id, router, month]);
+
+  const loadMore = async () => {
+    if (busy || !nextCursor) return;
+    const controller = new AbortController();
+    paginationRequest.current = controller;
+    setBusy(true); setError("");
+    try {
+      const range = calendarRange();
+      range.set("cursor", nextCursor);
+      const response = await fetch(`/api/contractor/appointments?${range}`, { cache: "no-store", signal: controller.signal });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to load more appointments.");
+      if (!Array.isArray(data.appointments) || (data.hasMore === true && typeof data.nextCursor !== "string")) throw new Error("Invalid appointment response.");
+      if (controller.signal.aborted) return;
+      setAppointments((current) => [...current, ...data.appointments]);
+      setHasMore(data.hasMore === true); setNextCursor(data.nextCursor ?? null);
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Unable to load more appointments.");
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  };
 
   useEffect(() => {
     setPrivateProjects([]); setPrivateProjectId(""); setProjectError(""); setProjectLimited(false);
@@ -242,10 +270,10 @@ export default function ContractorAppointmentsPage() {
         </form>
       </section>}
       {!loading && available && <>
-        {hasMore && <p className="text-sm text-amber-800">Showing the first 100 upcoming appointments in this month.</p>}
+        {hasMore && <p className="text-sm text-amber-800">More appointments are available. Calendar counts include loaded appointments only.</p>}
         <section className="rounded-xl bg-white p-5 shadow-sm" aria-label="Appointment calendar">
           <label className="block text-sm">Month
-            <input type="month" min="2000-01" value={month} onChange={(event) => {
+            <input type="month" min="2000-01" disabled={busy} value={month} onChange={(event) => {
               if (/^\d{4}-(0[1-9]|1[0-2])$/.test(event.target.value) && event.target.value >= "2000-01") {
                 setMonth(event.target.value); setSelectedDate("");
               }
@@ -269,7 +297,7 @@ export default function ContractorAppointmentsPage() {
           {selectedDate && <button type="button" onClick={() => setSelectedDate("")} className="mt-3 text-sm font-semibold text-rose-700 underline">Show entire month</button>}
         </section>
         {visibleAppointments.length === 0 && <p className="text-sm text-slate-600">{hasMore ? "No loaded" : "No upcoming"} appointments for {selectedDate || month}.</p>}
-        <ul className="space-y-3">{visibleAppointments.map((appointment) => <li key={appointment.id} className="rounded-xl bg-white p-4 shadow-sm">
+        <ul className="space-y-3">{visibleAppointments.map((appointment) => <li key={`${appointment.kind}:${appointment.id}`} className="rounded-xl bg-white p-4 shadow-sm">
           <h2 className="font-bold">{appointment.kind === "job" ? appointment.job.title : `${types[appointment.officeType]} — ${appointment.customer.name}`}</h2>
           <p className="mt-1 text-sm">{new Date(appointment.startsAt).toLocaleString()} (your device time) · {appointment.durationMinutes} minutes</p>
           <p className="text-sm text-slate-600">{appointment.kind === "customer" && appointment.status === "requested" ? "Not yet confirmed" : appointment.status}</p>
@@ -305,6 +333,7 @@ export default function ContractorAppointmentsPage() {
             </form>}
           </>}
         </li>)}</ul>
+        {hasMore && <button type="button" disabled={busy} onClick={() => void loadMore()} className="text-sm font-semibold text-rose-700 underline disabled:opacity-50">Load more appointments</button>}
       </>}
     </div>
   </main>;

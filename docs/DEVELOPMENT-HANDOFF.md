@@ -134,8 +134,9 @@ and a verified recovery point.
 
 The shared contractor calendar requests upcoming appointments for the
 selected device-time month rather than only the earliest 100 across all
-months. A month still shows at most 100 upcoming entries and warns if more
-exist; pagination within a month remains outstanding. Focused mocked
+months. A month loads 100 entries at a time across both appointment sources;
+counts cover loaded entries and a refresh after edits returns to the first
+page. Concurrent changes before the cursor require a refresh. Focused mocked
 API/browser and TypeScript checks passed, but real database behavior and
 production are unverified. No schema change or flag activation was required.
 

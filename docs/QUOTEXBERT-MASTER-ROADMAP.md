@@ -16,7 +16,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation manual takeover is prepared behind separate gates. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use inquiry links, editable summary notes, dated note history, status, follow-up dates, gated in-app reminders and private projects are prepared; external-provider integration and database-backed verification remain outstanding. |
-| Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with optional private-project links, rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Pagination and real database concurrency checks remain outstanding. |
+| Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with monthly pagination, optional private-project links, rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates, private notes, a manually checked dashboard queue and scheduled in-app contractor reminders are prepared. Real database concurrency and scheduled delivery verification remain outstanding; no customer message is sent. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Assigned jobs have existing quote values and a saved planning selection; private customer projects have a manually entered planning value. Both support recorded revenue, actual and planned costs and separate recorded and estimated profit calculations behind gates. Complete actual profit remains missing; quoted amounts are never assumed received. |
@@ -107,10 +107,12 @@ the recorded confirmation and requires the customer to confirm the new time
 separately. No private
 appointment message is sent. The customer selector currently shows at most
 the 100 most recently updated CRM records. The calendar displays upcoming
-events in the selected month using device-time month boundaries; it loads at
-most 100 for that month and warns when there are more. Pagination within a
-month is not yet implemented. Focused mocked API/browser checks and TypeScript
-passed; production and real database behavior are unverified.
+events in the selected month using device-time month boundaries, loading 100
+at a time across marketplace and private appointments. Counts reflect loaded
+appointments; refreshing after changes returns to the first page. Concurrent
+inserts or rescheduling may require a refresh to see changes before the cursor.
+Focused mocked API/browser checks and TypeScript passed; production and real
+database behavior are unverified.
 
 Private appointments extend the same calendar and conflict-check policy using
 a separate internal record type because existing marketplace appointments

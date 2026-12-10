@@ -11,6 +11,30 @@ import { resolveAuthUser } from "@/lib/server-auth";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+type CalendarCursor = { at: Date; kind: "customer" | "job"; id: string };
+
+function parseCalendarCursor(raw: string): CalendarCursor | null {
+  if (raw.length > 500) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!value || typeof value !== "object" || !("at" in value) || typeof value.at !== "string" ||
+      !("kind" in value) || (value.kind !== "customer" && value.kind !== "job") ||
+      !("id" in value) || typeof value.id !== "string" || !value.id || value.id.length > 200) return null;
+    const at = new Date(value.at);
+    return Number.isFinite(at.getTime()) ? { at, kind: value.kind, id: value.id } : null;
+  } catch {
+    return null;
+  }
+}
+
+function afterCursor(kind: CalendarCursor["kind"], cursor: CalendarCursor | null) {
+  if (!cursor) return {};
+  const sameTime = kind === cursor.kind
+    ? [{ startsAt: cursor.at, id: { gt: cursor.id } }]
+    : kind === "job" && cursor.kind === "customer" ? [{ startsAt: cursor.at }] : [];
+  return { OR: [{ startsAt: { gt: cursor.at } }, ...sameTime] };
+}
+
 export async function GET(request?: Request) {
   if (!areJobAppointmentsEnabled()) {
     return NextResponse.json({ error: "Appointment scheduling is unavailable." }, { status: 503 });
@@ -19,6 +43,9 @@ export async function GET(request?: Request) {
     const search = request ? new URL(request.url).searchParams : null;
     const from = search?.get("from") ?? null;
     const until = search?.get("until") ?? null;
+    const rawCursor = search?.get("cursor") ?? null;
+    const cursor = rawCursor === null ? null : parseCalendarCursor(rawCursor);
+    if (rawCursor !== null && !cursor) return NextResponse.json({ error: "Invalid calendar cursor." }, { status: 400 });
     const now = new Date();
     const startsAt: Prisma.DateTimeFilter = { gte: now };
     if (from !== null || until !== null) {
@@ -45,6 +72,7 @@ export async function GET(request?: Request) {
       where: {
         contractorId: user.id,
         startsAt,
+        ...afterCursor("job", cursor),
         status: { in: ["requested", "confirmed"] },
         job: {
           isSeeded: false,
@@ -63,7 +91,7 @@ export async function GET(request?: Request) {
     const customerAppointments = externalSchedulingEnabled ? await prisma.contractorCustomerAppointment.findMany({
       where: {
         contractorId: user.id, customer: { contractorId: user.id },
-        startsAt, status: { in: ["requested", "confirmed"] },
+        startsAt, ...afterCursor("customer", cursor), status: { in: ["requested", "confirmed"] },
       },
       orderBy: [{ startsAt: "asc" }, { id: "asc" }], take: 101,
       select: {
@@ -72,18 +100,34 @@ export async function GET(request?: Request) {
         ...(privateProjectAppointmentsEnabled ? { privateProject: { select: { id: true, title: true, privateCustomerId: true, homeownerId: true } } } : {}),
       },
     }) : [];
-    const combined = [
-      ...appointments.map((appointment) => ({ ...appointment, kind: "job" as const })),
-      ...customerAppointments.map((appointment) => {
+    const jobs = appointments.map((appointment) => ({ ...appointment, kind: "job" as const }));
+    const customers = customerAppointments.map((appointment) => {
         if ("privateProject" in appointment && appointment.privateProject) {
           const project = appointment.privateProject;
           if (project.privateCustomerId !== appointment.customer.id || project.homeownerId !== null) throw new Error("INVALID_APPOINTMENT_PROJECT");
           return { ...appointment, privateProject: { id: project.id, title: project.title }, kind: "customer" as const };
         }
         return { ...appointment, kind: "customer" as const };
-      }),
-    ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id));
-    return NextResponse.json({ appointments: combined.slice(0, 100), hasMore: combined.length > 100, externalSchedulingEnabled,
+      });
+    const combined: Array<(typeof jobs)[number] | (typeof customers)[number]> = [];
+    let jobIndex = 0;
+    let customerIndex = 0;
+    while (combined.length < 101 && (jobIndex < jobs.length || customerIndex < customers.length)) {
+      const job = jobs[jobIndex];
+      const customer = customers[customerIndex];
+      if (customer && (!job || customer.startsAt <= job.startsAt)) {
+        combined.push(customer);
+        customerIndex++;
+      } else if (job) {
+        combined.push(job);
+        jobIndex++;
+      }
+    }
+    const visible = combined.slice(0, 100);
+    const last = visible[visible.length - 1];
+    const nextCursor = combined.length > 100 && last
+      ? JSON.stringify({ at: last.startsAt.toISOString(), kind: last.kind, id: last.id }) : null;
+    return NextResponse.json({ appointments: visible, hasMore: combined.length > 100, nextCursor, externalSchedulingEnabled,
       confirmationLinksEnabled: areCustomerConfirmationLinksEnabled(), privateProjectAppointmentsEnabled }, {
       headers: { "Cache-Control": "private, no-store" },
     });
