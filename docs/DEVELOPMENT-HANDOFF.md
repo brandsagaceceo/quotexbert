@@ -2,6 +2,9 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Latest public-site availability check at 17:02 UTC returned HTTP 402 and
+  Vercel `DEPLOYMENT_DISABLED`. Do not claim production verification; resolve
+  hosting separately without enabling unapproved charges.
 - Prepared deterministic selection of up to three verified, approved,
   category-matched catalogue products for future SEO drafts using the
   existing article/product relation. Blog Studio displays associated products

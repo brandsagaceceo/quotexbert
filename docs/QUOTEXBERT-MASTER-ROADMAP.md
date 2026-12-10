@@ -6,6 +6,10 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Production availability — BLOCKED:** A fresh public-site HEAD request at
+  17:02 UTC returned HTTP 402 with Vercel `DEPLOYMENT_DISABLED`. GitHub pushes
+  therefore do not establish deployment or production verification. Restoring
+  hosting must not incur unapproved charges.
 - **Creators API lookup — PREPARED / HARD DISABLED:** An admin-only server
   route and Amazon.ca single-ASIN adapter are prepared using the documented
   North American OAuth and GetItems request format. The route returns 503
