@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-job-acceptance', 'test-finance', 'test-stripe-offline', 'test-stripe-acceptance', 'stop')]
+  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-job-acceptance', 'test-finance', 'test-credit-adjustments', 'test-stripe-offline', 'test-stripe-acceptance', 'stop')]
   [string]$Action
 )
 
@@ -242,7 +242,7 @@ try {
     Set-LocalPassword
     Assert-LocalDatabase
     Write-Output 'Isolated local test database is running on loopback.'
-  } elseif ($Action -eq 'test-job-acceptance' -or $Action -eq 'test-finance' -or $Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
+  } elseif ($Action -eq 'test-job-acceptance' -or $Action -eq 'test-finance' -or $Action -eq 'test-credit-adjustments' -or $Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
     if ($Action -eq 'test-stripe-acceptance') { Assert-StripeAcceptanceConfiguration }
     & $pgCtl status -D $data *> $null
     if ($LASTEXITCODE -eq 0) { throw 'The local cluster is already running; do not interrupt another session.' }
@@ -301,7 +301,7 @@ try {
           }
           Start-StripeAcceptanceServer
         } else {
-          $testScript = if ($jobTest) { 'scripts\job-acceptance-postgres.test.ts' } elseif ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
+          $testScript = if ($jobTest) { 'scripts\job-acceptance-postgres.test.ts' } elseif ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } elseif ($Action -eq 'test-credit-adjustments') { 'scripts\admin-credit-adjustments-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
           & npx.cmd --no-install tsx $testScript
           if ($LASTEXITCODE -ne 0) { throw "Disposable PostgreSQL test failed: $Action" }
         }

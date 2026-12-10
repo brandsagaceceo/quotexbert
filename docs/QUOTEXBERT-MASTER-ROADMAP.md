@@ -6,6 +6,23 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Revenue Management Centre preparation — 2026-12-09
 
+- **Subscriber preparation:** The Revenue Centre now has an admin-authorized,
+  private/no-store, bounded, read-only view of local subscriber/category and
+  legacy plan records, with exact email or ID search. An introductory-trial
+  lookup is included only when its existing database-readiness flag is true;
+  otherwise trial-only accounts may not be listed. Local state is not verified
+  Stripe state, category rows are not unique paid subscribers, and mutation,
+  trial override and promotion controls are not implemented. The plan/offer
+  scratchpad is browser-only and unsaved; it publishes nothing and does not
+  change the existing hard block on automated trial business verification.
+- **PostgreSQL test preparation:** The existing guarded disposable-cluster
+  runner now supports `test-credit-adjustments` for admin authorization, gates,
+  source balances, audit metadata, retries, concurrent same/different keys,
+  cross-ledger collisions and rollback. It writes fictional fixtures only after
+  checking the local marker and database identity. Running it was blocked by
+  the machine's PowerShell script execution policy; real PostgreSQL coverage
+  remains unverified. Keep the adjustment flag off pending an authorized run
+  and review; mocked tests are not a substitute.
 - **Implemented, pending deployment verification:** `/admin/revenue` is linked
   from the existing admin dashboard. It presents proposed plan/category
   mappings, links to existing pricing/refund/subscriber workflows, effective
@@ -29,6 +46,15 @@ This is the single development checklist for the existing QuoteXbert platform.
   allocated credits, not monetary revenue. The page reports unavailable data
   rather than substituting zero; Stripe and the database remain unverified in
   Production. There is no attribution or verified acquisition spend tracking.
+- **Financial-control review gap:** Existing lead-pricing POST and DELETE
+  require an administrator, but have no dedicated mutation feature gate or
+  persistent actor/reason audit history. Do not treat those controls as
+  approval-gated or audited; production configuration and activity were not
+  verified. A reviewed default-off write gate and durable audit design are
+  needed before the new pricing workflow is declared ready. The existing
+  founding-offer display flag defaults on unless explicitly disabled; that flag
+  alone is not proof of checkout availability or payment approval. Preserve
+  existing subscribers and do not assume all legacy billing controls are off.
 - **Still awaiting implementation and approval:** Persistent/versioned plan
   configuration, entitlement publishing and grandfathering; multiple locations
   per trade; persistent proposed acquisition percentages and verified spend;
@@ -151,6 +177,112 @@ duplicates before considering an invoice uniqueness constraint. Keep refunds,
 disputes, fees and taxes explicit; split lead/AI allocations must not duplicate
 the payment. Never infer historical currency, mode or net revenue from these
 new nullable columns.
+
+### Migration decision, preflight and rollback checklist — review only
+
+The four SQL proposals above are exact candidates, **not approved migrations**.
+No release should automatically execute them. Each needs a separately approved
+Prisma migration and matching generated client/application changes, rehearsed
+against an isolated restored copy and deployed only after approval of that exact
+change. Review production migration history, drift, existing indexes, privileges,
+locking time and application compatibility first; do not run unrelated pending
+migrations. Take a consistent, encrypted, access-controlled backup and verify a
+restore to a separate isolated database, including row counts and application
+read checks. Record recovery point, backup owner, write-pause and maintenance
+plan; rollback cannot be assumed to undo business activity.
+
+Read-only preflight examples (run only against the intended database with
+authorized access; inspect results rather than exporting customer details):
+
+```sql
+SELECT migration_name, finished_at, rolled_back_at
+FROM "_prisma_migrations" ORDER BY started_at;
+SELECT tablename, indexname, indexdef FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename IN ('lead_pricing', 'transactions', 'contractor_plan_drafts',
+    'acquisition_budget_proposals', 'acquisition_spend_records');
+SELECT trade, count(*) FROM "public"."lead_pricing"
+GROUP BY trade HAVING count(*) > 1;
+SELECT "stripeInvoiceId", count(*) FROM "public"."transactions"
+WHERE "stripeInvoiceId" IS NOT NULL
+GROUP BY "stripeInvoiceId" HAVING count(*) > 1;
+SELECT to_regclass('public.contractor_plan_drafts'),
+       to_regclass('public.acquisition_budget_proposals'),
+       to_regclass('public.acquisition_spend_records');
+```
+
+- **A — `lead_pricing`:** Confirm both named unique indexes and composite
+  `(trade, city)` uniqueness actually exist, and verify default-city lookup
+  and all existing write paths. Dropping the trade index permits multiple
+  cities and changes compatibility with any old code assuming one row per
+  trade. To roll back, first pause pricing writes and run the duplicate-trade
+  query above. If it returns any rows, stop and obtain an approved manual
+  reconciliation; never delete rules automatically. Only when no duplicates
+  exist: `CREATE UNIQUE INDEX "lead_pricing_trade_key" ON
+  "public"."lead_pricing"("trade");`, restore the previous Prisma schema/client
+  and verify lookups. Index creation can lock or fail if writes race.
+- **B — `contractor_plan_drafts`, referencing `users`:** The SQL creates only
+  proposal records; it does not enforce immutable approval or validation of
+  actual category IDs, activate pricing, or migrate subscribers. Those require
+  separately tested authorization, audit and publishing logic. Rollback after
+  disabling dependent code and preserving/exporting any approved audit data:
+  `DROP TABLE "public"."contractor_plan_drafts";`. Dropping it destroys drafts
+  and review history; restore or retain records as required before approval.
+- **C — `acquisition_budget_proposals` and `acquisition_spend_records`,
+  referencing `users`:** No automatic spend or collected-revenue accounting is
+  provided. Verification evidence, amended records and currency/revenue basis
+  need application enforcement. After disabling dependent code and preserving
+  records, rollback in dependency order: `DROP TABLE
+  "public"."acquisition_spend_records";` then `DROP TABLE
+  "public"."acquisition_budget_proposals";`. This destroys budget/spend audit
+  history; restore/export first and verify retention requirements.
+- **D — `transactions`:** The nullable columns preserve old rows but do not
+  reconcile them. Check for conflicting proposed column/index names, old/new
+  client compatibility, webhook retries, subscription versus purchase event
+  ownership and possible multiple rows per checkout before enforcing uniqueness.
+  The partial unique index applies only to the same non-null checkout session;
+  it does not deduplicate invoices. After stopping new writes, exporting
+  provenance and rolling back dependent application code, rollback is:
+
+```sql
+DROP INDEX "public"."transactions_stripeCheckoutSessionId_key";
+ALTER TABLE "public"."transactions"
+  DROP COLUMN "stripeCheckoutSessionId",
+  DROP COLUMN "stripeLivemode",
+  DROP COLUMN "currency",
+  DROP COLUMN "amountCents";
+```
+
+  This destroys captured provenance; do not roll back without preserving and
+  reconciling it. Reconcile historical invoice duplicates, taxes, refunds,
+  disputes and test/live mode from authenticated evidence, never by inference.
+
+Trial and promotion persistence have no approved schema or migration proposal
+yet: settle eligibility, abuse prevention, terms and whether existing Stripe
+objects suffice before designing one. The existing introductory-trial table is
+not a promotion system. Existing subscriber rows and Stripe subscriptions must
+not be silently rewritten when plan configuration is introduced.
+
+### Consolidated owner decisions before implementation or activation
+
+1. Approve trade/category taxonomy, location fallback and exact subscription
+   and lead prices, currency, taxes and separate lead/AI allowances; choose
+   effective dates and changes for existing subscribers (including
+   grandfathering, cancellation and upgrade/downgrade rules).
+2. Set trial length, eligibility, verified business identity/uniqueness, existing
+   trial reconciliation and abuse controls; decide promotion type, duration,
+   audience, stacking, expiration and approval workflow.
+3. Decide lead eligibility, invalid-lead evidence/deadlines, refund and credit
+   expiry policies, permitted administrative adjustment sources, operator
+   permissions, limits and audit retention.
+4. Approve financial reconciliation scope and revenue basis (gross/net, taxes,
+   refunds, disputes, fees, currency and mode), acquisition percentage/cap,
+   attribution, spending evidence and who can approve any spending. No automatic
+   spending is proposed.
+5. Separately approve exact migrations and their tested backups/rollback,
+   phased rollout, feature-gate changes, Stripe/tax readiness and production
+   verification. Do not modify subscriptions or enable payment flows until
+   those approvals and controls exist.
 
 ## Pricing security and contractor revenue architecture — 2026-12-09
 

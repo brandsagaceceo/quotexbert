@@ -40,6 +40,8 @@ function render(data: unknown, error: string, assumedRevenue = "", percentage = 
       React.createElement("a", { ...props, href }, children),
     CreditAdjustments: ({ enabled }: { enabled: boolean }) =>
       React.createElement("p", null, enabled ? "Adjustment gate enabled" : "Adjustment gate disabled"),
+    Subscribers: () => React.createElement("p", null, "Subscriber workspace"),
+    PlanDraft: () => React.createElement("p", null, "Unsaved draft"),
   }) as React.ComponentType;
   return renderToStaticMarkup(React.createElement(Component));
 }

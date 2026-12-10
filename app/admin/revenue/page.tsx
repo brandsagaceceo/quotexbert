@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import CreditAdjustments from "./CreditAdjustments";
+import Subscribers from "./Subscribers";
+import PlanDraft from "./PlanDraft";
 
 interface RevenueData {
   flags: { label: string; enabled: boolean }[];
@@ -21,7 +23,7 @@ const links = [
   { title: "Invalid lead refunds", href: "/admin/lead-credit-refunds" },
   { title: "Revenue records", href: "#records" },
   { title: "Acquisition planning", href: "#acquisition" },
-  { title: "Subscriber diagnostics", href: "/admin/entitlements" },
+  { title: "Subscribers & trials", href: "#subscribers" },
   { title: "Billing readiness", href: "#readiness" },
 ];
 
@@ -89,7 +91,10 @@ export default function RevenueCentrePage() {
               <summary className="cursor-pointer font-semibold text-brand">View existing category groups</summary>
               <ul className="mt-3 space-y-2 text-slate-600">{data.categories.map((group) => <li key={group.id}><strong>{group.name}:</strong> {group.categories.map((category) => category.name).join(", ")}</li>)}</ul>
             </details>
+            <PlanDraft categories={data.categories} />
           </section>
+
+          <Subscribers />
 
           <CreditAdjustments enabled={data.flags.some((flag) => flag.label === "Administrative adjustments" && flag.enabled)} />
 
@@ -133,7 +138,7 @@ export default function RevenueCentrePage() {
             <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{data.flags.map((flag) => <li key={flag.label} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
               <span>{flag.label}</span><span className={flag.enabled ? "font-semibold text-green-700" : "font-semibold text-amber-800"}>{flag.enabled ? "Enabled" : "Not enabled"}</span>
             </li>)}</ul>
-            <p className="mt-4 text-sm text-slate-600">Subscriber search and existing webhook reviews: <Link className="font-semibold text-brand underline" href="/admin/entitlements">open diagnostics</Link>. Trial, promotion and plan changes remain pending approval and implementation.</p>
+            <p className="mt-4 text-sm text-slate-600">Existing entitlement and webhook reviews: <Link className="font-semibold text-brand underline" href="/admin/entitlements">open diagnostics</Link>. Trial, promotion and plan changes remain pending approval and implementation.</p>
           </section>
         </>}
       </div>
