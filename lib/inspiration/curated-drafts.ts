@@ -106,6 +106,11 @@ export async function createCuratedInspirationDraft(now = new Date()) {
 
     const caption = `Explore ${product.name} for your renovation planning. ${product.description.slice(0, 650)} Review the related guide and check current product details before deciding.`;
     const articleUpdateDraft = `## Product considerations\n\n${product.name}: ${product.description.slice(0, 650)}\n\nCheck current product details and suitability for your project before buying.\n\n${AMAZON_ASSOCIATE_DISCLOSURE}`;
+    const duplicateContent = await prisma.inspirationContentBundle.findFirst({
+      where: { discoverySource: "curated_catalog", caption, articleUpdateDraft },
+      select: { id: true },
+    });
+    if (duplicateContent) continue;
     const shareTitle = product.name.slice(0, 120);
     const shareDescription = product.description.slice(0, 500);
     const imageAlt = `Original renovation idea for ${category.label.toLowerCase()}`;

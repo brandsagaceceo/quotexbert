@@ -2,6 +2,11 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Curated drafting now skips exact caption-and-guide-section duplicates
+  beyond the 30-day product cooldown. The dashboard also surfaces approved
+  articles needing schedule review or with unavailable authorization status.
+  Exact matching is not semantic detection or a cross-day concurrency lock;
+  automation gates remain unchanged.
 - Prepared a single-ASIN Amazon.ca Creators API adapter and admin route, hard
   disabled in code. Mock-only tests cover requests and the disabled route; no
   credentials, external API call, lookup UI, product import, service

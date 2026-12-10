@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
 import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
+import { ContentOverview } from "@/components/admin/ContentOverview";
 import AmazonReportReview from "@/components/admin/AmazonReportReview";
 
 interface ProductRecord {
@@ -552,47 +553,7 @@ export default function InspirationAdminPage() {
         {queue && (
           <>
             <AmazonReportReview />
-            <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
-              <h2 className="text-xl font-black text-[#260611]">Content overview</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Recent Feed posts and SEO articles. Publication still requires existing approvals, flags and a scheduler.
-              </p>
-              {seoOverviewError && <p role="alert" className="mt-2 text-sm text-red-700">{seoOverviewError}</p>}
-              {!seoArticles && !seoOverviewError && <p role="status" className="mt-2 text-sm text-slate-600">Loading SEO articles…</p>}
-              <div className="mt-4 grid gap-4 md:grid-cols-3">
-                {[
-                  {
-                    label: "Awaiting review",
-                    posts: queue.posts.filter((post) => post.status === "pending"),
-                    articles: (seoArticles || []).filter((article) => article.status === "draft"),
-                  },
-                  {
-                    label: "Scheduled",
-                    posts: queue.posts.filter((post) => post.status === "scheduled"),
-                    articles: (seoArticles || []).filter((article) => article.status === "approved" && article.autoScheduleAuthorized === true),
-                  },
-                  {
-                    label: "Published",
-                    posts: queue.posts.filter((post) => post.status === "published"),
-                    articles: (seoArticles || []).filter((article) => article.status === "published"),
-                  },
-                ].map((group) => (
-                  <div key={group.label} className="rounded-xl bg-slate-50 p-4">
-                    <h3 className="font-bold text-slate-900">{group.label}</h3>
-                    <ul className="mt-2 space-y-1 text-sm text-slate-700">
-                      {group.posts.slice(0, 5).map((post) => (
-                        <li key={post.id}>Feed: {post.title}</li>
-                      ))}
-                      {group.articles.slice(0, 5).map((article) => (
-                        <li key={article.id}>Blog: {article.title}</li>
-                      ))}
-                      {!group.posts.length && !group.articles.length && seoArticles && <li>No recent items.</li>}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-3 text-xs text-slate-500">Showing up to five recent Feed posts and five recent articles in each group. Manage Feed items below and articles in SEO Blog Studio.</p>
-            </section>
+            <ContentOverview posts={queue.posts} articles={seoArticles} error={seoOverviewError} />
             <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
               <h2 className="text-xl font-black text-[#260611]">Amazon Canada Associates</h2>
               <p className="mt-1 text-sm text-slate-600">

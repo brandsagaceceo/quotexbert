@@ -27,6 +27,7 @@ let created: Record<string, unknown> | null = null;
 let failUnique = false;
 let scheduleDays = 3;
 let settingsAvailable = true;
+let olderDraft: { caption: string; articleUpdateDraft: string } | null = null;
 mock("@/lib/prisma", {
   prisma: {
     seoPublishingSettings: {
@@ -44,6 +45,13 @@ mock("@/lib/prisma", {
       findUnique: async () => (existing ? { id: "bundle" } : null),
       findMany: async () =>
         recentlyFeatured ? [{ productId: product.id }] : [],
+      findFirst: async ({ where }: { where: { discoverySource: string; caption: string; articleUpdateDraft: string } }) =>
+        olderDraft &&
+        where.discoverySource === "curated_catalog" &&
+        where.caption === olderDraft.caption &&
+        where.articleUpdateDraft === olderDraft.articleUpdateDraft
+          ? { id: "older-bundle" }
+          : null,
       create: async ({ data }: { data: Record<string, unknown> }) => {
         if (failUnique) {
           existing = true;
@@ -132,6 +140,15 @@ async function main() {
   assert.equal(draft.postId, undefined);
   assert.equal(draft.imageRightsSource, undefined);
   assert.match(String(draft.imagePrompt), /original renovation scene/i);
+  olderDraft = {
+    caption: String(draft.caption),
+    articleUpdateDraft: String(draft.articleUpdateDraft),
+  };
+  assert.equal((await createCuratedInspirationDraft(new Date("2026-06-08T15:00:00Z"))).kind, "no-eligible-product");
+  products = [{ ...product, description: "An updated verified cabinet option." }];
+  assert.equal((await createCuratedInspirationDraft(new Date("2026-06-08T15:00:00Z"))).kind, "created");
+  products = [product];
+  olderDraft = null;
   existing = false;
   failUnique = true;
   assert.equal(

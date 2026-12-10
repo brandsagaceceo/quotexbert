@@ -71,6 +71,15 @@ This is the single development checklist for the existing QuoteXbert platform.
   The existing content dashboard now lists recent Feed and SEO items awaiting
   review, scheduled and published. It is an overview, not a replacement for
   the two existing editorial workflows.
+- **Draft repeat prevention and overview — IMPLEMENTED / GATED:** Curated
+  drafting skips an existing bundle with the same current caption and guide
+  section even after its 30-day product cooldown, including a match from
+  another catalogue entry. Changed catalogue text may produce a new draft.
+  This is exact matching against current stored bundle text, not semantic
+  duplicate detection or a cross-day concurrency guarantee. The content
+  overview separately shows approved articles that need schedule review or
+  whose authorization could not be loaded instead of omitting them.
+  Existing drafting and publishing gates remain unchanged.
 - **Amazon integration and reconciliation remain unfinished:** Obtain the
   approved Amazon.ca Associates tracking ID, site/account approval, permitted
   linking format, product-image usage rights and Canadian Creators API
