@@ -4,6 +4,79 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Pricing security and contractor revenue architecture — 2026-12-09
+
+- Pricing administration GET, POST and DELETE now use the same authenticated
+  administrator check. The DELETE authorization gap is closed. Pricing saves
+  use the existing Prisma `LeadPricing` model instead of SQLite-specific SQL;
+  invalid or non-positive prices are rejected, and the admin UI displays errors.
+  An anonymous user or non-admin cannot read or change pricing in the focused
+  route tests. These are mocked tests; PostgreSQL execution and deployed behavior
+  still need verification. No pricing records or configuration were changed.
+- The schema has both a unique trade and a unique trade/city pair. Therefore
+  more than one city rule for the same trade cannot currently be stored; the
+  endpoint reports a conflict rather than overwriting another rule. Supporting
+  multiple cities requires an explicitly approved schema change, migration-history
+  review, tested recovery and an isolated PostgreSQL test. The existing lookup
+  retains its historical fallback behavior; no fallback price is newly approved.
+
+### Single contractor revenue architecture
+
+- **Existing subscribers:** Keep `ContractorSubscription`, the current
+  category entitlement resolver, existing Stripe customer ownership checks,
+  subscription management and the signed Stripe webhook authoritative. Do not
+  rewrite, cancel, migrate or reprice existing subscriptions automatically.
+  Legacy tier checkout and gated proposed trial checkout still have distinct
+  entry points because their trial, metadata and fulfillment semantics differ.
+  Their Stripe customer retrieval/creation callbacks now share one implementation
+  with credit checkout; the account-ownership verification remains shared.
+  This is partial consolidation, not a completed unified checkout. A single
+  plan-selection boundary and compatibility adapters must be designed and
+  tested against existing subscriber and webhook behavior before replacing
+  either route. Keep proposed checkout blocked until its existing flags and
+  business-level trial verification permit it. The existing checkout requests
+  restrict payment methods to cards; assess dynamic payment methods and complete
+  delayed-payment fulfillment and risk-event handling in isolated tests before
+  changing that behavior or approving activation.
+- **Categories and entitlements — PARTIAL:** Normalized category matching,
+  active/trialing status and access windows are implemented. The legacy tier
+  and proposed group mappings remain code-defined; administrative configuration,
+  versioning, grandfathering and subscriber transition rules are not complete.
+- **Lead credits and refunds — PARTIAL:** Existing gated, transactional lead
+  unlocks, purpose-separated balances, transaction history, evidence-based refund
+  requests and administrator review restore credits to their original source.
+  Credit package checkout and webhook fulfillment exist behind their existing
+  gates. Confirm schema readiness, exact pricing, webhook delivery, retry and
+  refund behavior before activation; no new ledger or payment integration is
+  needed.
+- **Administrative adjustments — NOT COMPLETE:** The existing ledger supports
+  adjustment entries and metadata, but an authorized adjustment workflow with
+  actor, reason, idempotency, source/purpose, balance safeguards and an
+  accessible audit trail has not been established. Implement against the
+  existing ledger, default-off, after the adjustment and approval policies are
+  agreed; never apply changes to customer balances during testing.
+- **Lead pricing — PARTIAL:** Trade/city rules and lookup exist, with the
+  one-city-per-trade schema limitation above. Positive whole-cent input can be
+  configured by an admin; actual prices, fallback behavior and rollout require
+  explicit approval. The existing page's example prices are not approved.
+- **Revenue and acquisition budget — NOT COMPLETE:** Invoice transaction and
+  affiliate attribution data and an assumptions-based economics calculator
+  exist. Existing analytics are not a reconciled net subscription revenue
+  ledger or an enforced acquisition budget. Specify the revenue basis, taxes,
+  fees, refunds, disputes, attribution windows, approved allocation and spend
+  authorization before implementing reporting and controls using existing
+  records. Do not infer a percentage, initiate spending or present scenario
+  inputs as actual revenue.
+
+Before any activation: verify exact Production migration history and a tested
+restore; obtain approval for each required schema change, prices and policies;
+exercise checkout, signed webhooks, retries, delayed payment, refunds and
+cancellation in existing isolated test infrastructure; verify tax registration
+and treatment; and get separate approval for live rollout. Current Production
+flag values and billing state have not been independently verified. Quote API
+and authentication failures still require fresh Production logs and full
+marketplace journey testing after service is restored.
+
 ## Cron security and production-readiness checkpoint — 2026-12-09
 
 - All five existing `/api/cron` routes now use one fail-closed bearer check:

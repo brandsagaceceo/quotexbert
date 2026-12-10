@@ -8,9 +8,9 @@ import { resolveAuthUser } from "@/lib/server-auth";
 import { isSubscriptionTier } from "@/lib/subscription-entitlements";
 import { TIER_PRICING } from "@/lib/subscription-plans";
 import {
+  contractorStripeCustomerCallbacks,
   resolveOwnedStripeCustomerId,
   StripeCustomerOwnershipError,
-  type StripeCustomerReference,
 } from "@/lib/stripe-customer-ownership";
 
 export async function POST(req: Request) {
@@ -200,22 +200,7 @@ export async function POST(req: Request) {
         name: contractor.name,
         userStripeCustomerId: contractor.stripeCustomerId,
         billingStripeCustomerId: contractor.billing?.stripeCustomerId ?? null,
-        retrieveCustomer: async (
-          id,
-        ): Promise<StripeCustomerReference> => {
-          const customer = await stripe.customers.retrieve(id);
-          if ("deleted" in customer && customer.deleted) {
-            return { id: customer.id, deleted: true, metadata: {} };
-          }
-          return { id: customer.id, metadata: customer.metadata };
-        },
-        createCustomer: async (params): Promise<StripeCustomerReference> => {
-          const customer = await stripe.customers.create({
-            ...params,
-            metadata: { ...params.metadata, role: "contractor" },
-          });
-          return { id: customer.id, metadata: customer.metadata };
-        },
+        ...contractorStripeCustomerCallbacks(stripe.customers),
       });
     } catch (error) {
       if (error instanceof StripeCustomerOwnershipError) {

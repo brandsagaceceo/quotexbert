@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {
+  contractorStripeCustomerCallbacks,
   isStripePaymentMethodOwnedByCustomer,
   resolveOwnedStripeCustomerId,
   StripeCustomerOwnershipError,
@@ -234,11 +235,39 @@ function testPaymentMethodCustomerAssociation() {
   );
 }
 
+async function testContractorCustomerCallbacks() {
+  let createdWith: unknown;
+  const callbacks = contractorStripeCustomerCallbacks({
+    retrieve: async (id) => id === "deleted"
+      ? { id, deleted: true as const }
+      : { id, metadata: { userId: "owner" } },
+    create: async (params) => {
+      createdWith = params;
+      return { id: "created", metadata: params.metadata };
+    },
+  });
+  assert.deepEqual(await callbacks.retrieveCustomer("existing"), {
+    id: "existing", metadata: { userId: "owner" },
+  });
+  assert.deepEqual(await callbacks.retrieveCustomer("deleted"), {
+    id: "deleted", deleted: true, metadata: {},
+  });
+  assert.deepEqual(
+    await callbacks.createCustomer({ email: "owner@example.test", metadata: { userId: "owner" } }),
+    { id: "created", metadata: { userId: "owner", role: "contractor" } },
+  );
+  assert.deepEqual(createdWith, {
+    email: "owner@example.test",
+    metadata: { userId: "owner", role: "contractor" },
+  });
+}
+
 async function run() {
   await testOwnedCustomerReuse();
   await testNewCustomerHasServerOwnedMetadata();
   await testConflictingCustomerIdsFailClosed();
   await testExistingCustomerMetadataMustMatchOwner();
+  await testContractorCustomerCallbacks();
   testPaymentMethodCustomerAssociation();
   console.log("Stripe payment authorization tests passed");
 }

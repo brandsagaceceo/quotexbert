@@ -34,6 +34,39 @@ interface ResolveStripeCustomerInput {
   }) => Promise<StripeCustomerReference>;
 }
 
+interface ContractorStripeCustomers {
+  retrieve(id: string): Promise<
+    | { id: string; deleted: true }
+    | { id: string; metadata: Record<string, string> }
+  >;
+  create(params: {
+    email: string;
+    name?: string;
+    metadata: { userId: string; role: string };
+  }): Promise<{ id: string; metadata: Record<string, string> }>;
+}
+
+export function contractorStripeCustomerCallbacks(
+  customers: ContractorStripeCustomers,
+): Pick<ResolveStripeCustomerInput, "retrieveCustomer" | "createCustomer"> {
+  return {
+    retrieveCustomer: async (id) => {
+      const customer = await customers.retrieve(id);
+      if ("deleted" in customer) {
+        return { id: customer.id, deleted: true, metadata: {} };
+      }
+      return { id: customer.id, metadata: customer.metadata };
+    },
+    createCustomer: async (params) => {
+      const customer = await customers.create({
+        ...params,
+        metadata: { ...params.metadata, role: "contractor" },
+      });
+      return { id: customer.id, metadata: customer.metadata };
+    },
+  };
+}
+
 export async function resolveOwnedStripeCustomerId({
   userId,
   email,

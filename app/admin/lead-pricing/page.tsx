@@ -13,8 +13,9 @@ interface LeadPricing {
 }
 
 export default function AdminLeadPricingPage() {
-  const [pricingData, setPricingData] = useState<LeadPricing[]>([]);
+  const [pricingData, setPricingData] = useState<LeadPricing[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingItem, setEditingItem] = useState<LeadPricing | null>(null);
 
@@ -25,14 +26,15 @@ export default function AdminLeadPricingPage() {
   });
 
   const fetchPricing = async () => {
+    setError(null);
     try {
       const response = await fetch("/api/admin/lead-pricing");
-      if (response.ok) {
-        const data = await response.json();
-        setPricingData(data);
-      }
+      if (!response.ok) throw new Error("Unable to load pricing rules.");
+      const data = await response.json();
+      setPricingData(data);
     } catch (error) {
       console.error("Error fetching pricing:", error);
+      setError("Unable to load pricing rules. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -44,6 +46,7 @@ export default function AdminLeadPricingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
 
     try {
       const response = await fetch("/api/admin/lead-pricing", {
@@ -52,14 +55,15 @@ export default function AdminLeadPricingPage() {
         body: JSON.stringify(formData),
       });
 
-      if (response.ok) {
-        await fetchPricing();
-        setShowAddForm(false);
-        setEditingItem(null);
-        setFormData({ trade: "", city: "default", priceCents: 900 });
-      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to save pricing.");
+      await fetchPricing();
+      setShowAddForm(false);
+      setEditingItem(null);
+      setFormData({ trade: "", city: "default", priceCents: 900 });
     } catch (error) {
       console.error("Error saving pricing:", error);
+      setError(error instanceof Error ? error.message : "Unable to save pricing.");
     }
   };
 
@@ -75,20 +79,23 @@ export default function AdminLeadPricingPage() {
 
   const handleDelete = async (trade: string, city: string) => {
     if (!confirm("Are you sure you want to delete this pricing rule?")) return;
+    setError(null);
 
     try {
+      const params = new URLSearchParams({ trade, city });
       const response = await fetch(
-        `/api/admin/lead-pricing?trade=${trade}&city=${city}`,
+        `/api/admin/lead-pricing?${params.toString()}`,
         {
           method: "DELETE",
         },
       );
 
-      if (response.ok) {
-        await fetchPricing();
-      }
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to delete pricing.");
+      await fetchPricing();
     } catch (error) {
       console.error("Error deleting pricing:", error);
+      setError(error instanceof Error ? error.message : "Unable to delete pricing.");
     }
   };
 
@@ -133,6 +140,12 @@ export default function AdminLeadPricingPage() {
             Configure pricing for lead claims by trade and city
           </p>
         </div>
+
+        {error && (
+          <div role="alert" className="mb-6 rounded-lg border border-red-300 bg-red-50 p-4 text-red-800">
+            {error}
+          </div>
+        )}
 
         {/* Add/Edit Form */}
         {showAddForm && (
@@ -190,7 +203,7 @@ export default function AdminLeadPricingPage() {
                 <input
                   type="number"
                   step="0.01"
-                  min="0"
+                  min="0.01"
                   value={formData.priceCents / 100}
                   onChange={(e) =>
                     setFormData({
@@ -248,7 +261,9 @@ export default function AdminLeadPricingPage() {
             </div>
           </div>
 
-          {pricingData.length === 0 ? (
+          {pricingData === null ? (
+            <div className="p-6 text-neutral-600">Pricing rules are unavailable.</div>
+          ) : pricingData.length === 0 ? (
             <div className="text-center py-12">
               <div className="text-neutral-500 mb-4">
                 No pricing rules configured

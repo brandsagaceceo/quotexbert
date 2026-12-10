@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { resolveAuthUser } from "@/lib/server-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,11 +12,11 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || 'brandsagaceo@gmail.com,quotex
   .map((e) => e.trim().toLowerCase());
 
 async function requireAdmin() {
-  const { userId } = await auth();
-  if (!userId) return null;
-  const user = await prisma.user.findUnique({ where: { clerkUserId: userId }, select: { email: true } });
-  if (!user || !ADMIN_EMAILS.includes(user.email.toLowerCase())) return null;
-  return user;
+  const result = await resolveAuthUser();
+  if ("error" in result || !ADMIN_EMAILS.includes(result.user.email.toLowerCase())) {
+    return null;
+  }
+  return result.user;
 }
 
 // Get all lead pricing
@@ -23,10 +24,9 @@ export async function GET() {
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
   try {
-    // Use raw SQL to fetch lead pricing
-    const pricingData = await prisma.$queryRaw`
-      SELECT * FROM lead_pricing ORDER BY trade, city
-    `;
+    const pricingData = await prisma.leadPricing.findMany({
+      orderBy: [{ trade: "asc" }, { city: "asc" }],
+    });
 
     return NextResponse.json(pricingData);
   } catch (error) {
@@ -43,27 +43,46 @@ export async function POST(request: NextRequest) {
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
   try {
-    const body = await request.json();
-    const { trade, city = "default", priceCents } = body;
-
-    if (!trade || typeof priceCents !== "number") {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+    const input = body as Record<string, unknown>;
+    const trade = typeof input.trade === "string" ? input.trade.trim() : "";
+    const city = input.city === undefined
+      ? "default"
+      : typeof input.city === "string" ? input.city.trim() : "";
+    const priceCents = input.priceCents;
+    if (
+      !trade || !city || typeof priceCents !== "number" ||
+      !Number.isSafeInteger(priceCents) || priceCents <= 0 ||
+      priceCents > 2_147_483_647
+    ) {
       return NextResponse.json(
-        { error: "Trade and priceCents are required" },
+        { error: "Trade, city and a positive whole-number price in cents are required" },
         { status: 400 },
       );
     }
 
-    // Use raw SQL to upsert the pricing
-    await prisma.$executeRaw`
-      INSERT INTO lead_pricing (id, trade, city, priceCents, createdAt, updatedAt)
-      VALUES (lower(hex(randomblob(16))), ${trade}, ${city}, ${priceCents}, datetime('now'), datetime('now'))
-      ON CONFLICT(trade, city) DO UPDATE SET 
-        priceCents = ${priceCents},
-        updatedAt = datetime('now')
-    `;
+    await prisma.leadPricing.upsert({
+      where: { trade_city: { trade, city } },
+      create: { trade, city, priceCents },
+      update: { priceCents },
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json(
+        { error: "The pricing rule conflicts with an existing trade or city." },
+        { status: 409 },
+      );
+    }
     console.error("Error creating/updating lead pricing:", error);
     return NextResponse.json(
       { error: "Failed to save lead pricing" },
@@ -74,19 +93,19 @@ export async function POST(request: NextRequest) {
 
 // Delete lead pricing
 export async function DELETE(request: NextRequest) {
+  const admin = await requireAdmin();
+  if (!admin) return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
   try {
     const { searchParams } = new URL(request.url);
-    const trade = searchParams.get("trade");
-    const city = searchParams.get("city") || "default";
+    const trade = searchParams.get("trade")?.trim();
+    const cityParam = searchParams.get("city");
+    const city = cityParam === null ? "default" : cityParam.trim();
 
-    if (!trade) {
-      return NextResponse.json({ error: "Trade is required" }, { status: 400 });
+    if (!trade || !city) {
+      return NextResponse.json({ error: "Trade and city are required" }, { status: 400 });
     }
 
-    await prisma.$executeRaw`
-      DELETE FROM lead_pricing 
-      WHERE trade = ${trade} AND city = ${city}
-    `;
+    await prisma.leadPricing.deleteMany({ where: { trade, city } });
 
     return NextResponse.json({ success: true });
   } catch (error) {
