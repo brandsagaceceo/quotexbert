@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { areJobAppointmentsEnabled } from "@/lib/job-appointments/flags";
+import { Prisma } from "@prisma/client";
+import { areContractorCustomerAppointmentsEnabled, areJobAppointmentsEnabled } from "@/lib/job-appointments/flags";
+import { parseAppointmentInput } from "@/lib/job-appointments/policy";
+import { hasCalendarConflict } from "@/lib/job-appointments/conflicts";
+import { getCrmContractor, readCrmBody } from "@/lib/contractor-crm/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 
@@ -37,11 +41,73 @@ export async function GET() {
         job: { select: { id: true, title: true } },
       },
     });
-    return NextResponse.json({ appointments: appointments.slice(0, 100), hasMore: appointments.length > 100 }, {
+    const externalSchedulingEnabled = areContractorCustomerAppointmentsEnabled();
+    const customerAppointments = externalSchedulingEnabled ? await prisma.contractorCustomerAppointment.findMany({
+      where: {
+        contractorId: user.id, customer: { contractorId: user.id },
+        startsAt: { gte: new Date() }, status: { in: ["requested", "confirmed"] },
+      },
+      orderBy: [{ startsAt: "asc" }, { id: "asc" }], take: 101,
+      select: {
+        id: true, startsAt: true, timeZone: true, durationMinutes: true, status: true, note: true, officeType: true,
+        customer: { select: { id: true, name: true } },
+      },
+    }) : [];
+    const combined = [
+      ...appointments.map((appointment) => ({ ...appointment, kind: "job" as const })),
+      ...customerAppointments.map((appointment) => ({ ...appointment, kind: "customer" as const })),
+    ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id));
+    return NextResponse.json({ appointments: combined.slice(0, 100), hasMore: combined.length > 100, externalSchedulingEnabled }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
     console.error("[CONTRACTOR APPOINTMENTS] Failed to load", { errorType: error instanceof Error ? error.name : "UnknownError" });
     return NextResponse.json({ error: "Unable to load appointments." }, { status: 500 });
   }
+}
+
+  export async function POST(request: Request) {
+    if (!areContractorCustomerAppointmentsEnabled()) {
+      return NextResponse.json({ error: "Private customer scheduling is unavailable." }, { status: 503 });
+    }
+    try {
+      const actor = await getCrmContractor();
+      if ("response" in actor) return actor.response;
+      let body: unknown;
+      try { body = await readCrmBody(request); } catch { return NextResponse.json({ error: "Invalid appointment details." }, { status: 400 }); }
+      if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid appointment details." }, { status: 400 });
+      const input = body as Record<string, unknown>;
+      const parsed = parseAppointmentInput(input);
+      if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+      if (typeof input.customerId !== "string" || !input.customerId || input.customerId.length > 200 ||
+        (input.officeType !== "site_visit" && input.officeType !== "project" && input.officeType !== "other")) {
+        return NextResponse.json({ error: "Choose a customer and appointment type." }, { status: 400 });
+      }
+      const customerId = input.customerId;
+      const officeType = input.officeType;
+      const created = await prisma.$transaction<
+        { ok: false; error: string; status: 404 | 409 } | { ok: true; appointment: { id: string } }
+      >(async (tx) => {
+        const customer = await tx.contractorCustomer.findFirst({
+          where: { id: customerId, contractorId: actor.contractorId }, select: { id: true },
+        });
+        if (!customer) return { ok: false, error: "Customer not found.", status: 404 };
+        if (await hasCalendarConflict(tx, parsed.value, actor.contractorId)) return { ok: false, error: "This time conflicts with another appointment.", status: 409 };
+        const appointment = await tx.contractorCustomerAppointment.create({
+          data: {
+            customerId: customer.id, officeType, contractorId: actor.contractorId,
+            ...parsed.value,
+          }, select: { id: true },
+        });
+        return { ok: true, appointment };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      if (!created.ok) return NextResponse.json({ error: created.error }, { status: created.status });
+      return NextResponse.json({ appointment: created.appointment }, { status: 201 });
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2034") {
+        return NextResponse.json({ error: "The calendar changed. Please try again." }, { status: 409 });
+      }
+      console.error("[CONTRACTOR APPOINTMENTS] Failed to create", { errorType: error instanceof Error ? error.name : "UnknownError" });
+      return NextResponse.json({ error: "Unable to save the appointment." }, { status: 500 });
+    }
 }

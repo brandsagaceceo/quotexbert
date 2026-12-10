@@ -32,12 +32,21 @@ Before enabling, implement and test safe orphan reconciliation and retention
 for failed writes, job/account deletion and storage costs. No paid extraction
 or automatic communication was enabled.
 
-The dashboard also links to a gated read-only list of upcoming requested and
-confirmed appointments across currently assigned, non-seeded jobs. It links
-to existing job-specific controls and viewing it does not send communications.
-Mocked scope/gate tests, the existing appointment policy test and TypeScript
-passed. Browser, database and production behavior remain unverified; a full
-calendar and scheduling for external customers remain missing.
+The dashboard links to one gated month calendar for assigned marketplace jobs
+and private CRM customers. The existing job controls are reused. Private
+customer appointments support site visits, project work, manual confirmation,
+cancellation and iCalendar export without sending messages. They use a
+separate internal record type because marketplace appointments require a real
+job/homeowner, but both types share the calendar and serializable conflict
+checks. Existing marketplace schema is unchanged. The additional default-off
+`CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED` flag requires the existing
+appointment and CRM gates, plus the unapplied
+[appointment proposal](./proposals/contractor-customer-appointments.sql)
+and CRM proposal. Mocked API, conflict and browser checks, the existing
+appointment policy test, Prisma validation and TypeScript passed. Real database
+concurrency and production remain unverified. The calendar and customer
+selector are limited to 100 results; rescheduling requires cancellation and a
+new appointment.
 
 The contractor dashboard and existing assistant link to a new default-off
 private customer interface. Its API scopes records to active contractors;

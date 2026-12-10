@@ -22,7 +22,7 @@ mock("@/lib/prisma", { prisma: {
     assert.deepEqual(where.job, { isSeeded: false, OR: [{ acceptedById: "contractor-1" }, { acceptedById: null, contractorId: "contractor-1" }] });
     assert.ok((where.startsAt as { gte: Date }).gte instanceof Date);
     assert.equal(take, 101);
-    return Array.from({ length: 101 }, (_, index) => ({ id: String(index), job: { id: "job", title: "Job" } }));
+    return Array.from({ length: 101 }, (_, index) => ({ id: String(index), startsAt: new Date(2030, 0, index + 1), job: { id: "job", title: "Job" } }));
   } },
 } });
 const route = require("../app/api/contractor/appointments/route") as typeof import("../app/api/contractor/appointments/route");
@@ -30,6 +30,7 @@ const route = require("../app/api/contractor/appointments/route") as typeof impo
 async function main() {
   delete process.env.JOB_APPOINTMENTS_ENABLED;
   delete process.env.JOB_APPOINTMENTS_DATABASE_READY;
+  delete process.env.CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED;
   assert.equal((await route.GET()).status, 503);
   assert.equal(queryCount, 0);
   process.env.JOB_APPOINTMENTS_ENABLED = "true";

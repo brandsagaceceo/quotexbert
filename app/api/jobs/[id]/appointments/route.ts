@@ -5,9 +5,9 @@ import { areJobAppointmentsEnabled } from "@/lib/job-appointments/flags";
 import {
   canRequestJobAppointment,
   getAppointmentParticipantRole,
-  hasAppointmentConflict,
   parseAppointmentInput,
 } from "@/lib/job-appointments/policy";
+import { hasCalendarConflict } from "@/lib/job-appointments/conflicts";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 
@@ -165,19 +165,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
           where: { id: recipientId },
           select: { notifyJobInApp: true },
         });
-        const rangeStart = new Date(parsed.value.startsAt.getTime() - 4 * 60 * 60 * 1000);
-        const rangeEnd = new Date(
-          parsed.value.startsAt.getTime() + parsed.value.durationMinutes * 60 * 1000,
-        );
-        const possibleConflicts = await tx.jobAppointment.findMany({
-          where: {
-            status: { in: ["requested", "confirmed"] },
-            startsAt: { gte: rangeStart, lt: rangeEnd },
-            OR: [{ homeownerId: currentLead.homeownerId }, { contractorId: currentContractorId }],
-          },
-          select: { startsAt: true, durationMinutes: true },
-        });
-        if (hasAppointmentConflict(parsed.value, possibleConflicts)) return null;
+        if (await hasCalendarConflict(tx, parsed.value, currentContractorId, { homeownerId: currentLead.homeownerId })) return null;
         const appointment = await tx.jobAppointment.create({
           data: {
             jobId: currentLead.id,

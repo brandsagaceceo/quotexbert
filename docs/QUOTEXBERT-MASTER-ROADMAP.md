@@ -16,7 +16,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals, private quote drafts, manual conversation and handoff controls. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, editable notes, status and follow-up dates are prepared; external intake integration, note history, reminders and database-backed verification remain outstanding. |
-| Appointment calendar and confirmations | **PARTIAL / GATED** | Existing JobAppointment model, job-specific request/confirmation APIs, UI and calendar export cover assigned marketplace jobs; a cross-job upcoming list is prepared. A full calendar and external-customer scheduling remain missing. |
+| Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with manual confirmation and calendar export for private customers. Rescheduling, customer self-confirmation, pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL** | The private customer page shows a manual queue of overdue and upcoming customer follow-ups; it is not linked to specific quotes. Existing contractor follow-up cron addresses marketplace leads. No reminder delivery was enabled. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable merchant/subtotal/tax details and one private original receipt photo per expense are prepared. AI-assisted extraction remains missing and paid extraction is disabled. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
@@ -53,17 +53,35 @@ history, verify a recoverable backup, obtain explicit production schema
 approval and test in an isolated environment. This increment does not
 complete the contractor virtual office.
 
-### Contractor upcoming appointments — prepared / existing gate
+### Contractor calendar and private scheduling — prepared / gated
 
-The contractor dashboard links to a read-only list of up to 100 upcoming
-requested or confirmed appointments across currently assigned, non-seeded
-jobs. Each opens the existing job-specific appointment controls; refresh the
-list after changing an appointment. It
-requires the existing `JOB_APPOINTMENTS_ENABLED` and
-`JOB_APPOINTMENTS_DATABASE_READY` flags; neither was changed. Viewing the
-list sends no communications. Focused mocked API, existing appointment policy
-and TypeScript checks passed. Browser, database and production behavior remain
-unverified. This list is not a full calendar or external-customer scheduler.
+The contractor dashboard links to one month calendar and list of up to 100
+upcoming requested or confirmed appointments across assigned, non-seeded
+marketplace jobs and private customers. Job entries use the existing
+job-specific controls. For private customers, contractors can schedule a site
+visit, project work or other appointment; manually record a confirmation
+received separately; cancel; and download an iCalendar event. No private
+appointment message is sent. The customer selector currently shows at most
+the 100 most recently updated CRM records, and rescheduling requires cancelling
+and creating another appointment. The calendar displays upcoming events only.
+
+Private appointments extend the same calendar and conflict-check policy using
+a separate internal record type because existing marketplace appointments
+require a real job and homeowner. New marketplace and private appointments, and marketplace
+confirmations, check both types inside serializable transactions when private scheduling is enabled;
+the existing marketplace schema remains unchanged. This is not a second
+dashboard or scheduling workflow.
+
+Marketplace scheduling retains `JOB_APPOINTMENTS_ENABLED` and
+`JOB_APPOINTMENTS_DATABASE_READY`. Private scheduling additionally requires the
+CRM flags, `CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED=true` and the
+[unapplied SQL proposal](./proposals/contractor-customer-appointments.sql),
+which depends on the CRM proposal. No flag was enabled. Focused mocked
+API/conflict and browser checks, existing appointment policy tests, Prisma
+validation and TypeScript passed; real database transactions, concurrent
+writes and production behavior remain unverified. Review schema and migration
+history, verify a recoverable backup and obtain explicit approval before any
+production schema change.
 
 ### Private job financial entries — prepared, not enabled
 

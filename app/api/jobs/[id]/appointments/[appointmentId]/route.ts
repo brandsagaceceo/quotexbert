@@ -5,8 +5,8 @@ import { areJobAppointmentsEnabled } from "@/lib/job-appointments/flags";
 import {
   canRequestJobAppointment,
   getAppointmentParticipantRole,
-  hasAppointmentConflict,
 } from "@/lib/job-appointments/policy";
+import { hasCalendarConflict } from "@/lib/job-appointments/conflicts";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 
@@ -46,11 +46,15 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
           isSeeded: true,
         },
       }),
-      prisma.jobAppointment.findUnique({ where: { id: appointmentId } }),
+      prisma.jobAppointment.findUnique({
+        where: { id: appointmentId },
+        select: { id: true, jobId: true, homeownerId: true, contractorId: true, requestedById: true, startsAt: true, durationMinutes: true, status: true },
+      }),
     ]);
-    if (!lead || lead.isSeeded || !appointment || appointment.jobId !== jobId) {
+    if (!lead || lead.isSeeded || !appointment || appointment.jobId !== jobId || !appointment.homeownerId) {
       return NextResponse.json({ error: "Appointment not found" }, { status: 404 });
     }
+    const appointmentHomeownerId = appointment.homeownerId;
     const participantRole = getAppointmentParticipantRole(actor.id, actor.role, lead);
     if (!participantRole) {
       return NextResponse.json({ error: "You cannot manage this appointment" }, { status: 404 });
@@ -109,20 +113,9 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         }
 
         if (action === "confirm") {
-          const rangeStart = new Date(appointment.startsAt.getTime() - 4 * 60 * 60 * 1000);
-          const rangeEnd = new Date(
-            appointment.startsAt.getTime() + appointment.durationMinutes * 60 * 1000,
-          );
-          const possibleConflicts = await tx.jobAppointment.findMany({
-            where: {
-              id: { not: appointment.id },
-              status: { in: ["requested", "confirmed"] },
-              startsAt: { gte: rangeStart, lt: rangeEnd },
-              OR: [{ homeownerId: appointment.homeownerId }, { contractorId: appointment.contractorId }],
-            },
-            select: { startsAt: true, durationMinutes: true },
-          });
-          if (hasAppointmentConflict(appointment, possibleConflicts)) return false;
+          if (await hasCalendarConflict(tx, appointment, appointment.contractorId, {
+            homeownerId: appointmentHomeownerId, excludeJobAppointmentId: appointment.id,
+          })) return false;
         }
 
         const result = await tx.jobAppointment.updateMany({
@@ -132,8 +125,8 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
         if (result.count !== 1) return false;
 
         const recipientId =
-          actor.id === appointment.homeownerId ? appointment.contractorId : appointment.homeownerId;
-        const recipientRole = actor.id === appointment.homeownerId ? "contractor" : "homeowner";
+          actor.id === appointmentHomeownerId ? appointment.contractorId : appointmentHomeownerId;
+        const recipientRole = actor.id === appointmentHomeownerId ? "contractor" : "homeowner";
         const recipient = await tx.user.findUnique({
           where: { id: recipientId },
           select: { notifyJobInApp: true },

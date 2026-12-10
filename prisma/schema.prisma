@@ -66,6 +66,7 @@ model User {
   privateCustomers     ContractorCustomer[] @relation("ContractorCustomerOwner")
   contractorCustomerLinks ContractorCustomer[] @relation("ContractorCustomerHomeowner")
   jobFinancialEntries  ContractorJobFinancialEntry[]
+  customerAppointments ContractorCustomerAppointment[]
   homeownerProfile     HomeownerProfile?
   billing             ContractorBilling?
   introductoryTrial   ContractorIntroductoryTrial?
@@ -952,11 +953,32 @@ model ContractorCustomer {
   nextFollowUpAt  DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  appointments    ContractorCustomerAppointment[]
 
   @@unique([contractorId, homeownerId])
   @@index([contractorId, updatedAt])
   @@index([contractorId, nextFollowUpAt])
   @@map("contractor_customers")
+}
+
+model ContractorCustomerAppointment {
+  id              String   @id @default(cuid())
+  contractorId    String
+  contractor      User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  customerId      String
+  customer        ContractorCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  officeType      String   @db.VarChar(24)
+  startsAt        DateTime
+  timeZone        String   @default("America/Toronto")
+  durationMinutes Int      @default(60)
+  status          String   @default("requested")
+  note            String?  @db.VarChar(1000)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([contractorId, startsAt])
+  @@index([customerId, startsAt])
+  @@map("contractor_customer_appointments")
 }
 
 model ContractorAutoPilotSettings {
