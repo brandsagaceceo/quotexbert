@@ -19,6 +19,10 @@ Focused mocked API/runner and browser checks, Prisma validation and TypeScript
 passed; real database locking, concurrency and production are unverified.
 Production schema changes require explicit approval, migration-history review
 and a verified recovery point.
+AutoPilot's existing profile city and radius are supplied as context when
+profile answers are enabled; the runner does not calculate distances or
+enforce service-area boundaries. Do not claim service-area qualification is
+complete.
 
 One-use 24-hour inquiry links are prepared in the existing private CRM.
 Contractors can create up to 10 links per rolling day, share them manually and

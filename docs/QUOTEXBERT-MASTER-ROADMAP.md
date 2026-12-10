@@ -12,7 +12,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 
 | Requested capability | Classification | Existing foundation / remaining work |
 | --- | --- | --- |
-| AutoPilot responses, qualification, trades, service area, availability and rates | **IMPLEMENTED / DISABLED** | Existing contractor settings, profile, policy and opt-in runner; requires its existing flags, schema, credit and spending approvals. Do not build another AutoPilot. |
+| AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours; city and radius can be supplied as context but are not distance-verified or enforced. Complete service-area qualification without assuming cities or distances, and retain existing credit and spending gates. |
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation manual takeover is prepared behind separate gates. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status and follow-up dates are prepared; external-provider integration, note history, reminders and database-backed verification remain outstanding. |
