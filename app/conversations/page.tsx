@@ -96,6 +96,8 @@ export default function ConversationsPage() {
   const [conversationLinkError, setConversationLinkError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [markingConversationId, setMarkingConversationId] = useState<string | null>(null);
+  const [markReadResult, setMarkReadResult] = useState<{ conversationId: string; error: string | null } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -224,6 +226,32 @@ export default function ConversationsPage() {
       setConversationQuotes(map);
     } catch {
       // non-fatal
+    }
+  };
+
+  const markConversationRead = async () => {
+    if (!selectedConversation || !user || markingConversationId) return;
+    const conversationId = selectedConversation.id;
+    setMarkingConversationId(conversationId);
+    setMarkReadResult(null);
+    try {
+      const response = await fetch("/api/messages/mark-read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversationId, userId: user.id }),
+      });
+      if (!response.ok) throw new Error("Could not mark this conversation as read.");
+      const result = await response.json();
+      if (result.success !== true) throw new Error("Could not mark this conversation as read.");
+      setConversations((current) => current.map((conversation) =>
+        conversation.id === conversationId ? { ...conversation, unreadCount: 0 } : conversation,
+      ));
+      setMarkReadResult({ conversationId, error: null });
+    } catch (error) {
+      console.error("[Conversations] Failed to mark conversation as read:", error);
+      setMarkReadResult({ conversationId, error: "Could not mark this conversation as read. Please try again." });
+    } finally {
+      setMarkingConversationId(null);
     }
   };
 
@@ -638,6 +666,19 @@ export default function ConversationsPage() {
                 <>
                   {/* Chat Header */}
                   <div className="px-6 py-4 bg-white">
+                    <button
+                      type="button"
+                      disabled={markingConversationId !== null}
+                      onClick={() => void markConversationRead()}
+                      className="mb-2 text-sm font-semibold text-rose-700 underline disabled:opacity-50"
+                    >
+                      {markingConversationId === selectedConversation.id ? "Marking as read..." : "Mark conversation as read"}
+                    </button>
+                    {markReadResult?.conversationId === selectedConversation.id && (
+                      <p role={markReadResult.error ? "alert" : "status"} className="mb-2 text-sm text-slate-600">
+                        {markReadResult.error || "Conversation marked as read."}
+                      </p>
+                    )}
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
                         <button

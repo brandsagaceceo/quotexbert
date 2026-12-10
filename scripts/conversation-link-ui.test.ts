@@ -30,8 +30,12 @@ async function main() {
       await page.addScriptTag({
         content: `
           window.messagePosts = [];
+          window.markReadFails = true;
           window.fetch = async (url, options) => {
-            if (options?.method === "POST") window.messagePosts.push(url);
+            if (options?.method === "POST") window.messagePosts.push({ url, body: JSON.parse(options.body) });
+            if (url === "/api/messages/mark-read") {
+              return { ok: !window.markReadFails, json: async () => ({ success: !window.markReadFails, markedAsRead: 1 }) };
+            }
             if (url.startsWith("/api/contractor/ai-task-approvals?")) {
               const task = (id, credits) => ({ taskId: id, status: "pending", maxCredits: credits, availableCredits: 100, fundingPlan: {}, expiresAt: "2099-12-10T12:00:00Z", creditsCharged: 0, quote: null });
               if (url.includes("conversationId=other")) {
@@ -116,6 +120,15 @@ async function main() {
     await page.waitForFunction(() => typeof (window as unknown as { releaseOtherApproval?: () => void }).releaseOtherApproval === "function");
     await page.evaluate(() => (window as unknown as { releaseOtherApproval: () => void }).releaseOtherApproval());
     await page.getByText("9 AI credits", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Mark conversation as read" }).click();
+    await page.getByRole("alert").getByText("Could not mark this conversation as read. Please try again.").waitFor();
+    await page.evaluate(() => { (window as unknown as { markReadFails: boolean }).markReadFails = false; });
+    await page.getByRole("button", { name: "Mark conversation as read" }).click();
+    await page.getByRole("status").getByText("Conversation marked as read.").waitFor();
+    assert.deepEqual(await page.evaluate(() => (window as unknown as { messagePosts: unknown[] }).messagePosts), [
+      { url: "/api/messages/mark-read", body: { conversationId: "other", userId: "contractor" } },
+      { url: "/api/messages/mark-read", body: { conversationId: "other", userId: "contractor" } },
+    ]);
     await render("not-owned");
     await page.getByRole("alert").getByText("This conversation is unavailable in your messages.").waitFor();
     assert.equal(await page.getByRole("button", { name: "Back to messages" }).count(), 0);

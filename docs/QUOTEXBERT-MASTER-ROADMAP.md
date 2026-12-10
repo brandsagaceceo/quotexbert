@@ -22,9 +22,12 @@ This is the single development checklist for the existing QuoteXbert platform.
 - **Project conversation inbox — IMPLEMENTED / LOCAL TESTED:** The contractor
   dashboard shows up to five recent project conversations with unread messages,
   using the existing authenticated conversation list and links to the existing
-  conversation page. It does not send messages or mark them read, and is
-  explicitly separate from the existing Messages inbox. Mocked-browser
-  populated, empty, error and invalid-response checks and TypeScript passed.
+  conversation page. Viewing the panel does not send messages or mark them
+  read. The conversation page now has an explicit mark-as-read action using
+  the existing participant-authorized endpoint; it does not mark them read
+  automatically. This is separate from the existing Messages inbox.
+  Mocked-browser populated, empty, error, invalid-response and manual
+  mark-read checks and TypeScript passed.
   Real account and production behavior remain unverified; this is not a
   complete unified inbox or virtual office.
 - **Pending private estimate approvals — IMPLEMENTED / GATED:** The contractor

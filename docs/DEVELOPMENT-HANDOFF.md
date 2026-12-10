@@ -15,8 +15,10 @@
   conversations via the existing authenticated conversation API, with links
   to the existing conversation page. This is separate from the Messages inbox,
   not a unified inbox; viewing the panel does not send or mark messages read.
-  Mocked-browser populated, empty and error checks and TypeScript passed; real
-  account and production behavior remain unverified.
+  The conversation page offers an explicit mark-as-read action through the
+  existing authorized endpoint; it does not automatically mark messages read.
+  Mocked-browser populated, empty, error and manual mark-read checks and
+  TypeScript passed; real account and production behavior remain unverified.
 - The conversation estimate-approval panel now resets between conversations;
   previously a prior approval could remain visible while the next conversation
   loaded. The API also requires approve/decline requests to identify the task's
