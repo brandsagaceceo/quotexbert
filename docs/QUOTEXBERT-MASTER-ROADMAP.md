@@ -20,7 +20,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates and notes and a manually checked dashboard queue are prepared; automatic reminder delivery and database-backed verification remain outstanding. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable merchant/subtotal/tax details and one private original receipt photo per expense are prepared. AI-assisted extraction remains missing and paid extraction is disabled. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
-| Unified assistant and contractor dashboard | **PARTIAL** | Reuse the existing contractor dashboard and QuoteXbert AI assistant; expand guidance only for capabilities actually available. |
+| Unified assistant and contractor dashboard | **PARTIAL** | The existing dashboard and QuoteXbert AI assistant provide gated office navigation and guidance, including inquiry links, manual quote follow-ups, private appointment rescheduling and manual receipt details; the assistant cannot operate these workflows. |
 
 Open draft PR #30 contains contractor credit/reward and subscription changes,
 not the missing CRM, appointment calendar, expenses or profitability system;

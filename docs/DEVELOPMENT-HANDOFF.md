@@ -21,6 +21,11 @@ passed; real database transactions, concurrency and production are unverified.
 Production schema changes require explicit approval, migration-history review
 and a verified recovery point.
 
+The existing interactive contractor assistant now has guidance for one-use
+inquiry links, manual quote follow-ups, rescheduling and receipt details. It
+does not check feature availability, access private records or perform these
+actions. The guidance does not enable AI or any office feature.
+
 Quote-specific follow-up dates and notes and a manually checked dashboard
 queue are prepared behind the default-off `CONTRACTOR_QUOTE_FOLLOWUPS_ENABLED`
 and `CONTRACTOR_QUOTE_FOLLOWUPS_DATABASE_READY` flags and the CRM gates.
