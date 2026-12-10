@@ -31,9 +31,11 @@ This is the single development checklist for the existing QuoteXbert platform.
 - **Conversation approval isolation — IMPLEMENTED / LOCAL TESTED:** The
   existing estimate-approval panel now resets when the contractor switches
   conversations, so an earlier conversation's approval cannot remain
-  visible while another conversation loads. A mocked-browser switch with a
-  delayed response passed; production behavior remains unverified. Existing
-  AI, approval and spending gates remain unchanged.
+  visible while another conversation loads. Approve and decline requests also
+  require the task's conversation ID, matching the existing panel's request.
+  Mocked API mismatch and browser delayed-switch checks passed; database and
+  production behavior remain unverified. Existing AI, approval and spending
+  gates remain unchanged.
 - **Curated draft worker concurrency — IMPLEMENTED / GATED:** Gated worker
   runs now acquire a PostgreSQL transaction advisory lock before checking
   eligibility, duplicate text and creating a bundle, so concurrent runs of

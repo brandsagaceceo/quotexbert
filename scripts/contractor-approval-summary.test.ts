@@ -16,6 +16,8 @@ let active = true;
 let authenticated = true;
 let enabled = false;
 let calls = 0;
+let writes = 0;
+const taskId = "00000000-0000-4000-8000-000000000001";
 const expires = new Date("2099-12-10T12:00:00Z");
 mock("@/lib/server-auth", {
   resolveAuthUser: async () => authenticated
@@ -26,6 +28,13 @@ mock("@/lib/prisma", {
   prisma: {
     user: { findUnique: async () => ({ id: "contractor", role, isActive: active }) },
     contractorAiTaskApproval: {
+      findFirst: async ({ where }: { where: { contractorId: string; conversationId: string; taskId: string } }) => {
+        assert.equal(where.contractorId, "contractor");
+        return where.conversationId === "owned" && where.taskId === taskId
+          ? { status: "pending", expiresAt: expires }
+          : null;
+      },
+      updateMany: async () => { writes++; return { count: 1 }; },
       findMany: async ({ where, select, take }: {
         where: { contractorId: string; status: string; expiresAt: { gt: Date }; conversation: { contractorId: string; status: string; job: { isSeeded: boolean; status: { in: string[] } } } };
         select: Record<string, unknown>; take: number;
@@ -53,8 +62,13 @@ mock("@/lib/contractor-ai-task-approvals/flags", {
 mock("@/lib/contractor-autopilot/flags", { isContractorAutoPilotDatabaseReady: () => enabled });
 mock("@/lib/credit-flags", { isContractorAiCreditSpendingEnabled: () => enabled });
 mock("@/lib/ai-assistant", { isQuoteXbertAiEnabled: () => enabled });
-const { GET } = require("../app/api/contractor/ai-task-approvals/route") as typeof import("../app/api/contractor/ai-task-approvals/route");
+const { GET, POST } = require("../app/api/contractor/ai-task-approvals/route") as typeof import("../app/api/contractor/ai-task-approvals/route");
 const request = (query: string) => new NextRequest(`http://localhost/api/contractor/ai-task-approvals${query}`);
+const decision = (body: object) => new NextRequest("http://localhost/api/contractor/ai-task-approvals", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
 
 async function main() {
   assert.equal((await GET(request("?summary=1"))).status, 503);
@@ -78,6 +92,13 @@ async function main() {
     maxCredits: 5, expiresAt: expires.toISOString(),
   }]);
   assert.equal(calls, 1);
+  assert.equal(writes, 0);
+  assert.equal((await POST(decision({ action: "approve", taskId }))).status, 400);
+  assert.equal((await POST(decision({ action: "approve", taskId, conversationId: "other" }))).status, 404);
+  assert.equal((await POST(decision({ action: "decline", taskId, conversationId: "other" }))).status, 404);
+  assert.equal(writes, 0);
+  assert.equal((await POST(decision({ action: "decline", taskId, conversationId: "owned" }))).status, 200);
+  assert.equal(writes, 1);
   console.log("Contractor approval summary authorization and gating checks passed.");
 }
 

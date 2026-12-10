@@ -253,9 +253,12 @@ export async function POST(request: NextRequest) {
   if (
     (body.action === "approve" || body.action === "decline") &&
     typeof body.taskId === "string" &&
-    /^[0-9a-f-]{36}$/i.test(body.taskId)
+    /^[0-9a-f-]{36}$/i.test(body.taskId) &&
+    typeof body.conversationId === "string" &&
+    body.conversationId.length > 0 &&
+    body.conversationId.length <= 200
   ) {
-    return decideTask(actor.contractorId, body.taskId, body.action);
+    return decideTask(actor.contractorId, body.conversationId, body.taskId, body.action);
   }
   return NextResponse.json({ error: "Invalid task action." }, { status: 400 });
 }
@@ -549,11 +552,12 @@ async function requestEstimate(contractorId: string, conversationId: string) {
 
 async function decideTask(
   contractorId: string,
+  conversationId: string,
   taskId: string,
   action: "approve" | "decline",
 ) {
   const task = await prisma.contractorAiTaskApproval.findFirst({
-    where: { taskId, contractorId },
+    where: { taskId, contractorId, conversationId },
     include: {
       quote: {
         select: { id: true, title: true, totalCost: true, scope: true },
