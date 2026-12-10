@@ -162,6 +162,13 @@ export default function ContractorDashboard() {
 
   const quickActions = [
     {
+      label: "Appointments",
+      href: "/contractor/appointments",
+      icon: Calendar,
+      color: "bg-slate-700 hover:bg-slate-800",
+      description: "View upcoming job appointments",
+    },
+    {
       label: "Private Customers",
       href: "/contractor/customers",
       icon: Users,

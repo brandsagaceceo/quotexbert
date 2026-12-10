@@ -16,7 +16,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals, private quote drafts, manual conversation and handoff controls. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, editable notes, status and follow-up dates are prepared; external intake integration, note history, reminders and database-backed verification remain outstanding. |
-| Appointment calendar and confirmations | **PARTIAL / GATED** | Existing JobAppointment model, job-specific request/confirmation APIs, UI and calendar export cover assigned marketplace jobs; a cross-job contractor calendar and external-customer scheduling remain missing. |
+| Appointment calendar and confirmations | **PARTIAL / GATED** | Existing JobAppointment model, job-specific request/confirmation APIs, UI and calendar export cover assigned marketplace jobs; a cross-job upcoming list is prepared. A full calendar and external-customer scheduling remain missing. |
 | Quote follow-up reminders | **PARTIAL** | Existing contractor follow-up cron addresses marketplace leads, not a private quote follow-up workflow. External delivery remains disabled. |
 | Receipt photos, extraction and manual expenses | **MISSING** | Existing image validation/private storage and AI controls are reusable; there is no expense or receipt record. Do not enable paid extraction. |
 | Job profitability and actual revenue | **MISSING** | Existing Leads, Quotes and QuoteItems provide project and quoted values, but do not establish actual revenue, expenses or profit. |
@@ -48,6 +48,17 @@ have not been performed. Before activation, review the proposal and migration
 history, verify a recoverable backup, obtain explicit production schema
 approval and test in an isolated environment. This increment does not
 complete the contractor virtual office.
+
+### Contractor upcoming appointments — prepared / existing gate
+
+The contractor dashboard links to a read-only list of up to 100 upcoming
+requested or confirmed appointments across currently assigned, non-seeded
+jobs. Each links to the existing job-specific appointment controls. It
+requires the existing `JOB_APPOINTMENTS_ENABLED` and
+`JOB_APPOINTMENTS_DATABASE_READY` flags; neither was changed. Viewing the
+list sends no communications. Focused mocked API, existing appointment policy
+and TypeScript checks passed. Browser, database and production behavior remain
+unverified. This list is not a full calendar or external-customer scheduler.
 
 ## Connected content continuation — 2026-12-10
 

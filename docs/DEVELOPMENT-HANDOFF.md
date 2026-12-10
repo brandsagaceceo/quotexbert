@@ -2,6 +2,13 @@
 
 ## Contractor Virtual Office — private customer increment
 
+The dashboard also links to a gated read-only list of upcoming requested and
+confirmed appointments across currently assigned, non-seeded jobs. It links
+back to existing job-specific controls and does not send communications.
+Mocked scope/gate tests, the existing appointment policy test and TypeScript
+passed. Browser, database and production behavior remain unverified; a full
+calendar and scheduling for external customers remain missing.
+
 The contractor dashboard and existing assistant link to a new default-off
 private customer interface. Its API scopes records to active contractors;
 manual and external contacts remain unlinked, while QuoteXbert links require
