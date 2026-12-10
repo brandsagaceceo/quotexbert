@@ -4,8 +4,9 @@
 
 - The gated curated-draft worker now takes a transaction advisory lock before
   duplicate checks and creation, intended to serialize concurrent workers
-  even across day slots. Mocked concurrency tests passed; the actual
-  PostgreSQL lock has not been tested. Editor/worker races and semantic
+  even across day slots. Mocked concurrency tests passed and the lock query
+  ran in isolated PGlite; multi-connection PostgreSQL concurrency has not
+  been tested. Editor/worker races and semantic
   duplicates remain outside this protection. No automation was enabled.
 - Completed the missing manual Blog Studio review path for curated guide
   proposals. An admin can compare current/proposed content and explicitly
@@ -19,8 +20,9 @@
   this checkout has no matching migration for that existing Prisma model.
   Review all prerequisite schemas, migration history and recoverability, and
   obtain explicit approval before any Production DDL. Browser and mocked
-  transaction checks passed; real database transactions and Production
-  operation remain unverified. Existing write gates remain unchanged.
+  transaction checks passed. Proposed table DDL and row-lock SQL ran in
+  isolated PGlite; Prisma/database concurrency and Production operation
+  remain unverified. Existing write gates remain unchanged.
 - The gated contractor dashboard now shows timestamps and recorded handoff
   reasons for recent private activity. The list is historical, not an
   outstanding-task queue. Mocked-browser and TypeScript checks passed; no

@@ -10,7 +10,8 @@ This is the single development checklist for the existing QuoteXbert platform.
   runs now acquire a PostgreSQL transaction advisory lock before checking
   eligibility, duplicate text and creating a bundle, so concurrent runs of
   this worker are intended to serialize across day slots. Mocked concurrency
-  checks passed; actual PostgreSQL lock behavior remains unverified. This
+  checks passed; the lock SQL also ran in isolated PGlite. Actual
+  multi-connection PostgreSQL lock behavior remains unverified. This
   does not prevent concurrent editorial changes or semantic duplicates, and
   no drafting flag or scheduler was enabled.
 - **Curated guide-update review — IMPLEMENTED / GATED / SCHEMA UNVERIFIED:**
@@ -30,8 +31,9 @@ This is the single development checklist for the existing QuoteXbert platform.
   schemas. Check actual schema/migration history and recovery, then obtain
   explicit approval before any Production DDL. Existing write gates remain
   unchanged. Local browser, validation and mocked transaction checks passed;
-  real database locking, end-to-end account behavior and production remain
-  unverified. No article was published or changed by this development.
+  the proposed table DDL and row-lock SQL also ran in isolated PGlite.
+  Prisma/database concurrency, end-to-end account behavior and production
+  remain unverified. No article was published or changed by this development.
 - **Contractor handoff context — IMPLEMENTED / GATED:** Recent AutoPilot
   dashboard activity now shows its recorded UTC time and, for handoffs, the
   existing recorded reason. These are historical events, not confirmed
