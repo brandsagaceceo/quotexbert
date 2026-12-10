@@ -553,7 +553,7 @@ export default function InspirationAdminPage() {
         {queue && (
           <>
             <AmazonReportReview />
-            <ContentOverview posts={queue.posts} articles={seoArticles} error={seoOverviewError} />
+            <ContentOverview posts={queue.posts} articles={seoArticles} bundles={queue.bundles} error={seoOverviewError} />
             <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
               <h2 className="text-xl font-black text-[#260611]">Amazon Canada Associates</h2>
               <p className="mt-1 text-sm text-slate-600">
@@ -1136,14 +1136,14 @@ export default function InspirationAdminPage() {
               </div>
             </section>
 
-            <section className="rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+            <section id="content-bundles" className="rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
               <h2 className="text-xl font-black text-[#260611]">
-                Daily AI content bundles
+                Curated content bundles
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                New AI generations require explicit activation and remain drafts
-                until approved. Scheduled publishing only applies after a human
-                has approved a complete bundle.
+                Curated drafts require configured gates and remain private until
+                reviewed. Image generation is not enabled. Scheduled publishing
+                only applies after a human approves a complete post.
               </p>
               <div className="mt-4 space-y-2">
                 {queue.bundles.map((bundle) => (

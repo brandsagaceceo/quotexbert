@@ -2,6 +2,10 @@
 
 ## Connected content continuation — 2026-12-10
 
+- The content overview includes unlinked curated bundles awaiting review and
+  links to the existing bundle editor. Linked bundles remain represented by
+  their Feed posts rather than duplicated. Focused rendering checks and
+  TypeScript passed; production rendering remains unverified.
 - Blog Studio can prepare one private catalogue-linked buying-guide starter
   at a time for an unused approved topic, with no AI call or publishing.
   Approval requires removing the editorial note and substantially rewriting

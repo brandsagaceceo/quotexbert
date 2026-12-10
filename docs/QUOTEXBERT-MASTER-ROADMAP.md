@@ -6,6 +6,12 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Curated content overview — IMPLEMENTED / LOCAL TESTED:** The existing
+  dashboard shows unlinked, pending-review curated bundles alongside Feed
+  posts and SEO articles awaiting review. Once a bundle is linked to a post,
+  the post represents it to avoid duplicate schedule and publication entries.
+  The overview uses the existing recent-item limits; it is not a complete
+  queue or proof of scheduled publishing. Production behavior is unverified.
 - **Production availability — BLOCKED:** A fresh public-site HEAD request at
   17:02 UTC returned HTTP 402 with Vercel `DEPLOYMENT_DISABLED`. GitHub pushes
   therefore do not establish deployment or production verification. Restoring

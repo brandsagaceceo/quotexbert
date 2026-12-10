@@ -14,13 +14,23 @@ interface OverviewArticle {
   autoScheduleAuthorized: boolean | null;
 }
 
+interface OverviewBundle {
+  id: string;
+  status: string;
+  shareTitle: string | null;
+  product: { name: string } | null;
+  post: { id: string } | null;
+}
+
 export function ContentOverview({
   posts,
   articles,
+  bundles,
   error,
 }: {
   posts: OverviewPost[];
   articles: OverviewArticle[] | null;
+  bundles: OverviewBundle[];
   error: string | null;
 }) {
   const groups = [
@@ -28,6 +38,7 @@ export function ContentOverview({
       label: "Awaiting review",
       posts: posts.filter((post) => post.status === "pending"),
       articles: (articles || []).filter((article) => article.status === "draft"),
+      bundles: bundles.filter((bundle) => bundle.status === "pending_review" && !bundle.post),
     },
     {
       label: "Schedule review",
@@ -35,6 +46,7 @@ export function ContentOverview({
       articles: (articles || []).filter(
         (article) => article.status === "approved" && article.autoScheduleAuthorized !== true,
       ),
+      bundles: [],
     },
     {
       label: "Scheduled",
@@ -42,11 +54,13 @@ export function ContentOverview({
       articles: (articles || []).filter(
         (article) => article.status === "approved" && article.autoScheduleAuthorized === true,
       ),
+      bundles: [],
     },
     {
       label: "Published",
       posts: posts.filter((post) => post.status === "published"),
       articles: (articles || []).filter((article) => article.status === "published"),
+      bundles: [],
     },
   ];
 
@@ -54,7 +68,7 @@ export function ContentOverview({
     <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
       <h2 className="text-xl font-black text-[#260611]">Content overview</h2>
       <p className="mt-1 text-sm text-slate-600">
-        Recent Feed posts and SEO articles. Publication still requires existing approvals, flags and a scheduler.
+        Recent curated drafts, Feed posts and SEO articles. Publication still requires existing approvals, flags and a scheduler.
       </p>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       {!articles && !error && <p role="status" className="mt-2 text-sm text-slate-600">Loading SEO articles…</p>}
@@ -72,13 +86,18 @@ export function ContentOverview({
                   {article.status === "approved" && article.autoScheduleAuthorized === null && " (authorization unavailable)"}
                 </li>
               ))}
-              {!group.posts.length && !group.articles.length && articles && <li>No recent items.</li>}
+              {group.bundles.slice(0, 5).map((bundle) => (
+                <li key={bundle.id}>
+                  <a className="underline" href="#content-bundles">Curated draft: {bundle.shareTitle || bundle.product?.name || "Untitled draft"}</a>
+                </li>
+              ))}
+              {!group.posts.length && !group.articles.length && !group.bundles.length && articles && <li>No recent items.</li>}
             </ul>
           </div>
         ))}
       </div>
       <p className="mt-3 text-xs text-slate-500">
-        Showing up to five recent Feed posts and five recent articles in each group. Manage Feed items below and articles in{" "}
+        Showing up to five recent items of each kind per group. Manage curated drafts and Feed items below and articles in{" "}
         <a className="underline" href="/admin/blog/seo">SEO Blog Studio</a>.
       </p>
     </section>
