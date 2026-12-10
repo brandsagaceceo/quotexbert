@@ -64,6 +64,7 @@ model User {
   autoPilotRuns        ContractorAutoPilotRun[] @relation("ContractorAutoPilotRuns")
   aiTaskApprovals      ContractorAiTaskApproval[] @relation("ContractorAiTaskApprovals")
   privateCustomers     ContractorCustomer[] @relation("ContractorCustomerOwner")
+  customerInquiryLinks  ContractorCustomerInquiryLink[]
   contractorCustomerLinks ContractorCustomer[] @relation("ContractorCustomerHomeowner")
   jobFinancialEntries  ContractorJobFinancialEntry[]
   customerAppointments ContractorCustomerAppointment[]
@@ -960,6 +961,18 @@ model ContractorCustomer {
   @@index([contractorId, updatedAt])
   @@index([contractorId, nextFollowUpAt])
   @@map("contractor_customers")
+}
+
+model ContractorCustomerInquiryLink {
+  tokenHash    String   @id @db.VarChar(64)
+  contractorId String
+  contractor   User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+  consumedAt   DateTime?
+
+  @@index([contractorId, createdAt])
+  @@map("contractor_customer_inquiry_links")
 }
 
 model ContractorCustomerAppointment {

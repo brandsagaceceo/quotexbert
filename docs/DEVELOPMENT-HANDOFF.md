@@ -2,6 +2,25 @@
 
 ## Contractor Virtual Office — private customer increment
 
+One-use 24-hour inquiry links are prepared in the existing private CRM.
+Contractors can create up to 10 links per rolling day, share them manually and
+revoke unused links. A consenting customer submits contact details and a
+message into a new external CRM record; there is no provider integration,
+deduplication, notification or automatic message. Token hashes are stored;
+the browser removes the bearer token from the URL after opening. The CRM
+gates and default-off `CONTRACTOR_CUSTOMER_INQUIRIES_ENABLED`,
+`CONTRACTOR_CUSTOMER_INQUIRIES_DATABASE_READY` and
+`CONTRACTOR_CUSTOMER_INQUIRIES_RATE_LIMIT_READY` gates are required.
+The [SQL proposal](./proposals/contractor-customer-inquiry-links.sql) is
+unapplied. The rate-limit readiness flag does not implement rate limiting.
+Before enabling, implement and verify distributed public endpoint abuse
+protection, review privacy/consent and third-party script access to URL
+fragments, and implement link-record retention. Separate auditable consent
+records are not yet stored. Focused mocked API/browser checks and TypeScript
+passed; real database transactions, concurrency and production are unverified.
+Production schema changes require explicit approval, migration-history review
+and a verified recovery point.
+
 Quote-specific follow-up dates and notes and a manually checked dashboard
 queue are prepared behind the default-off `CONTRACTOR_QUOTE_FOLLOWUPS_ENABLED`
 and `CONTRACTOR_QUOTE_FOLLOWUPS_DATABASE_READY` flags and the CRM gates.
@@ -63,7 +82,7 @@ private customer interface. Its API scopes records to active contractors;
 manual and external contacts remain unlinked, while QuoteXbert links require
 an owned, non-seeded project conversation. Editable notes, status and
 follow-up dates do not send communications or reminders. The external source
-is manual entry, not an external intake integration. Existing project history
+also supports separately gated one-use inquiry links, not a provider integration. Existing project history
 is shown with disclosed limits. An in-page queue shows up to 20 overdue and
 seven-day follow-ups for new and active customers, without sending reminders;
 it is not quote-specific, and its records can be edited directly. CRM and database-ready flags, plus isolated

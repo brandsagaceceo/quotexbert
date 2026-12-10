@@ -30,6 +30,7 @@ async function main() {
             if (name === "next/link") return { default: ({ children, ...props }) => React.createElement("a", props, children) };
             if (name === "next/navigation") return { useRouter: () => router };
             if (name === "@/lib/hooks/useAuth") return { useAuth: () => ({ authUser: { id: "contractor", role: "contractor" }, isSignedIn: true, authLoading: false }) };
+            if (name === "@/components/contractor/CustomerInquiryLinks") return { CustomerInquiryLinks: () => null };
             if (name === "@/lib/contractor-crm/policy") return { CUSTOMER_SOURCES: ["manual", "external", "quotexbert"], CUSTOMER_STATUSES: ["new", "active", "completed", "inactive"] };
             throw new Error("Unexpected import: " + name);
           };

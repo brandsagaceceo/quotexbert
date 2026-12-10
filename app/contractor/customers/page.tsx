@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { CustomerInquiryLinks } from "@/components/contractor/CustomerInquiryLinks";
 import { CUSTOMER_SOURCES, CUSTOMER_STATUSES, type CustomerSource, type CustomerStatus } from "@/lib/contractor-crm/policy";
 
 type Customer = {
@@ -46,6 +47,7 @@ export default function ContractorCustomersPage() {
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState(false);
+  const [inquiriesEnabled, setInquiriesEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -59,6 +61,7 @@ export default function ContractorCustomersPage() {
     if (!Array.isArray(data.customers) || !Array.isArray(data.followUps)) throw new Error("The customer response is invalid.");
     if (signal?.aborted) return;
     setCustomers(data.customers);
+    setInquiriesEnabled(data.externalInquiryEnabled === true);
     setFollowUps(data.followUps);
     setHasMoreFollowUps(data.hasMoreFollowUps === true);
     setLimits({ customers: data.hasMoreCustomers === true, projects: data.projectHistoryLimited === true });
@@ -151,6 +154,7 @@ export default function ContractorCustomersPage() {
         {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
         {!loading && available && (
           <>
+          {inquiriesEnabled && <CustomerInquiryLinks />}
           <section className="rounded-xl bg-white p-5 shadow-sm">
             <h2 className="text-lg font-bold">Follow-ups due within seven days</h2>
             <p className="mt-1 text-sm text-slate-600">Includes overdue active and new customers. Check this list manually; no reminders are sent.</p>

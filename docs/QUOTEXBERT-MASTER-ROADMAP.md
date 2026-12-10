@@ -15,7 +15,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | AutoPilot responses, qualification, trades, service area, availability and rates | **IMPLEMENTED / DISABLED** | Existing contractor settings, profile, policy and opt-in runner; requires its existing flags, schema, credit and spending approvals. Do not build another AutoPilot. |
 | Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals, private quote drafts, manual conversation and handoff controls. Complete remaining office workflow without enabling generation or outgoing automation. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
-| Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, editable notes, status and follow-up dates are prepared; external intake integration, note history, reminders and database-backed verification remain outstanding. |
+| Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use external inquiry links, editable notes, status and follow-up dates are prepared; external-provider integration, note history, reminders and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with rescheduling, manual confirmation and calendar export for private customers. Customer self-confirmation, pagination and real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates and notes and a manually checked dashboard queue are prepared; automatic reminder delivery and database-backed verification remain outstanding. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable merchant/subtotal/tax details and one private original receipt photo per expense are prepared. AI-assisted extraction remains missing and paid extraction is disabled. |
@@ -35,7 +35,8 @@ contractors can prepare manual or externally acquired contacts, or link a
 record to an owned, non-seeded QuoteXbert project conversation. Contact
 details, one editable notes field, status and a follow-up date are private
 to the owning contractor; linked project history uses existing conversations.
-No messages or reminders are sent, and external inquiry intake is manual.
+No messages or reminders are sent. External inquiries can also be prepared
+through the separately gated one-use links described below.
 The page shows up to 20 overdue or seven-day follow-ups for new and active
 customers; this is a manually checked list, not a notification scheduler or
 quote-specific reminder. Customers outside the 100 most recent records can
@@ -52,6 +53,33 @@ have not been performed. Before activation, review the proposal and migration
 history, verify a recoverable backup, obtain explicit production schema
 approval and test in an isolated environment. This increment does not
 complete the contractor virtual office.
+
+### External inquiry links — prepared, not enabled
+
+The existing private customer page can create a one-use, 24-hour link for a
+contractor to share manually. A consenting customer can submit contact details
+and an inquiry directly into that contractor's existing CRM as a new external
+record. No provider integration, duplicate matching, notification or automatic
+message is supplied. The contractor can revoke all unused links; creation is
+limited to 10 per contractor per rolling 24 hours. Links are bearer secrets,
+shown only once and stored as hashes; possession permits one submission.
+The fragment is removed from the browser address on opening, so reloading
+requires the original link. Submissions require consent but do not yet retain
+a separate auditable consent record.
+
+The CRM gates and `CONTRACTOR_CUSTOMER_INQUIRIES_ENABLED`,
+`CONTRACTOR_CUSTOMER_INQUIRIES_DATABASE_READY` and
+`CONTRACTOR_CUSTOMER_INQUIRIES_RATE_LIMIT_READY` must all remain off until
+the [SQL proposal](./proposals/contractor-customer-inquiry-links.sql) and
+CRM schema are approved and installed. The rate-limit flag is only an
+operator readiness gate, **not an implementation of distributed abuse
+protection**. Before activation, implement and verify reliable public
+endpoint rate limiting, review privacy/consent and third-party script access
+to URL fragments, and implement retention/cleanup for link records. Review
+migration history, verify a recoverable backup and obtain explicit approval
+before production schema changes. Focused mocked API/browser checks and
+TypeScript passed; real database transactions, concurrency and production
+are unverified.
 
 ### Contractor calendar and private scheduling — prepared / gated
 

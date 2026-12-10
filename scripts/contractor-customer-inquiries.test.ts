@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+
+const Module = require("node:module").Module as new (id: string) => NodeModule;
+function mock(name: string, exports: object) {
+  const filename = require.resolve(name);
+  const module = new Module(filename);
+  module.filename = filename;
+  module.loaded = true;
+  module.exports = exports;
+  require.cache[filename] = module;
+}
+
+type Link = { tokenHash: string; contractorId: string; createdAt: Date; expiresAt: Date; consumedAt: Date | null };
+const links: Link[] = [];
+const customers: Array<{ contractorId: string; notes: string; source: string }> = [];
+let actor = "contractor-1";
+let role = "contractor";
+let active = true;
+const linkStore = {
+  count: async ({ where }: { where: { contractorId: string; createdAt: { gte: Date } } }) =>
+    links.filter((link) => link.contractorId === where.contractorId && link.createdAt >= where.createdAt.gte).length,
+  create: async ({ data }: { data: Pick<Link, "tokenHash" | "contractorId" | "expiresAt"> }) => {
+    links.push({ ...data, createdAt: new Date(), consumedAt: null });
+  },
+  findFirst: async ({ where }: { where: { tokenHash: string; expiresAt: { gt: Date } } }) => {
+    const link = links.find((item) => item.tokenHash === where.tokenHash && !item.consumedAt && item.expiresAt > where.expiresAt.gt);
+    return link && active && role === "contractor" ? { contractorId: link.contractorId } : null;
+  },
+  updateMany: async ({ where, data }: { where: { tokenHash?: string; contractorId?: string; expiresAt: { gt: Date } }; data: { consumedAt: Date } }) => {
+    const matches = links.filter((link) => (!where.tokenHash || link.tokenHash === where.tokenHash) &&
+      (!where.contractorId || link.contractorId === where.contractorId) && !link.consumedAt && link.expiresAt > where.expiresAt.gt);
+    matches.forEach((link) => { link.consumedAt = data.consumedAt; });
+    return { count: matches.length };
+  },
+};
+const tx = { contractorCustomerInquiryLink: linkStore, contractorCustomer: {
+  create: async ({ data }: { data: { contractorId: string; notes: string; source: string } }) => { customers.push(data); },
+} };
+mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: actor } }) });
+mock("@/lib/prisma", { prisma: {
+  user: { findUnique: async () => ({ id: actor, role, isActive: active }) },
+  contractorCustomerInquiryLink: linkStore,
+  $transaction: async (run: (transaction: typeof tx) => Promise<unknown>, options: { isolationLevel: string }) => {
+    assert.equal(options.isolationLevel, "Serializable");
+    return run(tx);
+  },
+} });
+const owner = require("../app/api/contractor/customer-inquiry-links/route") as typeof import("../app/api/contractor/customer-inquiry-links/route");
+const inbound = require("../app/api/customer-inquiries/route") as typeof import("../app/api/customer-inquiries/route");
+const request = (body: object) => new Request("http://localhost/api/customer-inquiries", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+});
+const ownerRequest = (method: "POST" | "DELETE") => new Request("http://localhost/api/contractor/customer-inquiry-links", {
+  method, headers: { "content-type": "application/json" },
+});
+
+async function main() {
+  process.env.VERCEL_ENV = "preview";
+  process.env.CONTRACTOR_CRM_ENABLED = "true";
+  process.env.CONTRACTOR_CRM_DATABASE_READY = "true";
+  process.env.QUOTEXBERT_PREVIEW_ISOLATED = "true";
+  process.env.CONTRACTOR_CRM_PREVIEW_ENABLED = "true";
+  process.env.CONTRACTOR_CUSTOMER_INQUIRIES_ENABLED = "true";
+  process.env.CONTRACTOR_CUSTOMER_INQUIRIES_DATABASE_READY = "true";
+  delete process.env.CONTRACTOR_CUSTOMER_INQUIRIES_RATE_LIMIT_READY;
+  assert.equal((await owner.POST(ownerRequest("POST"))).status, 503);
+  assert.equal((await inbound.POST(request({}))).status, 503);
+  process.env.CONTRACTOR_CUSTOMER_INQUIRIES_RATE_LIMIT_READY = "true";
+  role = "homeowner";
+  assert.equal((await owner.POST(ownerRequest("POST"))).status, 403);
+  role = "contractor";
+  assert.equal((await owner.POST(new Request("http://localhost", { method: "POST" }))).status, 415);
+  const response = await owner.POST(ownerRequest("POST"));
+  assert.equal(response.status, 201);
+  const { token } = await response.json();
+  assert.match(token, /^[a-f0-9]{64}$/);
+  assert.notEqual(links[0]?.tokenHash, token);
+  const inquiry = { token, name: "Customer", email: "customer@example.test", phone: "", message: "Kitchen inquiry", website: "", consent: true };
+  assert.equal((await inbound.POST(request({ ...inquiry, consent: false }))).status, 400);
+  assert.equal((await inbound.POST(request({ ...inquiry, email: "" }))).status, 400);
+  assert.equal((await inbound.POST(request({ ...inquiry, website: "spam" }))).status, 400);
+  assert.equal((await inbound.POST(request({ ...inquiry, message: "x".repeat(16000) }))).status, 400);
+  active = false;
+  assert.equal((await inbound.POST(request(inquiry))).status, 410);
+  active = true;
+  assert.equal((await inbound.POST(request(inquiry))).status, 200);
+  assert.equal((await inbound.POST(request(inquiry))).status, 410);
+  assert.deepEqual(customers.map(({ contractorId, notes, source }) => ({ contractorId, notes, source })), [
+    { contractorId: "contractor-1", notes: "Kitchen inquiry", source: "external" },
+  ]);
+  const second = await (await owner.POST(ownerRequest("POST"))).json();
+  const secondLink = links.find((link) => link.tokenHash === createHash("sha256").update(second.token).digest("hex"));
+  assert.ok(secondLink);
+  actor = "contractor-2";
+  assert.equal((await owner.DELETE(ownerRequest("DELETE"))).status, 200);
+  assert.equal(secondLink.consumedAt, null);
+  actor = "contractor-1";
+  assert.equal((await owner.DELETE(ownerRequest("DELETE"))).status, 200);
+  assert.equal((await inbound.POST(request({ ...inquiry, token: second.token }))).status, 410);
+  const third = await (await owner.POST(ownerRequest("POST"))).json();
+  const expired = links.find((link) => link.tokenHash === createHash("sha256").update(third.token).digest("hex"));
+  assert.ok(expired);
+  expired.expiresAt = new Date(Date.now() - 1);
+  assert.equal((await inbound.POST(request({ ...inquiry, token: third.token }))).status, 410);
+  for (let i = 0; i < 7; i++) assert.equal((await owner.POST(ownerRequest("POST"))).status, 201);
+  assert.equal((await owner.POST(ownerRequest("POST"))).status, 429);
+  console.log("Inquiry gate, single-use, ownership, validation and link limit checks passed");
+}
+
+main().catch((error) => { console.error(error); process.exitCode = 1; });
