@@ -19,7 +19,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Appointment calendar and confirmations | **PARTIAL / GATED** | Existing JobAppointment model, job-specific request/confirmation APIs, UI and calendar export cover assigned marketplace jobs; a cross-job upcoming list is prepared. A full calendar and external-customer scheduling remain missing. |
 | Quote follow-up reminders | **PARTIAL** | The private customer page shows a manual queue of overdue and upcoming customer follow-ups; it is not linked to specific quotes. Existing contractor follow-up cron addresses marketplace leads. No reminder delivery was enabled. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Categorized manual expenses attached to assigned jobs are prepared. Receipt photos, merchant/subtotal/tax fields and assisted extraction remain missing. Do not enable paid extraction. |
-| Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Manually recorded revenue, categorized expenses and a recorded balance are prepared for assigned jobs. Quoted value, estimated profit and complete actual profit remain missing; quoted amounts are never assumed received. |
+| Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, manually recorded revenue, categorized expenses and a recorded balance are prepared for assigned jobs. Selecting a project quote, estimated profit and complete actual profit remain missing; quoted amounts are never assumed received. |
 | Unified assistant and contractor dashboard | **PARTIAL** | Reuse the existing contractor dashboard and QuoteXbert AI assistant; expand guidance only for capabilities actually available. |
 
 Open draft PR #30 contains contractor credit/reward and subscription changes,
@@ -73,9 +73,10 @@ CAD revenue received and materials, labour, subcontractor or other expenses.
 Amounts use integer cents; totals cover all entries even if the visible list is
 limited to 200. The screen labels the difference as a recorded balance, not a
 complete profit or tax calculation. It does not infer revenue from a quote or
-send communications. It does not yet support external projects, deleting
-entries, receipt photos or extraction, tax breakdowns, quoted values or
-estimated profit.
+send communications. Up to 10 existing matching quotes are shown with status
+and version; none is automatically selected as the project value. It does not
+yet support external projects, deleting entries, receipt photos or extraction,
+tax breakdowns, selecting a project quote or estimated profit.
 
 The API requires `CONTRACTOR_FINANCES_ENABLED` and
 `CONTRACTOR_FINANCES_DATABASE_READY`; non-production additionally requires

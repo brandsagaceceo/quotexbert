@@ -21,6 +21,10 @@ mock("@/lib/prisma", { prisma: {
     assert.deepEqual(where.OR, [{ acceptedById: actor }, { acceptedById: null, contractorId: actor }]);
     return where.id === "job-1" && actor === "contractor-1" && where.isSeeded === false ? { id: "job-1", title: "Kitchen" } : null;
   } },
+  quote: { findMany: async ({ where }: { where: { contractorId: string; jobId: string; conversation: { contractorId: string; jobId: string } } }) => {
+    assert.deepEqual(where, { contractorId: "contractor-1", jobId: "job-1", conversation: { contractorId: "contractor-1", jobId: "job-1" } });
+    return [{ id: "quote", title: "Renovation", status: "accepted", version: 1, totalCost: 1000 }];
+  } },
   contractorJobFinancialEntry: {
     findMany: async ({ where }: { where: { contractorId: string; jobId: string } }) =>
       entries.filter((entry) => entry.contractorId === where.contractorId && entry.jobId === where.jobId),
@@ -69,6 +73,7 @@ async function main() {
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   const data = await response.json();
   assert.deepEqual(data.totals, [{ category: "materials", amountCents: 12345 }, { category: "revenue", amountCents: 30000 }]);
+  assert.equal(data.quotes[0].totalCost, 1000);
   actor = "contractor-2";
   assert.equal((await route.GET(new Request("http://localhost"), params)).status, 404);
   assert.equal((await update.PATCH(request(body, "PATCH"), entryParams)).status, 404);

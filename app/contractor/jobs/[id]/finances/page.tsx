@@ -7,7 +7,10 @@ import { FINANCIAL_CATEGORIES, type FinancialCategory } from "@/lib/contractor-f
 import { useAuth } from "@/lib/hooks/useAuth";
 
 type Entry = { id: string; category: FinancialCategory; amountCents: number; description: string; occurredOn: string };
-type Result = { job: { title: string }; entries: Entry[]; totals: Array<{ category: FinancialCategory; amountCents: number }>; hasMore: boolean };
+type Result = {
+  job: { title: string }; entries: Entry[]; totals: Array<{ category: FinancialCategory; amountCents: number }>; hasMore: boolean;
+  quotes: Array<{ id: string; title: string; status: string; version: number; totalCost: number }>; hasMoreQuotes: boolean;
+};
 type Form = { category: FinancialCategory; amount: string; description: string; occurredOn: string };
 const emptyForm = (): Form => ({ category: "materials", amount: "", description: "", occurredOn: "" });
 const labels: Record<FinancialCategory, string> = { revenue: "Revenue received", materials: "Materials", labour: "Labour", subcontractors: "Subcontractors", other: "Other expense" };
@@ -31,7 +34,7 @@ export default function ContractorJobFinancesPage() {
     const response = await fetch(base, { cache: "no-store", signal: signal ?? null });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Unable to load job finances.");
-    if (!data.job || typeof data.job.title !== "string" || !Array.isArray(data.entries) || !Array.isArray(data.totals)) throw new Error("Invalid job finances response.");
+    if (!data.job || typeof data.job.title !== "string" || !Array.isArray(data.entries) || !Array.isArray(data.totals) || !Array.isArray(data.quotes)) throw new Error("Invalid job finances response.");
     if (!signal?.aborted) setResult(data);
   };
   useEffect(() => {
@@ -76,6 +79,16 @@ export default function ContractorJobFinancesPage() {
     {error && <p role="alert" className="rounded bg-red-50 p-3 text-red-800">{error}</p>}
     {notice && <p role="status" className="rounded bg-emerald-50 p-3 text-emerald-800">{notice}</p>}
     {!loading && result && <>
+      <section className="rounded-xl bg-white p-5 shadow-sm">
+        <h2 className="font-bold">Existing quotes</h2>
+        <p className="mt-1 text-sm text-slate-600">Quote values are not recorded revenue. Status and version identify each quote; no quote is automatically selected as the project value.</p>
+        {result.hasMoreQuotes && <p className="mt-2 text-sm text-amber-800">Showing the 10 most recently updated quotes.</p>}
+        {!result.quotes.length && <p className="mt-2 text-sm text-slate-600">No quotes for this job.</p>}
+        <ul className="mt-2 space-y-1 text-sm">{result.quotes.map((quote) => <li key={quote.id}>
+          {quote.title} · version {quote.version} · {quote.status} · {money(quote.totalCost * 100)}
+        </li>)}</ul>
+        <Link href="/contractor/quotes" className="mt-2 inline-block text-sm font-semibold text-rose-700 underline">Manage quotes</Link>
+      </section>
       <section className="rounded-xl bg-white p-5 shadow-sm">
         <h2 className="font-bold">Recorded amounts</h2>
         <p className="mt-1 text-sm text-slate-600">Only manually entered amounts are included. A quote is not received revenue; these figures are not a complete profit or tax calculation.</p>

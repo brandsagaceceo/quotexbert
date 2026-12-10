@@ -13,7 +13,7 @@ export async function GET(_request: Request, { params }: Context) {
     const actor = await getFinancialJob(id);
     if ("response" in actor) return actor.response;
     const where = { contractorId: actor.contractorId, jobId: actor.job.id };
-    const [entries, totals] = await Promise.all([
+    const [entries, totals, quotes] = await Promise.all([
       prisma.contractorJobFinancialEntry.findMany({
         where, orderBy: [{ occurredOn: "desc" }, { id: "asc" }], take: 201,
         select: { id: true, category: true, amountCents: true, description: true, occurredOn: true },
@@ -21,13 +21,25 @@ export async function GET(_request: Request, { params }: Context) {
       prisma.contractorJobFinancialEntry.groupBy({
         by: ["category"], where, _sum: { amountCents: true },
       }),
+      prisma.quote.findMany({
+        where: {
+          jobId: actor.job.id, contractorId: actor.contractorId,
+          conversation: { jobId: actor.job.id, contractorId: actor.contractorId },
+        },
+        orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 11,
+        select: { id: true, title: true, status: true, version: true, totalCost: true },
+      }),
     ]);
     if (totals.some((item) => !FINANCIAL_CATEGORIES.some((category) => category === item.category))) {
       throw new Error("UNKNOWN_FINANCIAL_CATEGORY");
     }
+    if (quotes.some((quote) => !Number.isFinite(quote.totalCost) || quote.totalCost < 0)) {
+      throw new Error("INVALID_QUOTE_AMOUNT");
+    }
     return NextResponse.json({
       job: actor.job, entries: entries.slice(0, 200), hasMore: entries.length > 200,
       totals: totals.map((item) => ({ category: item.category, amountCents: item._sum.amountCents })),
+      quotes: quotes.slice(0, 10), hasMoreQuotes: quotes.length > 10,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[CONTRACTOR FINANCES] Failed to load", { errorType: error instanceof Error ? error.name : "UnknownError" });

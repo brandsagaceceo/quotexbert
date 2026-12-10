@@ -8,6 +8,8 @@ flags, with isolated preview gates outside production. Existing accepted jobs
 link to manual revenue and categorized expenses for currently assigned,
 non-seeded jobs. Amounts are integer CAD cents; the display distinguishes
 recorded balance from complete profit and does not infer revenue from quotes.
+Up to 10 existing matching quote values are displayed separately with status
+and version; no quote is automatically selected as the project value.
 The [SQL proposal](./proposals/contractor-job-financial-entries.sql) is
 unapplied. Focused mocked API/browser tests, Prisma validation and TypeScript
 passed; database, concurrent edits and production remain unverified. Receipt
