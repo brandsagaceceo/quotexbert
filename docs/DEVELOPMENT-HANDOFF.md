@@ -2,6 +2,11 @@
 
 ## Connected content continuation — 2026-12-10
 
+- The gated curated-draft worker now takes a transaction advisory lock before
+  duplicate checks and creation, intended to serialize concurrent workers
+  even across day slots. Mocked concurrency tests passed; the actual
+  PostgreSQL lock has not been tested. Editor/worker races and semantic
+  duplicates remain outside this protection. No automation was enabled.
 - Completed the missing manual Blog Studio review path for curated guide
   proposals. An admin can compare current/proposed content and explicitly
   approve a live article update or reject it; the unified overview surfaces
@@ -83,8 +88,8 @@
 - Curated drafting now skips exact caption-and-guide-section duplicates
   beyond the 30-day product cooldown. The dashboard also surfaces approved
   articles needing schedule review or with unavailable authorization status.
-  Exact matching is not semantic detection or a cross-day concurrency lock;
-  automation gates remain unchanged.
+  Exact matching is not semantic detection. Worker-to-worker locking is now
+  prepared as described above; automation gates remain unchanged.
 - Prepared a single-ASIN Amazon.ca Creators API adapter and admin route, hard
   disabled in code. Mock-only tests cover requests and the disabled route; no
   credentials, external API call, lookup UI, product import, service

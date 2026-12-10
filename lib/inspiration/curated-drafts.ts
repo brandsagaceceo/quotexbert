@@ -1,4 +1,5 @@
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
 import { AMAZON_ASSOCIATE_DISCLOSURE } from "@/lib/inspiration/constants";
@@ -41,13 +42,36 @@ export async function createCuratedInspirationDraft(now = new Date()) {
       return { kind: "outside-schedule" as const };
   }
   const key = `curated-inspiration-v1-${now.toISOString().slice(0, 10)}`;
-  const existing = await prisma.inspirationContentBundle.findUnique({
+  try {
+    return await prisma.$transaction(
+      (tx) => createCuratedDraftWithLock(tx, now, key),
+      { timeout: 20_000 },
+    );
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+      const duplicate = await prisma.inspirationContentBundle.findUnique({
+        where: { idempotencyKey: key },
+        select: { id: true },
+      });
+      if (duplicate) return { kind: "already-created" as const };
+    }
+    throw error;
+  }
+}
+
+async function createCuratedDraftWithLock(
+  tx: Prisma.TransactionClient,
+  now: Date,
+  key: string,
+) {
+  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${"QuoteXbert"}), hashtext(${"curated-inspiration-v1"}))`;
+  const existing = await tx.inspirationContentBundle.findUnique({
     where: { idempotencyKey: key },
     select: { id: true },
   });
   if (existing) return { kind: "already-created" as const };
 
-  const products = await prisma.affiliateProduct.findMany({
+  const products = await tx.affiliateProduct.findMany({
     where: {
       active: true,
       editorialStatus: "approved",
@@ -66,7 +90,7 @@ export async function createCuratedInspirationDraft(now = new Date()) {
     orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
     take: 100,
   });
-  const recent = await prisma.inspirationContentBundle.findMany({
+  const recent = await tx.inspirationContentBundle.findMany({
     where: {
       productId: { in: products.map((product) => product.id) },
       createdAt: { gte: new Date(now.getTime() - 30 * 86_400_000) },
@@ -94,7 +118,7 @@ export async function createCuratedInspirationDraft(now = new Date()) {
     );
     const article = staticBlog
       ? null
-      : await prisma.seoArticle.findFirst({
+      : await tx.seoArticle.findFirst({
           where: {
             slug: product.relatedBlogSlug,
             status: "published",
@@ -106,7 +130,7 @@ export async function createCuratedInspirationDraft(now = new Date()) {
 
     const caption = `Explore ${product.name} for your renovation planning. ${product.description.slice(0, 650)} Review the related guide and check current product details before deciding.`;
     const articleUpdateDraft = `## Product considerations\n\n${product.name}: ${product.description.slice(0, 650)}\n\nCheck current product details and suitability for your project before buying.\n\n${AMAZON_ASSOCIATE_DISCLOSURE}`;
-    const duplicateContent = await prisma.inspirationContentBundle.findFirst({
+    const duplicateContent = await tx.inspirationContentBundle.findFirst({
       where: { discoverySource: "curated_catalog", caption, articleUpdateDraft },
       select: { id: true },
     });
@@ -121,8 +145,7 @@ export async function createCuratedInspirationDraft(now = new Date()) {
       )
     )
       continue;
-    try {
-      await prisma.inspirationContentBundle.create({
+    await tx.inspirationContentBundle.create({
         data: {
           idempotencyKey: key,
           productId: product.id,
@@ -138,22 +161,7 @@ export async function createCuratedInspirationDraft(now = new Date()) {
           discoverySource: "curated_catalog",
         },
       });
-      return { kind: "created" as const };
-    } catch (error) {
-      if (
-        error &&
-        typeof error === "object" &&
-        "code" in error &&
-        error.code === "P2002"
-      ) {
-        const duplicate = await prisma.inspirationContentBundle.findUnique({
-          where: { idempotencyKey: key },
-          select: { id: true },
-        });
-        if (duplicate) return { kind: "already-created" as const };
-      }
-      throw error;
-    }
+    return { kind: "created" as const };
   }
   return { kind: "no-eligible-product" as const };
 }

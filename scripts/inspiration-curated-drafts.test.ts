@@ -28,8 +28,15 @@ let failUnique = false;
 let scheduleDays = 3;
 let settingsAvailable = true;
 let olderDraft: { caption: string; articleUpdateDraft: string } | null = null;
-mock("@/lib/prisma", {
-  prisma: {
+let markFeaturedOnCreate = false;
+let lockCount = 0;
+const tx = {
+    $queryRaw: async (parts: TemplateStringsArray, ...values: unknown[]) => {
+      assert.match(parts.join("?"), /SELECT 1 AS locked FROM pg_advisory_xact_lock/);
+      assert.deepEqual(values, ["QuoteXbert", "curated-inspiration-v1"]);
+      lockCount++;
+      return [];
+    },
     seoPublishingSettings: {
       findUnique: async () => settingsAvailable ? { inspirationDraftDays: scheduleDays } : null,
     },
@@ -58,10 +65,23 @@ mock("@/lib/prisma", {
           throw { code: "P2002" };
         }
         created = data;
+        if (markFeaturedOnCreate) recentlyFeatured = true;
         return { id: "bundle" };
       },
     },
     seoArticle: { findFirst: async () => null },
+};
+let transactionQueue = Promise.resolve();
+mock("@/lib/prisma", {
+  prisma: {
+    ...tx,
+    $transaction: async (run: (transaction: typeof tx) => Promise<unknown>) => {
+      let release!: () => void;
+      const previous = transactionQueue;
+      transactionQueue = new Promise<void>((resolve) => { release = resolve; });
+      await previous;
+      try { return await run(tx); } finally { release(); }
+    },
   },
 });
 const { createCuratedInspirationDraft, isCuratedInspirationDraftingEnabled } =
@@ -159,6 +179,14 @@ async function main() {
   existing = false;
   failUnique = false;
   assert.equal((await createCuratedInspirationDraft(new Date("2026-04-07T10:00:00Z"))).kind, "created");
+  recentlyFeatured = false;
+  markFeaturedOnCreate = true;
+  const concurrent = await Promise.all([
+    createCuratedInspirationDraft(new Date("2026-04-08T10:00:00Z")),
+    createCuratedInspirationDraft(new Date("2026-04-09T10:00:00Z")),
+  ]);
+  assert.deepEqual(concurrent.map((result) => result.kind), ["created", "no-eligible-product"]);
+  assert.ok(lockCount >= 2);
   delete process.env.CRON_SECRET;
   assert.equal((await call("Bearer test-secret")).status, 503);
   console.log(

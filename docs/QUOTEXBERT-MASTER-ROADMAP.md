@@ -6,6 +6,13 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Connected content continuation — 2026-12-10
 
+- **Curated draft worker concurrency — IMPLEMENTED / GATED:** Gated worker
+  runs now acquire a PostgreSQL transaction advisory lock before checking
+  eligibility, duplicate text and creating a bundle, so concurrent runs of
+  this worker are intended to serialize across day slots. Mocked concurrency
+  checks passed; actual PostgreSQL lock behavior remains unverified. This
+  does not prevent concurrent editorial changes or semantic duplicates, and
+  no drafting flag or scheduler was enabled.
 - **Curated guide-update review — IMPLEMENTED / GATED / SCHEMA UNVERIFIED:**
   Blog Studio now lists pending bundle proposals, lets an administrator
   compare current and proposed content, and requires explicit review and
@@ -158,7 +165,8 @@ This is the single development checklist for the existing QuoteXbert platform.
   section even after its 30-day product cooldown, including a match from
   another catalogue entry. Changed catalogue text may produce a new draft.
   This is exact matching against current stored bundle text, not semantic
-  duplicate detection or a cross-day concurrency guarantee. The content
+  duplicate detection. Worker-to-worker locking is prepared as noted above;
+  concurrent editorial changes are not covered. The content
   overview separately shows approved articles that need schedule review or
   whose authorization could not be loaded instead of omitting them.
   Existing drafting and publishing gates remain unchanged.
