@@ -18,7 +18,7 @@ export function PhotoWithFallback({
   className: string;
   priority?: boolean;
   unoptimized?: boolean;
-  sourceSet?: string;
+  sourceSet?: string | undefined;
 }) {
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   useEffect(() => setState("loading"), [src]);

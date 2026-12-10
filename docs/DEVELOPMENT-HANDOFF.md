@@ -2,6 +2,10 @@
 
 ## Connected content continuation — 2026-12-10
 
+- Existing static blog Unsplash images with valid source dimensions now offer
+  responsive aspect-ratio-preserving candidates; inline images load lazily.
+  Existing sources and rights status are unchanged. Focused source-set and
+  fallback tests passed; live rendering has not been verified.
 - Curated drafting now skips exact caption-and-guide-section duplicates
   beyond the 30-day product cooldown. The dashboard also surfaces approved
   articles needing schedule review or with unavailable authorization status.

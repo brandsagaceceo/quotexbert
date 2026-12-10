@@ -48,6 +48,15 @@ This is the single development checklist for the existing QuoteXbert platform.
   Markdown can be saved and scheduled; only public Blob URLs under the
   `seo-content` path are accepted as images. That hostname pattern does not
   establish ownership of an arbitrary Blob store; editorial review is required.
+- **Static blog display — IMPLEMENTED / LOCAL TESTED:** Existing Unsplash
+  article images with valid width and height parameters now provide 480px,
+  960px and original-width candidates as applicable, preserving their aspect
+  ratios and existing source URLs. Inline article photos load lazily; eligible
+  hero photos offer responsive candidates without enabling the Next image
+  optimizer. This uses the existing image host, does not alter originals, and
+  does not repair broken source URLs or verify image rights. Images outside
+  that exact supported host/format remain unchanged. Production visual and
+  network behavior remains unverified.
 - **Amazon — PARTIAL / GATED:** The existing content dashboard now has an
   administrator-only Canada tracking-ID setting and an opt-in way to prepare
   canonical direct product links for manual review. A supplied manual tagged

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import Head from "next/head";
 import { PhotoWithFallback } from "@/components/PhotoWithFallback";
+import { optimizeStaticBlogImages, unsplashSourceSet } from "@/lib/blog-image-sizes";
 import SeoArticleMarkdown from "@/components/blog/SeoArticleMarkdown";
 import BlogProductRecommendations from "@/components/BlogProductRecommendations";
 import { 
@@ -14401,6 +14402,7 @@ export default function BlogPostPage() {
                 className="object-cover"
                 priority
                 unoptimized
+                sourceSet={unsplashSourceSet(post.imageUrl || "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1200&h=500&fit=crop") ?? undefined}
               />
               <div className="absolute inset-0 bg-black/20"></div>
               <div className="absolute bottom-6 left-6">
@@ -14448,7 +14450,7 @@ export default function BlogPostPage() {
                 {post.isSeoGenerated ? (
                   <SeoArticleMarkdown content={post.content} />
                 ) : (
-                  <div dangerouslySetInnerHTML={{ __html: post.content }} />
+                  <div dangerouslySetInnerHTML={{ __html: optimizeStaticBlogImages(post.content) }} />
                 )}
               </div>
 
