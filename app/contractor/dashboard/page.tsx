@@ -11,6 +11,7 @@ import { ContractorMetricsCard } from "@/components/ContractorMetricsCard";
 import { ContractorOnboardingChecklist } from "@/components/ContractorOnboardingChecklist";
 import AutoPilotDashboardControl from "@/components/contractor/AutoPilotDashboardControl";
 import PendingEstimateApprovals from "@/components/contractor/PendingEstimateApprovals";
+import QuoteFollowUpQueue from "@/components/contractor/QuoteFollowUpQueue";
 import UnreadProjectConversations from "@/components/contractor/UnreadProjectConversations";
 import { formatDistanceToNow } from "date-fns";
 import { calculateUrgency } from "@/lib/urgency";
@@ -247,6 +248,7 @@ export default function ContractorDashboard() {
 
         <AutoPilotDashboardControl />
         <PendingEstimateApprovals />
+        {authUser?.id && <QuoteFollowUpQueue key={authUser.id} />}
         {authUser?.id && <UnreadProjectConversations key={authUser.id} userId={authUser.id} />}
 
         {unreadError && (

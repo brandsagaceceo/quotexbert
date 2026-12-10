@@ -2,6 +2,16 @@
 
 ## Contractor Virtual Office — private customer increment
 
+Quote-specific follow-up dates and notes and a manually checked dashboard
+queue are prepared behind the default-off `CONTRACTOR_QUOTE_FOLLOWUPS_ENABLED`
+and `CONTRACTOR_QUOTE_FOLLOWUPS_DATABASE_READY` flags and the CRM gates.
+The queue shows up to 20 overdue or seven-day items, omits private notes and
+sends no notifications. The [SQL proposal](./proposals/contractor-quote-follow-ups.sql)
+is unapplied. Focused mocked API and browser checks, Prisma validation and
+TypeScript passed; real database, concurrency and production are unverified.
+Production schema changes require explicit approval, migration-history review
+and a verified recovery point.
+
 Manual private financial entries are prepared behind default-off
 `CONTRACTOR_FINANCES_ENABLED` and `CONTRACTOR_FINANCES_DATABASE_READY`
 flags, with isolated preview gates outside production. Existing accepted jobs

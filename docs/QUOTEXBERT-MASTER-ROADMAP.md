@@ -17,7 +17,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, editable notes, status and follow-up dates are prepared; external intake integration, note history, reminders and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with manual confirmation and calendar export for private customers. Rescheduling, customer self-confirmation, pagination and real database concurrency checks remain outstanding. |
-| Quote follow-up reminders | **PARTIAL** | The private customer page shows a manual queue of overdue and upcoming customer follow-ups; it is not linked to specific quotes. Existing contractor follow-up cron addresses marketplace leads. No reminder delivery was enabled. |
+| Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates and notes and a manually checked dashboard queue are prepared; automatic reminder delivery and database-backed verification remain outstanding. |
 | Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable merchant/subtotal/tax details and one private original receipt photo per expense are prepared. AI-assisted extraction remains missing and paid extraction is disabled. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Existing quote values, manually recorded revenue, actual and planned categorized costs, recorded balance and a quote-selected planning estimate are prepared for assigned jobs. Complete actual profit remains missing; quoted amounts are never assumed received. |
 | Unified assistant and contractor dashboard | **PARTIAL** | Reuse the existing contractor dashboard and QuoteXbert AI assistant; expand guidance only for capabilities actually available. |
@@ -82,6 +82,20 @@ validation and TypeScript passed; real database transactions, concurrent
 writes and production behavior remain unverified. Review schema and migration
 history, verify a recoverable backup and obtain explicit approval before any
 production schema change.
+
+### Quote follow-ups — prepared, not enabled
+
+Contractors can prepare a private date and note on an owned, non-seeded
+project quote and manually check up to 20 overdue or seven-day follow-ups
+from the existing dashboard. The queue links back to the quote and omits
+private notes. These are not notifications and send no messages.
+`CONTRACTOR_QUOTE_FOLLOWUPS_ENABLED` and
+`CONTRACTOR_QUOTE_FOLLOWUPS_DATABASE_READY` are default off and require
+the CRM gates. The [SQL proposal](./proposals/contractor-quote-follow-ups.sql)
+is unapplied. Focused mocked API and browser checks, Prisma validation and
+TypeScript passed; real database transactions, concurrency and production
+remain unverified. Review schema and migration history, verify a recoverable
+backup and obtain explicit approval before any production schema change.
 
 ### Private job financial entries — prepared, not enabled
 

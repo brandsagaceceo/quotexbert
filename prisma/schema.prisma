@@ -67,6 +67,7 @@ model User {
   contractorCustomerLinks ContractorCustomer[] @relation("ContractorCustomerHomeowner")
   jobFinancialEntries  ContractorJobFinancialEntry[]
   customerAppointments ContractorCustomerAppointment[]
+  quoteFollowUps       ContractorQuoteFollowUp[]
   homeownerProfile     HomeownerProfile?
   billing             ContractorBilling?
   introductoryTrial   ContractorIntroductoryTrial?
@@ -1087,6 +1088,7 @@ model Quote {
   totalCost      Float
   
   items          QuoteItem[]
+  contractorFollowUps ContractorQuoteFollowUp[]
   
   // AI analysis metadata
   aiAnalysis     String?      // AI's analysis of the conversation
@@ -1116,6 +1118,21 @@ model Quote {
   updatedAt      DateTime     @updatedAt
   
   @@map("quotes")
+}
+
+model ContractorQuoteFollowUp {
+  contractorId String
+  contractor   User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  quoteId      String
+  quote        Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  dueAt        DateTime
+  note         String   @default("") @db.VarChar(1000)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@id([contractorId, quoteId])
+  @@index([contractorId, dueAt])
+  @@map("contractor_quote_follow_ups")
 }
 
 model QuoteItem {

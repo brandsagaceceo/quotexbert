@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { formatBudgetDisplay } from '@/lib/currency';
 import { reconcileQuoteItems } from '@/lib/contractor-quote-items';
 import LiveQuoteBuilder from '@/components/LiveQuoteBuilder';
+import QuoteFollowUp from '@/components/contractor/QuoteFollowUp';
 
 interface Quote {
   id: string;
@@ -57,6 +58,7 @@ export default function QuoteManagementPage() {
   const router = useRouter();
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [selectedQuote, setSelectedQuote] = useState<Quote | null>(null);
+  const [followUpDirty, setFollowUpDirty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -338,6 +340,10 @@ export default function QuoteManagementPage() {
                         type="button"
                         key={quote.id}
                         onClick={() => {
+                         if (selectedQuote?.id !== quote.id) {
+                           if (followUpDirty && !window.confirm('Discard your unsaved quote follow-up changes?')) return;
+                           setFollowUpDirty(false);
+                         }
                           setSelectedQuote(quote);
                           setActionError('');
                           if (window.innerWidth < 1024) {
@@ -470,6 +476,7 @@ export default function QuoteManagementPage() {
                   </div>
 
                   <div className="p-6 space-y-6">
+                    <QuoteFollowUp key={selectedQuote.id} quoteId={selectedQuote.id} onDirtyChange={setFollowUpDirty} />
                     {/* Quote Summary */}
                     <div>
                       <h3 className="text-lg font-semibold text-gray-900 mb-3">Quote Summary</h3>
