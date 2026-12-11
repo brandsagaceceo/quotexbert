@@ -5,6 +5,7 @@ import Link from "next/link";
 import CreditAdjustments from "./CreditAdjustments";
 import Subscribers from "./Subscribers";
 import PlanDraft from "./PlanDraft";
+import AiEconomicsScenario from "./AiEconomicsScenario";
 
 interface RevenueData {
   flags: { label: string; enabled: boolean }[];
@@ -20,6 +21,7 @@ const links = [
   { title: "Plans & entitlements", href: "#plans" },
   { title: "Lead pricing", href: "/admin/lead-pricing" },
   { title: "Credit balances", href: "#credits" },
+  { title: "AI credit cost scenario", href: "#ai-economics" },
   { title: "Invalid lead refunds", href: "/admin/lead-credit-refunds" },
   { title: "Revenue records", href: "#records" },
   { title: "Acquisition planning", href: "#acquisition" },
@@ -97,6 +99,7 @@ export default function RevenueCentrePage() {
           <Subscribers />
 
           <CreditAdjustments enabled={data.flags.some((flag) => flag.label === "Administrative adjustments" && flag.enabled)} />
+          <AiEconomicsScenario />
 
           <section id="records" className="rounded-xl border border-rose-100 bg-white p-6 shadow-sm">
             <h2 className="text-xl font-semibold text-slate-900">Recorded billing activity</h2>

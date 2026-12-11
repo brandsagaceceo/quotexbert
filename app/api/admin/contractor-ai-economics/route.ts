@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import {
   AiEconomicsAggregateRow,
+  AiPayAsYouGoScenario,
+  estimateAiPayAsYouGoScenario,
   summarizeAiEconomicsRows,
 } from "@/lib/contractor-ai-economics";
 
@@ -29,6 +31,22 @@ export async function GET(request: NextRequest) {
       { error: "Choose a 30-day or 90-day reporting range." },
       { status: 400 },
     );
+  }
+  let scenario: AiPayAsYouGoScenario | null = null;
+  if (request.nextUrl.searchParams.has("scenario")) {
+    const fields = ["packageCredits", "usdToCadMicros", "targetMarginBps", "processorFeeBps", "processorFixedCents", "overheadCents"] as const;
+    const values = fields.map((field) => request.nextUrl.searchParams.get(field));
+    if (request.nextUrl.searchParams.get("scenario") !== "1" ||
+        values.some((value) => value === null || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))) {
+      return NextResponse.json({ error: "Provide all scenario inputs as non-negative whole numbers." }, { status: 400 });
+    }
+    const [packageCredits, usdToCadMicros, targetMarginBps, processorFeeBps, processorFixedCents, overheadCents] = values.map(Number);
+    if (packageCredits === undefined || usdToCadMicros === undefined || targetMarginBps === undefined ||
+        processorFeeBps === undefined || processorFixedCents === undefined || overheadCents === undefined ||
+        packageCredits === 0 || usdToCadMicros === 0 || targetMarginBps + processorFeeBps >= 10_000) {
+      return NextResponse.json({ error: "Check package size, exchange rate, margin and processing fee." }, { status: 400 });
+    }
+    scenario = { packageCredits, usdToCadMicros, targetMarginBps, processorFeeBps, processorFixedCents, overheadCents };
   }
   const since = new Date(
     Date.now() - (range === "30d" ? 30 : 90) * 24 * 60 * 60 * 1000,
@@ -131,11 +149,24 @@ export async function GET(request: NextRequest) {
     `;
 
     const totals = summarizeAiEconomicsRows(rows);
+    let payAsYouGoScenario: object | null = null;
+    if (scenario) {
+      try {
+        payAsYouGoScenario = { status: "illustrative", ...estimateAiPayAsYouGoScenario(totals, scenario) };
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== "AI_SCENARIO_INSUFFICIENT_DATA") throw error;
+        payAsYouGoScenario = {
+          status: "unavailable",
+          reason: "A complete, cost-recorded usage sample with charged credits and no pending reservations is required.",
+        };
+      }
+    }
 
     return NextResponse.json({
       range,
       since: since.toISOString(),
       generatedAt: new Date().toISOString(),
+      payAsYouGoScenario,
       totals: {
         completedOperations: totals.completedOperations.toString(),
         refundedOperations: totals.refundedOperations.toString(),

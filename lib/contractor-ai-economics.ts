@@ -28,6 +28,52 @@ export interface AiEconomicsTotals {
   refundedOperationsWithoutRecordedCost: bigint;
 }
 
+export interface AiPayAsYouGoScenario {
+  packageCredits: number;
+  usdToCadMicros: number;
+  targetMarginBps: number;
+  processorFeeBps: number;
+  processorFixedCents: number;
+  overheadCents: number;
+}
+
+export function estimateAiPayAsYouGoScenario(
+  totals: AiEconomicsTotals,
+  scenario: AiPayAsYouGoScenario,
+): { isScenario: true; providerCostCadCents: number; minimumPriceCadCents: number } {
+  for (const value of Object.values(scenario)) {
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error("AI_SCENARIO_INPUT_INVALID");
+  }
+  if (!scenario.packageCredits || !scenario.usdToCadMicros ||
+      scenario.targetMarginBps + scenario.processorFeeBps >= 10_000) {
+    throw new Error("AI_SCENARIO_INPUT_INVALID");
+  }
+  if (totals.creditsCharged <= BigInt(0) ||
+      totals.completedOperations <= BigInt(0) ||
+      totals.pendingReservations !== BigInt(0) ||
+      totals.operationsWithoutRecordedCost !== BigInt(0) ||
+      totals.refundedOperationsWithoutRecordedCost !== BigInt(0)) {
+    throw new Error("AI_SCENARIO_INSUFFICIENT_DATA");
+  }
+  const usdMicros = totals.providerCostUsdMicros + totals.refundedProviderCostUsdMicros;
+  if (usdMicros <= BigInt(0)) throw new Error("AI_SCENARIO_INSUFFICIENT_DATA");
+  const ceiling = (value: bigint, divisor: bigint) => (value + divisor - BigInt(1)) / divisor;
+  const costCents = ceiling(
+    usdMicros * BigInt(scenario.packageCredits) * BigInt(scenario.usdToCadMicros) * BigInt(100),
+    totals.creditsCharged * BigInt(1_000_000) * BigInt(1_000_000),
+  );
+  const minimumPrice = ceiling(
+    (costCents + BigInt(scenario.processorFixedCents) + BigInt(scenario.overheadCents)) * BigInt(10_000),
+    BigInt(10_000 - scenario.targetMarginBps - scenario.processorFeeBps),
+  );
+  const providerCostCadCents = Number(costCents);
+  const minimumPriceCadCents = Number(minimumPrice);
+  if (!Number.isSafeInteger(providerCostCadCents) || !Number.isSafeInteger(minimumPriceCadCents)) {
+    throw new Error("AI_SCENARIO_OVERFLOW");
+  }
+  return { isScenario: true, providerCostCadCents, minimumPriceCadCents };
+}
+
 function parseAggregateInteger(value: string | null | undefined): bigint {
   if (!value || !/^\d+$/.test(value)) {
     throw new Error("AI_ECONOMICS_AGGREGATE_INVALID");

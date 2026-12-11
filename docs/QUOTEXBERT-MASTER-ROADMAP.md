@@ -65,12 +65,28 @@ refund. Focused mocked failure checks and TypeScript passed; real transaction
 and recovery behavior remain unverified. Automatic estimate preparation from
 AutoPilot is still blocked pending its task-specific approval integration.
 
+The existing Revenue Centre now has an unsaved CAD pay-as-you-go scenario
+using tracked metered costs, the administrator's exchange-rate, package,
+margin, processing-fee and overhead assumptions. It refuses to calculate
+when the selected sample has missing recorded costs, pending reservations or
+no charged credits, and includes recorded refunded-operation costs. Tracked
+costs derive from configured rates and are not reconciled provider invoices;
+taxes and costs not entered are excluded. This does not set or approve a price
+or activate billing. Focused mocked API/UI and arithmetic tests and TypeScript
+passed; real cost data and production remain unverified.
+
+Existing gated administrative AI-wallet adjustments can provide manually
+authorized complimentary credits with a visible reason, without a contractor
+subscription. Automatic introductory trial grants remain blocked pending
+business identity, uniqueness and prior-trial verification. No introductory
+amount, automatic grant or billing has been approved or enabled.
+
 Remaining AI-phase work: verify all standard manual paths; verify and safely
 operate private receipt extraction with real storage and wallet transactions;
 connect approved AutoPilot estimates without bypassing takeover or spending
 limits; verify transparent costs, settlement and restoration across all AI
-actions; review trial eligibility and grant controls; and prepare CAD economics
-from verified costs and explicitly approved margins. Existing packages are
+actions; review trial eligibility and grant controls; and verify CAD economics
+against actual provider costs and explicitly approved margins. Existing packages are
 development proposals, not approved prices. Do not enable AI spending,
 billing, automatic external communication or production migrations. Do not
 start the next major feature as if this AI phase were complete.

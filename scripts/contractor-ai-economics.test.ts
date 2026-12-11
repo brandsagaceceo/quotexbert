@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { summarizeAiEconomicsRows } from "@/lib/contractor-ai-economics";
+import { estimateAiPayAsYouGoScenario, summarizeAiEconomicsRows } from "@/lib/contractor-ai-economics";
 
 const totals = summarizeAiEconomicsRows([
   {
@@ -56,6 +56,27 @@ assert.equal(totals.refundedProviderCostUsdMicros, BigInt(40));
 assert.equal(totals.creditsReturned, BigInt(25));
 assert.equal(totals.creditsReserved, BigInt(20));
 assert.equal(totals.refundedOperationsWithoutRecordedCost, BigInt(1));
+
+const scenario = {
+  packageCredits: 100, usdToCadMicros: 1_250_000, targetMarginBps: 2000,
+  processorFeeBps: 300, processorFixedCents: 25, overheadCents: 0,
+};
+assert.throws(() => estimateAiPayAsYouGoScenario(totals, scenario), /AI_SCENARIO_INSUFFICIENT_DATA/);
+const completeTotals = {
+  ...totals, completedOperations: BigInt(2), refundedOperations: BigInt(0),
+  pendingReservations: BigInt(0), creditsCharged: BigInt(100),
+  providerCostUsdMicros: BigInt(1_000_000), refundedProviderCostUsdMicros: BigInt(0),
+  operationsWithoutRecordedCost: BigInt(0), refundedOperationsWithoutRecordedCost: BigInt(0),
+};
+assert.deepEqual(estimateAiPayAsYouGoScenario(completeTotals, scenario), {
+  isScenario: true, providerCostCadCents: 125, minimumPriceCadCents: 195,
+});
+assert.equal(estimateAiPayAsYouGoScenario({
+  ...completeTotals, refundedProviderCostUsdMicros: BigInt(100_000),
+}, scenario).providerCostCadCents, 138);
+assert.throws(() => estimateAiPayAsYouGoScenario(completeTotals, { ...scenario, targetMarginBps: 9700 }), /AI_SCENARIO_INPUT_INVALID/);
+assert.throws(() => estimateAiPayAsYouGoScenario(completeTotals, { ...scenario, usdToCadMicros: 0 }), /AI_SCENARIO_INPUT_INVALID/);
+assert.throws(() => estimateAiPayAsYouGoScenario(completeTotals, { ...scenario, packageCredits: -1 }), /AI_SCENARIO_INPUT_INVALID/);
 
 assert.throws(
   () =>
