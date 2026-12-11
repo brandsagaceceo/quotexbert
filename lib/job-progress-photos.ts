@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { arePropertyDocumentsEnabled } from "@/lib/homeowner-property-documents";
 import { currentJobWhere, getJobProjectParticipant, projectHeaders } from "@/lib/job-project-participants";
 import { prisma } from "@/lib/prisma";
+import { DocumentConflict } from "@/lib/homeowner-property-document-upload";
 
 export async function authorizeJobProgressPhotos(jobId: string) {
   if (!arePropertyDocumentsEnabled() || process.env.JOB_PROGRESS_PHOTOS_ENABLED !== "true" ||
@@ -25,10 +27,24 @@ export async function authorizeJobProgressPhotos(jobId: string) {
     property: { homeownerId: actor.job.homeownerId, homeowner: { isActive: true } },
     project: { ...projectWhere, propertyLink: { propertyId } },
   };
-  return { ...actor, propertyId, documentWhere };
+  return { ...actor, propertyId, projectWhere, documentWhere };
 }
 
 export function selectedProgressPhotoId(body: unknown): string | null {
   const value = body && typeof body === "object" && "documentId" in body ? body.documentId : null;
   return typeof value === "string" && value.length > 0 && value.length <= 200 ? value : null;
+}
+
+export function currentUploadConsent(actor: Exclude<Awaited<ReturnType<typeof authorizeJobProgressPhotos>>, { response: NextResponse }>) {
+  return { jobId: actor.job.id, jobVersion: actor.job.updatedAt, contractorId: actor.contractorId };
+}
+
+export async function lockUploadConsent(tx: Prisma.TransactionClient, consent: { jobId: string; jobVersion: Date; contractorId: string }) {
+  const rows = await tx.$queryRaw<{ jobId: string }[]>`
+    SELECT "jobId" FROM "job_progress_photo_upload_consents"
+    WHERE "jobId" = ${consent.jobId} AND "jobVersion" = ${consent.jobVersion}
+      AND "contractorId" = ${consent.contractorId}
+    FOR UPDATE
+  `;
+  if (!rows.length) throw new DocumentConflict();
 }

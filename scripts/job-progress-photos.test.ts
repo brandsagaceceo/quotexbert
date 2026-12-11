@@ -40,6 +40,7 @@ const db = {
   user: { findUnique: async () => ({ role: actor === "homeowner" ? "homeowner" : "contractor", isActive: true }) },
   lead: { findFirst: async () => ({ ...job }) },
   savedProject: { findFirst: async () => ({ propertyLink: { propertyId } }) },
+  jobProgressPhotoUploadConsent: { findFirst: async () => null },
   homeownerPropertyDocument: { findFirst: async ({ where }: { where: DocWhere }) => where.id && matchesDocument(where, where.id) ? { id: where.id } : null },
   jobProgressPhotoShare: {
     findFirst: async ({ where }: { where: ShareWhere }) => {
@@ -91,8 +92,9 @@ async function main() {
   job.updatedAt = new Date("2026-01-03T00:00:00Z");
   assert.equal((await image.GET(request("GET"), imageParams)).status, 404);
   assert.equal(uploadsRead, 1);
-  actor = "homeowner";
+  actor = "homeowner"; job.status = "completed";
   assert.equal((await route.POST(request("POST", { documentId: "photo" }), params)).status, 200);
+  job.status = "in_progress";
   propertyId = "another";
   actor = "contractor";
   assert.equal((await image.GET(request("GET"), imageParams)).status, 404);

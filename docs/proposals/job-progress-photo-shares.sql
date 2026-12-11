@@ -15,3 +15,15 @@ CREATE TABLE "job_progress_photo_shares" (
 );
 CREATE INDEX "job_progress_photo_shares_jobId_contractorId_idx"
   ON "job_progress_photo_shares"("jobId", "contractorId");
+
+CREATE TABLE "job_progress_photo_upload_consents" (
+  "jobId" TEXT NOT NULL,
+  "jobVersion" TIMESTAMP(3) NOT NULL,
+  "contractorId" TEXT NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP(3) NOT NULL,
+  CONSTRAINT "job_progress_photo_upload_consents_pkey" PRIMARY KEY ("jobId"),
+  CONSTRAINT "job_progress_photo_upload_consents_jobId_fkey"
+    FOREIGN KEY ("jobId") REFERENCES "leads"("id")
+    ON DELETE CASCADE ON UPDATE CASCADE
+);

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { readBoundedJson } from "@/lib/bounded-json-body";
 import { activeProjectStatuses, projectHeaders } from "@/lib/job-project-participants";
-import { authorizeJobProgressPhotos, selectedProgressPhotoId } from "@/lib/job-progress-photos";
+import { isPropertyDocumentReconciliationEnabled } from "@/lib/homeowner-property-document-reconciliation";
+import { authorizeJobProgressPhotos, currentUploadConsent, selectedProgressPhotoId } from "@/lib/job-progress-photos";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,13 @@ export async function GET(request: Request, { params }: Context) {
       orderBy: [{ document: { occurredOn: { sort: "desc", nulls: "last" } } }, { documentId: "asc" }],
       take: 101, ...(cursor ? { cursor: { documentId: cursor }, skip: 1 } : {}),
     });
-    return NextResponse.json({ role: actor.role, photos: shares.slice(0, 100).map((share) => share.document),
+    const uploadAvailable = process.env.JOB_PROGRESS_PHOTO_CONTRACTOR_UPLOADS_ENABLED === "true" && isPropertyDocumentReconciliationEnabled();
+    const uploadAllowed = Boolean(await prisma.jobProgressPhotoUploadConsent.findFirst({
+      where: { ...currentUploadConsent(actor), job: { savedProject: { ...actor.projectWhere, propertyLink: { propertyId: actor.propertyId } } } },
+      select: { jobId: true },
+    }));
+    const canUpload = actor.role === "contractor" && activeProjectStatuses.includes(actor.job.status) && uploadAvailable && uploadAllowed;
+    return NextResponse.json({ role: actor.role, canUpload, uploadAllowed, uploadAvailable, canManageUploads: actor.role === "homeowner" && (uploadAllowed || (uploadAvailable && activeProjectStatuses.includes(actor.job.status))), photos: shares.slice(0, 100).map((share) => share.document),
       nextCursor: shares.length > 100 ? shares[99]?.document.id : null }, { headers: projectHeaders });
   } catch (error) {
     console.error("[JOB PROGRESS PHOTOS] Load failed", error);
@@ -35,8 +42,8 @@ export async function POST(request: Request, { params }: Context) {
     const { id } = await params;
     const actor = await authorizeJobProgressPhotos(id);
     if (actor.response) return actor.response;
-    if (actor.role !== "homeowner" || !activeProjectStatuses.includes(actor.job.status))
-      return NextResponse.json({ error: "Only the homeowner can share photos on an active project." }, { status: 403, headers: projectHeaders });
+    if (actor.role !== "homeowner")
+      return NextResponse.json({ error: "Only the homeowner can share existing photos." }, { status: 403, headers: projectHeaders });
     const documentId = selectedProgressPhotoId(await readBoundedJson(request));
     if (!documentId) return NextResponse.json({ error: "Choose a photo." }, { status: 400, headers: projectHeaders });
     const documentWhere = { ...actor.documentWhere, id: documentId };

@@ -235,6 +235,7 @@ model Lead {
   quotes           Quote[]
   aiEstimate       AIEstimate?      // Link back to the original AI estimate
   savedProject     SavedProject?    @relation("SavedProjectToLead")
+  progressPhotoUploadConsent JobProgressPhotoUploadConsent?
   
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
@@ -1706,6 +1707,17 @@ model JobProgressPhotoShare {
 
   @@index([jobId, contractorId])
   @@map("job_progress_photo_shares")
+}
+
+model JobProgressPhotoUploadConsent {
+  jobId        String   @id
+  job          Lead     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  jobVersion   DateTime
+  contractorId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("job_progress_photo_upload_consents")
 }
 
 model HomeownerPropertyDocumentObject {
