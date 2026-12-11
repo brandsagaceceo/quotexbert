@@ -4,41 +4,63 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
-## Production restoration — BLOCKED (2026-12-11)
+## Production release status — BLOCKED (2026-12-11)
 
-The public domain responds with HTTP 200 and the homepage renders in the
-browser. GitHub records the last successful production deployment as
-`bfc80bb` from Dec 9, not the current `live` commit. Its deployment-specific
-URL redirects to Vercel SSO. GitHub shows failed Vercel status checks on
-`b1aaa5c` for both connected projects, linking to account-deployment-blocked
-guidance. The dashboard requires sign-in, so Pro activation, suspension
-status, production branch, environment configuration and build logs remain
-unverified. Do not treat the working public domain as proof that the latest
-code is deployed.
+The owner reports Vercel Pro is active and the public site is back online; the
+public domain currently responds with HTTP 200. GitHub's latest successful
+production deployment record is still `bfc80bb` from Dec 9. `live` remains at
+`b1aaa5c`, whose Vercel checks failed with account-deployment-blocked guidance.
+Both Vercel checks for the verified review commit `f6295a0` remain pending.
+The deployment-specific URL redirects to Vercel SSO, so Pro activation,
+deployment settings and build logs cannot be independently checked. The public
+site response does not prove which commit it serves.
 
-At a 375-pixel mobile viewport, the homepage menu opened without horizontal
-overflow and no completed image loads were broken. Sign-in/sign-up return HTTP
-200 and render, but authenticated flows were not tested. Clerk redirect and
-deprecation warnings appeared in the browser; verify deployed redirect
-configuration before diagnosing the manual-quote authentication report.
+The `f6295a0` review branch passes a local production build, focused API tests
+and TypeScript validation. It fixes build-time database access in `/api/stats`
+and Next route-handler type errors; it adds no schema migration of its own.
+However, the cumulative `live` code has Prisma schema changes since `bfc80bb`
+without migration files added in that interval. Production migration history,
+feature-flag values, database compatibility and a recoverable backup remain
+unverified. Do not merge or deploy this cumulative candidate until those
+checks pass. Do not apply a production migration or enable a gated feature
+without separate explicit approval.
 
-The local build and focused tests pass after fixing build-time database access
-in `/api/stats` and correcting Next route-handler request types. The
-unauthenticated `/api/quotes` response is correctly 401; the reported
-authenticated 500 and manual-quote login issue require authenticated production
-logs/session testing. Production migration status and backup are unknown; the
-Prisma schema changed since `bfc80bb` without migration files changing in that
-interval. Verify compatibility, migration history and recoverability before
-any migration or promotion. Do not activate new features, billing, paid AI or
-automatic communications.
+The public homepage and mobile navigation render, with no horizontal overflow
+or broken completed image loads observed. Sign-in/sign-up pages render, but
+authenticated flows remain untested; Clerk redirect/deprecation warnings were
+observed. The reported authenticated `/api/quotes` 500 and manual-quote login
+failure still need authenticated production logs/session testing.
 
-Vercel CPU/function metrics are unavailable. The current source has four daily
-cron schedules (the last successful deployment also scheduled SEO drafts) and
-contains 3-second chat polling, 2-second typing checks, 10-second job
-notifications and 30-second notification polling. Measure production usage
-before tuning these paths. No push or promotion was attempted because the
-production branch setting, database compatibility and recoverable backup could
-not be verified.
+Vercel usage metrics are unavailable. The current source has four daily cron
+schedules (the last successful production deployment also scheduled SEO
+drafts) and contains 3-second chat refresh, 2-second typing checks, 10-second
+job notifications and 30-second notification polling. Measure production
+usage before tuning. The prior successful deployment `bfc80bb` remains the
+known rollback point; no production deployment or migration was performed in
+this checkpoint.
+
+## Current development priorities — ordered (2026-12-11)
+
+Reuse each existing implementation; inspect its code, gates and dependencies
+before extending it. This ordering supersedes the older priority tables and
+batch ordering below. Comprehensive testing, visual refinement, performance
+optimization and security validation remain part of the final launch phase.
+
+| Priority | Feature | Existing foundation and remaining work |
+| --- | --- | --- |
+| 1 | Unified QuoteXbert AI assistant | **PARTIAL:** The existing `AIAssistantPopup`, assistant API, role-aware help, navigation shortcuts and gated model actions are the single assistant foundation. Complete its remaining useful workflows by extending these integrations; do not create a second assistant or bypass AI-credit controls. |
+| 2 | Contractor Virtual Office and AI AutoPilot | **PARTIAL / GATED:** Existing private CRM/projects, scheduling, finance, quote workflows and AutoPilot controls provide the foundation. Complete the manual office workflows and approved AutoPilot actions in place. Keep automation, spending and customer communications gated. |
+| 3 | Affordable prepaid AI credits | **PARTIAL / GATED:** Existing wallet, ledgers, spending controls, usage reporting and purchase groundwork exist. Finish only the missing credit balance, usage and purchase flows; unapproved pricing, migrations, billing and paid AI remain disabled. |
+| 4 | Inspiration Feed | **PARTIAL / GATED:** Existing posts, images, comments, likes, saves, follows, moderation and product links are implemented. Complete remaining feed workflows using existing storage and gates; do not activate migrations or public publishing without approval. |
+| 5 | Automatic SEO blog functionality | **PARTIAL / GATED:** Existing Blog AI Studio, SEO draft/review tooling and publishing infrastructure exist. Complete the approved automation path while leaving scheduled/automatic publishing disabled until its dependencies and approval are satisfied. |
+| 6 | Amazon affiliate integration | **PARTIAL:** Existing product-link validation, disclosures, affiliate records and content tooling exist. Complete approved affiliate workflows without inventing commissions or publishing unreviewed content. |
+| 7 | AI voice receptionist | **NOT IMPLEMENTED:** Browser transcription in the visualizer is not an inbound voice receptionist. Inspect existing integrations first; provider, consent, privacy, cost and activation approvals remain prerequisites. |
+| 8 | iOS application | **PARTIAL:** Existing Capacitor configuration and iOS shell exist. Complete the actual iOS build, device behavior, release signing and store readiness without duplicating the web application. |
+
+**Deferred, not cancelled:** Further Renovation Passport and advanced
+multiple-property management expansion is deferred. Preserve all existing
+property, project-history and document code and completed functionality; do
+not extend or remove it unless reprioritized.
 
 ## Live feature increment — private project completion
 
@@ -135,15 +157,18 @@ to third-party scripts, React Strict Mode behavior, outstanding links across
 gate disable/re-enable, real database concurrency and its proposed SQL all
 require review. No production migration is authorized.
 
-Tomorrow, first preserve the existing dirty worktree and consult
-[DEVELOPMENT-HANDOFF.md](./DEVELOPMENT-HANDOFF.md) for the exact continuation
-and validation steps. Complete the missing project-management and Passport
-capabilities before moving to the next genuinely missing feature. The sections
-below remain the authoritative detailed inventory of outstanding features and
-activation blockers, including the deferred image, affiliate, content,
-contractor billing and AI work.
+Continue with the ordered priorities at the top of this roadmap. Preserve the
+existing dirty worktree and inspect current implementations before each
+change. Renovation Passport and advanced multiple-property expansion are
+deferred, not cancelled; retain the existing functionality. Report production
+deployment status before starting the next feature.
 
-## Project management and Renovation Passport — development classification 2026-12-10
+## Project management and Renovation Passport — existing implementation; expansion deferred
+
+Further Passport and advanced multiple-property expansion is **DEFERRED**.
+All existing property, project-history and document functionality remains
+preserved. Existing default-off gates and unapplied SQL proposals remain
+unchanged and must not be activated without approval.
 
 | Capability | Classification | Existing foundation / remaining work |
 | --- | --- | --- |
@@ -153,7 +178,7 @@ contractor billing and AI work.
 | Change orders | **PARTIAL / DEFAULT OFF / PRODUCTION UNVERIFIED** | The existing assigned-job workflow remains participant-scoped and records requests without amending a contract, changing a quote, initiating payment or sending a message. The same `JobChangeOrder` model and shared UI now also support contractor-owned private projects: scope, signed project-price adjustment, non-negative materials/labour estimates and signed timeline days; requests remain in the existing project history, and only a customer holding a manually shared bearer link can approve or reject. Links are hashed, single-use, expire after 24 hours, can be revoked, and are invalidated by project/customer edits or a rotated UUIDv4 epoch. Archived projects are read-only. Link holders are not identity-verified; approval records a response only and does not amend a contract or confirm revenue. Private-project finance separates the sum of customer-approved price adjustments (and flags approvals with no specified amount) from actual manually recorded revenue; the existing quoted value remains a planning figure. Manual workflows are free and use no AI credits. Keep off unless the existing `JOB_CHANGE_ORDERS_ENABLED` / `JOB_CHANGE_ORDERS_DATABASE_READY`, private CRM/project gates, `CONTRACTOR_CUSTOMER_PROJECT_CHANGE_ORDERS_ENABLED`, `CONTRACTOR_CUSTOMER_PROJECT_CHANGE_ORDERS_DATABASE_READY`, `CONTRACTOR_CUSTOMER_PROJECT_CHANGE_ORDERS_RATE_LIMIT_READY` and fresh `CONTRACTOR_CUSTOMER_PROJECT_CHANGE_ORDERS_LINK_EPOCH` are all satisfied. The base [marketplace SQL proposal](./proposals/job-change-orders.sql) and dependent [private-project extension proposal](./proposals/private-project-job-change-orders.sql) are unapplied. Production use requires explicit migration approval, history/recovery review and verified distributed rate limiting. Real PostgreSQL concurrency, contract integration, identity verification, automatic notifications and production behavior remain unverified; no automatic external communications are sent. |
 | Progress photos and centralized documents | **PARTIAL / DEFAULT OFF** | Existing Saved Project photos and visualizer concepts are private; contractor receipts remain in contractor finance records. Published-job photos can be visible to contractors with marketplace access, not just the hired contractor; the job editor warns homeowners and rejects stale in-progress photo changes. Separately gated property-level private file storage prepares owner-uploaded invoices, receipts, warranties, maintenance documents and before/progress/after photos, optionally dated and linked to an owned project currently assigned to the property. A homeowner can explicitly share an individual project photo with the currently assigned contractor, using `JOB_PROGRESS_PHOTOS_ENABLED`, `JOB_PROGRESS_PHOTOS_DATABASE_READY` and the dependent [SQL proposal](./proposals/job-progress-photo-shares.sql). Both participants can see dated shared photos and download originals; the homeowner can stop sharing, but downloaded copies cannot be recalled. With the additional default-off `JOB_PROGRESS_PHOTO_CONTRACTOR_UPLOADS_ENABLED` gate and private-file reconciliation enabled, the homeowner can expressly allow the assigned contractor to add photos to the homeowner's private project files. Permission is revocable; uploads are not messages and use no AI credits. Access and permission are tied to the current job version; changes require explicit re-sharing or renewed permission. Homeowners can re-share existing photos after job completion. Moving/unlinking the project's property revokes shares and upload permission. The property list orders dated items by date; a saved-project panel filters to the project's current property. Files remain with the original property if a project moves; deleting a project clears its link without deleting the file. It uses the existing private Blob store, validates image data and PDF headers, and serves private originals as downloads; PDFs are not malware-scanned. Labels and dates are participant assertions, not verified evidence. Actual production storage verification remains outstanding. Do not equate AI concepts with completed-work photos. |
 | Appointments, quotes and messaging | **PARTIAL** | A posted homeowner Saved Project can show its existing owner-scoped job quotes, completion state and reuse the assigned-job appointment panel and messages link. Appointment availability remains gated; private contractor project appointments stay separate. Cross-party project records and a unified contractor project view remain outstanding. |
-| Renovation Passport and properties | **PARTIAL / DEFAULT OFF** | A private owner-created property organizer can label properties and link existing homeowner Saved Projects when `HOMEOWNER_PROPERTIES_ENABLED` and `HOMEOWNER_PROPERTIES_DATABASE_READY` are enabled after the [SQL proposal](./proposals/homeowner-properties.sql) is reviewed and applied. Separately gated manual renovation, maintenance and future-plan history records with optional dates, contractor names and CAD amounts require `HOMEOWNER_PROPERTY_RECORDS_ENABLED`, `HOMEOWNER_PROPERTY_RECORDS_DATABASE_READY` and the dependent [SQL proposal](./proposals/homeowner-property-records.sql). Amounts may optionally be labelled actual, estimated or unspecified behind `HOMEOWNER_PROPERTY_RECORD_COST_BASIS_ENABLED`, `HOMEOWNER_PROPERTY_RECORD_COST_BASIS_DATABASE_READY` and the additional [SQL proposal](./proposals/homeowner-property-record-cost-basis.sql). Labels and records remain owner assertions, not verified accounting. An old client changing an amount without a classification clears its label rather than guessing; edits that leave the amount unchanged preserve it. With `HOMEOWNER_PROPERTY_RECORD_PROJECT_LINKS_ENABLED`, `HOMEOWNER_PROPERTY_RECORD_PROJECT_LINKS_DATABASE_READY` and the dependent [SQL proposal](./proposals/homeowner-property-record-projects.sql), owners can explicitly link each history entry to an owned project assigned to the same property and view linked history from that project. Moving or unlinking the project removes these associations, not the underlying history. The separately gated property-file preparation requires `HOMEOWNER_PROPERTY_DOCUMENTS_ENABLED`, `HOMEOWNER_PROPERTY_DOCUMENTS_DATABASE_READY` and the dependent [SQL proposal](./proposals/homeowner-property-documents.sql). Uploads additionally require the gated storage reconciliation described below. Do not enable until private storage cost/configuration and retention are approved, real recovery/account-deletion behavior is verified, and the migration is separately approved. Documents must be removed before deleting a property; deletion of the property otherwise removes history and associations, not projects. Labels are not proof of property ownership. Verified contractor/cost history, portability and a complete permanent Passport remain to build. |
+| Renovation Passport and properties | **EXISTING CODE PRESERVED / FURTHER EXPANSION DEFERRED / DEFAULT OFF** | Existing owner-created property organization, project links, manual history and gated document preparation remain in the codebase; their current behavior and activation requirements are preserved. Do not add further Passport or advanced multiple-property capabilities under the current priorities. Existing SQL proposals, storage/recovery requirements and feature gates remain unapplied/unmodified and require explicit approval before activation. |
 | Unified assistant | **PARTIAL** | The existing assistant provides conditional timeline, property, manually labelled costs, private-file and shared-photo guidance. No-model homeowner shortcuts include “open my project timeline”, “open my properties”, “open my property history” and “open my renovation passport”; both roles can ask to open shared project photos. Contractors can also use “open my private project timeline” to reach private customers. Shortcuts navigate to the existing areas without spending AI credits or silently discarding an attached photo. It cannot inspect or confirm records and does not claim that the organizer is a complete Passport. |
 
 Focused mocked authorization/lifecycle and mobile UI tests for both increments,
@@ -1251,15 +1276,12 @@ disabled until these operational requirements are approved and verified.
   migration history, Amazon permissions, analytics configuration and all
   existing gates before rollout.
 
-## Feature-development priorities — 2026-12-09
+## Historical priority inventory — 2026-12-09 (superseded)
 
-This section supersedes the earlier marketplace-transition ordering. Continue
-feature development in the existing website and application; defer broad
-audits and comprehensive acceptance testing to the final phase. Keep essential
-tests for each change. Paid services, billing activation and production
-migrations still need separate owner approval. Code present on `live` is not
-proof that its production deployment, flags, database or external services are
-available.
+Retained for implementation history and feature details only. Its ordering is
+superseded by **Current development priorities — ordered (2026-12-11)** above.
+Continue in the existing website and application; do not duplicate systems.
+Keep unapplied database changes and dependent features gated until approval.
 
 | Priority | Feature | Current status and remaining work |
 | --- | --- | --- |
@@ -1271,7 +1293,7 @@ available.
 | 6 | Contractor CRM, scheduling and follow-ups | **PARTIAL:** Existing jobs, conversations, notifications, follow-up cron and gated appointments/calendar export provide a foundation. A full private contractor CRM, customer management and follow-up workflow remain to build. |
 | 7 | Receipt scanning, expenses and job profitability | **NOT IMPLEMENTED:** Stripe receipt links exist, but receipt scanning, expense records and per-job profitability are not established. Reuse existing jobs and contractor ownership; propose schema and spending controls before activation. |
 | 8 | Project management, milestones and quote comparison | **PARTIAL:** Existing Saved Projects, jobs, quotes and two-party job completion are present. Homeowners can compare up to three same-job quotes; default-off private timelines, shared milestone confirmations and assigned-job change requests are prepared. Centralized documents and private-contractor-project coverage remain outstanding. See the current classification above. |
-| 9 | Renovation Passport and multi-property accounts | **PARTIAL / DEFAULT OFF:** A proposed private property organizer associates existing homeowner Saved Projects with properties; complete renovation history, supporting documents and long-term retention remain outstanding. See the current classification above. |
+| 9 | Renovation Passport and multi-property accounts | **DEFERRED / EXISTING CODE PRESERVED:** Retain the existing organizer, property history, project links and document preparation. Further history, supporting-document and multi-property expansion is deferred, not cancelled. |
 | 10 | Customer-facing voice receptionist | **NOT IMPLEMENTED:** Browser transcription for the visualizer exists, but it is not an inbound customer voice receptionist. Provider choice, consent, operating costs and approval remain open. |
 | 11 | iOS application | **PARTIAL:** The existing Capacitor configuration and iOS Xcode shell exist. An independently verified build, device behavior, release signing and App Store readiness remain unverified. |
 
