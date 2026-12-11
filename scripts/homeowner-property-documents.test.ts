@@ -9,22 +9,22 @@ function mock(name: string, exports: object) {
   require.cache[filename] = module;
 }
 type PropertyWhere = { id: string; homeownerId: { in: string[] } };
-type Where = { id: string; property: PropertyWhere; state?: string; projectId?: string };
+type Where = { id: string; property: PropertyWhere; state?: string | { in: string[] }; projectId?: string };
 type Document = { id: string; propertyId: string; projectId: string | null; title: string; kind: string; occurredOn: string | null; contentType: string; state: string; createdAt: Date };
 const documents = new Map<string, Document>();
 const objects = new Map<string, Buffer>();
+const registry = new Map<string, { documentId: string; propertyId: string; state: string; nextCheckAt: Date }>();
 let owner = "owner";
 let queries = 0;
 let failUpload = false;
-let failDelete = false;
 const owns = (where: PropertyWhere) => where.id === "property" && where.homeownerId.in.includes("owner");
 const match = (where: Where) => {
   const doc = documents.get(where.id);
-  return doc && owns(where.property) && (!where.state || doc.state === where.state) &&
+  return doc && owns(where.property) && (!where.state || (typeof where.state === "string" ? doc.state === where.state : where.state.in.includes(doc.state))) &&
     (!where.projectId || doc.projectId === where.projectId && where.projectId === "project") ? doc : undefined;
 };
 mock("@/lib/homeowner-auth", { resolveHomeownerIdentity: async () => ({ success: true, homeownerIds: [owner] }) });
-mock("@/lib/prisma", { prisma: {
+const db = {
   homeownerProperty: { findFirst: async ({ where }: { where: PropertyWhere }) => { queries++; return owns(where) ? { id: "property" } : null; } },
   homeownerPropertyDocument: {
     findFirst: async ({ where }: { where: Where }) => match(where) || null,
@@ -49,7 +49,19 @@ mock("@/lib/prisma", { prisma: {
       documents.delete(where.id); return { count: 1 };
     },
   },
-} });
+  homeownerPropertyDocumentObject: {
+    create: async ({ data }: { data: { documentId: string; propertyId: string; nextCheckAt: Date } }) => {
+      if (registry.has(data.documentId)) throw new Prisma.PrismaClientKnownRequestError("Duplicate", { code: "P2002", clientVersion: "test" });
+      registry.set(data.documentId, { ...data, state: "pending" });
+    },
+    updateMany: async ({ where, data }: { where: { documentId: string; propertyId: string; state: string | { in: string[] } }; data: { state: string; nextCheckAt: Date } }) => {
+      const object = registry.get(where.documentId);
+      if (!object || object.propertyId !== where.propertyId || !(typeof where.state === "string" ? object.state === where.state : where.state.in.includes(object.state))) return { count: 0 };
+      Object.assign(object, data); return { count: 1 };
+    },
+  },
+};
+mock("@/lib/prisma", { prisma: { ...db, $transaction: async (run: (tx: typeof db) => Promise<unknown>) => run(db) } });
 mock("@/lib/upload", {
   uploadHomeownerDocument: async (bytes: Buffer, _property: string, id: string) => {
     objects.set(id, bytes);
@@ -59,10 +71,7 @@ mock("@/lib/upload", {
     const bytes = objects.get(id);
     return bytes ? { stream: new Blob([new Uint8Array(bytes)]).stream(), blob: { contentType: "application/pdf" } } : null;
   },
-  deleteHomeownerDocument: async (_property: string, id: string) => {
-    if (failDelete) throw new Error("uncertain delete");
-    objects.delete(id);
-  },
+  deleteHomeownerDocument: async (_property: string, id: string) => { objects.delete(id); },
 });
 const collection = require("../app/api/homeowner/properties/[id]/documents/route") as typeof import("../app/api/homeowner/properties/[id]/documents/route");
 const item = require("../app/api/homeowner/properties/[id]/documents/[documentId]/route") as typeof import("../app/api/homeowner/properties/[id]/documents/[documentId]/route");
@@ -104,6 +113,11 @@ async function main() {
   assert.equal((await collection.GET(new Request(`http://localhost?projectId=another-project&cursor=${linkedId}`), collectionParams)).status, 400);
   assert.equal((await item.DELETE(remove(), params(linkedId))).status, 200);
   const id = await create();
+  assert.equal((await item.POST(upload(), params(id))).status, 503);
+  process.env.VERCEL_ENV = "preview";
+  process.env.QUOTEXBERT_PREVIEW_ISOLATED = "true";
+  process.env.HOMEOWNER_PROPERTY_DOCUMENT_RECONCILIATION_ENABLED = "true";
+  process.env.HOMEOWNER_PROPERTY_DOCUMENT_RECONCILIATION_PREVIEW_ENABLED = "true";
   assert.equal((await item.POST(upload("not a PDF"), params(id))).status, 400);
   assert.equal((await item.POST(upload(undefined, "image/png"), params(id))).status, 400);
   assert.equal((await item.POST(new Request("http://localhost", { method: "POST", headers: { "content-type": "application/pdf", "content-length": "5242881" }, body: "%PDF-1.7" }), params(id))).status, 400);
@@ -119,12 +133,12 @@ async function main() {
   assert.equal(download.headers.get("cache-control"), "private, no-store");
   assert.match(download.headers.get("content-disposition") || "", /^attachment/);
   assert.equal(await download.text(), "%PDF-1.7\nexample");
-  failDelete = true;
-  assert.equal((await item.DELETE(remove(), params(id))).status, 500);
-  assert.equal(documents.get(id)?.state, "deleting");
-  failDelete = false;
-  assert.equal((await item.DELETE(remove(), params(id))).status, 200);
-  assert.equal(objects.has(id), false);
+  const removed = await item.DELETE(remove(), params(id));
+  assert.equal(removed.status, 200);
+  assert.equal((await removed.json()).cleanupQueued, true);
+  assert.equal(documents.has(id), false);
+  assert.equal(registry.get(id)?.state, "deleting");
+  assert.equal(objects.has(id), true);
   const pending = await create();
   assert.equal((await item.DELETE(remove(), params(pending))).status, 200);
   const uncertain = await create();
@@ -132,7 +146,8 @@ async function main() {
   assert.equal((await item.POST(upload(), params(uncertain))).status, 500);
   assert.equal(documents.get(uncertain)?.state, "uploading");
   assert.equal((await item.GET(get(), params(uncertain))).status, 404);
-  assert.equal((await item.DELETE(remove(), params(uncertain))).status, 409);
+  assert.equal((await item.DELETE(remove(), params(uncertain))).status, 200);
+  assert.equal(registry.get(uncertain)?.state, "deleting");
   assert.equal(objects.has(uncertain), true);
   console.log("Property document gates, owner isolation, validation and storage lifecycle passed");
 }

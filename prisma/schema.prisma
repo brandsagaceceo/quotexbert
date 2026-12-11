@@ -1694,6 +1694,17 @@ model HomeownerPropertyDocument {
   @@map("homeowner_property_documents")
 }
 
+model HomeownerPropertyDocumentObject {
+  documentId  String   @id
+  propertyId  String
+  state       String   @default("pending") @db.VarChar(16)
+  nextCheckAt DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([nextCheckAt])
+  @@map("homeowner_property_document_objects")
+}
+
 // ============================================
 // AI HOME VISUALIZER TABLES
 // ============================================

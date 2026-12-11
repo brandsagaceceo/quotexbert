@@ -28,7 +28,7 @@ async function main() {
         }
         if (options.method === "POST") docs[0].state = "active";
         if (options.method === "DELETE") docs = [];
-        return { ok: true, json: async () => ({ documents: docs, nextCursor: null }) };
+        return { ok: true, json: async () => ({ documents: docs, nextCursor: null, cleanupQueued: options.method === "DELETE" }) };
       };
       window.confirm = () => true;
       const require = (name) => { if (name === "react") return window.React; throw new Error(name); };
@@ -49,6 +49,7 @@ async function main() {
     assert.equal(await page.getByRole("link", { name: "Download" }).getAttribute("href"), "/api/homeowner/properties/p1/documents/doc1");
     await page.getByRole("button", { name: "Remove" }).click();
     await page.getByText("Kitchen progress", { exact: false }).waitFor({ state: "detached" });
+    await page.getByText("Physical deletion is not immediate.", { exact: false }).waitFor();
     await page.evaluate(() => (window as unknown as { renderProjectFiles: () => void }).renderProjectFiles());
     await page.getByLabel("Title").fill("Project invoice");
     await page.getByLabel("File", { exact: true }).setInputFiles({ name: "invoice.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") });

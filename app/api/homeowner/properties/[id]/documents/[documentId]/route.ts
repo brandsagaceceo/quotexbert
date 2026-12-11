@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { readBoundedFile } from "@/lib/bounded-file-body";
 import { authorizePropertyDocuments, documentHeaders, MAX_PROPERTY_DOCUMENT_BYTES } from "@/lib/homeowner-property-documents";
+import { isPropertyDocumentReconciliationEnabled, PROPERTY_DOCUMENT_UPLOAD_GRACE_MS } from "@/lib/homeowner-property-document-reconciliation";
 import { validateOriginalPhoto } from "@/lib/image-optimization";
 import { prisma } from "@/lib/prisma";
-import { deleteHomeownerDocument, getHomeownerDocument, uploadHomeownerDocument } from "@/lib/upload";
+import { getHomeownerDocument, uploadHomeownerDocument } from "@/lib/upload";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string; documentId: string }> };
+class DocumentConflict extends Error {}
 
 async function lookup(id: string, documentId: string) {
   const actor = await authorizePropertyDocuments(id);
@@ -44,6 +47,8 @@ export async function POST(request: Request, { params }: Context) {
     const { id, documentId } = await params;
     const actor = await lookup(id, documentId);
     if ("response" in actor) return actor.response;
+    if (!isPropertyDocumentReconciliationEnabled())
+      return NextResponse.json({ error: "Private file uploads are unavailable until storage cleanup is enabled." }, { status: 503, headers: documentHeaders });
     if (actor.document.state !== "pending")
       return NextResponse.json({ error: "This document cannot be uploaded again." }, { status: 409, headers: documentHeaders });
     if (request.headers.get("content-type") !== actor.document.contentType)
@@ -60,19 +65,33 @@ export async function POST(request: Request, { params }: Context) {
       console.error("[PROPERTY DOCUMENTS] File validation failed", { errorType: error instanceof Error ? error.name : "UnknownError" });
       return NextResponse.json({ error: "The file could not be validated." }, { status: 400, headers: documentHeaders });
     }
-    const claimed = await prisma.homeownerPropertyDocument.updateMany({
-      where: { ...actor.where, state: "pending" }, data: { state: "uploading" },
+    await prisma.$transaction(async (tx) => {
+      await tx.homeownerPropertyDocumentObject.create({
+        data: { documentId, propertyId: id, nextCheckAt: new Date(Date.now() + PROPERTY_DOCUMENT_UPLOAD_GRACE_MS) },
+      });
+      const claimed = await tx.homeownerPropertyDocument.updateMany({
+        where: { ...actor.where, state: "pending" }, data: { state: "uploading" },
+      });
+      if (claimed.count !== 1) throw new DocumentConflict();
     });
-    if (claimed.count !== 1) return NextResponse.json({ error: "The document changed. Refresh and try again." }, { status: 409, headers: documentHeaders });
     await uploadHomeownerDocument(bytes, id, documentId, actor.document.contentType);
-    const saved = await prisma.homeownerPropertyDocument.updateMany({
-      where: { ...actor.where, state: "uploading" }, data: { state: "active" },
+    await prisma.$transaction(async (tx) => {
+      const object = await tx.homeownerPropertyDocumentObject.updateMany({
+        where: { documentId, propertyId: id, state: "pending" },
+        data: { state: "attached", nextCheckAt: new Date(Date.now() + 24 * 60 * 60 * 1000) },
+      });
+      if (object.count !== 1) throw new DocumentConflict();
+      const saved = await tx.homeownerPropertyDocument.updateMany({
+        where: { ...actor.where, state: "uploading" }, data: { state: "active" },
+      });
+      if (saved.count !== 1) throw new DocumentConflict();
     });
-    if (saved.count !== 1) throw new Error("DOCUMENT_UPLOAD_STATE_CHANGED");
     return NextResponse.json({ success: true }, { headers: documentHeaders });
   } catch (error) {
+    if (error instanceof DocumentConflict || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"))
+      return NextResponse.json({ error: "The document changed. Refresh and review it." }, { status: 409, headers: documentHeaders });
     console.error("[PROPERTY DOCUMENTS] Upload failed", error);
-    return NextResponse.json({ error: "The upload could not be confirmed. Refresh the list and contact support if it remains in progress." }, { status: 500, headers: documentHeaders });
+    return NextResponse.json({ error: "The upload could not be confirmed. Refresh the list before retrying or removing it." }, { status: 500, headers: documentHeaders });
   }
 }
 
@@ -81,23 +100,30 @@ export async function DELETE(_request: Request, { params }: Context) {
     const { id, documentId } = await params;
     const actor = await lookup(id, documentId);
     if ("response" in actor) return actor.response;
-    if (actor.document.state === "uploading")
-      return NextResponse.json({ error: "An upload is in progress or its outcome is uncertain. Contact support before removing it." }, { status: 409, headers: documentHeaders });
-    if (!["pending", "active", "deleting"].includes(actor.document.state)) throw new Error("INVALID_DOCUMENT_STATE");
+    if (!["pending", "uploading", "active", "deleting"].includes(actor.document.state)) throw new Error("INVALID_DOCUMENT_STATE");
     if (actor.document.state === "pending") {
       const removed = await prisma.homeownerPropertyDocument.deleteMany({ where: { ...actor.where, state: "pending" } });
       if (removed.count !== 1) return NextResponse.json({ error: "The document changed. Refresh and try again." }, { status: 409, headers: documentHeaders });
       return NextResponse.json({ success: true }, { headers: documentHeaders });
     }
-    const claimed = await prisma.homeownerPropertyDocument.updateMany({
-      where: { ...actor.where, state: actor.document.state }, data: { state: "deleting" },
+    if (!isPropertyDocumentReconciliationEnabled())
+      return NextResponse.json({ error: "File removal is unavailable until storage cleanup is enabled." }, { status: 503, headers: documentHeaders });
+    await prisma.$transaction(async (tx) => {
+      const object = await tx.homeownerPropertyDocumentObject.updateMany({
+        where: { documentId, propertyId: id, state: { in: ["pending", "attached", "deleting"] } },
+        data: { state: "deleting", nextCheckAt: new Date() },
+      });
+      if (object.count !== 1) throw new DocumentConflict();
+      const removed = await tx.homeownerPropertyDocument.deleteMany({
+        where: { ...actor.where, state: { in: ["uploading", "active", "deleting"] } },
+      });
+      if (removed.count !== 1) throw new DocumentConflict();
     });
-    if (claimed.count !== 1) return NextResponse.json({ error: "The document changed. Refresh and try again." }, { status: 409, headers: documentHeaders });
-    await deleteHomeownerDocument(id, documentId);
-    await prisma.homeownerPropertyDocument.deleteMany({ where: { ...actor.where, state: "deleting" } });
-    return NextResponse.json({ success: true }, { headers: documentHeaders });
+    return NextResponse.json({ success: true, cleanupQueued: true }, { headers: documentHeaders });
   } catch (error) {
+    if (error instanceof DocumentConflict)
+      return NextResponse.json({ error: "The document changed or is not registered. Refresh and contact support if needed." }, { status: 409, headers: documentHeaders });
     console.error("[PROPERTY DOCUMENTS] Delete failed", error);
-    return NextResponse.json({ error: "Deletion could not be confirmed. Refresh the list and retry." }, { status: 500, headers: documentHeaders });
+    return NextResponse.json({ error: "Removal could not be confirmed. Refresh the list before retrying." }, { status: 500, headers: documentHeaders });
   }
 }

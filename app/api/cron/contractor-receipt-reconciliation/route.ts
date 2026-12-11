@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeCron } from "@/lib/cron-auth";
 import { isReceiptReconciliationEnabled, reconcileContractorReceipts } from "@/lib/contractor-finances/receipt-reconciliation";
+import { isPropertyDocumentReconciliationEnabled, reconcilePropertyDocuments } from "@/lib/homeowner-property-document-reconciliation";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -8,12 +9,20 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   const error = authorizeCron(request);
   if (error) return error;
-  if (!isReceiptReconciliationEnabled()) return NextResponse.json({ error: "Receipt reconciliation is disabled." }, { status: 503 });
+  const receiptsEnabled = isReceiptReconciliationEnabled();
+  const documentsEnabled = isPropertyDocumentReconciliationEnabled();
+  if (!receiptsEnabled && !documentsEnabled) return NextResponse.json({ error: "Storage reconciliation is disabled." }, { status: 503 });
   try {
-    const result = await reconcileContractorReceipts();
-    return NextResponse.json({ success: result.failed === 0, ...result }, { status: result.failed ? 207 : 200 });
+    const receipts = receiptsEnabled ? await reconcileContractorReceipts() : null;
+    const documents = documentsEnabled ? await reconcilePropertyDocuments() : null;
+    const failed = (receipts?.failed || 0) + (documents?.failed || 0);
+    return NextResponse.json({
+      success: failed === 0,
+      ...(receipts || {}),
+      ...(documents ? { propertyDocuments: documents } : {}),
+    }, { status: failed ? 207 : 200 });
   } catch (cause) {
-    console.error("[CONTRACTOR RECEIPT RECONCILIATION] Run failed", { errorType: cause instanceof Error ? cause.name : "UnknownError" });
-    return NextResponse.json({ error: "Receipt reconciliation failed." }, { status: 500 });
+    console.error("[PRIVATE STORAGE RECONCILIATION] Run failed", { errorType: cause instanceof Error ? cause.name : "UnknownError" });
+    return NextResponse.json({ error: "Storage reconciliation failed." }, { status: 500 });
   }
 }

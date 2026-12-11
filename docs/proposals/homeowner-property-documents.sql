@@ -25,3 +25,18 @@ CREATE TABLE "homeowner_property_documents" (
 );
 CREATE INDEX "homeowner_property_documents_propertyId_occurredOn_idx"
   ON "homeowner_property_documents"("propertyId", "occurredOn");
+
+-- This detached registry survives property/account deletion so that uncertain
+-- uploads and deletions can continue to be reconciled.
+CREATE TABLE "homeowner_property_document_objects" (
+  "documentId" TEXT NOT NULL,
+  "propertyId" TEXT NOT NULL,
+  "state" VARCHAR(16) NOT NULL DEFAULT 'pending',
+  "nextCheckAt" TIMESTAMP(3) NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "homeowner_property_document_objects_pkey" PRIMARY KEY ("documentId"),
+  CONSTRAINT "homeowner_property_document_objects_state_check"
+    CHECK ("state" IN ('pending', 'attached', 'deleting'))
+);
+CREATE INDEX "homeowner_property_document_objects_nextCheckAt_idx"
+  ON "homeowner_property_document_objects"("nextCheckAt");
