@@ -8,13 +8,13 @@ const labels: Record<string, string> = {
   before_photo: "Before photo", progress_photo: "Progress photo", after_photo: "After photo", other: "Other",
 };
 
-export default function PropertyDocuments({ propertyId, projects }: { propertyId: string; projects: { id: string; title: string }[] }) {
+export default function PropertyDocuments({ propertyId, projects, onlyProjectId }: { propertyId: string; projects: { id: string; title: string }[]; onlyProjectId?: string }) {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState("invoice");
   const [occurredOn, setOccurredOn] = useState("");
-  const [projectId, setProjectId] = useState("");
+  const [projectId, setProjectId] = useState(onlyProjectId || "");
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -23,13 +23,16 @@ export default function PropertyDocuments({ propertyId, projects }: { propertyId
   const base = `/api/homeowner/properties/${encodeURIComponent(propertyId)}/documents`;
 
   const load = useCallback(async (next?: string) => {
-    const response = await fetch(next ? `${base}?cursor=${encodeURIComponent(next)}` : base);
+    const query = new URLSearchParams();
+    if (onlyProjectId) query.set("projectId", onlyProjectId);
+    if (next) query.set("cursor", next);
+    const response = await fetch(query.size ? `${base}?${query.toString()}` : base);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not load documents.");
     setDocuments((current) => next ? [...current, ...data.documents] : data.documents);
     setCursor(data.nextCursor);
     setLoaded(true);
-  }, [base]);
+  }, [base, onlyProjectId]);
 
   useEffect(() => {
     void load().catch((failure) => setError(failure instanceof Error ? failure.message : "Could not load documents."));
@@ -96,7 +99,7 @@ export default function PropertyDocuments({ propertyId, projects }: { propertyId
           {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <label className="block">Date (optional)<input type="date" className="mt-1 block w-full rounded border p-2" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
-        {projects.length > 0 && <label className="block">Project (optional)<select className="mt-1 block w-full rounded border p-2" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+        {!onlyProjectId && projects.length > 0 && <label className="block">Project (optional)<select className="mt-1 block w-full rounded border p-2" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
           <option value="">Property only</option>
           {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
         </select></label>}

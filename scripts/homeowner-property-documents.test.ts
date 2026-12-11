@@ -9,7 +9,7 @@ function mock(name: string, exports: object) {
   require.cache[filename] = module;
 }
 type PropertyWhere = { id: string; homeownerId: { in: string[] } };
-type Where = { id: string; property: PropertyWhere; state?: string };
+type Where = { id: string; property: PropertyWhere; state?: string; projectId?: string };
 type Document = { id: string; propertyId: string; projectId: string | null; title: string; kind: string; occurredOn: string | null; contentType: string; state: string; createdAt: Date };
 const documents = new Map<string, Document>();
 const objects = new Map<string, Buffer>();
@@ -20,14 +20,16 @@ let failDelete = false;
 const owns = (where: PropertyWhere) => where.id === "property" && where.homeownerId.in.includes("owner");
 const match = (where: Where) => {
   const doc = documents.get(where.id);
-  return doc && owns(where.property) && (!where.state || doc.state === where.state) ? doc : undefined;
+  return doc && owns(where.property) && (!where.state || doc.state === where.state) &&
+    (!where.projectId || doc.projectId === where.projectId && where.projectId === "project") ? doc : undefined;
 };
 mock("@/lib/homeowner-auth", { resolveHomeownerIdentity: async () => ({ success: true, homeownerIds: [owner] }) });
 mock("@/lib/prisma", { prisma: {
   homeownerProperty: { findFirst: async ({ where }: { where: PropertyWhere }) => { queries++; return owns(where) ? { id: "property" } : null; } },
   homeownerPropertyDocument: {
     findFirst: async ({ where }: { where: Where }) => match(where) || null,
-    findMany: async ({ where }: { where: { property: PropertyWhere } }) => owns(where.property) ? [...documents.values()] : [],
+    findMany: async ({ where }: { where: { property: PropertyWhere; projectId?: string } }) =>
+      owns(where.property) ? [...documents.values()].filter((doc) => !where.projectId || doc.projectId === where.projectId && where.projectId === "project") : [],
     create: async ({ data }: { data: Omit<Document, "propertyId" | "projectId" | "state" | "createdAt"> & { property: { connect: PropertyWhere }; project?: { connect: { id: string; homeownerId: { in: string[] }; propertyLink: { property: PropertyWhere } } } } }) => {
       assert.equal(owns(data.property.connect), true);
       if (data.project && (data.project.connect.id !== "project" ||
@@ -95,6 +97,11 @@ async function main() {
   assert.equal(linkedResponse.status, 201);
   const linkedId = (await linkedResponse.json()).document.id as string;
   assert.equal(documents.get(linkedId)?.projectId, "project");
+  const projectFiles = await collection.GET(new Request("http://localhost?projectId=project"), collectionParams);
+  assert.equal((await projectFiles.json()).documents.length, 1);
+  const otherFiles = await collection.GET(new Request("http://localhost?projectId=another-project"), collectionParams);
+  assert.equal((await otherFiles.json()).documents.length, 0);
+  assert.equal((await collection.GET(new Request(`http://localhost?projectId=another-project&cursor=${linkedId}`), collectionParams)).status, 400);
   assert.equal((await item.DELETE(remove(), params(linkedId))).status, 200);
   const id = await create();
   assert.equal((await item.POST(upload("not a PDF"), params(id))).status, 400);

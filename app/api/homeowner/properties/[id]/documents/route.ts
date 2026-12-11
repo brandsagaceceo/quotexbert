@@ -13,12 +13,20 @@ export async function GET(request: Request, { params }: Context) {
     const { id } = await params;
     const actor = await authorizePropertyDocuments(id);
     if (actor.response) return actor.response;
-    const cursor = new URL(request.url).searchParams.get("cursor");
+    const search = new URL(request.url).searchParams;
+    const cursor = search.get("cursor");
+    const projectId = search.get("projectId");
+    if (projectId !== null && (!projectId || projectId.length > 200))
+      return NextResponse.json({ error: "Invalid project." }, { status: 400, headers: documentHeaders });
+    const where = {
+      property: actor.where,
+      ...(projectId ? { projectId, project: { homeownerId: { in: actor.homeownerIds }, propertyLink: { property: actor.where } } } : {}),
+    };
     if (cursor && (cursor.length > 200 || !await prisma.homeownerPropertyDocument.findFirst({
-      where: { id: cursor, property: actor.where }, select: { id: true },
+      where: { id: cursor, ...where }, select: { id: true },
     }))) return NextResponse.json({ error: "Invalid document cursor." }, { status: 400, headers: documentHeaders });
     const documents = await prisma.homeownerPropertyDocument.findMany({
-      where: { property: actor.where },
+      where,
       select: { id: true, title: true, kind: true, occurredOn: true, state: true, createdAt: true, projectId: true },
       orderBy: [{ occurredOn: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }], take: 101,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
