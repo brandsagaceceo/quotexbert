@@ -2,18 +2,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-type Document = { id: string; title: string; kind: string; occurredOn: string | null; state: string };
+type Document = { id: string; title: string; kind: string; occurredOn: string | null; state: string; projectId: string | null };
 const labels: Record<string, string> = {
   invoice: "Invoice", receipt: "Receipt", warranty: "Warranty", maintenance: "Maintenance",
   before_photo: "Before photo", progress_photo: "Progress photo", after_photo: "After photo", other: "Other",
 };
 
-export default function PropertyDocuments({ propertyId }: { propertyId: string }) {
+export default function PropertyDocuments({ propertyId, projects }: { propertyId: string; projects: { id: string; title: string }[] }) {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState("invoice");
   const [occurredOn, setOccurredOn] = useState("");
+  const [projectId, setProjectId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ export default function PropertyDocuments({ propertyId }: { propertyId: string }
     try {
       const prepared = await fetch(base, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, kind, occurredOn, contentType: file.type }),
+        body: JSON.stringify({ title, kind, occurredOn, contentType: file.type, projectId: projectId || null }),
       });
       const data = await prepared.json();
       if (!prepared.ok) throw new Error(data.error || "Could not prepare the document.");
@@ -73,7 +74,7 @@ export default function PropertyDocuments({ propertyId }: { propertyId: string }
 
   return <section className="mt-4 border-t pt-4" aria-label="Private property documents">
     <h3 className="font-semibold">Private documents and photos</h3>
-    <p className="mt-1 text-gray-600">Only your homeowner account can access these files. Choose real before, progress and after photos, not AI concepts. Labels and dates are not verified.</p>
+    <p className="mt-1 text-gray-600">Only your homeowner account can access these files. Choose real before, progress and after photos, not AI concepts. Labels and dates are not verified. Files stay with this property if a linked project moves.</p>
     <p className="mt-1 text-gray-600">PDF, JPEG, PNG or WebP up to 5 MB. Files are downloaded, not scanned for malware.</p>
     {error && <p role="alert" className="mt-2 text-red-700">{error}</p>}
     {!loaded && error && <button type="button" className="mt-2 underline" onClick={() => void load().then(() => setError("")).catch((failure) => setError(failure instanceof Error ? failure.message : "Could not load documents."))}>Retry</button>}
@@ -81,6 +82,7 @@ export default function PropertyDocuments({ propertyId }: { propertyId: string }
       <ul className="mt-3 space-y-2">
         {documents.map((document) => <li className="rounded border p-2" key={document.id}>
           <p>{document.title} — {labels[document.kind] || document.kind}{document.occurredOn ? ` — ${document.occurredOn}` : ""}</p>
+          {document.projectId && <p className="text-gray-600">Project: {projects.find((project) => project.id === document.projectId)?.title || "Previously linked project"}</p>}
           {document.state === "active"
             ? <a className="text-rose-700 underline" href={`${base}/${encodeURIComponent(document.id)}`}>Download</a>
             : <p className="text-gray-600">{document.state === "uploading" ? "Upload not confirmed; contact support if it remains in progress." : document.state === "deleting" ? "Deletion not confirmed; retry removal." : "Upload not completed."}</p>}
@@ -94,6 +96,10 @@ export default function PropertyDocuments({ propertyId }: { propertyId: string }
           {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></label>
         <label className="block">Date (optional)<input type="date" className="mt-1 block w-full rounded border p-2" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
+        {projects.length > 0 && <label className="block">Project (optional)<select className="mt-1 block w-full rounded border p-2" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+          <option value="">Property only</option>
+          {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
+        </select></label>}
         <label className="block">File<input key={fileKey} required type="file" accept=".pdf,image/jpeg,image/png,image/webp" className="mt-1 block w-full" onChange={(event) => setFile(event.target.files?.[0] || null)} /></label>
         <button type="submit" disabled={busy} className="rounded bg-brand px-3 py-2 font-semibold text-white disabled:opacity-50">{busy ? "Working..." : "Save private file"}</button>
       </form>

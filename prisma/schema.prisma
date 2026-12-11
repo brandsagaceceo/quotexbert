@@ -1585,6 +1585,7 @@ model SavedProject {
   privateAppointments ContractorCustomerAppointment[]
   milestones          SavedProjectMilestone[]
   propertyLink        SavedProjectProperty?
+  propertyDocuments    HomeownerPropertyDocument[]
   
   // Metadata
   createdAt           DateTime         @default(now())
@@ -1679,6 +1680,8 @@ model HomeownerPropertyDocument {
   id          String            @id
   propertyId  String
   property    HomeownerProperty @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  projectId   String?
+  project     SavedProject?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
   title       String            @db.VarChar(120)
   kind        String            @db.VarChar(24)
   occurredOn  String?           @db.VarChar(10)
@@ -1687,7 +1690,7 @@ model HomeownerPropertyDocument {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
-  @@index([propertyId, createdAt])
+  @@index([propertyId, occurredOn])
   @@map("homeowner_property_documents")
 }
 

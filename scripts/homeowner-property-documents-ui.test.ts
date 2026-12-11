@@ -34,14 +34,16 @@ async function main() {
       const require = (name) => { if (name === "react") return window.React; throw new Error(name); };
       const exports = {};
       ${code}
-      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { propertyId: "p1" }));
+      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { propertyId: "p1", projects: [{ id: "project1", title: "Kitchen" }] }));
     ` });
     await page.getByLabel("Title").fill("Kitchen progress");
-    await page.getByRole("combobox").selectOption("progress_photo");
+    await page.getByRole("combobox").first().selectOption("progress_photo");
+    await page.getByRole("combobox").last().selectOption("project1");
     await page.getByLabel("Date (optional)").fill("2026-02-28");
     await page.getByLabel("File", { exact: true }).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("photo") });
     await page.getByRole("button", { name: "Save private file" }).click();
     await page.getByText("Kitchen progress — Progress photo — 2026-02-28").waitFor();
+    await page.getByText("Project: Kitchen").waitFor();
     assert.equal(await page.getByRole("link", { name: "Download" }).getAttribute("href"), "/api/homeowner/properties/p1/documents/doc1");
     await page.getByRole("button", { name: "Remove" }).click();
     await page.getByText("Kitchen progress", { exact: false }).waitFor({ state: "detached" });

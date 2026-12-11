@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Prisma } from "@prisma/client";
 
 const Module = require("node:module").Module as new (id: string) => NodeModule;
 function mock(name: string, exports: object) {
@@ -9,7 +10,7 @@ function mock(name: string, exports: object) {
 }
 type PropertyWhere = { id: string; homeownerId: { in: string[] } };
 type Where = { id: string; property: PropertyWhere; state?: string };
-type Document = { id: string; propertyId: string; title: string; kind: string; occurredOn: string | null; contentType: string; state: string; createdAt: Date };
+type Document = { id: string; propertyId: string; projectId: string | null; title: string; kind: string; occurredOn: string | null; contentType: string; state: string; createdAt: Date };
 const documents = new Map<string, Document>();
 const objects = new Map<string, Buffer>();
 let owner = "owner";
@@ -27,10 +28,13 @@ mock("@/lib/prisma", { prisma: {
   homeownerPropertyDocument: {
     findFirst: async ({ where }: { where: Where }) => match(where) || null,
     findMany: async ({ where }: { where: { property: PropertyWhere } }) => owns(where.property) ? [...documents.values()] : [],
-    create: async ({ data }: { data: Omit<Document, "propertyId" | "state" | "createdAt"> & { property: { connect: PropertyWhere } } }) => {
+    create: async ({ data }: { data: Omit<Document, "propertyId" | "projectId" | "state" | "createdAt"> & { property: { connect: PropertyWhere }; project?: { connect: { id: string; homeownerId: { in: string[] }; propertyLink: { property: PropertyWhere } } } } }) => {
       assert.equal(owns(data.property.connect), true);
-      const { property: _property, ...fields } = data;
-      const document = { ...fields, propertyId: "property", state: "pending", createdAt: new Date() };
+      if (data.project && (data.project.connect.id !== "project" ||
+          !data.project.connect.homeownerId.in.includes("owner") || !owns(data.project.connect.propertyLink.property)))
+        throw new Prisma.PrismaClientKnownRequestError("Project not found", { code: "P2025", clientVersion: "test" });
+      const { property: _property, project, ...fields } = data;
+      const document = { ...fields, propertyId: "property", projectId: project?.connect.id || null, state: "pending", createdAt: new Date() };
       documents.set(document.id, document); return { id: document.id };
     },
     updateMany: async ({ where, data }: { where: Where; data: { state: string } }) => {
@@ -86,6 +90,12 @@ async function main() {
   assert.equal((await collection.POST(json({ ...metadata, occurredOn: "2026-02-30" }), collectionParams)).status, 400);
   assert.equal((await collection.POST(json({ ...metadata, kind: "after_photo" }), collectionParams)).status, 400);
   assert.equal((await collection.POST(json({ ...metadata, contentType: "text/html" }), collectionParams)).status, 400);
+  assert.equal((await collection.POST(json({ ...metadata, projectId: "another-project" }), collectionParams)).status, 404);
+  const linkedResponse = await collection.POST(json({ ...metadata, projectId: "project" }), collectionParams);
+  assert.equal(linkedResponse.status, 201);
+  const linkedId = (await linkedResponse.json()).document.id as string;
+  assert.equal(documents.get(linkedId)?.projectId, "project");
+  assert.equal((await item.DELETE(remove(), params(linkedId))).status, 200);
   const id = await create();
   assert.equal((await item.POST(upload("not a PDF"), params(id))).status, 400);
   assert.equal((await item.POST(upload(undefined, "image/png"), params(id))).status, 400);

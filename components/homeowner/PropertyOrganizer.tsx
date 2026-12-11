@@ -79,7 +79,7 @@ export default function PropertyOrganizer({ projects }: { projects: { id: string
               <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => setDocumentsProperty(documentsProperty === property.id ? null : property.id)}>{documentsProperty === property.id ? "Hide documents" : "Private documents and photos"}</button>
             </div>
             {historyProperty === property.id && <PropertyHistory propertyId={property.id} />}
-            {documentsProperty === property.id && <PropertyDocuments propertyId={property.id} />}
+            {documentsProperty === property.id && <PropertyDocuments propertyId={property.id} projects={projects.filter((project) => property.projects.some((item) => item.projectId === project.id))} />}
           </li>)}
         </ul>
         <form className="mt-4 space-y-3" onSubmit={save}>

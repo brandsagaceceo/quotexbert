@@ -23,18 +23,20 @@ export async function authorizePropertyDocuments(id: string) {
   const where = { id, homeownerId: { in: identity.homeownerIds } };
   const property = await prisma.homeownerProperty.findFirst({ where, select: { id: true } });
   if (!property) return { response: NextResponse.json({ error: "Property not found." }, { status: 404, headers: documentHeaders }) };
-  return { where };
+  return { where, homeownerIds: identity.homeownerIds };
 }
 
 export function parsePropertyDocument(value: unknown): {
-  title: string; kind: typeof kinds[number]; occurredOn: string | null; contentType: typeof types[number];
+  title: string; kind: typeof kinds[number]; occurredOn: string | null; contentType: typeof types[number]; projectId: string | null;
 } | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;
   const kind = kinds.find((candidate) => candidate === input.kind);
   const contentType = types.find((candidate) => candidate === input.contentType);
   if (typeof input.title !== "string" || !input.title.trim() || input.title.trim().length > 120 ||
-      !kind || !contentType || (kind.endsWith("_photo") && contentType === "application/pdf")) return null;
+      !kind || !contentType || (kind.endsWith("_photo") && contentType === "application/pdf") ||
+      (input.projectId !== null && input.projectId !== undefined &&
+        (typeof input.projectId !== "string" || !input.projectId || input.projectId.length > 200))) return null;
   let occurredOn: string | null = null;
   if (input.occurredOn !== null && input.occurredOn !== "") {
     if (typeof input.occurredOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(input.occurredOn)) return null;
@@ -47,5 +49,6 @@ export function parsePropertyDocument(value: unknown): {
     kind,
     contentType,
     occurredOn,
+    projectId: typeof input.projectId === "string" ? input.projectId : null,
   };
 }

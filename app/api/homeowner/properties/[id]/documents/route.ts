@@ -19,8 +19,8 @@ export async function GET(request: Request, { params }: Context) {
     }))) return NextResponse.json({ error: "Invalid document cursor." }, { status: 400, headers: documentHeaders });
     const documents = await prisma.homeownerPropertyDocument.findMany({
       where: { property: actor.where },
-      select: { id: true, title: true, kind: true, occurredOn: true, state: true, createdAt: true },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 101,
+      select: { id: true, title: true, kind: true, occurredOn: true, state: true, createdAt: true, projectId: true },
+      orderBy: [{ occurredOn: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }], take: 101,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     const visible = documents.slice(0, 100);
@@ -38,8 +38,12 @@ export async function POST(request: Request, { params }: Context) {
     if (actor.response) return actor.response;
     const input = parsePropertyDocument(await readBoundedJson(request));
     if (!input) return NextResponse.json({ error: "Check the document details and file type." }, { status: 400, headers: documentHeaders });
+    const { projectId, ...details } = input;
     const document = await prisma.homeownerPropertyDocument.create({
-      data: { id: randomUUID(), ...input, property: { connect: actor.where } },
+      data: {
+        id: randomUUID(), ...details, property: { connect: actor.where },
+        ...(projectId ? { project: { connect: { id: projectId, homeownerId: { in: actor.homeownerIds }, propertyLink: { property: actor.where } } } } : {}),
+      },
       select: { id: true },
     });
     return NextResponse.json({ document }, { status: 201, headers: documentHeaders });

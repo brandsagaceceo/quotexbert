@@ -3,6 +3,7 @@
 CREATE TABLE "homeowner_property_documents" (
   "id" TEXT NOT NULL,
   "propertyId" TEXT NOT NULL,
+  "projectId" TEXT,
   "title" VARCHAR(120) NOT NULL,
   "kind" VARCHAR(24) NOT NULL,
   "occurredOn" VARCHAR(10),
@@ -13,6 +14,8 @@ CREATE TABLE "homeowner_property_documents" (
   CONSTRAINT "homeowner_property_documents_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "homeowner_property_documents_propertyId_fkey" FOREIGN KEY ("propertyId")
     REFERENCES "homeowner_properties"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT "homeowner_property_documents_projectId_fkey" FOREIGN KEY ("projectId")
+    REFERENCES "saved_projects"("id") ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT "homeowner_property_documents_kind_check"
     CHECK ("kind" IN ('invoice', 'receipt', 'warranty', 'maintenance', 'before_photo', 'progress_photo', 'after_photo', 'other')),
   CONSTRAINT "homeowner_property_documents_type_check"
@@ -20,5 +23,5 @@ CREATE TABLE "homeowner_property_documents" (
   CONSTRAINT "homeowner_property_documents_state_check"
     CHECK ("state" IN ('pending', 'uploading', 'active', 'deleting'))
 );
-CREATE INDEX "homeowner_property_documents_propertyId_createdAt_idx"
-  ON "homeowner_property_documents"("propertyId", "createdAt");
+CREATE INDEX "homeowner_property_documents_propertyId_occurredOn_idx"
+  ON "homeowner_property_documents"("propertyId", "occurredOn");
