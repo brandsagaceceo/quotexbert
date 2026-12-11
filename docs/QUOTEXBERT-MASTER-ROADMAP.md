@@ -58,6 +58,13 @@ and TypeScript passed; database-backed charging, restoration and production
 are unverified. Older standalone AI quote endpoints have not yet been
 integrated with this approval and wallet flow; do not treat them as metered.
 
+The existing approved-estimate path now distinguishes a handled failure with a
+released reservation from an uncertain settlement or failed release, and tells
+the contractor to check history or contact support instead of claiming a
+refund. Focused mocked failure checks and TypeScript passed; real transaction
+and recovery behavior remain unverified. Automatic estimate preparation from
+AutoPilot is still blocked pending its task-specific approval integration.
+
 Remaining AI-phase work: verify all standard manual paths; verify and safely
 operate private receipt extraction with real storage and wallet transactions;
 connect approved AutoPilot estimates without bypassing takeover or spending

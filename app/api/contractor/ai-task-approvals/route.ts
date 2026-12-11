@@ -712,6 +712,7 @@ async function decideTask(
   const settings = claim.settings;
 
   let reservation: AiCreditReservation | null = null;
+  let settlementStarted = false;
   try {
     const rawMeter = getAiCreditMeterConfig(task.model);
     const client = getOpenAIClient();
@@ -804,6 +805,7 @@ async function decideTask(
     ) {
       throw new Error("AI_ESTIMATE_USAGE_UNSAFE");
     }
+    settlementStarted = true;
     const result = await prisma.$transaction(async (tx) => {
       const [
         currentSettings,
@@ -921,7 +923,18 @@ async function decideTask(
     });
   } catch (error) {
     if (reservation) {
-      await releaseContractorAiCredits(reservation);
+      try {
+        await releaseContractorAiCredits(reservation);
+      } catch (releaseError) {
+        console.error("[CONTRACTOR AI TASK] Credit release failed", {
+          taskId,
+          errorType: releaseError instanceof Error ? releaseError.name : "UnknownError",
+        });
+        return NextResponse.json(
+          { error: "The estimate failed and credit restoration could not be confirmed. Contact support before retrying." },
+          { status: 503 },
+        );
+      }
     }
     await prisma.contractorAiTaskApproval.updateMany({
       where: { taskId, contractorId, status: "executing" },
@@ -936,7 +949,9 @@ async function decideTask(
     });
     return NextResponse.json(
       {
-        error: "The estimate could not be completed; no credits were charged.",
+        error: settlementStarted
+          ? "The estimate outcome could not be confirmed. Check your drafts and credit history before retrying."
+          : "The estimate could not be completed; any reserved credits were returned.",
       },
       { status: 503 },
     );
