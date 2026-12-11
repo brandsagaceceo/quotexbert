@@ -308,8 +308,9 @@ async function main() {
   assert.match(page, /initialToken\.current === null/);
   assert.match(page, /window\.history\.replaceState/);
   assert.match(routeLayout, /index: false, follow: false/);
-  assert.match(layout, /isPrivateMilestoneConfirmation \? children/);
-  assert.match(layout, /!isPrivateMilestoneConfirmation/);
+  assert.match(layout, /isSensitiveCustomerReview \? children/);
+  assert.match(layout, /!isSensitiveCustomerReview/);
+  assert.match(middleware, /x-qx-sensitive-customer-review/);
   assert.match(middleware, /Referrer-Policy", "no-referrer"/);
 
   console.log("Confirmation link ownership, readiness gates, duplicate creation, expiry, revocation, epoch invalidation, stale versions, one-use confirms and Strict Mode token handling passed");
