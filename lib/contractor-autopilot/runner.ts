@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { areAutoPilotConversationPausesEnabled, lockAutoPilotConversation } from "@/lib/contractor-autopilot/conversation-pause";
 import { areAutoPilotServiceAreasEnabled, isAutoPilotServiceCityEligible } from "@/lib/contractor-autopilot/service-area";
 import { isAutoPilotEstimateQueueEnabled } from "@/lib/contractor-autopilot/estimate-queue";
+import { getAutoPilotModel } from "@/lib/contractor-autopilot/model";
 import { requestEstimate } from "@/lib/contractor-ai-task-approvals/server";
 import { processAiCreditBalanceAlerts } from "@/lib/ai-credit-balance-alerts";
 import {
@@ -389,7 +390,8 @@ export async function processContractorAutoPilotMessage(input: {
       return;
     }
 
-    const config = getAiCreditMeterConfig(OPENAI_MODELS.homeownerAssistant);
+    const model = getAutoPilotModel();
+    const config = getAiCreditMeterConfig(model);
     const client = getOpenAIClient();
     if (!config || !client) {
       await markForHandoff(
@@ -518,7 +520,7 @@ export async function processContractorAutoPilotMessage(input: {
       contractorId: inbound.conversation.contractorId,
       requestId: run.requestId,
       operationType: "autopilot",
-      model: OPENAI_MODELS.homeownerAssistant,
+      model,
       estimatedInputTokens,
       maxOutputTokens: AUTOPILOT_MAX_OUTPUT_TOKENS,
       requiredCredits: reservedCredits,
@@ -557,8 +559,8 @@ export async function processContractorAutoPilotMessage(input: {
 
     const response = await client.responses.create(
       {
-        model: OPENAI_MODELS.homeownerAssistant,
-        reasoning: { effort: "low" },
+        model,
+        ...(model === OPENAI_MODELS.homeownerAssistant ? { reasoning: { effort: "low" as const } } : {}),
         max_output_tokens: AUTOPILOT_MAX_OUTPUT_TOKENS,
         store: false,
         input: [

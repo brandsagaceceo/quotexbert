@@ -38,14 +38,23 @@ production configuration. The manual preliminary labor calculator now accepts
 one-off hourly and minimum callout rates when saved AutoPilot rates cannot be
 loaded; the calculation remains local, unsent and uncharged. Focused mocked
 browser, CRM and finance tests and TypeScript passed; production is unverified.
+With AI-spending and proposed-subscription flags explicitly off, focused mocked
+checks also passed for customer records, private and job appointments,
+job/private-project finances, saved planning quotes and the manual calculator.
+Marketplace lead access remains a separate existing entitlement and is not
+evidence that private office tools require a subscription.
 
 The existing prepaid meter now accepts one optional second model, with the six
 `AI_PREPAID_ALTERNATE_*` credit and USD provider-cost rate variables and
 `AI_PREPAID_ALTERNATE_METER_MODEL`. Existing primary variables are unchanged.
 Both models use the same configured daily/monthly limits and input-token cap;
-incomplete model rates and duplicate model names fail closed. No rates or model
-selection are configured by this change; callers have not been switched to an
-economical model. Focused meter tests and TypeScript passed. Real wallet
+incomplete model rates and duplicate model names fail closed. Receipt
+suggestions use the existing economical-model constant when separately enabled;
+routine AutoPilot responses can select it with default-off
+`CONTRACTOR_AUTOPILOT_ECONOMICAL_MODEL_ENABLED`, while estimate approvals
+retain the existing advanced-model selection. Selected models must have their
+own complete meter configuration; no model rates or flags were set. Focused
+mocked model-routing and meter tests and TypeScript passed. Real wallet
 transactions, cost economics and production remain unverified.
 
 The contractor path of the unified assistant now fails closed when prepaid

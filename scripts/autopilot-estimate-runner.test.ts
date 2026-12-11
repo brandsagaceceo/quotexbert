@@ -12,6 +12,8 @@ function mock(name: string, exports: object) {
 
 let queueEnabled = true;
 let queued = 0;
+let missingPricing = false;
+let providerCalls = 0;
 const settings = {
   enabled: true, autoReplyEnabled: false, preliminaryQuoteDraftsEnabled: true, settingsRevision: 3,
   qualificationQuestionsEnabled: false, profileAnswersEnabled: false, consultationOffersEnabled: false,
@@ -68,23 +70,38 @@ mock("@/lib/contractor-autopilot/policy", {
 });
 mock("@/lib/credit-flags", { isContractorAiCreditSpendingEnabled: () => true, isUniversalAiCreditFallbackEnabled: () => false });
 mock("@/lib/ai-usage-budget", { reserveGlobalAiRequest: async () => true });
-mock("@/lib/openai-client", { OPENAI_MODELS: { homeownerAssistant: "model" }, getOpenAIClient: () => ({ responses: {
-  create: async () => ({ output_text: "{}", usage: { input_tokens: 100, output_tokens: 20 } }),
+mock("@/lib/openai-client", { OPENAI_MODELS: { homeownerAssistant: "model", costEffective: "routine" }, getOpenAIClient: () => ({ responses: {
+  create: async (input: { model: string; reasoning?: unknown }) => {
+    providerCalls++;
+    const routine = process.env.CONTRACTOR_AUTOPILOT_ECONOMICAL_MODEL_ENABLED === "true";
+    assert.equal(input.model, routine ? "routine" : "model");
+    assert.equal("reasoning" in input, !routine);
+    return { output_text: "{}", usage: { input_tokens: 100, output_tokens: 20 } };
+  },
 } }) });
 mock("@/lib/ai-credit-meter", {
-  getAiCreditMeterConfig: () => ({ model: "model", maxInputTokens: 1000, dailyCreditLimit: 100, monthlyCreditLimit: 300, lowBalanceThreshold: null }),
+  getAiCreditMeterConfig: (model: string) => missingPricing ? null : ({ model, maxInputTokens: 1000, dailyCreditLimit: 100, monthlyCreditLimit: 300, lowBalanceThreshold: null }),
   isValidAiCreditRequestId: () => true, estimateInputTokenUpperBound: () => 100,
   calculateReservedAiCredits: () => 10, calculateActualAiCredits: () => 4, calculateProviderCostUsdMicros: () => BigInt(100),
-  reserveContractorAiCredits: async () => ({ status: "reserved", reservation: { totalCredits: 10, items: [] } }),
+  reserveContractorAiCredits: async (input: { model: string; config: { model: string } }) => {
+    assert.equal(input.model, input.config.model);
+    return { status: "reserved", reservation: { totalCredits: 10, items: [] } };
+  },
   settleContractorAiCredits: async () => ({ includedAiCreditsCharged: false, balanceCredits: 96, universalBalanceCredits: 0 }),
 });
 const runner = require("../lib/contractor-autopilot/runner") as typeof import("../lib/contractor-autopilot/runner");
 
 async function main() {
+  delete process.env.CONTRACTOR_AUTOPILOT_ECONOMICAL_MODEL_ENABLED;
   await runner.processContractorAutoPilotMessage({ conversationId: "conversation", inboundMessageId: "message" });
   assert.equal(queued, 1);
   queueEnabled = false;
+  process.env.CONTRACTOR_AUTOPILOT_ECONOMICAL_MODEL_ENABLED = "true";
   await runner.processContractorAutoPilotMessage({ conversationId: "conversation", inboundMessageId: "message" });
+  assert.equal(queued, 1);
+  missingPricing = true;
+  await runner.processContractorAutoPilotMessage({ conversationId: "conversation", inboundMessageId: "message" });
+  assert.equal(providerCalls, 2, "an unpriced model must not be called");
   assert.equal(queued, 1);
   console.log("AutoPilot queues estimate approval only after a successful gated run");
 }

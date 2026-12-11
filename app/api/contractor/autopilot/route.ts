@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
-import { OPENAI_MODELS } from "@/lib/openai-client";
+import { getAutoPilotModel } from "@/lib/contractor-autopilot/model";
 import {
   DEFAULT_AUTO_PILOT_SETTINGS,
   getAutoPilotBudgetBlockReason,
@@ -232,7 +232,7 @@ export async function GET(request: NextRequest) {
       }),
     ]);
     const meterConfig = getAiCreditMeterConfig(
-      OPENAI_MODELS.homeownerAssistant,
+      getAutoPilotModel(),
     );
     const effectiveSettings = {
       ...DEFAULT_AUTO_PILOT_SETTINGS,
@@ -319,7 +319,7 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const meterConfig = getAiCreditMeterConfig(OPENAI_MODELS.homeownerAssistant);
+  const meterConfig = getAiCreditMeterConfig(getAutoPilotModel());
   const parsed = parseAutoPilotSettingsPatch(body, {
     daily: meterConfig?.dailyCreditLimit ?? 2_147_483_647,
     monthly: meterConfig?.monthlyCreditLimit ?? 2_147_483_647,
