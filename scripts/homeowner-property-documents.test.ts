@@ -8,7 +8,7 @@ function mock(name: string, exports: object) {
   module.filename = filename; module.loaded = true; module.exports = exports;
   require.cache[filename] = module;
 }
-type PropertyWhere = { id: string; homeownerId: { in: string[] } };
+type PropertyWhere = { id: string; homeownerId: { in: string[] }; homeowner?: { isActive: boolean } };
 type Where = { id: string; property: PropertyWhere; state?: string | { in: string[] }; projectId?: string };
 type Document = { id: string; propertyId: string; projectId: string | null; title: string; kind: string; occurredOn: string | null; contentType: string; state: string; createdAt: Date };
 const documents = new Map<string, Document>();
@@ -23,9 +23,12 @@ const match = (where: Where) => {
   return doc && owns(where.property) && (!where.state || (typeof where.state === "string" ? doc.state === where.state : where.state.in.includes(doc.state))) &&
     (!where.projectId || doc.projectId === where.projectId && where.projectId === "project") ? doc : undefined;
 };
-mock("@/lib/homeowner-auth", { resolveHomeownerIdentity: async () => ({ success: true, homeownerIds: [owner] }) });
+let deletedAccount = false;
+let ownerActive = true;
+mock("@/lib/homeowner-auth", { resolveHomeownerIdentity: async () => ({ success: true, homeownerIds: [owner], user: { clerkUserId: owner } }) });
 const db = {
-  homeownerProperty: { findFirst: async ({ where }: { where: PropertyWhere }) => { queries++; return owns(where) ? { id: "property" } : null; } },
+  homeownerProperty: { findFirst: async ({ where }: { where: PropertyWhere }) => { queries++; return where.homeowner?.isActive === true && ownerActive && owns(where) ? { id: "property" } : null; } },
+  homeownerPropertyDocumentErasure: { findUnique: async () => deletedAccount ? { principalId: owner } : null },
   homeownerPropertyDocument: {
     findFirst: async ({ where }: { where: Where }) => match(where) || null,
     findMany: async ({ where }: { where: { property: PropertyWhere; projectId?: string } }) =>
@@ -95,6 +98,12 @@ async function main() {
   assert.equal((await collection.GET(get(), collectionParams)).status, 503);
   assert.equal(queries, 0);
   for (const flag of flags) process.env[flag] = "true";
+  deletedAccount = true;
+  assert.equal((await collection.GET(get(), collectionParams)).status, 403);
+  deletedAccount = false;
+  ownerActive = false;
+  assert.equal((await collection.GET(get(), collectionParams)).status, 404);
+  ownerActive = true;
   owner = "other";
   assert.equal((await collection.POST(json(metadata), collectionParams)).status, 404);
   owner = "owner";

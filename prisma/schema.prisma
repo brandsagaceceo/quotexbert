@@ -1705,6 +1705,15 @@ model HomeownerPropertyDocumentObject {
   @@map("homeowner_property_document_objects")
 }
 
+model HomeownerPropertyDocumentErasure {
+  principalId String   @id
+  nextCheckAt DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([nextCheckAt])
+  @@map("homeowner_property_document_erasures")
+}
+
 // ============================================
 // AI HOME VISUALIZER TABLES
 // ============================================

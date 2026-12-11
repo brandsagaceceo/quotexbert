@@ -40,3 +40,14 @@ CREATE TABLE "homeowner_property_document_objects" (
 );
 CREATE INDEX "homeowner_property_document_objects_nextCheckAt_idx"
   ON "homeowner_property_document_objects"("nextCheckAt");
+
+-- Persistent Clerk identity markers prevent late events or in-flight uploads
+-- from reintroducing property files after an account deletion event.
+CREATE TABLE "homeowner_property_document_erasures" (
+  "principalId" TEXT NOT NULL,
+  "nextCheckAt" TIMESTAMP(3) NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "homeowner_property_document_erasures_pkey" PRIMARY KEY ("principalId")
+);
+CREATE INDEX "homeowner_property_document_erasures_nextCheckAt_idx"
+  ON "homeowner_property_document_erasures"("nextCheckAt");

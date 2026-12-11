@@ -20,7 +20,11 @@ export async function authorizePropertyDocuments(id: string) {
   const identity = await resolveHomeownerIdentity();
   if (!identity.success)
     return { response: NextResponse.json({ error: identity.error }, { status: identity.status, headers: documentHeaders }) };
-  const where = { id, homeownerId: { in: identity.homeownerIds } };
+  const erasure = await prisma.homeownerPropertyDocumentErasure.findUnique({
+    where: { principalId: identity.user.clerkUserId }, select: { principalId: true },
+  });
+  if (erasure) return { response: NextResponse.json({ error: "Property documents are unavailable for a deleted account." }, { status: 403, headers: documentHeaders }) };
+  const where = { id, homeownerId: { in: identity.homeownerIds }, homeowner: { isActive: true } };
   const property = await prisma.homeownerProperty.findFirst({ where, select: { id: true } });
   if (!property) return { response: NextResponse.json({ error: "Property not found." }, { status: 404, headers: documentHeaders }) };
   return { where, homeownerIds: identity.homeownerIds };

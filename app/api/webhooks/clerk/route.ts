@@ -4,6 +4,7 @@ import { WebhookEvent } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { buildEmail, sendSharedEmail } from '@/lib/email';
+import { deactivateDeletedAccount } from '@/lib/homeowner-property-document-erasure';
 
 export async function POST(req: Request) {
   const WEBHOOK_SECRET = process.env.CLERK_WEBHOOK_SECRET;
@@ -162,15 +163,11 @@ export async function POST(req: Request) {
     // Optionally soft-delete or archive user data
     if (id) {
       try {
-        await prisma.user.updateMany({
-          where: { clerkUserId: id },
-          data: {
-            isActive: false,
-          }
-        });
+        await deactivateDeletedAccount(id);
         console.log('[CLERK WEBHOOK] User marked as inactive in database');
       } catch (dbError) {
         console.error('[CLERK WEBHOOK] Failed to deactivate user in database:', dbError);
+        return new NextResponse('Account deactivation could not be confirmed', { status: 500 });
       }
     }
   }

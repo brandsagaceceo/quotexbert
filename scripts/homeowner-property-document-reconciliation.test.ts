@@ -40,6 +40,7 @@ const tx = {
   },
 };
 mock("@/lib/prisma", { prisma: {
+  homeownerPropertyDocumentErasure: { findMany: async () => [] },
   homeownerPropertyDocumentObject: { findMany: async ({ where }: { where: { nextCheckAt: { lte: Date } } }) =>
     [...objects.values()].filter((item) => item.nextCheckAt <= where.nextCheckAt.lte).map(({ documentId }) => ({ documentId })).slice(0, 100) },
   $transaction: async (run: (client: typeof tx) => Promise<unknown>) => run(tx),
@@ -72,7 +73,7 @@ async function main() {
   add("failed", "deleting", null);
   failDelete = true;
   const result = await service.reconcilePropertyDocuments(now);
-  assert.deepEqual(result, { checked: 6, retained: 1, deletionAttempts: 4, failed: 2 });
+  assert.deepEqual(result, { checked: 6, retained: 1, deletionAttempts: 4, erasuresChecked: 0, documentsRemoved: 0, failed: 2 });
   assert.deepEqual(deleted, ["stalled", "removed", "orphan"]);
   assert.equal(documents.has("stalled"), false);
   assert.equal(objects.get("stalled")?.state, "deleting");
@@ -87,7 +88,7 @@ async function main() {
   for (const object of objects.values()) object.nextCheckAt = new Date(Date.now() + 86400_000);
   const response = await route.GET(new Request("http://localhost", { headers: { authorization: "Bearer test-cron-secret" } }));
   assert.equal(response.status, 200);
-  assert.deepEqual((await response.json()).propertyDocuments, { checked: 0, retained: 0, deletionAttempts: 0, failed: 0 });
+  assert.deepEqual((await response.json()).propertyDocuments, { checked: 0, retained: 0, deletionAttempts: 0, erasuresChecked: 0, documentsRemoved: 0, failed: 0 });
   console.log("Property cleanup retains active files, resolves interrupted uploads and retries tombstones");
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });
