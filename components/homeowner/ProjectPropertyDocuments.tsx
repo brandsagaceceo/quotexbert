@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import PropertyDocuments from "@/components/homeowner/PropertyDocuments";
+import PropertyHistory from "@/components/homeowner/PropertyHistory";
 
 type Property = { id: string; name: string; projects: { projectId: string }[] };
 
@@ -10,6 +11,7 @@ export default function ProjectPropertyDocuments({ project }: { project: { id: s
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -32,6 +34,8 @@ export default function ProjectPropertyDocuments({ project }: { project: { id: s
   if (!property) return <p className="mt-4 text-sm text-gray-600">Assign this project to a property in the property organizer before adding private files.</p>;
   return <div className="mt-4 text-sm">
     <p>Property: {property.name}</p>
+    <button type="button" className="mt-2 text-rose-700 underline" onClick={() => setShowHistory((value) => !value)}>{showHistory ? "Hide project history" : "View project history"}</button>
+    {showHistory && <PropertyHistory propertyId={property.id} onlyProjectId={project.id} />}
     <PropertyDocuments propertyId={property.id} projects={[project]} onlyProjectId={project.id} jobId={project.postedAsLeadId ?? null} />
   </div>;
 }

@@ -12,6 +12,12 @@ export function arePropertyRecordCostBasesEnabled(): boolean {
     process.env.HOMEOWNER_PROPERTY_RECORD_COST_BASIS_DATABASE_READY === "true";
 }
 
+export function arePropertyRecordProjectLinksEnabled(): boolean {
+  return arePropertyRecordsEnabled() &&
+    process.env.HOMEOWNER_PROPERTY_RECORD_PROJECT_LINKS_ENABLED === "true" &&
+    process.env.HOMEOWNER_PROPERTY_RECORD_PROJECT_LINKS_DATABASE_READY === "true";
+}
+
 export function parsePropertyRecordCostBasis(value: unknown): "actual" | "estimated" | "unspecified" | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const basis = (value as Record<string, unknown>).costBasis;

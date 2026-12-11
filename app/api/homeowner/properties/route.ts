@@ -86,6 +86,8 @@ export async function PATCH(request: Request) {
       const project = await tx.savedProject.findFirst({ where: projectWhere, select: { id: true, propertyLink: { select: { propertyId: true } } } });
       if (!project) return "not_found";
       if (propertyId === null) {
+        if (project.propertyLink && process.env.HOMEOWNER_PROPERTY_RECORD_PROJECT_LINKS_DATABASE_READY === "true")
+          await tx.homeownerPropertyRecordProject.deleteMany({ where: { project: projectWhere } });
         if (project.propertyLink && process.env.JOB_PROGRESS_PHOTOS_DATABASE_READY === "true") {
           await tx.jobProgressPhotoShare.deleteMany({ where: { document: { project: projectWhere } } });
           await tx.jobProgressPhotoUploadConsent.deleteMany({ where: { job: { savedProject: projectWhere } } });
@@ -98,6 +100,8 @@ export async function PATCH(request: Request) {
       const propertyWhere = { id: propertyId, homeownerId: { in: actor.homeownerIds } };
       const property = await tx.homeownerProperty.findFirst({ where: propertyWhere, select: { id: true } });
       if (!property) return "not_found";
+      if (project.propertyLink?.propertyId !== propertyId && process.env.HOMEOWNER_PROPERTY_RECORD_PROJECT_LINKS_DATABASE_READY === "true")
+        await tx.homeownerPropertyRecordProject.deleteMany({ where: { project: projectWhere } });
       if (project.propertyLink?.propertyId !== propertyId && process.env.JOB_PROGRESS_PHOTOS_DATABASE_READY === "true") {
         await tx.jobProgressPhotoShare.deleteMany({ where: { document: { project: projectWhere } } });
         await tx.jobProgressPhotoUploadConsent.deleteMany({ where: { job: { savedProject: projectWhere } } });

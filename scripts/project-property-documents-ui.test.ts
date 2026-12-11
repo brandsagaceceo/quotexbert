@@ -24,6 +24,7 @@ async function main() {
       const require = (name) => {
         if (name === "react") return window.React;
         if (name === "@/components/homeowner/PropertyDocuments") return { __esModule: true, default: (props) => React.createElement("p", null, "Files: " + props.propertyId + "/" + props.onlyProjectId) };
+        if (name === "@/components/homeowner/PropertyHistory") return { __esModule: true, default: (props) => React.createElement("p", null, "History: " + props.propertyId + "/" + props.onlyProjectId) };
         throw new Error(name);
       };
       const exports = {};
@@ -34,6 +35,8 @@ async function main() {
     ` });
     await page.getByText("Property: Home").waitFor();
     await page.getByText("Files: p1/project1").waitFor();
+    await page.getByRole("button", { name: "View project history" }).click();
+    await page.getByText("History: p1/project1").waitFor();
     await page.evaluate(() => (window as unknown as { renderUnassigned: () => void }).renderUnassigned());
     await page.getByText("Assign this project to a property", { exact: false }).waitFor();
     assert.equal(await page.getByText("Files:", { exact: false }).count(), 0);

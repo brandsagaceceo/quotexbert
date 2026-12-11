@@ -24,12 +24,13 @@ async function main() {
         const body = options.body ? JSON.parse(options.body) : null;
         window.calls.push({ url, method: options.method || "GET", body });
         if (options.method === "POST") records.push({ ...body, id: "record" });
-        return { ok: true, json: async () => ({ records, costBasisEnabled: true, nextCursor: null }) };
+        if (options.method === "PUT") records[0].projectId = body.projectId;
+        return { ok: true, json: async () => ({ records, costBasisEnabled: true, projectLinksEnabled: true, nextCursor: null }) };
       };
       const require = (name) => { if (name === "react") return window.React; throw new Error(name); };
       const exports = {};
       ${code}
-      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { propertyId: "p1" }));
+      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { propertyId: "p1", projects: [{ id: "project1", title: "Kitchen" }] }));
     ` });
     await page.getByLabel("Title").fill("Roof maintenance");
     await page.getByLabel("Amount in CAD (optional)").fill("1.234");
@@ -41,6 +42,8 @@ async function main() {
     await page.getByRole("button", { name: "Save record" }).click();
     await page.getByText("Roof maintenance", { exact: true }).waitFor();
     await page.getByText("Estimated cost: $100.05").waitFor();
+    await page.getByLabel("Project for Roof maintenance").selectOption("project1");
+    await page.waitForFunction(() => (window as unknown as { calls: Array<{ method: string }> }).calls.some((call) => call.method === "PUT"));
     const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string; body: { costCents: number; kind: string; costBasis: string } | null }> }).calls);
     const post = calls.find((call) => call.method === "POST");
     assert.equal(post?.url, "/api/homeowner/properties/p1/records");

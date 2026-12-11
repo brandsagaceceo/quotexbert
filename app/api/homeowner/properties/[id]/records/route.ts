@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { readBoundedJson } from "@/lib/bounded-json-body";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
-import { arePropertyRecordCostBasesEnabled, arePropertyRecordsEnabled, parsePropertyRecord, parsePropertyRecordCostBasis } from "@/lib/homeowner-property-records";
+import { arePropertyRecordCostBasesEnabled, arePropertyRecordProjectLinksEnabled, arePropertyRecordsEnabled, parsePropertyRecord, parsePropertyRecordCostBasis } from "@/lib/homeowner-property-records";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ async function authorize(id: string) {
   const where = { id, homeownerId: { in: identity.homeownerIds } };
   const property = await prisma.homeownerProperty.findFirst({ where, select: { id: true } });
   if (!property) return { response: NextResponse.json({ error: "Property not found." }, { status: 404, headers }) };
-  return { where };
+  return { where, homeownerIds: identity.homeownerIds };
 }
 
 export async function GET(request: Request, { params }: Context) {
@@ -24,12 +24,23 @@ export async function GET(request: Request, { params }: Context) {
     const { id } = await params;
     const actor = await authorize(id);
     if (actor.response) return actor.response;
-    const cursor = new URL(request.url).searchParams.get("cursor");
+    const search = new URL(request.url).searchParams;
+    const cursor = search.get("cursor");
+    const projectId = search.get("projectId");
+    const projectLinksEnabled = arePropertyRecordProjectLinksEnabled();
+    if (projectId !== null && (!projectId || projectId.length > 200))
+      return NextResponse.json({ error: "Invalid project." }, { status: 400, headers });
+    if (projectId && !projectLinksEnabled)
+      return NextResponse.json({ error: "Project history links are not enabled." }, { status: 503, headers });
+    const where = {
+      property: actor.where,
+      ...(projectId ? { projectLink: { project: { id: projectId, homeownerId: { in: actor.homeownerIds }, propertyLink: { property: actor.where } } } } : {}),
+    };
     if (cursor && (cursor.length > 200 || !await prisma.homeownerPropertyRecord.findFirst({
-      where: { id: cursor, property: actor.where }, select: { id: true },
+      where: { id: cursor, ...where }, select: { id: true },
     }))) return NextResponse.json({ error: "Invalid history cursor." }, { status: 400, headers });
     const records = await prisma.homeownerPropertyRecord.findMany({
-      where: { property: actor.where },
+      where,
       orderBy: [{ occurredOn: "desc" }, { createdAt: "desc" }, { id: "desc" }],
       take: 101, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
@@ -39,11 +50,17 @@ export async function GET(request: Request, { params }: Context) {
       where: { recordId: { in: visible.map((record) => record.id) }, record: { property: actor.where } },
       select: { recordId: true, recordUpdatedAt: true, basis: true },
     }) : [];
+    const links = projectLinksEnabled ? await prisma.homeownerPropertyRecordProject.findMany({
+      where: { recordId: { in: visible.map((record) => record.id) }, record: { property: actor.where },
+        project: { homeownerId: { in: actor.homeownerIds }, propertyLink: { property: actor.where } } },
+      select: { recordId: true, projectId: true },
+    }) : [];
     const result = visible.map((record) => {
       const basis = bases.find((entry) => entry.recordId === record.id && entry.recordUpdatedAt.getTime() === record.updatedAt.getTime());
-      return { ...record, costBasis: record.costCents !== null && (basis?.basis === "actual" || basis?.basis === "estimated") ? basis.basis : "unspecified" };
+      return { ...record, projectId: links.find((link) => link.recordId === record.id)?.projectId ?? null,
+        costBasis: record.costCents !== null && (basis?.basis === "actual" || basis?.basis === "estimated") ? basis.basis : "unspecified" };
     });
-    return NextResponse.json({ records: result, costBasisEnabled, nextCursor: records.length > 100 ? visible[visible.length - 1]?.id : null }, { headers });
+    return NextResponse.json({ records: result, costBasisEnabled, projectLinksEnabled, nextCursor: records.length > 100 ? visible[visible.length - 1]?.id : null }, { headers });
   } catch (error) {
     console.error("[PROPERTY HISTORY] Load failed", error);
     return NextResponse.json({ error: "Unable to load property history." }, { status: 500, headers });

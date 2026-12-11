@@ -1587,6 +1587,7 @@ model SavedProject {
   milestones          SavedProjectMilestone[]
   propertyLink        SavedProjectProperty?
   propertyDocuments    HomeownerPropertyDocument[]
+  propertyHistoryLinks HomeownerPropertyRecordProject[]
   
   // Metadata
   createdAt           DateTime         @default(now())
@@ -1670,6 +1671,7 @@ model HomeownerPropertyRecord {
   contractorName String            @default("") @db.VarChar(120)
   costCents      Int?
   costClassification HomeownerPropertyRecordCostBasis?
+  projectLink    HomeownerPropertyRecordProject?
   notes          String            @default("") @db.VarChar(2000)
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
@@ -1685,6 +1687,16 @@ model HomeownerPropertyRecordCostBasis {
   recordUpdatedAt DateTime
 
   @@map("homeowner_property_record_cost_bases")
+}
+
+model HomeownerPropertyRecordProject {
+  recordId  String                  @id
+  record    HomeownerPropertyRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  projectId String
+  project   SavedProject            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("homeowner_property_record_projects")
 }
 
 model HomeownerPropertyDocument {
