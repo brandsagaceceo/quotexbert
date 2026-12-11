@@ -1640,6 +1640,7 @@ model HomeownerProperty {
   notes       String                 @default("") @db.VarChar(2000)
   projects    SavedProjectProperty[]
   records     HomeownerPropertyRecord[]
+  documents   HomeownerPropertyDocument[]
   createdAt   DateTime               @default(now())
   updatedAt   DateTime               @updatedAt
 
@@ -1672,6 +1673,22 @@ model HomeownerPropertyRecord {
 
   @@index([propertyId, occurredOn])
   @@map("homeowner_property_records")
+}
+
+model HomeownerPropertyDocument {
+  id          String            @id
+  propertyId  String
+  property    HomeownerProperty @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  title       String            @db.VarChar(120)
+  kind        String            @db.VarChar(24)
+  occurredOn  String?           @db.VarChar(10)
+  contentType String            @db.VarChar(40)
+  state       String            @default("pending") @db.VarChar(20)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([propertyId, createdAt])
+  @@map("homeowner_property_documents")
 }
 
 // ============================================

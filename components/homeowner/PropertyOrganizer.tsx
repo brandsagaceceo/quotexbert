@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import PropertyHistory from "@/components/homeowner/PropertyHistory";
+import PropertyDocuments from "@/components/homeowner/PropertyDocuments";
 
 type Property = { id: string; name: string; address: string; notes: string; projects: { projectId: string }[] };
 type Draft = { id: string | null; name: string; address: string; notes: string };
@@ -14,6 +15,7 @@ export default function PropertyOrganizer({ projects }: { projects: { id: string
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [historyProperty, setHistoryProperty] = useState<string | null>(null);
+  const [documentsProperty, setDocumentsProperty] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -53,7 +55,7 @@ export default function PropertyOrganizer({ projects }: { projects: { id: string
       setDraft(emptyDraft);
   };
   const remove = async (property: Property) => {
-    if (!confirm(`Delete "${property.name}" and its history records? Projects will remain saved but will no longer be linked to this property.`)) return;
+    if (!confirm(`Delete "${property.name}" and its history records? Projects will remain saved but will no longer be linked to this property. Remove any documents first.`)) return;
     if (await change("DELETE", { id: property.id }) && draft.id === property.id) setDraft(emptyDraft);
   };
 
@@ -70,12 +72,14 @@ export default function PropertyOrganizer({ projects }: { projects: { id: string
             {property.address && <p className="whitespace-pre-wrap">{property.address}</p>}
             {property.notes && <p className="whitespace-pre-wrap">{property.notes}</p>}
             <p className="mt-1 text-gray-600">Projects: {projects.filter((project) => property.projects.some((item) => item.projectId === project.id)).map((project) => project.title).join(", ") || "None linked"}</p>
-            <div className="mt-2 flex gap-4">
+            <div className="mt-2 flex flex-wrap gap-4">
               <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => setDraft({ id: property.id, name: property.name, address: property.address, notes: property.notes })}>Edit</button>
               <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => void remove(property)}>Delete</button>
               <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => setHistoryProperty(historyProperty === property.id ? null : property.id)}>{historyProperty === property.id ? "Hide history" : "Property history"}</button>
+              <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => setDocumentsProperty(documentsProperty === property.id ? null : property.id)}>{documentsProperty === property.id ? "Hide documents" : "Private documents and photos"}</button>
             </div>
             {historyProperty === property.id && <PropertyHistory propertyId={property.id} />}
+            {documentsProperty === property.id && <PropertyDocuments propertyId={property.id} />}
           </li>)}
         </ul>
         <form className="mt-4 space-y-3" onSubmit={save}>

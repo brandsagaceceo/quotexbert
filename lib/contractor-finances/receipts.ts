@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
+import { readBoundedFile } from "@/lib/bounded-file-body";
 import { areContractorReceiptsEnabled } from "@/lib/contractor-finances/policy";
 import { arePrivateProjectReceiptsEnabled, getFinancialJob, getFinancialProject } from "@/lib/contractor-finances/server";
 import { isReceiptReconciliationEnabled } from "@/lib/contractor-finances/receipt-reconciliation";
@@ -38,28 +39,6 @@ export async function getReceiptScope(subject: ReceiptSubject, id: string): Prom
   } };
 }
 
-async function readImage(request: Request): Promise<Buffer | null> {
-  const declaredLength = request.headers.get("content-length");
-  if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > MAX_BYTES)) return null;
-  if (!request.body) return null;
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.byteLength;
-      if (length > MAX_BYTES) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-  } finally { reader.releaseLock(); }
-  return length ? Buffer.concat(chunks, length) : null;
-}
-
 export async function getReceipt(subject: ReceiptSubject, id: string, entryId: string) {
   try {
     const actor = await getReceiptScope(subject, id);
@@ -93,7 +72,7 @@ export async function postReceipt(subject: ReceiptSubject, id: string, entryId: 
     if (entry.receiptPath) return NextResponse.json({ error: "This expense already has a receipt." }, { status: 409 });
     const contentType = request.headers.get("content-type") || "";
     if (!TYPES.includes(contentType)) return NextResponse.json({ error: "Choose a JPEG, PNG or WebP photo." }, { status: 400 });
-    const bytes = await readImage(request);
+    const bytes = await readBoundedFile(request, MAX_BYTES);
     if (!bytes) return NextResponse.json({ error: "Choose a non-empty photo up to 5 MB." }, { status: 400 });
     try { await validateOriginalPhoto(bytes, MAX_BYTES, contentType); }
     catch (error) {

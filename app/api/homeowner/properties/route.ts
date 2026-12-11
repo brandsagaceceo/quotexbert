@@ -126,6 +126,8 @@ export async function DELETE(request: Request) {
     if (result.count !== 1) return NextResponse.json({ error: "Property not found." }, { status: 404, headers });
     return NextResponse.json({ success: true }, { headers });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2003", "P2014"].includes(error.code))
+      return NextResponse.json({ error: "Remove this property's documents before deleting the property." }, { status: 409, headers });
     console.error("[HOMEOWNER PROPERTIES] Delete failed", error);
     return NextResponse.json({ error: "Unable to delete property." }, { status: 500, headers });
   }

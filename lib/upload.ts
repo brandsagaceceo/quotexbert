@@ -88,6 +88,29 @@ export async function deletePrivateImage(pathname: string): Promise<void> {
   });
 }
 
+function homeownerDocumentPath(propertyId: string, documentId: string): string {
+  if (!/^[a-zA-Z0-9_-]{1,200}$/.test(propertyId) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(documentId))
+    throw new Error("INVALID_HOMEOWNER_DOCUMENT_PATH");
+  return `homeowner-documents/${propertyId}/${documentId}`;
+}
+
+export async function uploadHomeownerDocument(file: Buffer, propertyId: string, documentId: string, contentType: string): Promise<void> {
+  const pathname = homeownerDocumentPath(propertyId, documentId);
+  const blob = await put(pathname, file, {
+    access: "private", ...getPrivateBlobCredentials(), contentType, addRandomSuffix: false, cacheControlMaxAge: 60,
+  });
+  if (blob.pathname !== pathname) throw new Error("UNEXPECTED_HOMEOWNER_DOCUMENT_PATH");
+}
+
+export async function getHomeownerDocument(propertyId: string, documentId: string) {
+  return get(homeownerDocumentPath(propertyId, documentId), { access: "private", ...getPrivateBlobCredentials(), useCache: false });
+}
+
+export async function deleteHomeownerDocument(propertyId: string, documentId: string): Promise<void> {
+  await del(homeownerDocumentPath(propertyId, documentId), { ...getPrivateBlobCredentials() });
+}
+
 export async function uploadConversationImage(
   file: Buffer,
   conversationId: string,

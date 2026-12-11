@@ -32,6 +32,7 @@ async function main() {
       const require = (name) => {
         if (name === "react") return window.React;
         if (name === "@/components/homeowner/PropertyHistory") return { __esModule: true, default: () => null };
+        if (name === "@/components/homeowner/PropertyDocuments") return { __esModule: true, default: () => null };
         throw new Error(name);
       };
       const exports = {};
