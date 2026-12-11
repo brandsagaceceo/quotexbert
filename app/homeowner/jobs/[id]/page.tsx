@@ -7,6 +7,7 @@ import Link from 'next/link';
 import LoadingState from '@/components/ui/LoadingState';
 import JobPhotoGallery from '@/components/JobPhotoGallery';
 import { JobAppointments } from '@/components/JobAppointments';
+import JobChangeOrders from '@/components/JobChangeOrders';
 import {
   ArrowLeft,
   MapPin,
@@ -103,6 +104,7 @@ export default function HomeownerJobDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [requestingMoreQuotes, setRequestingMoreQuotes] = useState(false);
   const [confirmingCompletion, setConfirmingCompletion] = useState(false);
+  const [showChangeOrders, setShowChangeOrders] = useState(false);
   const [completionError, setCompletionError] = useState("");
   const [completionSuccess, setCompletionSuccess] = useState("");
 
@@ -306,6 +308,12 @@ export default function HomeownerJobDetailPage() {
         </div>
 
         <JobAppointments jobId={job.id} />
+        {['assigned', 'in_progress', 'pending_completion', 'completed'].includes(job.status) && <div>
+          <button type="button" className="text-sm font-semibold text-rose-700 underline" onClick={() => setShowChangeOrders((current) => !current)}>
+            {showChangeOrders ? "Hide change requests" : "View change requests"}
+          </button>
+          {showChangeOrders && <JobChangeOrders jobId={job.id} />}
+        </div>}
 
         {completionError && (
           <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">

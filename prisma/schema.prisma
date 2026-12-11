@@ -222,6 +222,7 @@ model Lead {
   applications     JobApplication[] // Multiple contractor applications
   acceptances      JobAcceptance[]  // Multiple contractor acceptances (max 3)
   appointments     JobAppointment[]
+  changeOrders     JobChangeOrder[]
   financialEntries ContractorJobFinancialEntry[]
   financeQuotes    ContractorJobFinanceQuote[]
   Thread           Thread?
@@ -315,6 +316,29 @@ model JobAppointment {
   @@index([homeownerId, startsAt])
   @@index([contractorId, startsAt])
   @@map("job_appointments")
+}
+
+model JobChangeOrder {
+  id             String   @id @default(cuid())
+  jobId          String
+  job            Lead     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  homeownerId    String
+  contractorId   String
+  jobVersion     DateTime
+  requestedById  String
+  requestedByRole String  @db.VarChar(20)
+  title          String   @db.VarChar(120)
+  scope          String   @db.VarChar(3000)
+  scheduleImpact String   @default("") @db.VarChar(1000)
+  amountDeltaCents Int?
+  status         String   @default("pending") @db.VarChar(20)
+  respondedById  String?
+  respondedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([jobId, createdAt])
+  @@map("job_change_orders")
 }
 
 model SavedJob {

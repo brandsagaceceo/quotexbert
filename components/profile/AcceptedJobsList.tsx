@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { CheckCircle2, Clock, MapPin, DollarSign, MessageCircle, AlertCircle, Phone } from 'lucide-react';
 import { JobAppointments } from '@/components/JobAppointments';
 import SharedProjectMilestones from '@/components/SharedProjectMilestones';
+import JobChangeOrders from '@/components/JobChangeOrders';
 
 interface AcceptedJob {
   id: string;
@@ -36,6 +37,7 @@ export default function AcceptedJobsList({
   const [loadError, setLoadError] = useState('');
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('all');
   const [sharedJobId, setSharedJobId] = useState<string | null>(null);
+  const [changeOrderJobId, setChangeOrderJobId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchAcceptedJobs();
@@ -272,6 +274,11 @@ export default function AcceptedJobsList({
                 {sharedJobId === job.id ? "Hide shared milestones" : "View shared milestones"}
               </button>
               {sharedJobId === job.id && <SharedProjectMilestones jobId={job.id} />}
+              <button type="button" className="mt-3 block text-sm font-semibold text-rose-700 underline"
+                onClick={() => setChangeOrderJobId(changeOrderJobId === job.id ? null : job.id)}>
+                {changeOrderJobId === job.id ? "Hide change requests" : "View change requests"}
+              </button>
+              {changeOrderJobId === job.id && <JobChangeOrders jobId={job.id} />}
               <Link href={`/contractor/jobs/${encodeURIComponent(job.id)}/finances`} className="mt-3 inline-block text-sm font-semibold text-rose-700 underline">
                 Private job finances (assigned jobs)
               </Link>

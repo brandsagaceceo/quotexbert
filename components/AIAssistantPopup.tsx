@@ -575,7 +575,9 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
     const navigationIntent = getAssistantNavigationIntent(message);
     const officeIntent = isSignedIn && userType === 'contractor' && assistantPhotos.length === 0
       ? getContractorOfficeNavigationIntent(message) : null;
-    if (!officeIntent && navigationIntent !== 'visualizer' && guidedAiEnabled && isSignedIn && userType === 'contractor' &&
+    const changeOrdersIntent = isSignedIn && Boolean(userType) && assistantPhotos.length === 0 &&
+      /^(open|show) my change requests[.!?]*$/i.test(message);
+    if (!officeIntent && !changeOrdersIntent && navigationIntent !== 'visualizer' && guidedAiEnabled && isSignedIn && userType === 'contractor' &&
         !window.confirm('This AI request may use contractor AI credits. Continue?')) return;
 
     const userMsg: Message = {
@@ -594,6 +596,15 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
         autopilot: { role: 'assistant', content: 'Review your AutoPilot settings and availability there. Opening settings does not enable AI or send a response.', actions: [{ label: 'Open contractor settings', href: '/contractor/settings', variant: 'primary' }] },
       };
       setMessages((prev) => [...prev, guidance[officeIntent]]);
+      return;
+    }
+
+    if (changeOrdersIntent) {
+      setMessages((prev) => [...prev, {
+        role: 'assistant',
+        content: 'When available, open an assigned job and choose View change requests. Review the scope, schedule and amount before responding; a response does not amend a contract or make a payment.',
+        actions: [{ label: 'Open my jobs', href: userType === 'contractor' ? '/profile?tab=accepted-jobs' : '/homeowner/jobs', variant: 'primary' }],
+      }]);
       return;
     }
 

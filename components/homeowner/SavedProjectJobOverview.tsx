@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { JobAppointments } from "@/components/JobAppointments";
+import JobChangeOrders from "@/components/JobChangeOrders";
 import { z } from "zod";
 
 const quotesSchema = z.array(z.object({
@@ -16,6 +17,7 @@ export default function SavedProjectJobOverview({ jobId, jobStatus }: { jobId: s
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showChangeOrders, setShowChangeOrders] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,5 +56,9 @@ export default function SavedProjectJobOverview({ jobId, jobStatus }: { jobId: s
       <JobAppointments jobId={jobId} />
     </div>
     <Link href={`/messages?leadId=${encodeURIComponent(jobId)}`} className="mt-3 inline-block text-sm font-semibold text-rose-700 underline">Open job messages</Link>
+    <button type="button" className="mt-3 block text-sm font-semibold text-rose-700 underline" onClick={() => setShowChangeOrders((current) => !current)}>
+      {showChangeOrders ? "Hide change requests" : "View change requests"}
+    </button>
+    {showChangeOrders && <JobChangeOrders jobId={jobId} />}
   </section>;
 }

@@ -2,38 +2,25 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { readBoundedJson } from "@/lib/bounded-json-body";
 import { prisma } from "@/lib/prisma";
-import { resolveAuthUser } from "@/lib/server-auth";
 import { areSharedProjectMilestonesEnabled } from "@/lib/shared-project-milestones";
+import { activeProjectStatuses, currentJobWhere, getJobProjectParticipant, projectHeaders } from "@/lib/job-project-participants";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
-const headers = { "Cache-Control": "private, no-store" };
-const writableStatuses = ["assigned", "in_progress", "pending_completion"];
+const headers = projectHeaders;
+const writableStatuses = activeProjectStatuses;
 
 async function authorize(jobId: string) {
   if (!areSharedProjectMilestonesEnabled())
     return { response: NextResponse.json({ error: "Shared milestones are not enabled." }, { status: 503, headers }) };
-  const resolved = await resolveAuthUser();
-  if ("error" in resolved) return { response: NextResponse.json({ error: resolved.error }, { status: resolved.status, headers }) };
-  const user = await prisma.user.findUnique({ where: { id: resolved.user.dbUserId }, select: { role: true, isActive: true } });
-  if (!user?.isActive) return { response: NextResponse.json({ error: "Active account required." }, { status: 403, headers }) };
-  const job = await prisma.lead.findFirst({
-    where: { id: jobId, isSeeded: false },
-    select: { id: true, homeownerId: true, contractorId: true, acceptedById: true, status: true, updatedAt: true, savedProject: { select: { id: true, homeownerId: true } } },
-  });
-  const contractorId = job?.acceptedById ?? job?.contractorId;
-  if (!job || !contractorId || !job.savedProject || job.savedProject.homeownerId !== job.homeownerId ||
-      ![...writableStatuses, "completed"].includes(job.status))
+  const actor = await getJobProjectParticipant(jobId);
+  if (actor.response) return actor;
+  if (!actor.job.savedProject || actor.job.savedProject.homeownerId !== actor.job.homeownerId)
     return { response: NextResponse.json({ error: "Shared project not found." }, { status: 404, headers }) };
-  const role = user.role === "homeowner" && job.homeownerId === resolved.user.dbUserId ? "homeowner" :
-    user.role === "contractor" && contractorId === resolved.user.dbUserId ? "contractor" : null;
-  if (!role) return { response: NextResponse.json({ error: "Shared project not found." }, { status: 404, headers }) };
   const projectWhere = {
-    id: job.savedProject.id, homeownerId: job.homeownerId,
-    postedAsLead: { id: job.id, homeownerId: job.homeownerId, isSeeded: false, updatedAt: job.updatedAt,
-      OR: [{ acceptedById: contractorId }, { acceptedById: null, contractorId }] },
+    id: actor.job.savedProject.id, homeownerId: actor.job.homeownerId, postedAsLead: currentJobWhere(actor),
   };
-  return { role, job, contractorId, projectWhere };
+  return { ...actor, projectWhere };
 }
 
 function milestoneId(body: unknown): string | null {

@@ -28,6 +28,7 @@ async function main() {
         if (name === "react") return window.React;
         if (name === "next/link") return { __esModule: true, default: ({ children, ...props }) => React.createElement("a", props, children) };
         if (name === "@/components/JobAppointments") return { JobAppointments: ({ jobId }) => React.createElement("p", null, "Appointments for " + jobId) };
+        if (name === "@/components/JobChangeOrders") return { __esModule: true, default: () => null };
         if (name === "zod") return { z };
         throw new Error(name);
       };
