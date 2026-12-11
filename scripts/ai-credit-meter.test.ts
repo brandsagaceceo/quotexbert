@@ -24,6 +24,13 @@ const configNames = [
   "AI_PREPAID_MONTHLY_CREDIT_LIMIT",
   "AI_PREPAID_MAX_INPUT_TOKENS",
   "AI_PREPAID_LOW_BALANCE_THRESHOLD",
+  "AI_PREPAID_ALTERNATE_METER_MODEL",
+  "AI_PREPAID_ALTERNATE_INPUT_CREDITS_PER_MILLION",
+  "AI_PREPAID_ALTERNATE_CACHED_INPUT_CREDITS_PER_MILLION",
+  "AI_PREPAID_ALTERNATE_OUTPUT_CREDITS_PER_MILLION",
+  "AI_PREPAID_ALTERNATE_INPUT_COST_USD_MICROS_PER_MILLION",
+  "AI_PREPAID_ALTERNATE_CACHED_INPUT_COST_USD_MICROS_PER_MILLION",
+  "AI_PREPAID_ALTERNATE_OUTPUT_COST_USD_MICROS_PER_MILLION",
 ] as const;
 const originals = new Map(
   configNames.map((name) => [name, process.env[name]]),
@@ -53,6 +60,28 @@ try {
   process.env.AI_PREPAID_OUTPUT_CREDITS_PER_MILLION = "0";
   assert.equal(getAiCreditMeterConfig("gpt-6-astra"), null);
   process.env.AI_PREPAID_OUTPUT_CREDITS_PER_MILLION = "2000";
+  process.env.AI_PREPAID_ALTERNATE_METER_MODEL = "routine-model";
+  assert.equal(getAiCreditMeterConfig("routine-model"), null);
+  Object.assign(process.env, {
+    AI_PREPAID_ALTERNATE_INPUT_CREDITS_PER_MILLION: "100",
+    AI_PREPAID_ALTERNATE_CACHED_INPUT_CREDITS_PER_MILLION: "50",
+    AI_PREPAID_ALTERNATE_OUTPUT_CREDITS_PER_MILLION: "200",
+    AI_PREPAID_ALTERNATE_INPUT_COST_USD_MICROS_PER_MILLION: "100000",
+    AI_PREPAID_ALTERNATE_CACHED_INPUT_COST_USD_MICROS_PER_MILLION: "50000",
+    AI_PREPAID_ALTERNATE_OUTPUT_COST_USD_MICROS_PER_MILLION: "200000",
+  });
+  const routineConfig = getAiCreditMeterConfig("routine-model");
+  assert.ok(routineConfig);
+  assert.equal(routineConfig.dailyCreditLimit, config.dailyCreditLimit);
+  assert.equal(routineConfig.monthlyCreditLimit, config.monthlyCreditLimit);
+  assert.equal(calculateActualAiCredits({ inputTokens: 1_000_000, cachedInputTokens: 0, outputTokens: 0 }, routineConfig), 100);
+  assert.equal(calculateProviderCostUsdMicros({ inputTokens: 1_000_000, cachedInputTokens: 0, outputTokens: 0 }, routineConfig), BigInt(100_000));
+  assert.equal(getAiCreditMeterConfig("gpt-6-astra")?.inputCreditsPerMillion, 1000);
+  process.env.AI_PREPAID_ALTERNATE_OUTPUT_CREDITS_PER_MILLION = "0";
+  assert.equal(getAiCreditMeterConfig("routine-model"), null);
+  assert.ok(getAiCreditMeterConfig("gpt-6-astra"));
+  process.env.AI_PREPAID_ALTERNATE_METER_MODEL = "gpt-6-astra";
+  assert.equal(getAiCreditMeterConfig("gpt-6-astra"), null, "duplicate model configuration must fail closed");
   assert.equal(
     calculateReservedAiCredits(1_000, 100, config),
     2,

@@ -11,6 +11,8 @@ export function PreliminaryLaborCalculator({ onUse, disabled }: { onUse: (cents:
   const [open, setOpen] = useState(false);
   const [rates, setRates] = useState<Rates | null>(null);
   const [hours, setHours] = useState("");
+  const [manualRate, setManualRate] = useState("");
+  const [manualMinimum, setManualMinimum] = useState("");
   const [materials, setMaterials] = useState("");
   const [subcontractors, setSubcontractors] = useState("");
   const [other, setOther] = useState("");
@@ -34,15 +36,21 @@ export function PreliminaryLaborCalculator({ onUse, disabled }: { onUse: (cents:
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to load your rates."); }
     finally { setLoading(false); }
   };
-  const value = rates && /^\d{1,4}(?:\.\d{1,2})?$/.test(hours)
-    ? calculatePreliminaryLaborCostCents(Number(hours), rates.hourlyRateCents, rates.minimumCalloutFeeCents) : null;
-  const usable = value !== null && value <= 1_000_000_000;
-  const charges = [materials, subcontractors, other].map((amount) => {
+  const parseAmount = (amount: string): number | null => {
     if (!amount) return 0;
     if (!/^\d{1,8}(?:\.\d{1,2})?$/.test(amount)) return null;
     const [whole, fraction = ""] = amount.split(".");
     return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  });
+  };
+  const enteredRate = parseAmount(manualRate);
+  const enteredMinimum = parseAmount(manualMinimum);
+  const effectiveRates = rates ?? (enteredRate !== null && enteredRate > 0 && enteredRate <= 1_000_000_000 &&
+    enteredMinimum !== null && enteredMinimum <= 1_000_000_000
+    ? { hourlyRateCents: enteredRate, minimumCalloutFeeCents: manualMinimum ? enteredMinimum : null } : null);
+  const value = effectiveRates && /^\d{1,4}(?:\.\d{1,2})?$/.test(hours)
+    ? calculatePreliminaryLaborCostCents(Number(hours), effectiveRates.hourlyRateCents, effectiveRates.minimumCalloutFeeCents) : null;
+  const usable = value !== null && value <= 1_000_000_000;
+  const charges = [materials, subcontractors, other].map(parseAmount);
   const subtotal = usable && charges.every((charge) => charge !== null)
     ? value + charges.reduce<number>((sum, charge) => sum + (charge ?? 0), 0) : null;
   const subtotalUsable = subtotal !== null && subtotal <= 1_000_000_000;
@@ -52,11 +60,21 @@ export function PreliminaryLaborCalculator({ onUse, disabled }: { onUse: (cents:
       {open ? "Close labor estimate" : "Prepare labor estimate from my rates"}
     </button>
     {open && <div className="mt-2 space-y-2 text-sm">
-      <p className="text-slate-600">This manual calculation uses your saved AutoPilot rates. It does not use AI credits or send a quote. Reopen to refresh rates.</p>
+      <p className="text-slate-600">This manual calculation can use your saved AutoPilot rates or rates you enter yourself. It does not use AI credits or send a quote. Reopen to refresh saved rates.</p>
       {loading && <p role="status">Loading rates...</p>}
       {error && <p role="alert" className="text-red-700">{error} <Link href="/contractor/settings" className="font-semibold underline">Open contractor settings</Link></p>}
-      {rates && <>
-        <p>Hourly rate: {money(rates.hourlyRateCents)}{rates.minimumCalloutFeeCents !== null ? ` · minimum callout: ${money(rates.minimumCalloutFeeCents)}` : ""}</p>
+      {!loading && !rates && <>
+        <p className="text-slate-600">Enter your rates for this calculation. They are not saved to your settings.</p>
+        <label className="block">Hourly rate (CAD)
+          <input inputMode="decimal" value={manualRate} onChange={(event) => setManualRate(event.target.value)} className="mt-1 block w-full rounded border p-2" />
+        </label>
+        <label className="block">Minimum callout (optional, CAD)
+          <input inputMode="decimal" value={manualMinimum} onChange={(event) => setManualMinimum(event.target.value)} className="mt-1 block w-full rounded border p-2" />
+        </label>
+        {(manualRate || manualMinimum) && !effectiveRates && <p className="text-red-700">Enter a positive hourly rate and valid amounts with at most two decimal places.</p>}
+      </>}
+      {effectiveRates && <>
+        <p>Hourly rate: {money(effectiveRates.hourlyRateCents)}{effectiveRates.minimumCalloutFeeCents !== null ? ` · minimum callout: ${money(effectiveRates.minimumCalloutFeeCents)}` : ""}</p>
         <label className="block">Estimated labor hours
           <input type="number" min="0.01" max="1000" step="0.01" value={hours} onChange={(event) => setHours(event.target.value)} className="mt-1 block w-full rounded border p-2" />
         </label>

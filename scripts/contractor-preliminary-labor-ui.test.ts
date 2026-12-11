@@ -37,6 +37,12 @@ async function main() {
     ` });
     await page.getByRole("button", { name: "Prepare labor estimate from my rates" }).click();
     await page.getByRole("alert").getByText("Rates unavailable.", { exact: false }).waitFor();
+    await page.getByLabel("Hourly rate (CAD)").fill("100.00");
+    await page.getByLabel("Minimum callout (optional, CAD)").fill("250.00");
+    await page.getByLabel("Estimated labor hours").fill("1");
+    assert.match(await page.getByText("Labor-only preliminary amount:", { exact: false }).innerText(), /250\.00/);
+    await page.getByRole("button", { name: "Use labor amount for planning" }).click();
+    assert.equal(await page.evaluate(() => (window as unknown as { used: number }).used), 25000);
     await page.getByRole("button", { name: "Close labor estimate" }).click();
     await page.evaluate(() => { (window as unknown as { available: boolean }).available = true; });
     await page.getByRole("button", { name: "Prepare labor estimate from my rates" }).click();

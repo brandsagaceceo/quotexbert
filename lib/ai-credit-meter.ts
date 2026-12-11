@@ -83,24 +83,33 @@ function readPositiveInteger(name: string): number | null {
 export function getAiCreditMeterConfig(
   model: string,
 ): AiCreditMeterConfig | null {
-  if (process.env.AI_PREPAID_METER_MODEL !== model) return null;
+  const primaryModel = process.env.AI_PREPAID_METER_MODEL;
+  const alternateModel = process.env.AI_PREPAID_ALTERNATE_METER_MODEL;
+  if (!model || (primaryModel && alternateModel && primaryModel === alternateModel))
+    return null;
+  const ratePrefix = primaryModel === model
+    ? "AI_PREPAID"
+    : alternateModel === model
+      ? "AI_PREPAID_ALTERNATE"
+      : null;
+  if (!ratePrefix) return null;
   const inputCreditsPerMillion = readPositiveInteger(
-    "AI_PREPAID_INPUT_CREDITS_PER_MILLION",
+    `${ratePrefix}_INPUT_CREDITS_PER_MILLION`,
   );
   const cachedInputCreditsPerMillion = readPositiveInteger(
-    "AI_PREPAID_CACHED_INPUT_CREDITS_PER_MILLION",
+    `${ratePrefix}_CACHED_INPUT_CREDITS_PER_MILLION`,
   );
   const outputCreditsPerMillion = readPositiveInteger(
-    "AI_PREPAID_OUTPUT_CREDITS_PER_MILLION",
+    `${ratePrefix}_OUTPUT_CREDITS_PER_MILLION`,
   );
   const inputCostUsdMicrosPerMillion = readPositiveInteger(
-    "AI_PREPAID_INPUT_COST_USD_MICROS_PER_MILLION",
+    `${ratePrefix}_INPUT_COST_USD_MICROS_PER_MILLION`,
   );
   const cachedInputCostUsdMicrosPerMillion = readPositiveInteger(
-    "AI_PREPAID_CACHED_INPUT_COST_USD_MICROS_PER_MILLION",
+    `${ratePrefix}_CACHED_INPUT_COST_USD_MICROS_PER_MILLION`,
   );
   const outputCostUsdMicrosPerMillion = readPositiveInteger(
-    "AI_PREPAID_OUTPUT_COST_USD_MICROS_PER_MILLION",
+    `${ratePrefix}_OUTPUT_COST_USD_MICROS_PER_MILLION`,
   );
   const dailyCreditLimit = readPositiveInteger("AI_PREPAID_DAILY_CREDIT_LIMIT");
   const monthlyCreditLimit = readPositiveInteger(

@@ -13,7 +13,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Requested capability | Classification | Existing foundation / remaining work |
 | --- | --- | --- |
 | AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours. An explicit Ontario city allowlist and manual handoff are prepared behind separate gates; the profile radius is not distance-verified or enforced. Retain existing credit and spending gates. |
-| Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation takeover and a manual preliminary subtotal calculator using saved AutoPilot rates and optional charges are prepared. Automatic draft generation remains blocked without task-specific approval. |
+| Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation takeover and a manual preliminary subtotal calculator using saved AutoPilot rates or manually entered rates and optional charges are prepared. Automatic draft generation remains blocked without task-specific approval. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use inquiry links, editable summary notes, dated note history, status, follow-up dates, gated in-app reminders and private projects are prepared; external-provider integration and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with monthly pagination, optional private-project links, rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Real database concurrency checks remain outstanding. |
@@ -27,6 +27,36 @@ not the missing CRM, appointment calendar, expenses or profitability system;
 draft PR #25 has no matching office feature paths. Do not import its parallel
 wallet or activate billing. Statuses are code classifications, not claims of
 production activation or end-to-end verification.
+
+### AI credits and free manual office — current continuation
+
+The existing CRM and finance authorization helpers require feature/database
+readiness, an active contractor and ownership or assignment, not a subscription
+or AI credits. The appointment readiness gates do not depend on AI credits.
+This is a targeted code finding, not verification of every office route or
+production configuration. The manual preliminary labor calculator now accepts
+one-off hourly and minimum callout rates when saved AutoPilot rates cannot be
+loaded; the calculation remains local, unsent and uncharged. Focused mocked
+browser, CRM and finance tests and TypeScript passed; production is unverified.
+
+The existing prepaid meter now accepts one optional second model, with the six
+`AI_PREPAID_ALTERNATE_*` credit and USD provider-cost rate variables and
+`AI_PREPAID_ALTERNATE_METER_MODEL`. Existing primary variables are unchanged.
+Both models use the same configured daily/monthly limits and input-token cap;
+incomplete model rates and duplicate model names fail closed. No rates or model
+selection are configured by this change; callers have not been switched to an
+economical model. Focused meter tests and TypeScript passed. Real wallet
+transactions, cost economics and production remain unverified.
+
+Remaining AI-phase work: verify all standard manual paths; prepare and test
+private receipt extraction with explicit review and per-task credit approval;
+connect approved AutoPilot estimates without bypassing takeover or spending
+limits; verify transparent costs, settlement and restoration across all AI
+actions; review trial eligibility and grant controls; and prepare CAD economics
+from verified costs and explicitly approved margins. Existing packages are
+development proposals, not approved prices. Do not enable AI spending,
+billing, automatic external communication or production migrations. Do not
+start the next major feature as if this AI phase were complete.
 
 ### Private contractor customers — prepared, not enabled
 
