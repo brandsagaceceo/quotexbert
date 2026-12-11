@@ -68,7 +68,7 @@ export function PrivateCustomerProjects({ customerId, financesEnabled = false }:
       {open ? "Close private projects" : "Manage private projects"}
     </button>
     {open && <div className="mt-2 space-y-3">
-      <p className="text-sm text-slate-600">These projects are private and are not posted to the job board. Appointments and quote documents are not linked to them yet.</p>
+      <p className="text-sm text-slate-600">These projects are private and are not posted to the job board. When available, appointments can be linked from the <Link className="text-rose-700 underline" href="/contractor/appointments">appointment calendar</Link>. Quote documents remain separate.</p>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
       {loaded && hasMore && <p className="text-sm text-amber-800">Showing the 100 most recently updated private projects.</p>}
