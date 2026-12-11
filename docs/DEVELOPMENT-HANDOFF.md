@@ -42,9 +42,60 @@ never reuse a prior value. The actual database concurrency and production rate
 limiter remain unverified. No paid AI, billing, external communications or
 other feature work was started.
 
-The next step is **not another feature**: obtain approval for production
-activation requirements only if desired. Preserve the unrelated marketplace
-test edit until separately reviewed.
+At the milestone-confirmation stop, the next step was **not another feature**:
+obtain approval for production activation requirements only if desired. The
+subsequent private change-order increment is documented below. Preserve the
+unrelated marketplace test edit until separately reviewed.
+
+## Private contractor project change orders — current release
+
+Continued from `5077561` on the authoritative `live` worktree. The private
+contractor workflow extends the existing marketplace `JobChangeOrder` model
+and shared change-order component; it does not add a competing change-order
+system. Requests capture scope, signed project-price changes, estimated
+materials and labour costs, and signed timeline-day changes. The contractor
+can review the history inside each existing private project, manually create
+and revoke customer links, and withdraw pending requests. Only a holder of a
+valid link can approve or reject.
+
+Review links are random bearers stored as hashes, expire after 24 hours, are
+single-use, block duplicate active issuance, and are invalidated by private
+project/customer edits or rotating a UUIDv4 epoch. Links are not identity
+verification. Customer decisions record approval/rejection and time only; they
+do not amend a contract or quote, authorize payment, or record revenue. No
+messages are sent. Manual project and change-order workflows are free and do
+not use AI credits.
+
+The existing private finance screen separately displays customer-approved
+change-order price adjustments and actual, manually recorded revenue; approved
+adjustments with unspecified prices are flagged as an incomplete subtotal.
+The existing quoted value remains a planning number, not a signed contract or
+received revenue.
+
+Focused validation passed:
+
+- `npx.cmd tsx scripts/job-change-orders.test.ts`
+- `npx.cmd tsx scripts/job-change-orders-ui.test.ts`
+- `npx.cmd tsx scripts/private-project-change-orders.test.ts`
+- `npx.cmd tsx scripts/private-project-change-orders-ui.test.ts`
+- `npx.cmd tsx scripts/contractor-private-project-finances-ui.test.ts`
+- `npx.cmd tsc --noEmit`
+- `npx.cmd prisma validate` with a temporary local validation-only
+  `DATABASE_URL`; Prisma Client was regenerated locally.
+
+No migration, production setting, billing change, paid AI action or external
+communication was applied. Both the base
+`docs/proposals/job-change-orders.sql` and dependent
+`docs/proposals/private-project-job-change-orders.sql` remain proposals only.
+Keep the feature off until both schema proposals have explicit approval and
+review, recovery is verified, distributed rate limiting is in place, all
+database-ready flags are accurate, and a fresh
+`CONTRACTOR_CUSTOMER_PROJECT_CHANGE_ORDERS_LINK_EPOCH` UUIDv4 is set. Real
+PostgreSQL concurrency and production activation remain unverified.
+
+The pre-existing unstaged `scripts\marketplace-test-isolation.test.ts` change
+was preserved and is not part of this release. The separate recovery checkout
+was not modified. Stop here; do not begin another feature.
 
 ## Overnight shutdown — 2026-12-10
 

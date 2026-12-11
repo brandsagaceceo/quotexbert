@@ -321,24 +321,37 @@ model JobAppointment {
 
 model JobChangeOrder {
   id             String   @id @default(cuid())
-  jobId          String
-  job            Lead     @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  homeownerId    String
+  jobId          String?
+  job            Lead?    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  privateProjectId String?
+  privateProject SavedProject? @relation("PrivateProjectChangeOrders", fields: [privateProjectId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       ContractorCustomer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  homeownerId    String?
   contractorId   String
-  jobVersion     DateTime
+  jobVersion     DateTime?
+  projectVersion DateTime?
+  customerVersion DateTime?
   requestedById  String
   requestedByRole String  @db.VarChar(20)
   title          String   @db.VarChar(120)
   scope          String   @db.VarChar(3000)
   scheduleImpact String   @default("") @db.VarChar(1000)
   amountDeltaCents Int?
+  materialsDeltaCents Int?
+  labourDeltaCents Int?
+  timelineDeltaDays Int?
   status         String   @default("pending") @db.VarChar(20)
   respondedById  String?
   respondedAt    DateTime?
+  customerReviewTokenHash String? @unique @db.VarChar(64)
+  customerReviewExpiresAt DateTime?
+  customerReviewEpoch String? @db.VarChar(36)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   @@index([jobId, createdAt])
+  @@index([privateProjectId, createdAt])
   @@map("job_change_orders")
 }
 
@@ -1041,6 +1054,7 @@ model ContractorCustomer {
   appointments    ContractorCustomerAppointment[]
   privateProjects SavedProject[] @relation("ContractorCustomerSavedProjects")
   historyNotes    ContractorCustomerNote[]
+  changeOrders    JobChangeOrder[]
 
   @@unique([contractorId, homeownerId])
   @@index([contractorId, updatedAt])
@@ -1567,6 +1581,7 @@ model SavedProject {
   location            String?          // Legacy free-text location field
   budget              String?          // Budget range or estimate
   contractorQuotedValueCents Int?
+  changeOrders        JobChangeOrder[] @relation("PrivateProjectChangeOrders")
   
   // Media
   photos              String           @default("[]") @db.Text // JSON array of uploaded photo URLs

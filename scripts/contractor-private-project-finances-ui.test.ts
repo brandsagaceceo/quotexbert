@@ -29,7 +29,8 @@ async function main() {
           { basis: "actual", category: "revenue", amountCents: 15000 },
           { basis: "actual", category: "materials", amountCents: 5000 },
           { basis: "estimated", category: "labour", amountCents: 4000 }
-        ], hasMore: false, quotes: [], hasMoreQuotes: false, receiptUploadsEnabled: true, receiptRemovalEnabled: true, quotedValueCents: 20000 }) };
+        ], hasMore: false, quotes: [], hasMoreQuotes: false, receiptUploadsEnabled: true, receiptRemovalEnabled: true, quotedValueCents: 20000,
+          approvedPriceAdjustmentCents: 6000, unpricedApprovedChangeOrders: 2 }) };
       };
       const exports = {};
       const router = { push: () => {} };
@@ -50,6 +51,9 @@ async function main() {
     assert.equal(await page.getByLabel("Quoted value (CAD)").inputValue(), "200.00");
     assert.match(await page.getByText("Estimated profit:", { exact: false }).innerText(), /160\.00/);
     assert.match(await page.getByText("Profit based on recorded amounts:", { exact: false }).innerText(), /100\.00/);
+    assert.match(await page.getByText("Customer-approved change-order price adjustments:", { exact: false }).innerText(), /60\.00/);
+    assert.match(await page.getByText("Revenue received:", { exact: false }).innerText(), /150\.00/);
+    await page.getByText(/approved change request\(s\) did not specify a price adjustment; this subtotal is incomplete/).waitFor();
     await page.getByText("Planned: Not entered · Recorded:", { exact: false }).waitFor();
     await page.getByText("Recorded: Not entered", { exact: false }).waitFor();
     assert.equal(await page.getByText(/(?:over|under) planned so far/).count(), 0);

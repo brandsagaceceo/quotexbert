@@ -29,10 +29,14 @@ export async function GET(request: Request, { params }: Context) {
     const orders = await prisma.jobChangeOrder.findMany({
       where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 101,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      select: {
+        id: true, title: true, scope: true, scheduleImpact: true, amountDeltaCents: true, status: true,
+        requestedByRole: true, requestedById: true, contractorId: true, jobVersion: true, createdAt: true, respondedAt: true,
+      },
     });
     const active = activeProjectStatuses.includes(actor.job.status);
     const visible = orders.slice(0, 100).map((order) => {
-      const current = order.contractorId === actor.contractorId && order.jobVersion.getTime() === actor.job.updatedAt.getTime();
+      const current = order.contractorId === actor.contractorId && order.jobVersion?.getTime() === actor.job.updatedAt.getTime();
       return {
         id: order.id, title: order.title, scope: order.scope, scheduleImpact: order.scheduleImpact,
         amountDeltaCents: order.amountDeltaCents, status: order.status, requestedByRole: order.requestedByRole,
@@ -58,7 +62,8 @@ export async function POST(request: Request, { params }: Context) {
     const input = parseJobChangeOrder(await readBoundedJson(request));
     if (!input) return NextResponse.json({ error: "Check the change-order details." }, { status: 400, headers });
     const order = await prisma.jobChangeOrder.create({
-      data: { ...input, homeownerId: actor.job.homeownerId, contractorId: actor.contractorId,
+      data: { title: input.title, scope: input.scope, scheduleImpact: input.scheduleImpact, amountDeltaCents: input.amountDeltaCents,
+        homeownerId: actor.job.homeownerId, contractorId: actor.contractorId,
         jobVersion: actor.job.updatedAt, requestedById: actor.userId, requestedByRole: actor.role,
         job: { connect: { ...currentJobWhere(actor), status: { in: activeProjectStatuses } } } },
       select: { id: true },

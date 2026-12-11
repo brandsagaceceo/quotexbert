@@ -34,7 +34,7 @@ const isProtectedRoute = createRouteMatcher([
   "/project/(.*)",
 ]);
 
-const PRIVATE_MILESTONE_CONFIRMATION_HEADER = "x-qx-private-milestone-confirmation";
+const SENSITIVE_CUSTOMER_REVIEW_HEADER = "x-qx-sensitive-customer-review";
 
 const authMiddleware = clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {
@@ -49,11 +49,12 @@ const authMiddleware = clerkMiddleware(async (auth, req) => {
     });
   }
   const requestHeaders = new Headers(req.headers);
-  const isPrivateMilestoneConfirmation = req.nextUrl.pathname === "/customer-milestone-confirmation";
-  if (isPrivateMilestoneConfirmation) requestHeaders.set(PRIVATE_MILESTONE_CONFIRMATION_HEADER, "1");
-  else requestHeaders.delete(PRIVATE_MILESTONE_CONFIRMATION_HEADER);
+  const isSensitiveCustomerReview = req.nextUrl.pathname === "/customer-milestone-confirmation" ||
+    req.nextUrl.pathname === "/customer-project-change-order";
+  if (isSensitiveCustomerReview) requestHeaders.set(SENSITIVE_CUSTOMER_REVIEW_HEADER, "1");
+  else requestHeaders.delete(SENSITIVE_CUSTOMER_REVIEW_HEADER);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
-  if (isPrivateMilestoneConfirmation) {
+  if (isSensitiveCustomerReview) {
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
   }

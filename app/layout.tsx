@@ -153,8 +153,7 @@ export default async function RootLayout({
 }>) {
   const clarityId = process.env.NEXT_PUBLIC_CLARITY_ID;
   const requestHeaders = await headers();
-  const isPrivateMilestoneConfirmation =
-    requestHeaders.get("x-qx-private-milestone-confirmation") === "1";
+  const isSensitiveCustomerReview = requestHeaders.get("x-qx-sensitive-customer-review") === "1";
 
   // Enable real Clerk authentication
   const enableAuth = true;
@@ -163,7 +162,7 @@ export default async function RootLayout({
     <html lang="en">
       <head>
         {/* Microsoft Clarity Analytics */}
-        {!isPrivateMilestoneConfirmation && clarityId && (
+        {!isSensitiveCustomerReview && clarityId && (
           <Script
             id="clarity-script"
             strategy="afterInteractive"
@@ -180,7 +179,7 @@ export default async function RootLayout({
         )}
 
         {/* Google Ads Conversion Tracking */}
-        {!isPrivateMilestoneConfirmation && <>
+        {!isSensitiveCustomerReview && <>
           <Script
             src="https://www.googletagmanager.com/gtag/js?id=AW-17979635426"
             strategy="afterInteractive"
@@ -200,7 +199,7 @@ export default async function RootLayout({
         </>}
 
         {/* Meta Pixel Code */}
-        {!isPrivateMilestoneConfirmation && <Script
+        {!isSensitiveCustomerReview && <Script
           id="fb-pixel"
           strategy="afterInteractive"
           dangerouslySetInnerHTML={{
@@ -218,7 +217,7 @@ export default async function RootLayout({
             `,
           }}
         />}
-        {!isPrivateMilestoneConfirmation && <noscript>
+        {!isSensitiveCustomerReview && <noscript>
           <img
             height="1"
             width="1"
@@ -264,11 +263,11 @@ export default async function RootLayout({
         className={`${interSans.variable} ${interMono.variable} antialiased bg-white text-[var(--ink-900)]`}
       >
         <ToastProvider>
-          {!isPrivateMilestoneConfirmation && <GoogleAnalytics
+          {!isSensitiveCustomerReview && <GoogleAnalytics
             GA_MEASUREMENT_ID={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}
             GTM_ID={process.env.NEXT_PUBLIC_GTM_ID}
           />}
-          {!isPrivateMilestoneConfirmation && (
+          {!isSensitiveCustomerReview && (
             <a
               href="#main-content"
               className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-white px-4 py-2 rounded-md z-50 focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2"
@@ -276,8 +275,8 @@ export default async function RootLayout({
               Skip to content
             </a>
           )}
-          {!isPrivateMilestoneConfirmation && <SiteHeader />}
-          {isPrivateMilestoneConfirmation ? children : (
+          {!isSensitiveCustomerReview && <SiteHeader />}
+          {isSensitiveCustomerReview ? children : (
             <main
               id="main-content"
               className="min-h-screen"
@@ -288,11 +287,11 @@ export default async function RootLayout({
               {children}
             </main>
           )}
-          {!isPrivateMilestoneConfirmation && <SiteFooter />}
-          {!isPrivateMilestoneConfirmation && <MobileBottomNav />}
-          {!isPrivateMilestoneConfirmation && <AIAssistantPopup />}
-          {!isPrivateMilestoneConfirmation && <ReferralTracker />}
-          {!isPrivateMilestoneConfirmation && process.env.NODE_ENV === 'development' && (
+          {!isSensitiveCustomerReview && <SiteFooter />}
+          {!isSensitiveCustomerReview && <MobileBottomNav />}
+          {!isSensitiveCustomerReview && <AIAssistantPopup />}
+          {!isSensitiveCustomerReview && <ReferralTracker />}
+          {!isSensitiveCustomerReview && process.env.NODE_ENV === 'development' && (
             <>
               <DevStatus />
               <OverflowDebugger />
@@ -303,7 +302,7 @@ export default async function RootLayout({
     </html>
   );
 
-  return enableAuth && !isPrivateMilestoneConfirmation ? (
+  return enableAuth && !isSensitiveCustomerReview ? (
     <ClerkProvider
       signInUrl="/sign-in"
       signUpUrl="/sign-up"

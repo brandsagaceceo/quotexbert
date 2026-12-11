@@ -20,6 +20,8 @@ type Result = {
   receiptRemovalEnabled?: boolean;
   receiptAiEnabled?: boolean;
   receiptAiRecoveryEnabled?: boolean;
+  approvedPriceAdjustmentCents?: number;
+  unpricedApprovedChangeOrders?: number;
 };
 type Form = { basis: FinancialBasis; category: FinancialCategory; amount: string; description: string; occurredOn: string; merchant: string; subtotal: string; tax: string };
 const emptyForm = (): Form => ({ basis: "actual", category: "materials", amount: "", description: "", occurredOn: "", merchant: "", subtotal: "", tax: "" });
@@ -96,6 +98,9 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
     if (!data.job || typeof data.job.title !== "string" || !Array.isArray(data.entries) || !Array.isArray(data.totals) || !Array.isArray(data.quotes)) throw new Error("Invalid job finances response.");
     if (isPrivateProject && data.quotedValueCents !== null &&
       (!Number.isInteger(data.quotedValueCents) || data.quotedValueCents < 0 || data.quotedValueCents > 1_000_000_000)) throw new Error("Invalid quoted value response.");
+    if (isPrivateProject && (!Number.isSafeInteger(data.approvedPriceAdjustmentCents) ||
+      !Number.isInteger(data.unpricedApprovedChangeOrders) || data.unpricedApprovedChangeOrders < 0))
+      throw new Error("Invalid approved change-order value response.");
     if (isPrivateProject && signal && !signal.aborted) {
       setSavedPrivateQuoteCents(data.quotedValueCents);
       setPrivateQuoteInput(data.quotedValueCents === null ? "" : (data.quotedValueCents / 100).toFixed(2));
@@ -290,6 +295,11 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
       <section className="rounded-xl bg-white p-5 shadow-sm">
         <h2 className="font-bold">Recorded amounts</h2>
         <p className="mt-1 text-sm text-slate-600">Only manually entered amounts are included. A quote is not received revenue; these figures are not a complete profit or tax calculation.</p>
+        {isPrivateProject && <div className="mt-2 border-b pb-2">
+          <p>Customer-approved change-order price adjustments: <strong>{money(result?.approvedPriceAdjustmentCents ?? 0)}</strong></p>
+          {(result?.unpricedApprovedChangeOrders ?? 0) > 0 && <p className="text-sm text-amber-800">{result?.unpricedApprovedChangeOrders} approved change request(s) did not specify a price adjustment; this subtotal is incomplete.</p>}
+          <p className="text-sm text-slate-600">Approved change-order values are not revenue received. Only actual revenue entries below are recorded receipts.</p>
+        </div>}
         <p className="mt-2">Revenue received: <strong>{money(revenue)}</strong></p>
         <p>Recorded expenses: <strong>{money(expenses)}</strong></p>
         <p>Recorded balance: <strong>{money(revenue - expenses)}</strong></p>

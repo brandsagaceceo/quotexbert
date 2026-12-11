@@ -4,6 +4,7 @@ import { isReceiptRemovalEnabled } from "@/lib/contractor-finances/receipts";
 import { isReceiptAiEnabled, isReceiptAiRecoveryEnabled } from "@/lib/contractor-finances/receipt-ai";
 import { parseFinancialEntry } from "@/lib/contractor-finances/policy";
 import { arePrivateProjectReceiptsEnabled, getFinancialProject, readFinancialBody } from "@/lib/contractor-finances/server";
+import { arePrivateProjectChangeOrdersEnabled } from "@/lib/job-change-orders";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -16,9 +17,23 @@ export async function GET(_request: Request, { params }: Context) {
     const actor = await getFinancialProject(id);
     if ("response" in actor) return actor.response;
     const financials = await loadFinancialEntries({ contractorId: actor.contractorId, savedProjectId: actor.project.id });
+    let approvedPriceAdjustmentCents = 0;
+    let unpricedApprovedChangeOrders = 0;
+    if (arePrivateProjectChangeOrdersEnabled()) {
+      const changeOrderWhere = { privateProjectId: actor.project.id, contractorId: actor.contractorId, status: "approved" };
+      const [approvedChangeOrders, unpricedCount] = await prisma.$transaction([
+        prisma.jobChangeOrder.aggregate({ where: changeOrderWhere, _sum: { amountDeltaCents: true } }),
+        prisma.jobChangeOrder.count({ where: { ...changeOrderWhere, amountDeltaCents: null } }),
+      ]);
+      approvedPriceAdjustmentCents = approvedChangeOrders._sum.amountDeltaCents ?? 0;
+      unpricedApprovedChangeOrders = unpricedCount;
+    }
+    if (!Number.isSafeInteger(approvedPriceAdjustmentCents))
+      throw new Error("Approved private project change-order value exceeds the safe display range.");
     return NextResponse.json({
       job: { id: actor.project.id, title: actor.project.title }, ...financials,
       quotedValueCents: actor.project.contractorQuotedValueCents,
+      approvedPriceAdjustmentCents, unpricedApprovedChangeOrders,
       quotes: [], hasMoreQuotes: false, receiptUploadsEnabled: arePrivateProjectReceiptsEnabled(),
       receiptRemovalEnabled: arePrivateProjectReceiptsEnabled() && isReceiptRemovalEnabled(),
       receiptAiEnabled: arePrivateProjectReceiptsEnabled() && isReceiptAiEnabled(),

@@ -6,6 +6,7 @@ import { arePrivateCustomerProjectsEnabled } from "@/lib/contractor-crm/private-
 import { areCustomerFollowUpRemindersEnabled } from "@/lib/contractor-crm/customer-follow-up-reminders";
 import { areCustomerNotesEnabled } from "@/lib/contractor-crm/customer-notes";
 import { arePrivateProjectFinancesEnabled } from "@/lib/contractor-finances/server";
+import { arePrivateProjectChangeOrdersEnabled } from "@/lib/job-change-orders";
 import { getCrmContractor, readCrmBody } from "@/lib/contractor-crm/server";
 import { prisma } from "@/lib/prisma";
 
@@ -75,6 +76,7 @@ export async function GET(request?: Request) {
       customerRemindersEnabled: areCustomerFollowUpRemindersEnabled(),
       customerNotesEnabled: areCustomerNotesEnabled(),
       privateProjectFinancesEnabled: arePrivateProjectFinancesEnabled(),
+      privateProjectChangeOrdersEnabled: arePrivateProjectChangeOrdersEnabled(),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[CONTRACTOR CRM] Failed to load customers", { errorType: error instanceof Error ? error.name : "UnknownError" });
