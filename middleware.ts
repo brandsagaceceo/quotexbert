@@ -34,6 +34,8 @@ const isProtectedRoute = createRouteMatcher([
   "/project/(.*)",
 ]);
 
+const PRIVATE_MILESTONE_CONFIRMATION_HEADER = "x-qx-private-milestone-confirmation";
+
 const authMiddleware = clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) {
     // Construct absolute URL for redirect
@@ -46,6 +48,16 @@ const authMiddleware = clerkMiddleware(async (auth, req) => {
       unauthenticatedUrl: signInUrl.toString(),
     });
   }
+  const requestHeaders = new Headers(req.headers);
+  const isPrivateMilestoneConfirmation = req.nextUrl.pathname === "/customer-milestone-confirmation";
+  if (isPrivateMilestoneConfirmation) requestHeaders.set(PRIVATE_MILESTONE_CONFIRMATION_HEADER, "1");
+  else requestHeaders.delete(PRIVATE_MILESTONE_CONFIRMATION_HEADER);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  if (isPrivateMilestoneConfirmation) {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+  }
+  return response;
 });
 
 export default function middleware(req: NextRequest, event: NextFetchEvent) {

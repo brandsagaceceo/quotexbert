@@ -8,6 +8,7 @@ import MobileBottomNav from "@/components/MobileBottomNav";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { ToastProvider } from "@/components/ToastProvider";
 import dynamicImport from "next/dynamic";
+import { headers } from "next/headers";
 import "./globals.css";
 import "../styles/branding.css";
 import "../styles/mobile.css";
@@ -145,12 +146,15 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   const clarityId = process.env.NEXT_PUBLIC_CLARITY_ID;
+  const requestHeaders = await headers();
+  const isPrivateMilestoneConfirmation =
+    requestHeaders.get("x-qx-private-milestone-confirmation") === "1";
 
   // Enable real Clerk authentication
   const enableAuth = true;
@@ -159,7 +163,7 @@ export default function RootLayout({
     <html lang="en">
       <head>
         {/* Microsoft Clarity Analytics */}
-        {clarityId && (
+        {!isPrivateMilestoneConfirmation && clarityId && (
           <Script
             id="clarity-script"
             strategy="afterInteractive"
@@ -176,25 +180,27 @@ export default function RootLayout({
         )}
 
         {/* Google Ads Conversion Tracking */}
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=AW-17979635426"
-          strategy="afterInteractive"
-        />
-        <Script
-          id="google-ads"
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `
+        {!isPrivateMilestoneConfirmation && <>
+          <Script
+            src="https://www.googletagmanager.com/gtag/js?id=AW-17979635426"
+            strategy="afterInteractive"
+          />
+          <Script
+            id="google-ads"
+            strategy="afterInteractive"
+            dangerouslySetInnerHTML={{
+              __html: `
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
               gtag('js', new Date());
               gtag('config', 'AW-17979635426');
             `,
-          }}
-        />
+            }}
+          />
+        </>}
 
         {/* Meta Pixel Code */}
-        <Script
+        {!isPrivateMilestoneConfirmation && <Script
           id="fb-pixel"
           strategy="afterInteractive"
           dangerouslySetInnerHTML={{
@@ -211,8 +217,8 @@ export default function RootLayout({
               fbq('track', 'PageView');
             `,
           }}
-        />
-        <noscript>
+        />}
+        {!isPrivateMilestoneConfirmation && <noscript>
           <img
             height="1"
             width="1"
@@ -220,7 +226,7 @@ export default function RootLayout({
             src="https://www.facebook.com/tr?id=2513183642529279&ev=PageView&noscript=1"
             alt=""
           />
-        </noscript>
+        </noscript>}
         
         {/* Comprehensive Schema.org Structured Data */}
         <Script
@@ -258,34 +264,35 @@ export default function RootLayout({
         className={`${interSans.variable} ${interMono.variable} antialiased bg-white text-[var(--ink-900)]`}
       >
         <ToastProvider>
-          {/* Google Analytics & Tag Manager */}
-          <GoogleAnalytics 
+          {!isPrivateMilestoneConfirmation && <GoogleAnalytics
             GA_MEASUREMENT_ID={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}
             GTM_ID={process.env.NEXT_PUBLIC_GTM_ID}
-          />
-          
-          {/* Skip to content link for accessibility */}
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-white px-4 py-2 rounded-md z-50 focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2"
-          >
-            Skip to content
-          </a>
-          <SiteHeader />
-          <main 
-            id="main-content" 
-            className="min-h-screen"
-            style={{
-              paddingBottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 8px)',
-            }}
-          >
-            {children}
-          </main>
-          <SiteFooter />
-          <MobileBottomNav />
-          <AIAssistantPopup />
-          <ReferralTracker />
-          {process.env.NODE_ENV === 'development' && (
+          />}
+          {!isPrivateMilestoneConfirmation && (
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-white px-4 py-2 rounded-md z-50 focus-visible:ring-2 focus-visible:ring-[var(--brand)] focus-visible:ring-offset-2"
+            >
+              Skip to content
+            </a>
+          )}
+          {!isPrivateMilestoneConfirmation && <SiteHeader />}
+          {isPrivateMilestoneConfirmation ? children : (
+            <main
+              id="main-content"
+              className="min-h-screen"
+              style={{
+                paddingBottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 8px)',
+              }}
+            >
+              {children}
+            </main>
+          )}
+          {!isPrivateMilestoneConfirmation && <SiteFooter />}
+          {!isPrivateMilestoneConfirmation && <MobileBottomNav />}
+          {!isPrivateMilestoneConfirmation && <AIAssistantPopup />}
+          {!isPrivateMilestoneConfirmation && <ReferralTracker />}
+          {!isPrivateMilestoneConfirmation && process.env.NODE_ENV === 'development' && (
             <>
               <DevStatus />
               <OverflowDebugger />
@@ -296,7 +303,7 @@ export default function RootLayout({
     </html>
   );
 
-  return enableAuth ? (
+  return enableAuth && !isPrivateMilestoneConfirmation ? (
     <ClerkProvider
       signInUrl="/sign-in"
       signUpUrl="/sign-up"

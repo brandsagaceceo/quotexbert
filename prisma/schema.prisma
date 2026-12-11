@@ -1612,9 +1612,28 @@ model SavedProjectMilestone {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   sharing     SavedProjectMilestoneShare?
+  privateConfirmation ContractorPrivateMilestoneConfirmation?
 
   @@index([projectId, plannedDate])
   @@map("saved_project_milestones")
+}
+
+model ContractorPrivateMilestoneConfirmation {
+  milestoneId        String                @id
+  milestone          SavedProjectMilestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  contractorId       String
+  customerId         String
+  milestoneVersion   DateTime
+  projectVersion     DateTime
+  customerVersion    DateTime
+  linkEpoch          String
+  tokenHash          String?               @unique
+  expiresAt          DateTime
+  confirmedAt        DateTime?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  @@map("contractor_private_milestone_confirmations")
 }
 
 model SavedProjectMilestoneShare {

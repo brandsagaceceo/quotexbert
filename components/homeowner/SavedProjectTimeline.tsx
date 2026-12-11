@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import SharedProjectMilestones from "@/components/SharedProjectMilestones";
 
 type Status = "planned" | "in_progress" | "completed";
-type Milestone = { id: string; title: string; notes: string; plannedDate: string | null; status: Status };
+type Milestone = { id: string; title: string; notes: string; plannedDate: string | null; status: Status; customerConfirmedAt?: string | null; customerConfirmationPending?: boolean };
 type Draft = { id: string | null; title: string; notes: string; plannedDate: string; status: Status };
 const emptyDraft: Draft = { id: null, title: "", notes: "", plannedDate: "", status: "planned" };
 
@@ -17,6 +17,8 @@ export default function SavedProjectTimeline({ projectId, jobId, contractorPriva
   const [loaded, setLoaded] = useState(false);
   const [showShared, setShowShared] = useState(false);
   const [sharedVersion, setSharedVersion] = useState(0);
+  const [privateConfirmationEnabled, setPrivateConfirmationEnabled] = useState(false);
+  const [confirmationLink, setConfirmationLink] = useState("");
   const url = `/api/saved-projects/${encodeURIComponent(projectId)}/milestones${contractorPrivate ? "?scope=contractor" : ""}`;
 
   const load = useCallback(async (cursor?: string) => {
@@ -27,6 +29,7 @@ export default function SavedProjectTimeline({ projectId, jobId, contractorPriva
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load timeline.");
       setMilestones((current) => cursor ? [...current, ...data.milestones] : data.milestones);
+      setPrivateConfirmationEnabled(Boolean(data.privateConfirmationEnabled));
       setNextCursor(data.nextCursor);
       setLoaded(true);
     } catch (failure) {
@@ -49,6 +52,7 @@ export default function SavedProjectTimeline({ projectId, jobId, contractorPriva
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save milestone.");
       setDraft(emptyDraft);
+      setConfirmationLink("");
       await load();
       setSharedVersion((current) => current + 1);
     } catch (failure) {
@@ -68,6 +72,7 @@ export default function SavedProjectTimeline({ projectId, jobId, contractorPriva
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not delete milestone.");
       if (draft.id === milestone.id) setDraft(emptyDraft);
+      setConfirmationLink("");
       await load();
       setSharedVersion((current) => current + 1);
     } catch (failure) {
@@ -89,10 +94,47 @@ export default function SavedProjectTimeline({ projectId, jobId, contractorPriva
     finally { setBusy(false); }
   };
 
+  const requestConfirmation = async (milestone: Milestone) => {
+    if (!confirm(`Create a one-use confirmation link for "${milestone.title}"? Anyone with the link can confirm it. Remove any existing link or confirmation before creating another.`)) return;
+    setBusy(true); setError(""); setConfirmationLink("");
+    try {
+      const response = await fetch(`/api/contractor/projects/${encodeURIComponent(projectId)}/milestone-confirmations`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ milestoneId: milestone.id }),
+      });
+      const data = await response.json();
+      if (!response.ok || typeof data.token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(data.token)) {
+        const message = data.error || "Could not create the confirmation link.";
+        if (response.status === 409) await load();
+        throw new Error(message);
+      }
+      setConfirmationLink(`${window.location.origin}/customer-milestone-confirmation#${data.token}`);
+      await load();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not create the confirmation link."); }
+    finally { setBusy(false); }
+  };
+
+  const removeConfirmation = async (milestone: Milestone) => {
+    if (!confirm(`Remove the link and recorded confirmation for "${milestone.title}"?`)) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/contractor/projects/${encodeURIComponent(projectId)}/milestone-confirmations`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ milestoneId: milestone.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not remove the confirmation.");
+      setConfirmationLink(""); await load();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not remove the confirmation."); }
+    finally { setBusy(false); }
+  };
+
   return (
     <section className="mt-4 border-t border-gray-200 pt-4" aria-label="Private project timeline">
       <h4 className="font-semibold text-gray-900">Private project timeline</h4>
-      <p className="mt-1 text-sm text-gray-600">{contractorPrivate ? "Track your own planned dates and progress. These entries are private to your contractor account and are not sent to your customer." : "Track your own planned dates and progress. Entries remain private unless you explicitly share them; your own progress is not a contractor confirmation."}</p>
+      <p className="mt-1 text-sm text-gray-600">{contractorPrivate ? "Track your own planned dates and progress. Entries remain private unless you manually share a confirmation link; no message is sent automatically." : "Track your own planned dates and progress. Entries remain private unless you explicitly share them; your own progress is not a contractor confirmation."}</p>
+      {confirmationLink && <div className="mt-3 rounded border p-3 text-sm">
+        <p>Share this one-use link manually. It expires in 24 hours or when the milestone, project or customer record changes. Anyone with the link can confirm; identity is not verified.</p>
+        <label className="mt-2 block">Customer confirmation link<input readOnly value={confirmationLink} onFocus={(event) => event.currentTarget.select()} className="mt-1 w-full rounded border p-2" /></label>
+      </div>}
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       {!loaded && error && <button type="button" className="mt-2 text-sm text-rose-700 underline" disabled={busy} onClick={() => void load()}>Retry</button>}
       {loaded && milestones.length > 0 && <p className="mt-2 text-sm text-gray-700">
@@ -104,10 +146,16 @@ export default function SavedProjectTimeline({ projectId, jobId, contractorPriva
             <p className="font-semibold">{milestone.title}</p>
             <p>{milestone.plannedDate || "No planned date"} · {milestone.status.replace("_", " ")}</p>
             {milestone.notes && <p className="whitespace-pre-wrap">{milestone.notes}</p>}
+            {contractorPrivate && milestone.customerConfirmedAt && <p className="mt-1 text-green-700">Confirmation received via shared link; identity was not verified.</p>}
+            {contractorPrivate && milestone.customerConfirmationPending && <p className="mt-1 text-gray-600">A confirmation link is pending.</p>}
             <div className="mt-2 flex gap-4">
               <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => setDraft({ ...milestone, plannedDate: milestone.plannedDate || "" })}>Edit</button>
               <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => void remove(milestone)}>Delete</button>
               {!contractorPrivate && jobId && <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => void share(milestone)}>Share with contractor</button>}
+              {contractorPrivate && privateConfirmationEnabled && milestone.status === "completed" &&
+                <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => void requestConfirmation(milestone)}>Create confirmation link</button>}
+              {contractorPrivate && privateConfirmationEnabled && (milestone.customerConfirmedAt || milestone.customerConfirmationPending) &&
+                <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => void removeConfirmation(milestone)}>Remove confirmation</button>}
             </div>
           </li>
         ))}

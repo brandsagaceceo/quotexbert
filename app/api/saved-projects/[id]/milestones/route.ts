@@ -5,6 +5,10 @@ import { getCrmContractor } from "@/lib/contractor-crm/server";
 import { prisma } from "@/lib/prisma";
 import { areContractorProjectMilestonesEnabled, areProjectMilestonesEnabled, parseMilestone } from "@/lib/saved-project-milestones";
 import { readBoundedJson } from "@/lib/bounded-json-body";
+import {
+  arePrivateMilestoneConfirmationsEnabled,
+  getPrivateMilestoneConfirmationLinkEpoch,
+} from "@/lib/contractor-crm/milestone-confirmation";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
@@ -48,7 +52,26 @@ export async function GET(request: Request, { params }: Context) {
       take: 101, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     const visible = milestones.slice(0, 100);
-    return NextResponse.json({ milestones: visible, nextCursor: milestones.length > 100 ? visible[visible.length - 1]?.id : null }, { headers });
+    const privateConfirmationEnabled = new URL(request.url).searchParams.get("scope") === "contractor" && arePrivateMilestoneConfirmationsEnabled();
+    const confirmations = privateConfirmationEnabled ? await prisma.contractorPrivateMilestoneConfirmation.findMany({
+      where: { milestoneId: { in: visible.map((item) => item.id) }, milestone: { project: actor.where } },
+      select: { milestoneId: true, milestoneVersion: true, projectVersion: true, customerVersion: true, linkEpoch: true, contractorId: true,
+        customerId: true, tokenHash: true, expiresAt: true, confirmedAt: true,
+        milestone: { select: { updatedAt: true, status: true, project: { select: { updatedAt: true,
+          privateCustomer: { select: { id: true, updatedAt: true, contractorId: true } } } } } } },
+    }) : [];
+    const currentEpoch = getPrivateMilestoneConfirmationLinkEpoch();
+    const result = visible.map((milestone) => {
+      const entry = confirmations.find((item) => item.milestoneId === milestone.id &&
+        item.milestone.status === "completed" && item.milestone.updatedAt.getTime() === item.milestoneVersion.getTime() &&
+        item.milestone.project.updatedAt.getTime() === item.projectVersion.getTime() &&
+        item.milestone.project.privateCustomer?.id === item.customerId &&
+        item.milestone.project.privateCustomer?.contractorId === item.contractorId &&
+        item.milestone.project.privateCustomer?.updatedAt.getTime() === item.customerVersion.getTime());
+      return { ...milestone, customerConfirmedAt: entry?.confirmedAt ?? null,
+        customerConfirmationPending: Boolean(entry?.linkEpoch === currentEpoch && entry.tokenHash && entry.expiresAt > new Date()) };
+    });
+    return NextResponse.json({ milestones: result, privateConfirmationEnabled, nextCursor: milestones.length > 100 ? visible[visible.length - 1]?.id : null }, { headers });
   } catch (error) {
     console.error("[PROJECT MILESTONES] Load failed", error);
     return NextResponse.json({ error: "Unable to load project timeline." }, { status: 500, headers });
