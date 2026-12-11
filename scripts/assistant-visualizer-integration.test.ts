@@ -143,18 +143,44 @@ test("contractor office navigation gives guidance without AI spending or automat
   assert.equal(getContractorOfficeNavigationIntent("How should I follow up with my customers?"), null);
 });
 
+test("shared photo and Passport navigation does not call AI or request credits", async () => {
+  for (const [userType, inputValue, href] of [
+    ["contractor", "Open my shared progress photos", "/profile?tab=accepted-jobs"],
+    ["homeowner", "Show my shared photos", "/homeowner/jobs"],
+    ["homeowner", "Open my renovation passport", "/homeowner/saved-projects"],
+    ["homeowner", "Show my property history", "/homeowner/saved-projects"],
+  ] as const) {
+    type Message = { role: string; content: string; actions?: Array<{ href: string }> };
+    let messages: Message[] = [];
+    const context = {
+      inputValue, assistantPhotos: [], assistantBusy: false, photoUploadBusy: false,
+      isSignedIn: true, guidedAiEnabled: true, userType,
+      getAssistantNavigationIntent, getContractorOfficeNavigationIntent,
+      setMessages: (update: (previous: Message[]) => Message[]) => { messages = update(messages); },
+      setInputValue: () => {},
+      window: { confirm: () => { throw new Error("Navigation must not request AI spending"); } },
+      fetch: () => { throw new Error("Navigation must not call AI"); },
+    };
+    const { handleSendMessage } = vm.runInNewContext(code, context) as { handleSendMessage: () => Promise<void> };
+    await handleSendMessage();
+    assert.equal(messages[1]?.actions?.[0]?.href, href);
+  }
+});
+
 test("contractor office navigation does not discard an attached photo", async () => {
-  let confirmations = 0;
-  const context = {
-    inputValue: "Open my customers", assistantPhotos: [{ id: "photo" }], assistantBusy: false, photoUploadBusy: false,
-    isSignedIn: true, guidedAiEnabled: true, userType: "contractor",
-    getAssistantNavigationIntent, getContractorOfficeNavigationIntent,
-    window: { confirm: () => { confirmations++; return false; } },
-    fetch: () => { throw new Error("Declined AI request must not execute"); },
-  };
-  const { handleSendMessage } = vm.runInNewContext(code, context) as { handleSendMessage: () => Promise<void> };
-  await handleSendMessage();
-  assert.equal(confirmations, 1);
+  for (const inputValue of ["Open my customers", "Open my shared progress photos"]) {
+    let confirmations = 0;
+    const context = {
+      inputValue, assistantPhotos: [{ id: "photo" }], assistantBusy: false, photoUploadBusy: false,
+      isSignedIn: true, guidedAiEnabled: true, userType: "contractor",
+      getAssistantNavigationIntent, getContractorOfficeNavigationIntent,
+      window: { confirm: () => { confirmations++; return false; } },
+      fetch: () => { throw new Error("Declined AI request must not execute"); },
+    };
+    const { handleSendMessage } = vm.runInNewContext(code, context) as { handleSendMessage: () => Promise<void> };
+    await handleSendMessage();
+    assert.equal(confirmations, 1);
+  }
 });
 
 test("saving edits to a private job draft does not publish or replace photos", async () => {

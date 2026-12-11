@@ -577,7 +577,9 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
       ? getContractorOfficeNavigationIntent(message) : null;
     const changeOrdersIntent = isSignedIn && Boolean(userType) && assistantPhotos.length === 0 &&
       /^(open|show) my change requests[.!?]*$/i.test(message);
-    if (!officeIntent && !changeOrdersIntent && navigationIntent !== 'visualizer' && guidedAiEnabled && isSignedIn && userType === 'contractor' &&
+    const sharedPhotosIntent = isSignedIn && Boolean(userType) && assistantPhotos.length === 0 &&
+      /^(open|show) my shared (?:project |progress )?photos[.!?]*$/i.test(message);
+    if (!officeIntent && !changeOrdersIntent && !sharedPhotosIntent && navigationIntent !== 'visualizer' && guidedAiEnabled && isSignedIn && userType === 'contractor' &&
         !window.confirm('This AI request may use contractor AI credits. Continue?')) return;
 
     const userMsg: Message = {
@@ -609,6 +611,15 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
       return;
     }
 
+    if (sharedPhotosIntent) {
+      setMessages((prev) => [...prev, {
+        role: 'assistant',
+        content: 'When available, open an assigned job and choose View shared photos. The homeowner controls sharing and must permit contractor uploads; saved copies cannot be recalled.',
+        actions: [{ label: 'Open my jobs', href: userType === 'contractor' ? '/profile?tab=accepted-jobs' : '/homeowner/jobs', variant: 'primary' }],
+      }]);
+      return;
+    }
+
     if (isSignedIn && userType === 'homeowner' && assistantPhotos.length === 0 &&
         /^(open|show) my project timeline[.!?]*$/i.test(message)) {
       setMessages((prev) => [...prev, {
@@ -620,10 +631,10 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
     }
 
     if (isSignedIn && userType === 'homeowner' && assistantPhotos.length === 0 &&
-        /^(open|show) my propert(?:y|ies)[.!?]*$/i.test(message)) {
+        /^(open|show) my (?:propert(?:y|ies)|renovation passport|property history)[.!?]*$/i.test(message)) {
       setMessages((prev) => [...prev, {
         role: 'assistant',
-        content: 'When available, choose Organize by property in Saved Projects to group projects privately. This is not a complete Renovation Passport.',
+        content: 'When available, choose Organize by property in Saved Projects to group projects and manage private history. Amounts and labels are your own unverified records. This is not a complete Renovation Passport.',
         actions: [{ label: 'Open Saved Projects', href: '/homeowner/saved-projects', variant: 'primary' }],
       }]);
       return;
