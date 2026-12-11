@@ -28,6 +28,7 @@ async function main() {
       const require = (name) => {
         if (name === "react") return window.React;
         if (name === "next/link") return { default: ({ children, ...props }) => React.createElement("a", props, children) };
+        if (name === "@/components/homeowner/SavedProjectTimeline") return { default: (props) => React.createElement("p", null, "Timeline " + props.projectId + " private: " + props.contractorPrivate) };
         throw new Error("Unexpected import: " + name);
       };
       ${compiled}
@@ -41,6 +42,8 @@ async function main() {
     await page.getByText("Project saved privately.").waitFor();
     await page.getByText("Kitchen (active)").waitFor();
     assert.equal(await page.getByRole("link", { name: "Project finances" }).getAttribute("href"), "/contractor/projects/p1/finances");
+    await page.getByRole("button", { name: "Private timeline" }).click();
+    await page.getByText("Timeline p1 private: true").waitFor();
     await page.getByRole("button", { name: "Edit project" }).click();
     await page.getByLabel("Project status").selectOption("archived");
     await page.getByRole("button", { name: "Save project" }).click();

@@ -1,5 +1,13 @@
+import { arePrivateCustomerProjectsEnabled } from "@/lib/contractor-crm/private-projects";
+
 export function areProjectMilestonesEnabled(): boolean {
   return process.env.SAVED_PROJECT_MILESTONES_ENABLED === "true" &&
+    process.env.SAVED_PROJECT_MILESTONES_DATABASE_READY === "true";
+}
+
+export function areContractorProjectMilestonesEnabled(): boolean {
+  return arePrivateCustomerProjectsEnabled() &&
+    process.env.CONTRACTOR_CUSTOMER_PROJECT_MILESTONES_ENABLED === "true" &&
     process.env.SAVED_PROJECT_MILESTONES_DATABASE_READY === "true";
 }
 

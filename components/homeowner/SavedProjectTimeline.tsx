@@ -8,7 +8,7 @@ type Milestone = { id: string; title: string; notes: string; plannedDate: string
 type Draft = { id: string | null; title: string; notes: string; plannedDate: string; status: Status };
 const emptyDraft: Draft = { id: null, title: "", notes: "", plannedDate: "", status: "planned" };
 
-export default function SavedProjectTimeline({ projectId, jobId }: { projectId: string; jobId?: string | null }) {
+export default function SavedProjectTimeline({ projectId, jobId, contractorPrivate = false }: { projectId: string; jobId?: string | null; contractorPrivate?: boolean }) {
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -17,13 +17,13 @@ export default function SavedProjectTimeline({ projectId, jobId }: { projectId: 
   const [loaded, setLoaded] = useState(false);
   const [showShared, setShowShared] = useState(false);
   const [sharedVersion, setSharedVersion] = useState(0);
-  const url = `/api/saved-projects/${encodeURIComponent(projectId)}/milestones`;
+  const url = `/api/saved-projects/${encodeURIComponent(projectId)}/milestones${contractorPrivate ? "?scope=contractor" : ""}`;
 
   const load = useCallback(async (cursor?: string) => {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(cursor ? `${url}?cursor=${encodeURIComponent(cursor)}` : url);
+      const response = await fetch(cursor ? `${url}${contractorPrivate ? "&" : "?"}cursor=${encodeURIComponent(cursor)}` : url);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load timeline.");
       setMilestones((current) => cursor ? [...current, ...data.milestones] : data.milestones);
@@ -32,7 +32,7 @@ export default function SavedProjectTimeline({ projectId, jobId }: { projectId: 
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not load timeline.");
     } finally { setBusy(false); }
-  }, [url]);
+  }, [url, contractorPrivate]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -57,7 +57,7 @@ export default function SavedProjectTimeline({ projectId, jobId }: { projectId: 
   };
 
   const remove = async (milestone: Milestone) => {
-    if (!confirm(`Delete "${milestone.title}" from this timeline? Any sharing and confirmations will also be deleted.`)) return;
+    if (!confirm(contractorPrivate ? `Delete "${milestone.title}" from this private timeline?` : `Delete "${milestone.title}" from this timeline? Any sharing and confirmations will also be deleted.`)) return;
     setBusy(true);
     setError("");
     try {
@@ -92,7 +92,7 @@ export default function SavedProjectTimeline({ projectId, jobId }: { projectId: 
   return (
     <section className="mt-4 border-t border-gray-200 pt-4" aria-label="Private project timeline">
       <h4 className="font-semibold text-gray-900">Private project timeline</h4>
-      <p className="mt-1 text-sm text-gray-600">Track your own planned dates and progress. Entries remain private unless you explicitly share them; your own progress is not a contractor confirmation.</p>
+      <p className="mt-1 text-sm text-gray-600">{contractorPrivate ? "Track your own planned dates and progress. These entries are private to your contractor account and are not sent to your customer." : "Track your own planned dates and progress. Entries remain private unless you explicitly share them; your own progress is not a contractor confirmation."}</p>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       {!loaded && error && <button type="button" className="mt-2 text-sm text-rose-700 underline" disabled={busy} onClick={() => void load()}>Retry</button>}
       {loaded && milestones.length > 0 && <p className="mt-2 text-sm text-gray-700">
@@ -107,7 +107,7 @@ export default function SavedProjectTimeline({ projectId, jobId }: { projectId: 
             <div className="mt-2 flex gap-4">
               <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => setDraft({ ...milestone, plannedDate: milestone.plannedDate || "" })}>Edit</button>
               <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => void remove(milestone)}>Delete</button>
-              {jobId && <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => void share(milestone)}>Share with contractor</button>}
+              {!contractorPrivate && jobId && <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => void share(milestone)}>Share with contractor</button>}
             </div>
           </li>
         ))}
@@ -134,8 +134,8 @@ export default function SavedProjectTimeline({ projectId, jobId }: { projectId: 
           {draft.id && <button type="button" disabled={busy} className="text-sm underline" onClick={() => setDraft(emptyDraft)}>Cancel edit</button>}
         </div>
       </form>}
-      {jobId && <button type="button" className="mt-3 text-sm font-semibold text-rose-700 underline" onClick={() => setShowShared((current) => !current)}>{showShared ? "Hide shared milestones" : "View shared milestones"}</button>}
-      {jobId && showShared && <SharedProjectMilestones key={sharedVersion} jobId={jobId} />}
+      {!contractorPrivate && jobId && <button type="button" className="mt-3 text-sm font-semibold text-rose-700 underline" onClick={() => setShowShared((current) => !current)}>{showShared ? "Hide shared milestones" : "View shared milestones"}</button>}
+      {!contractorPrivate && jobId && showShared && <SharedProjectMilestones key={sharedVersion} jobId={jobId} />}
     </section>
   );
 }

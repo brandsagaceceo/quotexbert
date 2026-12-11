@@ -1,15 +1,29 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
+import { getCrmContractor } from "@/lib/contractor-crm/server";
 import { prisma } from "@/lib/prisma";
-import { areProjectMilestonesEnabled, parseMilestone } from "@/lib/saved-project-milestones";
+import { areContractorProjectMilestonesEnabled, areProjectMilestonesEnabled, parseMilestone } from "@/lib/saved-project-milestones";
 import { readBoundedJson } from "@/lib/bounded-json-body";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
 const headers = { "Cache-Control": "private, no-store" };
 
-async function authorize(id: string) {
+async function authorize(id: string, request: Request) {
+  const scope = new URL(request.url).searchParams.get("scope");
+  if (scope !== null && scope !== "contractor")
+    return { response: NextResponse.json({ error: "Invalid project scope." }, { status: 400, headers }) };
+  if (scope === "contractor") {
+    if (!areContractorProjectMilestonesEnabled())
+      return { response: NextResponse.json({ error: "Private contractor project timelines are not enabled." }, { status: 503, headers }) };
+    const actor = await getCrmContractor();
+    if ("response" in actor && actor.response) return { response: actor.response };
+    const where = { id, homeownerId: null, privateCustomer: { contractorId: actor.contractorId } };
+    const project = await prisma.savedProject.findFirst({ where, select: { id: true } });
+    if (!project) return { response: NextResponse.json({ error: "Project not found." }, { status: 404, headers }) };
+    return { where };
+  }
   if (!areProjectMilestonesEnabled()) return { response: NextResponse.json({ error: "Project timelines are not enabled." }, { status: 503, headers }) };
   const identity = await resolveHomeownerIdentity();
   if (!identity.success) return { response: NextResponse.json({ error: identity.error }, { status: identity.status, headers }) };
@@ -22,7 +36,7 @@ async function authorize(id: string) {
 export async function GET(request: Request, { params }: Context) {
   try {
     const { id } = await params;
-    const actor = await authorize(id);
+    const actor = await authorize(id, request);
     if (actor.response) return actor.response;
     const cursor = new URL(request.url).searchParams.get("cursor");
     if (cursor && (cursor.length > 200 || !await prisma.savedProjectMilestone.findFirst({
@@ -44,7 +58,7 @@ export async function GET(request: Request, { params }: Context) {
 export async function POST(request: Request, { params }: Context) {
   try {
     const { id } = await params;
-    const actor = await authorize(id);
+    const actor = await authorize(id, request);
     if (actor.response) return actor.response;
     const input = parseMilestone(await readBoundedJson(request));
     if (!input) return NextResponse.json({ error: "Check the milestone details." }, { status: 400, headers });
@@ -63,7 +77,7 @@ export async function POST(request: Request, { params }: Context) {
 export async function PATCH(request: Request, { params }: Context) {
   try {
     const { id } = await params;
-    const actor = await authorize(id);
+    const actor = await authorize(id, request);
     if (actor.response) return actor.response;
     const body = await readBoundedJson(request);
     const input = parseMilestone(body);
@@ -90,7 +104,7 @@ export async function PATCH(request: Request, { params }: Context) {
 export async function DELETE(request: Request, { params }: Context) {
   try {
     const { id } = await params;
-    const actor = await authorize(id);
+    const actor = await authorize(id, request);
     if (actor.response) return actor.response;
     const body = await readBoundedJson(request);
     const milestoneId = body && typeof body === "object" && "id" in body ? body.id : null;

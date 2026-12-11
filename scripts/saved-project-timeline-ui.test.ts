@@ -35,7 +35,9 @@ async function main() {
       };
       const exports = {};
       ${code}
-      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { projectId: "project" }));
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(React.createElement(exports.default, { projectId: "project" }));
+      window.renderContractorTimeline = () => root.render(React.createElement(exports.default, { key: "contractor", projectId: "private-project", jobId: "job", contractorPrivate: true }));
     ` });
     await page.getByLabel("Title").fill("Plumbing");
     await page.getByLabel("Planned date (optional)").fill("2027-02-28");
@@ -51,6 +53,15 @@ async function main() {
     const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string }> }).calls);
     assert.ok(calls.every((call) => call.url === "/api/saved-projects/project/milestones"));
     assert.deepEqual(calls.map((call) => call.method), ["GET", "POST", "GET", "PATCH", "GET", "DELETE", "GET"]);
+    await page.evaluate(() => (window as unknown as { renderContractorTimeline: () => void }).renderContractorTimeline());
+    await page.getByText("These entries are private to your contractor account", { exact: false }).waitFor();
+    await page.getByLabel("Title").fill("Inspection");
+    await page.getByRole("button", { name: "Save milestone" }).click();
+    await page.getByText("Inspection", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Share with contractor" }).count(), 0);
+    const contractorCalls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string }> }).calls.slice(7));
+    assert.deepEqual(contractorCalls.map((call) => call.method), ["GET", "POST", "GET"]);
+    assert.ok(contractorCalls.every((call) => call.url === "/api/saved-projects/private-project/milestones?scope=contractor"));
     console.log("Private timeline create, edit and delete works at mobile width");
   } finally { await browser.close(); }
 }
