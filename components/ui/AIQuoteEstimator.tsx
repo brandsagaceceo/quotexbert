@@ -68,8 +68,6 @@ export function AIQuoteEstimator() {
 
     setLoading(true);
     try {
-      // For now, we'll send image count instead of actual images
-      // In production, you'd upload images to storage first
       const response = await fetch("/api/ai-quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -77,19 +75,18 @@ export function AIQuoteEstimator() {
           jobDescription,
           category,
           city,
-          images: images.map(img => img.name) // Send image metadata
+          images: images.map(() => "photo")
         })
       });
 
-      if (!response.ok) {
-        throw new Error("Failed to get quote");
-      }
-
       const data = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof data.error === "string" ? data.error : "Failed to get quote");
+      }
       setQuote(data.quote);
     } catch (error) {
       console.error("Error getting AI quote:", error);
-      alert("Failed to generate quote. Please try again.");
+      alert(error instanceof Error ? error.message : "Failed to generate quote. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -136,7 +133,7 @@ export function AIQuoteEstimator() {
           Get Instant AI Cost Estimate
         </h2>
         <p className="text-xl text-slate-600">
-          Upload photos and describe your project - our AI analyzes and provides detailed Toronto pricing
+          Describe your project for an approximate estimate. Photos are not analyzed by this tool.
         </p>
       </div>
 
@@ -175,12 +172,12 @@ export function AIQuoteEstimator() {
           {/* Photo Upload */}
           <div className="mb-6">
             <label className="block text-sm font-semibold text-slate-900 mb-3">
-              Upload Photos (Optional, up to 5)
+              Select Photos (Optional, up to 5; not analyzed)
             </label>
             <div className="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-rose-400 transition-colors cursor-pointer"
                  onClick={() => document.getElementById('image-upload')?.click()}>
               <Upload className="w-12 h-12 mx-auto mb-3 text-slate-400" />
-              <p className="text-slate-600 mb-2">Click to upload photos of your project</p>
+              <p className="text-slate-600 mb-2">Click to select photos of your project</p>
               <p className="text-sm text-slate-400">Helps AI provide more accurate estimates</p>
               <input
                 id="image-upload"

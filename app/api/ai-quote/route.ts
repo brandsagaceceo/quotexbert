@@ -1,10 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOpenAIClient, OPENAI_MODELS } from "@/lib/openai-client";
+import { isQuoteXbertAiEnabled } from "@/lib/ai-assistant";
+import { reserveGlobalAiRequest } from "@/lib/ai-usage-budget";
+import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  if (process.env.LEGACY_HOMEOWNER_AI_ESTIMATOR_ENABLED !== "true" || !isQuoteXbertAiEnabled()) {
+    return NextResponse.json({ error: "This older homeowner estimator is not enabled." }, { status: 503 });
+  }
+  const identity = await resolveHomeownerIdentity();
+  if (!identity.success) {
+    return NextResponse.json({ error: identity.error }, { status: identity.status });
+  }
   try {
     const openai = getOpenAIClient();
     if (!openai) {
@@ -13,7 +23,29 @@ export async function POST(req: NextRequest) {
         { status: 503 }
       );
     }
-    const { jobDescription, category, city, images } = await req.json();
+    const text = await req.text();
+    if (text.length > 10_000) {
+      return NextResponse.json({ error: "Request is too large." }, { status: 413 });
+    }
+    let body: unknown;
+    try { body = JSON.parse(text); } catch {
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+    const { jobDescription, category, city } = body as Record<string, unknown>;
+    const images = (body as Record<string, unknown>).images ?? [];
+    if (typeof jobDescription !== "string" || !jobDescription.trim() || jobDescription.length > 4000 ||
+        typeof category !== "string" || !category.trim() || category.length > 100 ||
+        typeof city !== "string" || !city.trim() || city.length > 100 ||
+        !Array.isArray(images) || images.length > 5 ||
+        images.some((image) => typeof image !== "string" || image.length > 255)) {
+      return NextResponse.json({ error: "Invalid project details." }, { status: 400 });
+    }
+    if (!(await reserveGlobalAiRequest("homeowner_estimator"))) {
+      return NextResponse.json({ error: "AI usage budget is unavailable or exhausted." }, { status: 429 });
+    }
 
     // Build a detailed prompt for AI quote estimation
     const prompt = `You are an expert contractor estimator in Toronto, Ontario, Canada. Analyze this home renovation job and provide a detailed cost breakdown.
@@ -73,8 +105,9 @@ Format your response as JSON with this structure:
       ],
       temperature: 0.7,
       max_tokens: 2000,
+      store: false,
       response_format: { type: "json_object" }
-    });
+    }, { timeout: 30_000, maxRetries: 0 });
 
     const result = completion.choices[0]?.message?.content;
     if (!result) {
@@ -90,11 +123,12 @@ Format your response as JSON with this structure:
     });
 
   } catch (error) {
-    console.error("AI Quote Error:", error);
+    console.error("[HOMEOWNER AI ESTIMATOR] Request failed", {
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    });
     return NextResponse.json(
       { 
-        error: "Failed to generate AI quote",
-        details: error instanceof Error ? error.message : "Unknown error"
+        error: "Failed to generate AI quote."
       },
       { status: 500 }
     );

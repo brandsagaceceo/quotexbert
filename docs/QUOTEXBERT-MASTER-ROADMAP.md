@@ -72,7 +72,12 @@ plain text and must be reviewed; it does not promise a legally complete
 contract or fabricate a template when the model is unavailable. Focused
 mocked approval, role, output and TypeScript checks passed, but real provider
 and wallet behavior remain unverified. The separate older homeowner estimator
-endpoint is not part of this contractor-wallet flow.
+is not part of the contractor-wallet flow: it now requires homeowner identity,
+the existing global AI gate and daily budget, and a separate default-off
+`LEGACY_HOMEOWNER_AI_ESTIMATOR_ENABLED` flag. Anonymous and contractor access
+to that legacy endpoint is unavailable. Its selected photos are not analyzed;
+the interface now says so. Focused mocked gate checks and TypeScript passed;
+do not enable the endpoint or spend on its provider without approval.
 The assistant reports failed credit restoration or an uncertain settlement
 explicitly and directs contractors to support or credit history rather than
 implying a refund. Failure-path tests are mocked.

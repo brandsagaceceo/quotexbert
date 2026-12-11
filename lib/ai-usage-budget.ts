@@ -6,6 +6,7 @@ const MICROS_PER_DOLLAR = 1_000_000;
 
 export type AiUsageFeature =
   | "homeowner_assistant"
+  | "homeowner_estimator"
   | "contractor_receipt"
   | "seo_drafting"
   | "visualizer";
