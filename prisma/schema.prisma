@@ -121,6 +121,7 @@ model User {
   // AI Estimates
   aiEstimates         AIEstimate[]   @relation("HomeownerEstimates")
   savedProjects       SavedProject[] @relation("HomeownerSavedProjects")
+  renovationProperties HomeownerProperty[]
   inspirationPosts            InspirationPost[]            @relation("InspirationAuthor")
   inspirationComments         InspirationComment[]
   inspirationLikes            InspirationPostLike[]
@@ -1559,6 +1560,7 @@ model SavedProject {
   financialEntries    ContractorJobFinancialEntry[]
   privateAppointments ContractorCustomerAppointment[]
   milestones          SavedProjectMilestone[]
+  propertyLink        SavedProjectProperty?
   
   // Metadata
   createdAt           DateTime         @default(now())
@@ -1585,6 +1587,31 @@ model SavedProjectMilestone {
 
   @@index([projectId, plannedDate])
   @@map("saved_project_milestones")
+}
+
+model HomeownerProperty {
+  id          String                 @id @default(cuid())
+  homeownerId String
+  homeowner   User                   @relation(fields: [homeownerId], references: [id], onDelete: Cascade)
+  name        String                 @db.VarChar(120)
+  address     String                 @default("") @db.VarChar(300)
+  notes       String                 @default("") @db.VarChar(2000)
+  projects    SavedProjectProperty[]
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  @@index([homeownerId, createdAt])
+  @@map("homeowner_properties")
+}
+
+model SavedProjectProperty {
+  projectId  String            @id
+  project    SavedProject      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  propertyId String
+  property   HomeownerProperty @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+  @@map("saved_project_properties")
 }
 
 // ============================================

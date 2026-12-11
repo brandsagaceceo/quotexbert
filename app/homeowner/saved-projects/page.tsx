@@ -11,6 +11,7 @@ import BlogProductRecommendations from "@/components/BlogProductRecommendations"
 import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
 import { PrivatePhotoThumbnail } from "@/components/PrivatePhotoThumbnail";
 import SavedProjectTimeline from "@/components/homeowner/SavedProjectTimeline";
+import PropertyOrganizer from "@/components/homeowner/PropertyOrganizer";
 
 interface SavedProject {
   id: string;
@@ -69,6 +70,7 @@ export default function SavedProjectsPage() {
   const [loadError, setLoadError] = useState("");
   const [recommendationProject, setRecommendationProject] = useState<string | null>(null);
   const [timelineProject, setTimelineProject] = useState<string | null>(null);
+  const [showProperties, setShowProperties] = useState(false);
 
   useEffect(() => {
     if (authLoading) return;
@@ -289,6 +291,12 @@ export default function SavedProjectsPage() {
             New Project
           </Link>
         </div>
+
+        <button type="button" className="mb-4 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-rose-700 shadow-sm"
+          onClick={() => setShowProperties((current) => !current)}>
+          {showProperties ? "Hide property organizer" : "Organize by property"}
+        </button>
+        {showProperties && <PropertyOrganizer projects={projects} />}
 
         {/* Messages */}
         {message && (

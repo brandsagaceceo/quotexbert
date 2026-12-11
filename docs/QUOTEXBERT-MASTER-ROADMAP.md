@@ -12,12 +12,12 @@ This is the single development checklist for the existing QuoteXbert platform.
 | Milestone confirmations, change orders and project completion | **NOT IMPLEMENTED** | A homeowner's private progress status is not a contractor confirmation, a change-order approval or a joint completion record. Shared ownership, consent and concurrency controls remain to build. |
 | Progress photos and centralized documents | **PARTIAL** | Existing Saved Project photos and visualizer concepts are private; private contractor receipts belong to contractor finance records. Dedicated progress-photo chronology and homeowner-controlled project documents are not established. Do not equate AI concepts with completed-work photos. |
 | Appointments, quotes and messaging | **PARTIAL** | Existing job and private-project appointments, quotes, homeowner quote comparison and conversations remain separate; a project-centered view and safe cross-party authorization remain outstanding. |
-| Renovation Passport and properties | **NOT IMPLEMENTED** | Saved Projects and private photos are a foundation, not a property registry or permanent renovation history. Property ownership, maintenance, warranties, verified contractor/cost history and multi-property organization remain to build. |
-| Unified assistant | **PARTIAL** | The existing assistant provides conditional timeline guidance and a no-model “open my project timeline” shortcut. It cannot inspect or confirm milestone entries. Passport guidance remains outstanding. |
+| Renovation Passport and properties | **PARTIAL / DEFAULT OFF** | A private owner-created property organizer can label properties and link existing homeowner Saved Projects when `HOMEOWNER_PROPERTIES_ENABLED` and `HOMEOWNER_PROPERTIES_DATABASE_READY` are enabled after the [SQL proposal](./proposals/homeowner-properties.sql) is reviewed and applied. Deleting a property removes associations, not projects. Labels are not proof of property ownership. Maintenance, warranties, invoices, verified contractor/cost history, portability and a complete permanent Passport remain to build. |
+| Unified assistant | **PARTIAL** | The existing assistant provides conditional timeline and property guidance plus no-model “open my project timeline” and “open my properties” shortcuts. It cannot inspect or confirm records and does not claim that the organizer is a complete Passport. |
 
-Focused mocked authorization/lifecycle and mobile UI tests, assistant validation
-and TypeScript passed locally; Prisma schema validation and client generation
-used a nonconnecting placeholder URL. The SQL proposal is **not applied**,
+Focused mocked authorization/lifecycle and mobile UI tests for both increments,
+assistant validation and TypeScript passed locally; Prisma schema validation and client generation
+used a nonconnecting placeholder URL. The SQL proposals are **not applied**,
 the feature flags are **not enabled**, and database concurrency, real storage,
 production deployment and end-to-end behavior remain unverified. Draft PRs and
 branch history reviewed for these capabilities contained no identified
@@ -1053,7 +1053,7 @@ available.
 | 6 | Contractor CRM, scheduling and follow-ups | **PARTIAL:** Existing jobs, conversations, notifications, follow-up cron and gated appointments/calendar export provide a foundation. A full private contractor CRM, customer management and follow-up workflow remain to build. |
 | 7 | Receipt scanning, expenses and job profitability | **NOT IMPLEMENTED:** Stripe receipt links exist, but receipt scanning, expense records and per-job profitability are not established. Reuse existing jobs and contractor ownership; propose schema and spending controls before activation. |
 | 8 | Project management, milestones and quote comparison | **PARTIAL:** Existing Saved Projects, jobs, quotes and completion status are present. Homeowners can compare up to three same-job quotes and a default-off private timeline is prepared for Saved Projects. Shared milestone confirmations, change orders, completion and centralized documents remain outstanding. See the current classification above. |
-| 9 | Renovation Passport and multi-property accounts | **NOT IMPLEMENTED:** Existing homeowner profiles and Saved Projects are not a property passport or multi-property account model. Design against existing ownership before proposing schema. |
+| 9 | Renovation Passport and multi-property accounts | **PARTIAL / DEFAULT OFF:** A proposed private property organizer associates existing homeowner Saved Projects with properties; complete renovation history, supporting documents and long-term retention remain outstanding. See the current classification above. |
 | 10 | Customer-facing voice receptionist | **NOT IMPLEMENTED:** Browser transcription for the visualizer exists, but it is not an inbound customer voice receptionist. Provider choice, consent, operating costs and approval remain open. |
 | 11 | iOS application | **PARTIAL:** The existing Capacitor configuration and iOS Xcode shell exist. An independently verified build, device behavior, release signing and App Store readiness remain unverified. |
 

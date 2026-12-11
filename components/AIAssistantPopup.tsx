@@ -607,6 +607,16 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
       return;
     }
 
+    if (isSignedIn && userType === 'homeowner' && assistantPhotos.length === 0 &&
+        /^(open|show) my propert(?:y|ies)[.!?]*$/i.test(message)) {
+      setMessages((prev) => [...prev, {
+        role: 'assistant',
+        content: 'When available, choose Organize by property in Saved Projects to group projects privately. This is not a complete Renovation Passport.',
+        actions: [{ label: 'Open Saved Projects', href: '/homeowner/saved-projects', variant: 'primary' }],
+      }]);
+      return;
+    }
+
     if (navigationIntent === 'visualizer') {
       const brief = buildAssistantProjectBrief(projectNotes, [...messages, userMsg]);
       setMessages((prev) => [...prev, {
