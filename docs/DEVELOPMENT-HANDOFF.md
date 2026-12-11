@@ -1,5 +1,44 @@
 # QuoteXbert development handoff
 
+## Production restoration checkpoint — 2026-12-11
+
+The public domain responds with HTTP 200 and the homepage renders in the
+browser. GitHub records the latest successful production deployment as
+`bfc80bb` (Dec 9); the deployment-specific URL redirects to Vercel SSO, so its
+content cannot be inspected without Vercel access. The current `live` commit
+`b1aaa5c` has failed Vercel checks for both connected projects, linking to
+Vercel's account-deployment-blocked guidance. The dashboard requires sign-in,
+so Pro activation, current suspension status, production branch, environment
+configuration and build logs could not be independently verified. Do not
+treat the working domain as proof that the latest `live` code is deployed.
+
+The latest `live` code builds locally after making `/api/stats` request-time
+only, removing fabricated fallback statistics, and correcting two optional API
+request parameters that failed Next's generated route types. Focused stats,
+appointment, CRM and calendar tests and TypeScript validation pass. Production
+GET/POST requests to `/api/quotes` without a session return the expected 401;
+the reported authenticated 500 and manual-quote authentication failure remain
+unverified without a production session and deployment logs. At a 375-pixel
+mobile viewport, the homepage menu opened, content did not overflow
+horizontally, and no completed image loads were broken. Sign-in and sign-up
+pages return HTTP 200 and render, but no authenticated flow was tested. Clerk
+redirect/deprecation warnings appeared in the browser; verify the deployed
+redirect configuration before diagnosing the manual-quote report.
+
+The Prisma schema changed after `bfc80bb`, but no migration files changed in
+that interval. Production migration history, database compatibility and a
+recoverable backup are not accessible; do not promote or apply migrations until
+these are verified and any migration receives explicit approval. Current
+source has four daily Vercel cron schedules; the last successful deployment
+also had the SEO-drafts schedule. Function/CPU/invocation metrics are not
+available. Source polling includes 3-second chat refresh, 2-second typing
+checks, 10-second job notifications and 30-second notification refreshes; do
+not tune them without production usage data. No production settings, database,
+billing, AI or communication behavior were changed. No push to `live` was made:
+its production-branch setting could not be confirmed, and pushing could
+automatically promote code before database compatibility and recovery are
+verified.
+
 ## Live continuation — private project completion
 
 The private completion increment continues from the verified `live` starting

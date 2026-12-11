@@ -26,20 +26,21 @@ mock("@/lib/prisma", { prisma: {
   } },
 } });
 const route = require("../app/api/contractor/appointments/route") as typeof import("../app/api/contractor/appointments/route");
+const calendarRequest = () => new Request("http://localhost/api/contractor/appointments");
 
 async function main() {
   delete process.env.JOB_APPOINTMENTS_ENABLED;
   delete process.env.JOB_APPOINTMENTS_DATABASE_READY;
   delete process.env.CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED;
-  assert.equal((await route.GET()).status, 503);
+  assert.equal((await route.GET(calendarRequest())).status, 503);
   assert.equal(queryCount, 0);
   process.env.JOB_APPOINTMENTS_ENABLED = "true";
   process.env.JOB_APPOINTMENTS_DATABASE_READY = "true";
   role = "homeowner";
-  assert.equal((await route.GET()).status, 403);
+  assert.equal((await route.GET(calendarRequest())).status, 403);
   assert.equal(queryCount, 0);
   role = "contractor";
-  const response = await route.GET();
+  const response = await route.GET(calendarRequest());
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   const data = await response.json();

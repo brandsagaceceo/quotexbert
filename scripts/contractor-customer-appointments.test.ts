@@ -89,6 +89,7 @@ const routes = require("../app/api/contractor/appointments/route") as typeof imp
 const individual = require("../app/api/contractor/appointments/[appointmentId]/route") as typeof import("../app/api/contractor/appointments/[appointmentId]/route");
 const input = { customerId: "customer-1", officeType: "site_visit", startsAt: tomorrow.toISOString(), durationMinutes: 60, timeZone: "America/Toronto", note: "Visit" };
 const request = (body: object, method = "POST") => new Request("http://localhost/appointments", { method, body: JSON.stringify(body) });
+const calendarRequest = () => new Request("http://localhost/appointments");
 const params = { params: Promise.resolve({ appointmentId: "appointment-1" }) };
 
 async function main() {
@@ -103,7 +104,7 @@ async function main() {
   assert.equal((await routes.POST(request(input))).status, 503);
   process.env.CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED = "true";
   process.env.CONTRACTOR_CUSTOMER_CONFIRMATION_DATABASE_READY = "true";
-  assert.equal((await routes.GET()).status, 200);
+  assert.equal((await routes.GET(calendarRequest())).status, 200);
   const from = new Date(Date.now() + 60 * 86400_000);
   const until = new Date(from.getTime() + 30 * 86400_000);
   const query = new URLSearchParams({ from: from.toISOString(), until: until.toISOString() });
@@ -129,18 +130,18 @@ async function main() {
   serializableFailure = false;
   assert.equal((await routes.POST(request({ ...input, privateProjectId: "project-1" }))).status, 201);
   assert.equal((await routes.POST(request(input))).status, 409);
-  const list = await (await routes.GET()).json();
+  const list = await (await routes.GET(calendarRequest())).json();
   assert.equal(list.appointments[0].kind, "customer");
   assert.equal(list.appointments[0].customer.name, "Customer");
   assert.deepEqual(list.appointments[0].privateProject, { id: "project-1", title: "Kitchen" });
   assert.equal(selectedProjectRelation, true);
   projectMismatch = true;
-  assert.equal((await routes.GET()).status, 500);
+  assert.equal((await routes.GET(calendarRequest())).status, 500);
   projectMismatch = false;
   actor = "contractor-2";
   assert.equal((await individual.PATCH(request({ action: "confirm" }, "PATCH"), params)).status, 404);
   assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 404);
-  assert.equal((await (await routes.GET()).json()).appointments.length, 0);
+  assert.equal((await (await routes.GET(calendarRequest())).json()).appointments.length, 0);
   actor = "contractor-1";
   assert.equal((await individual.PATCH(request({ action: "confirm" }, "PATCH"), params)).status, 200);
   assert.equal((await individual.PATCH(request({ action: "confirm" }, "PATCH"), params)).status, 409);
@@ -152,7 +153,7 @@ async function main() {
   assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 409);
   serializableFailure = false;
   assert.equal((await individual.PATCH(request({ ...input, action: "reschedule" }, "PATCH"), params)).status, 200);
-  const rescheduled = (await (await routes.GET()).json()).appointments[0];
+  const rescheduled = (await (await routes.GET(calendarRequest())).json()).appointments[0];
   assert.equal(rescheduled.status, "requested");
   assert.equal(rescheduled.note, "Visit");
   assert.equal(rescheduled.privateProject.id, "project-1");

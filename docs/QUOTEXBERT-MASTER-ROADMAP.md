@@ -4,6 +4,42 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Production restoration — BLOCKED (2026-12-11)
+
+The public domain responds with HTTP 200 and the homepage renders in the
+browser. GitHub records the last successful production deployment as
+`bfc80bb` from Dec 9, not the current `live` commit. Its deployment-specific
+URL redirects to Vercel SSO. GitHub shows failed Vercel status checks on
+`b1aaa5c` for both connected projects, linking to account-deployment-blocked
+guidance. The dashboard requires sign-in, so Pro activation, suspension
+status, production branch, environment configuration and build logs remain
+unverified. Do not treat the working public domain as proof that the latest
+code is deployed.
+
+At a 375-pixel mobile viewport, the homepage menu opened without horizontal
+overflow and no completed image loads were broken. Sign-in/sign-up return HTTP
+200 and render, but authenticated flows were not tested. Clerk redirect and
+deprecation warnings appeared in the browser; verify deployed redirect
+configuration before diagnosing the manual-quote authentication report.
+
+The local build and focused tests pass after fixing build-time database access
+in `/api/stats` and correcting Next route-handler request types. The
+unauthenticated `/api/quotes` response is correctly 401; the reported
+authenticated 500 and manual-quote login issue require authenticated production
+logs/session testing. Production migration status and backup are unknown; the
+Prisma schema changed since `bfc80bb` without migration files changing in that
+interval. Verify compatibility, migration history and recoverability before
+any migration or promotion. Do not activate new features, billing, paid AI or
+automatic communications.
+
+Vercel CPU/function metrics are unavailable. The current source has four daily
+cron schedules (the last successful deployment also scheduled SEO drafts) and
+contains 3-second chat polling, 2-second typing checks, 10-second job
+notifications and 30-second notification polling. Measure production usage
+before tuning these paths. No push or promotion was attempted because the
+production branch setting, database compatibility and recoverable backup could
+not be verified.
+
 ## Live feature increment — private project completion
 
 The private contractor project completion workflow extends the existing
