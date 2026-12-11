@@ -5,10 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 type Kind = "renovation" | "maintenance" | "future_plan";
 type CostBasis = "actual" | "estimated" | "unspecified";
 type RecordEntry = { id: string; kind: Kind; title: string; occurredOn: string | null; contractorName: string; costCents: number | null; costBasis?: CostBasis; projectId?: string | null; notes: string };
+type ConfirmedCompletion = { id: string; title: string; completedAt: string };
 type Draft = { id: string | null; kind: Kind; title: string; occurredOn: string; contractorName: string; amount: string; costBasis: CostBasis; notes: string };
 const emptyDraft: Draft = { id: null, kind: "renovation", title: "", occurredOn: "", contractorName: "", amount: "", costBasis: "unspecified", notes: "" };
 
-export default function PropertyHistory({ propertyId, projects = [], onlyProjectId }: { propertyId: string; projects?: { id: string; title: string }[]; onlyProjectId?: string }) {
+export default function PropertyHistory({ propertyId, projects = [], onlyProjectId, confirmedCompletions = [] }: {
+  propertyId: string; projects?: { id: string; title: string }[]; onlyProjectId?: string;
+  confirmedCompletions?: ConfirmedCompletion[];
+}) {
   const [records, setRecords] = useState<RecordEntry[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -78,6 +82,13 @@ export default function PropertyHistory({ propertyId, projects = [], onlyProject
     <p className="text-sm text-gray-600">Manually recorded details are unverified. {costBasisEnabled ? "Label amounts as actual or estimated when known." : "Use notes to distinguish actual costs from estimates."} This does not store documents or photographs.</p>
     {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
     {!loaded && error && <button type="button" disabled={busy} onClick={() => void load()} className="text-sm text-rose-700 underline">Retry</button>}
+    {confirmedCompletions.length > 0 && <div className="mt-3 rounded border border-green-200 bg-green-50 p-3 text-sm">
+      <h5 className="font-semibold">Homeowner-confirmed job completions</h5>
+      <ul className="mt-1 space-y-1">
+        {confirmedCompletions.map((completion) => <li key={completion.id}>{completion.title} · {completion.completedAt.slice(0, 10)}</li>)}
+      </ul>
+      <p className="mt-1 text-gray-600">These dates come from existing completed jobs linked by you to this property. No costs are inferred.</p>
+    </div>}
     {loaded && <>
       <ul className="mt-3 space-y-2">{records.map((record) => <li key={record.id} className="rounded border p-2 text-sm">
         <p className="font-semibold">{record.title}</p>

@@ -1,5 +1,53 @@
 # QuoteXbert development handoff
 
+## Live continuation — private project completion
+
+The private completion increment continues from the verified `live` starting
+commit `57ac1b5`. It extends contractor-owned `SavedProject` records and the
+existing private-customer CRM; it does not replace marketplace job completion,
+milestone confirmations, project management or reviews.
+
+Contractors can request customer confirmation with a completed-on date and
+optional notes, then manually share an expiring one-use link. A private
+customer can confirm or request remaining work with required deficiency notes.
+Each request and response remains in that project's completion history. The
+token is stored only as a hash, is scoped to the project's contractor/customer
+and saved project/customer versions, expires after 24 hours, and is invalidated
+by revocation or a fresh UUIDv4 activation epoch. A database uniqueness guard
+allows only one pending request per project and retains the lock after final
+confirmation; deficiency responses and withdrawals release it for a follow-up
+request. The response is an atomic single-use update. The link does not verify
+identity, send a message, authorize payment or create review eligibility. No AI
+or paid service is used.
+
+The existing homeowner marketplace completion path remains unchanged. When a
+homeowner has linked an owned Saved Project to a property, the Renovation
+Passport history view now also displays the date from the homeowner-confirmed
+marketplace job; this is read-only and does not infer a cost. Private contractor
+projects remain private and are not written into a homeowner's property record
+from an identity-unverified bearer link. An owner-authorized bridge for private
+project completions to homeowner property history remains outstanding.
+
+Focused validation:
+
+- `.\node_modules\.bin\tsx.cmd scripts\contractor-private-project-completions.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\homeowner-property-history-ui.test.ts`
+- `.\node_modules\.bin\tsc.cmd --noEmit`
+- `.\node_modules\.bin\prisma.cmd validate` with a temporary local validation-only
+  `DATABASE_URL`; Prisma Client was regenerated locally.
+
+The feature remains disabled. The new
+`docs/proposals/contractor-private-project-completions.sql` is unapplied and
+requires explicit approval and migration/recovery review. Activation also
+requires the existing CRM/private-project gates, the new completion enabled and
+database-ready flags, verified distributed rate limiting for management and
+public endpoints, and a fresh
+`CONTRACTOR_CUSTOMER_PROJECT_COMPLETION_LINK_EPOCH` UUIDv4. Global-script
+exposure, real PostgreSQL concurrency and production behavior remain
+unverified. No production migration, billing change, paid AI action or
+automatic external communication was performed. Preserve the unrelated
+`scripts\marketplace-test-isolation.test.ts` modification.
+
 ## Live continuation — 2026-12-11
 
 The existing private contractor milestone customer-confirmation feature was

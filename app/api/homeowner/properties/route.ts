@@ -31,7 +31,15 @@ export async function GET() {
         id: true, name: true, address: true, notes: true,
         projects: {
           where: { project: { homeownerId: { in: actor.homeownerIds } } },
-          select: { projectId: true },
+          select: {
+            projectId: true,
+            project: {
+              select: {
+                title: true,
+                postedAsLead: { select: { status: true, completedAt: true, homeownerConfirmedAt: true } },
+              },
+            },
+          },
         },
       },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],

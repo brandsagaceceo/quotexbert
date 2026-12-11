@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import PropertyDocuments from "@/components/homeowner/PropertyDocuments";
 import PropertyHistory from "@/components/homeowner/PropertyHistory";
 
-type Property = { id: string; name: string; projects: { projectId: string }[] };
+type Property = {
+  id: string; name: string;
+  projects: { projectId: string; project: { title: string; postedAsLead: { status: string; completedAt: string | null; homeownerConfirmedAt: string | null } | null } }[];
+};
 
 export default function ProjectPropertyDocuments({ project }: { project: { id: string; title: string; postedAsLeadId?: string | null } }) {
   const [property, setProperty] = useState<Property | null>(null);
@@ -35,7 +38,16 @@ export default function ProjectPropertyDocuments({ project }: { project: { id: s
   return <div className="mt-4 text-sm">
     <p>Property: {property.name}</p>
     <button type="button" className="mt-2 text-rose-700 underline" onClick={() => setShowHistory((value) => !value)}>{showHistory ? "Hide project history" : "View project history"}</button>
-    {showHistory && <PropertyHistory propertyId={property.id} onlyProjectId={project.id} />}
+    {showHistory && <PropertyHistory
+      propertyId={property.id}
+      onlyProjectId={project.id}
+      confirmedCompletions={property.projects.filter((item) => item.projectId === project.id).flatMap((item) =>
+        item.project.postedAsLead?.status === "completed" &&
+        item.project.postedAsLead.homeownerConfirmedAt &&
+        item.project.postedAsLead.completedAt
+          ? [{ id: item.projectId, title: item.project.title, completedAt: item.project.postedAsLead.completedAt }]
+          : [])}
+    />}
     <PropertyDocuments propertyId={property.id} projects={[project]} onlyProjectId={project.id} jobId={project.postedAsLeadId ?? null} />
   </div>;
 }

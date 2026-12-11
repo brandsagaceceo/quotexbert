@@ -30,7 +30,11 @@ async function main() {
       const require = (name) => { if (name === "react") return window.React; throw new Error(name); };
       const exports = {};
       ${code}
-      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { propertyId: "p1", projects: [{ id: "project1", title: "Kitchen" }] }));
+      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, {
+        propertyId: "p1",
+        projects: [{ id: "project1", title: "Kitchen" }],
+        confirmedCompletions: [{ id: "project1", title: "Kitchen renovation", completedAt: "2026-03-10T00:00:00.000Z" }],
+      }));
     ` });
     await page.getByLabel("Title").fill("Roof maintenance");
     await page.getByLabel("Amount in CAD (optional)").fill("1.234");
@@ -40,6 +44,8 @@ async function main() {
     await page.getByLabel("Record type").selectOption("maintenance");
     await page.getByLabel("Amount type").selectOption("estimated");
     await page.getByRole("button", { name: "Save record" }).click();
+    await page.getByText("Homeowner-confirmed job completions").waitFor();
+    await page.getByText("Kitchen renovation · 2026-03-10").waitFor();
     await page.getByText("Roof maintenance", { exact: true }).waitFor();
     await page.getByText("Estimated cost: $100.05").waitFor();
     await page.getByLabel("Project for Roof maintenance").selectOption("project1");

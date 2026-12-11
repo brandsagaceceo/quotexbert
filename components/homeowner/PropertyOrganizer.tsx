@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import PropertyHistory from "@/components/homeowner/PropertyHistory";
 import PropertyDocuments from "@/components/homeowner/PropertyDocuments";
 
-type Property = { id: string; name: string; address: string; notes: string; projects: { projectId: string }[] };
+type Property = {
+  id: string; name: string; address: string; notes: string;
+  projects: { projectId: string; project: { title: string; postedAsLead: { status: string; completedAt: string | null; homeownerConfirmedAt: string | null } | null } }[];
+};
 type Draft = { id: string | null; name: string; address: string; notes: string };
 const emptyDraft: Draft = { id: null, name: "", address: "", notes: "" };
 
@@ -99,7 +102,16 @@ export default function PropertyOrganizer({ projects }: { projects: { id: string
               <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => void exportProperty(property)}>Export summary (JSON)</button>
             </div>
             <p className="mt-1 text-gray-600">The summary contains private information but not file contents, photographs, quotes, appointments or messages. It is not a complete backup.</p>
-            {historyProperty === property.id && <PropertyHistory propertyId={property.id} projects={projects.filter((project) => property.projects.some((item) => item.projectId === project.id))} />}
+            {historyProperty === property.id && <PropertyHistory
+              propertyId={property.id}
+              projects={projects.filter((project) => property.projects.some((item) => item.projectId === project.id))}
+              confirmedCompletions={property.projects.flatMap((item) =>
+                item.project.postedAsLead?.status === "completed" &&
+                item.project.postedAsLead.homeownerConfirmedAt &&
+                item.project.postedAsLead.completedAt
+                  ? [{ id: item.projectId, title: item.project.title, completedAt: item.project.postedAsLead.completedAt }]
+                  : [])}
+            />}
             {documentsProperty === property.id && <PropertyDocuments propertyId={property.id} projects={projects.filter((project) => property.projects.some((item) => item.projectId === project.id))} />}
           </li>)}
         </ul>

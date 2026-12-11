@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { arePrivateCustomerProjectsEnabled, parsePrivateProject } from "@/lib/contractor-crm/private-projects";
+import { arePrivateProjectCompletionsEnabled } from "@/lib/contractor-crm/project-completion";
 import { getCrmContractor, readCrmBody } from "@/lib/contractor-crm/server";
 import { prisma } from "@/lib/prisma";
 
@@ -21,12 +22,30 @@ export async function GET(_request: Request, { params }: Context) {
     const { id } = await params;
     const actor = await customerActor(id);
     if ("response" in actor) return actor.response;
+    const completionsEnabled = arePrivateProjectCompletionsEnabled();
     const projects = await prisma.savedProject.findMany({
       where: { homeownerId: null, privateCustomerId: actor.customerId, privateCustomer: { contractorId: actor.contractorId } },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }], take: 101,
-      select: { id: true, title: true, description: true, category: true, status: true },
+      select: {
+        id: true, title: true, description: true, category: true, status: true,
+        ...(completionsEnabled ? {
+          contractorCompletions: {
+            where: { status: "confirmed" }, orderBy: [{ confirmedAt: "desc" }, { id: "desc" }], take: 1,
+            select: { completionDate: true, confirmedAt: true },
+          },
+        } : {}),
+      },
     });
-    return NextResponse.json({ projects: projects.slice(0, 100), hasMore: projects.length > 100 }, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json({
+      projects: projects.slice(0, 100).map((project) => {
+        const { contractorCompletions, ...details } = project;
+        return {
+          ...details,
+          completion: completionsEnabled ? contractorCompletions?.[0] ?? null : null,
+        };
+      }),
+      hasMore: projects.length > 100,
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[PRIVATE CUSTOMER PROJECTS] Failed to load", { errorType: error instanceof Error ? error.name : "UnknownError" });
     return NextResponse.json({ error: "Unable to load private projects." }, { status: 500 });

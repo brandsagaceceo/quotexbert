@@ -1055,6 +1055,7 @@ model ContractorCustomer {
   privateProjects SavedProject[] @relation("ContractorCustomerSavedProjects")
   historyNotes    ContractorCustomerNote[]
   changeOrders    JobChangeOrder[]
+  projectCompletions ContractorPrivateProjectCompletion[]
 
   @@unique([contractorId, homeownerId])
   @@index([contractorId, updatedAt])
@@ -1600,6 +1601,7 @@ model SavedProject {
   financialEntries    ContractorJobFinancialEntry[]
   privateAppointments ContractorCustomerAppointment[]
   milestones          SavedProjectMilestone[]
+  contractorCompletions ContractorPrivateProjectCompletion[]
   propertyLink        SavedProjectProperty?
   propertyDocuments    HomeownerPropertyDocument[]
   propertyHistoryLinks HomeownerPropertyRecordProject[]
@@ -1649,6 +1651,33 @@ model ContractorPrivateMilestoneConfirmation {
   updatedAt          DateTime              @updatedAt
 
   @@map("contractor_private_milestone_confirmations")
+}
+
+model ContractorPrivateProjectCompletion {
+  id                 String             @id @default(cuid())
+  projectId          String
+  project            SavedProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  customerId         String
+  customer           ContractorCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  contractorId       String
+  projectLockId      String?            @unique
+  status             String             @default("pending") @db.VarChar(24)
+  projectVersion     DateTime
+  customerVersion    DateTime
+  completionDate     DateTime           @db.Date
+  contractorNotes    String             @default("") @db.VarChar(2000)
+  customerNotes      String?            @db.VarChar(2000)
+  tokenHash          String?            @unique @db.VarChar(64)
+  linkEpoch          String?            @db.VarChar(36)
+  expiresAt          DateTime?
+  respondedAt        DateTime?
+  confirmedAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([projectId, createdAt])
+  @@index([customerId, createdAt])
+  @@map("contractor_private_project_completions")
 }
 
 model SavedProjectMilestoneShare {

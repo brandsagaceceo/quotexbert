@@ -4,13 +4,17 @@ import { useState } from "react";
 import Link from "next/link";
 import SavedProjectTimeline from "@/components/homeowner/SavedProjectTimeline";
 import JobChangeOrders from "@/components/JobChangeOrders";
+import PrivateProjectCompletion from "@/components/contractor/PrivateProjectCompletion";
 
-type Project = { id: string; title: string; description: string; category: string; status: "draft" | "archived" };
+type Project = {
+  id: string; title: string; description: string; category: string; status: "draft" | "archived";
+  completion?: { completionDate: string; confirmedAt: string | null } | null;
+};
 type Form = Omit<Project, "id">;
 const emptyForm = (): Form => ({ title: "", description: "", category: "", status: "draft" });
 
-export function PrivateCustomerProjects({ customerId, financesEnabled = false, changeOrdersEnabled = false }: {
-  customerId: string; financesEnabled?: boolean; changeOrdersEnabled?: boolean;
+export function PrivateCustomerProjects({ customerId, financesEnabled = false, changeOrdersEnabled = false, completionsEnabled = false }: {
+  customerId: string; financesEnabled?: boolean; changeOrdersEnabled?: boolean; completionsEnabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -24,6 +28,7 @@ export function PrivateCustomerProjects({ customerId, financesEnabled = false, c
   const [notice, setNotice] = useState("");
   const [timelineProject, setTimelineProject] = useState<string | null>(null);
   const [changeOrderProject, setChangeOrderProject] = useState<string | null>(null);
+  const [completionProject, setCompletionProject] = useState<string | null>(null);
   const url = `/api/contractor/customers/${encodeURIComponent(customerId)}/projects`;
 
   const load = async () => {
@@ -39,7 +44,7 @@ export function PrivateCustomerProjects({ customerId, financesEnabled = false, c
     if (busy) return;
     if (open) {
       if (dirty && !window.confirm("Discard your unsaved project changes?")) return;
-      setOpen(false); setForm(emptyForm()); setEditing(null); setDirty(false); setError(""); setNotice(""); setTimelineProject(null); setChangeOrderProject(null);
+      setOpen(false); setForm(emptyForm()); setEditing(null); setDirty(false); setError(""); setNotice(""); setTimelineProject(null); setChangeOrderProject(null); setCompletionProject(null);
       return;
     }
     setOpen(true); setLoaded(false); setBusy(true); setError("");
@@ -80,11 +85,13 @@ export function PrivateCustomerProjects({ customerId, financesEnabled = false, c
       {loaded && hasMore && <p className="text-sm text-amber-800">Showing the 100 most recently updated private projects.</p>}
       {loaded && !busy && !projects.length && <p className="text-sm text-slate-600">No private projects found.</p>}
       {loaded && <><ul className="space-y-2">{projects.map((project) => <li key={project.id} className="rounded border p-2 text-sm">
-        <p className="font-semibold">{project.title} ({project.status === "draft" ? "active" : "archived"})</p>
+        <p className="font-semibold">{project.title} ({project.completion ? "completed" : project.status === "draft" ? "active" : "archived"})</p>
+        {project.completion && <p className="text-green-700">Customer-confirmed completion date: {project.completion.completionDate.slice(0, 10)}</p>}
         <p>{project.category}</p><p className="whitespace-pre-wrap break-words">{project.description}</p>
         {financesEnabled && <Link href={`/contractor/projects/${encodeURIComponent(project.id)}/finances`} className="mr-3 font-semibold text-rose-700 underline">Project finances</Link>}
         <button type="button" className="mr-3 font-semibold text-rose-700 underline" onClick={() => setTimelineProject(timelineProject === project.id ? null : project.id)}>{timelineProject === project.id ? "Hide timeline" : "Private timeline"}</button>
         {changeOrdersEnabled && <button type="button" className="mr-3 font-semibold text-rose-700 underline" onClick={() => setChangeOrderProject(changeOrderProject === project.id ? null : project.id)}>{changeOrderProject === project.id ? "Hide change requests" : "Change requests"}</button>}
+        {completionsEnabled && <button type="button" className="mr-3 font-semibold text-rose-700 underline" onClick={() => setCompletionProject(completionProject === project.id ? null : project.id)}>{completionProject === project.id ? "Hide completion history" : "Project completion"}</button>}
         <button type="button" disabled={busy} className="font-semibold text-rose-700 underline" onClick={() => {
           if (dirty && !window.confirm("Discard your unsaved project changes?")) return;
           setForm({ title: project.title, description: project.description, category: project.category, status: project.status });
@@ -92,6 +99,7 @@ export function PrivateCustomerProjects({ customerId, financesEnabled = false, c
         }}>Edit project</button>
         {timelineProject === project.id && <SavedProjectTimeline projectId={project.id} contractorPrivate />}
         {changeOrdersEnabled && changeOrderProject === project.id && <JobChangeOrders privateProjectId={project.id} />}
+        {completionsEnabled && completionProject === project.id && <PrivateProjectCompletion projectId={project.id} />}
       </li>)}</ul>
       <form onSubmit={save} className="space-y-2">
         <h4 className="text-sm font-semibold">{editing ? "Edit private project" : "Add private project"}</h4>

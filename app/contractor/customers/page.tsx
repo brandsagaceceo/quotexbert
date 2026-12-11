@@ -56,6 +56,7 @@ export default function ContractorCustomersPage() {
   const [privateProjectsEnabled, setPrivateProjectsEnabled] = useState(false);
   const [privateProjectFinancesEnabled, setPrivateProjectFinancesEnabled] = useState(false);
   const [privateProjectChangeOrdersEnabled, setPrivateProjectChangeOrdersEnabled] = useState(false);
+  const [privateProjectCompletionsEnabled, setPrivateProjectCompletionsEnabled] = useState(false);
   const [customerRemindersEnabled, setCustomerRemindersEnabled] = useState(false);
   const [customerNotesEnabled, setCustomerNotesEnabled] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -82,6 +83,7 @@ export default function ContractorCustomersPage() {
     setPrivateProjectsEnabled(data.privateProjectsEnabled === true);
     setPrivateProjectFinancesEnabled(data.privateProjectFinancesEnabled === true);
     setPrivateProjectChangeOrdersEnabled(data.privateProjectChangeOrdersEnabled === true);
+    setPrivateProjectCompletionsEnabled(data.privateProjectCompletionsEnabled === true);
     setCustomerRemindersEnabled(data.customerRemindersEnabled === true);
     setCustomerNotesEnabled(data.customerNotesEnabled === true);
     setFollowUps(data.followUps);
@@ -275,7 +277,7 @@ export default function ContractorCustomersPage() {
                       <Link href={`/conversations?conversationId=${encodeURIComponent(project.conversationId)}`} className="text-rose-700 underline">{project.job.title}</Link> <span className="text-slate-500">({project.job.status})</span>
                     </li>)}</ul>
                   </div>}
-                  {privateProjectsEnabled && <PrivateCustomerProjects customerId={customer.id} financesEnabled={privateProjectFinancesEnabled} changeOrdersEnabled={privateProjectChangeOrdersEnabled} />}
+                  {privateProjectsEnabled && <PrivateCustomerProjects customerId={customer.id} financesEnabled={privateProjectFinancesEnabled} changeOrdersEnabled={privateProjectChangeOrdersEnabled} completionsEnabled={privateProjectCompletionsEnabled} />}
                 </article>
               ))}
               {limits.customers && <button type="button" disabled={saving || loadingMore} onClick={() => void loadMore()} className="text-sm font-semibold text-rose-700 underline disabled:opacity-50">{loadingMore ? "Loading customers..." : "Load more customers"}</button>}
