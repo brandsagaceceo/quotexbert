@@ -90,6 +90,15 @@ filtered listing and mobile interaction checks. The project-link database-ready
 flag must stay set while associations exist, including if its UI gate is off,
 so property moves can remove them. Real database concurrency and production
 remain unverified; its SQL proposal is unapplied.
+An owner-only, default-off JSON property **summary** is prepared behind
+`HOMEOWNER_PROPERTY_EXPORT_ENABLED`. It identifies gated sections it cannot
+include and lists selected project, history and private-file metadata; the
+download does not contain file contents, photographs, quotes, appointments or
+messages, is not importable, and is not a complete backup. It fails explicitly
+above 1,000 entries per section or 5 MB instead of silently truncating. Mocked
+ownership, gate, output-shape, size-limit and mobile download checks and
+TypeScript passed; real database snapshots, large exports, browser behavior in
+production and complete Passport portability remain unverified.
 The shared-photo and property-history assistant shortcuts passed focused
 no-model/no-credit and attached-photo checks; guidance does not enable these
 gated capabilities or access their records.

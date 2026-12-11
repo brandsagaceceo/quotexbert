@@ -58,6 +58,25 @@ export default function PropertyOrganizer({ projects }: { projects: { id: string
     if (!confirm(`Delete "${property.name}" and its history records? Projects will remain saved but will no longer be linked to this property. Remove any documents first.`)) return;
     if (await change("DELETE", { id: property.id }) && draft.id === property.id) setDraft(emptyDraft);
   };
+  const exportProperty = async (property: Property) => {
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/homeowner/properties/${encodeURIComponent(property.id)}/export`);
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || "Could not export the property summary.");
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        const link = document.createElement("a");
+        link.href = objectUrl; link.download = "quotexbert-property-summary.json"; document.body.appendChild(link);
+        link.click(); link.remove();
+      } finally { window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000); }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not export the property summary.");
+    } finally { setBusy(false); }
+  };
 
   return (
     <section className="mb-6 rounded-xl border border-gray-200 bg-white p-4 sm:p-6" aria-label="Private property organizer">
@@ -77,7 +96,9 @@ export default function PropertyOrganizer({ projects }: { projects: { id: string
               <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => void remove(property)}>Delete</button>
               <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => setHistoryProperty(historyProperty === property.id ? null : property.id)}>{historyProperty === property.id ? "Hide history" : "Property history"}</button>
               <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => setDocumentsProperty(documentsProperty === property.id ? null : property.id)}>{documentsProperty === property.id ? "Hide documents" : "Private documents and photos"}</button>
+              <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => void exportProperty(property)}>Export summary (JSON)</button>
             </div>
+            <p className="mt-1 text-gray-600">The summary contains private information but not file contents, photographs, quotes, appointments or messages. It is not a complete backup.</p>
             {historyProperty === property.id && <PropertyHistory propertyId={property.id} projects={projects.filter((project) => property.projects.some((item) => item.projectId === project.id))} />}
             {documentsProperty === property.id && <PropertyDocuments propertyId={property.id} projects={projects.filter((project) => property.projects.some((item) => item.projectId === project.id))} />}
           </li>)}
