@@ -13,10 +13,12 @@ import { getOpenAIClient, OPENAI_MODELS } from "@/lib/openai-client";
 import { prisma } from "@/lib/prisma";
 import { getContractorReceipt } from "@/lib/upload";
 import { getReceiptScope, type ReceiptSubject } from "@/lib/contractor-finances/receipts";
+import { isReceiptReconciliationEnabled } from "@/lib/contractor-finances/receipt-reconciliation";
 import type { ReceiptSuggestions } from "@/lib/contractor-finances/receipt-text";
 
 const MAX_OUTPUT_TOKENS = 500;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const RESULT_TTL_MS = 24 * 60 * 60 * 1000;
 const RECEIPT_SCHEMA = {
   type: "object", additionalProperties: false,
   required: ["merchant", "occurredOn", "subtotal", "tax", "total"],
@@ -29,10 +31,16 @@ const RECEIPT_SCHEMA = {
   },
 } as const;
 
+export function isReceiptAiRecoveryEnabled(): boolean {
+  return process.env.CONTRACTOR_RECEIPT_AI_RESULT_DATABASE_READY === "true" &&
+    process.env.CONTRACTOR_RECEIPT_AI_RESULT_CLEANUP_READY === "true" &&
+    isReceiptReconciliationEnabled();
+}
+
 export function isReceiptAiEnabled(): boolean {
   return process.env.CONTRACTOR_RECEIPT_AI_ENABLED === "true" &&
     isQuoteXbertAiEnabled() && isContractorAiCreditSpendingEnabled() &&
-    isContractorAutoPilotDatabaseReady();
+    isContractorAutoPilotDatabaseReady() && isReceiptAiRecoveryEnabled();
 }
 
 export function parseAiReceiptSuggestions(value: unknown): ReceiptSuggestions | null {
@@ -85,6 +93,7 @@ export async function suggestReceiptWithAi(subject: ReceiptSubject, id: string, 
     if (typeof data.requestId !== "string" || !isValidAiCreditRequestId(data.requestId)) {
       return NextResponse.json({ error: "A valid request ID is required." }, { status: 400 });
     }
+    const requestId = data.requestId;
     const [entry, settings] = await Promise.all([
       prisma.contractorJobFinancialEntry.findFirst({
         where: { ...actor.where, id: entryId, basis: "actual", category: { not: "revenue" } },
@@ -120,7 +129,7 @@ export async function suggestReceiptWithAi(subject: ReceiptSubject, id: string, 
       }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
     }
     const reserved = await reserveContractorAiCredits({
-      contractorId: actor.contractorId, requestId: data.requestId, operationType: "receipt",
+      contractorId: actor.contractorId, requestId, operationType: "receipt",
       model: meter.model, estimatedInputTokens: maxInputTokens, maxOutputTokens: MAX_OUTPUT_TOKENS,
       requiredCredits: maxCredits, config: meter,
       allowUniversalFallback: settings.allowUniversalCreditFallback && isUniversalAiCreditFallbackEnabled(),
@@ -171,12 +180,22 @@ export async function suggestReceiptWithAi(subject: ReceiptSubject, id: string, 
       if (!current?.receiptPath || receiptVersion(current.receiptPath, current.updatedAt) !== version ||
           currentSettings?.settingsRevision !== settings.settingsRevision || user?.role !== "contractor" || !user.isActive ||
           !isReceiptAiEnabled()) throw new Error("RECEIPT_AI_AUTHORIZATION_CHANGED");
-      return settleContractorAiCredits({ reservation: activeReservation, usage, actualCredits, providerCostUsdMicros }, tx);
+      const settled = await settleContractorAiCredits({ reservation: activeReservation, usage, actualCredits, providerCostUsdMicros }, tx);
+      const remainingCredits = settled.balanceCredits +
+        (settings.allowUniversalCreditFallback && isUniversalAiCreditFallbackEnabled() ? settled.universalBalanceCredits : 0);
+      await tx.contractorReceiptAiResult.create({
+        data: {
+          contractorId: actor.contractorId, requestId, entryId, receiptVersion: version,
+          suggestions, creditsCharged: actualCredits, remainingCredits,
+          expiresAt: new Date(Date.now() + RESULT_TTL_MS),
+        },
+      });
+      return { remainingCredits };
     }, { isolationLevel: "Serializable" });
     reservation = null;
     return NextResponse.json({
       suggestions, creditsCharged: actualCredits,
-      remainingCredits: settlement.balanceCredits + (settings.allowUniversalCreditFallback && isUniversalAiCreditFallbackEnabled() ? settlement.universalBalanceCredits : 0),
+      remainingCredits: settlement.remainingCredits,
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[CONTRACTOR RECEIPT AI] Request failed", { errorType: error instanceof Error ? error.name : "UnknownError" });
@@ -192,5 +211,39 @@ export async function suggestReceiptWithAi(subject: ReceiptSubject, id: string, 
         ? "Receipt analysis could not be confirmed. Check your credit history before retrying."
         : "Receipt analysis failed; any reserved credits were returned.",
     }, { status: 503 });
+  }
+}
+
+export async function recoverReceiptAiResult(subject: ReceiptSubject, id: string, entryId: string, request: Request) {
+  if (!isReceiptAiRecoveryEnabled()) return NextResponse.json({ error: "Receipt result recovery is not enabled." }, { status: 503 });
+  try {
+    const actor = await getReceiptScope(subject, id);
+    if ("response" in actor) return actor.response;
+    const requestId = new URL(request.url).searchParams.get("requestId");
+    if (!requestId || !isValidAiCreditRequestId(requestId)) return NextResponse.json({ error: "A valid request ID is required." }, { status: 400 });
+    const [entry, result] = await Promise.all([
+      prisma.contractorJobFinancialEntry.findFirst({
+        where: { ...actor.where, id: entryId, basis: "actual", category: { not: "revenue" } },
+        select: { receiptPath: true, updatedAt: true },
+      }),
+      prisma.contractorReceiptAiResult.findUnique({
+        where: { contractorId_requestId: { contractorId: actor.contractorId, requestId } },
+      }),
+    ]);
+    if (!entry?.receiptPath || !result || result.entryId !== entryId ||
+        result.expiresAt <= new Date() || result.receiptVersion !== receiptVersion(entry.receiptPath, entry.updatedAt)) {
+      return NextResponse.json({ error: "No recoverable result was found. Check your credit history before retrying." }, { status: 404 });
+    }
+    const suggestions = parseAiReceiptSuggestions(result.suggestions);
+    if (!suggestions || !Number.isSafeInteger(result.creditsCharged) || result.creditsCharged < 0 ||
+        !Number.isSafeInteger(result.remainingCredits) || result.remainingCredits < 0) {
+      throw new Error("RECEIPT_AI_RESULT_INVALID");
+    }
+    return NextResponse.json({
+      suggestions, creditsCharged: result.creditsCharged, remainingCredits: result.remainingCredits,
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    console.error("[CONTRACTOR RECEIPT AI] Recovery failed", { errorType: error instanceof Error ? error.name : "UnknownError" });
+    return NextResponse.json({ error: "Receipt result recovery failed. Check your credit history before retrying." }, { status: 503 });
   }
 }

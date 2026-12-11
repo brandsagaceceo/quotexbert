@@ -19,6 +19,7 @@ type Result = {
   receiptUploadsEnabled: boolean;
   receiptRemovalEnabled?: boolean;
   receiptAiEnabled?: boolean;
+  receiptAiRecoveryEnabled?: boolean;
 };
 type Form = { basis: FinancialBasis; category: FinancialCategory; amount: string; description: string; occurredOn: string; merchant: string; subtotal: string; tax: string };
 const emptyForm = (): Form => ({ basis: "actual", category: "materials", amount: "", description: "", occurredOn: "", merchant: "", subtotal: "", tax: "" });
@@ -403,7 +404,7 @@ export default function ContractorFinances({ id, isPrivateProject = false }: { i
               ? <>
                 <a href={`${base}/${encodeURIComponent(entry.id)}/receipt`} target="_blank" rel="noopener noreferrer" className="ml-3 text-sm font-semibold text-rose-700 underline">View receipt</a>
                 {result.receiptRemovalEnabled && <button type="button" disabled={saving} onClick={() => void removeReceipt(entry)} className="ml-3 text-sm font-semibold text-rose-700 underline disabled:opacity-50">Remove receipt</button>}
-                <ReceiptTextSuggestions url={`${base}/${encodeURIComponent(entry.id)}/receipt`} aiEnabled={result.receiptAiEnabled === true} disabled={saving} onApply={(suggestions) => {
+                <ReceiptTextSuggestions url={`${base}/${encodeURIComponent(entry.id)}/receipt`} aiEnabled={result.receiptAiEnabled === true} recoveryEnabled={result.receiptAiRecoveryEnabled === true} disabled={saving} onApply={(suggestions) => {
                   if (dirty && !window.confirm("Discard your unsaved entry changes and review these suggestions?")) return;
                   setEditing(entry.id);
                   setForm({

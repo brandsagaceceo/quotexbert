@@ -13,6 +13,10 @@ type ObjectRow = { pathname: string; contractorId: string; entryId: string; stat
 const objects = new Map<string, ObjectRow>();
 const references = new Set<string>();
 const deleted: string[] = [];
+const expiredResults = [
+  { contractorId: "owner", requestId: "expired", expiresAt: new Date("2026-12-10T11:00:00Z") },
+  { contractorId: "owner", requestId: "current", expiresAt: new Date("2026-12-10T13:00:00Z") },
+];
 let failDelete = false;
 function add(pathname: string, state: string, due: boolean, referenced = false) {
   objects.set(pathname, { pathname, contractorId: "owner", entryId: "entry", state,
@@ -34,6 +38,21 @@ const tx = {
 mock("@/lib/prisma", { prisma: {
   contractorReceiptObject: { findMany: async ({ where }: { where: { nextCheckAt: { lte: Date } } }) =>
     [...objects.values()].filter((row) => row.nextCheckAt <= where.nextCheckAt.lte).map(({ pathname }) => ({ pathname })).slice(0, 100) },
+  contractorReceiptAiResult: {
+    findMany: async ({ where }: { where: { expiresAt: { lte: Date } } }) =>
+      expiredResults.filter((item) => item.expiresAt <= where.expiresAt.lte)
+        .map(({ contractorId, requestId }) => ({ contractorId, requestId })),
+    deleteMany: async ({ where }: { where: { expiresAt: { lte: Date }; OR: Array<{ contractorId: string; requestId: string }> } }) => {
+      let count = 0;
+      for (let index = expiredResults.length - 1; index >= 0; index--) {
+        const item = expiredResults[index];
+        if (item && item.expiresAt <= where.expiresAt.lte && where.OR.some((key) => key.contractorId === item.contractorId && key.requestId === item.requestId)) {
+          expiredResults.splice(index, 1); count++;
+        }
+      }
+      return { count };
+    },
+  },
   $transaction: async (run: (client: typeof tx) => Promise<unknown>) => run(tx),
 } });
 mock("@/lib/upload", { deleteContractorReceipt: async (pathname: string) => {
@@ -47,6 +66,7 @@ async function main() {
   process.env.VERCEL_ENV = "preview";
   process.env.CRON_SECRET = "test-cron-secret";
   process.env.CONTRACTOR_RECEIPT_REGISTRY_DATABASE_READY = "true";
+  delete process.env.CONTRACTOR_RECEIPT_AI_RESULT_DATABASE_READY;
   delete process.env.CONTRACTOR_RECEIPT_RECONCILIATION_ENABLED;
   await assert.rejects(() => service.reconcileContractorReceipts(now), /RECEIPT_RECONCILIATION_DISABLED/);
   assert.equal((await route.GET(new Request("http://localhost", { headers: { authorization: "Bearer wrong" } }))).status, 401);
@@ -70,6 +90,10 @@ async function main() {
   assert.equal(objects.get("inconsistent")?.state, "deleting");
   assert.equal(objects.get("in-flight")?.state, "pending");
   assert.equal(objects.size, 7);
+  process.env.CONTRACTOR_RECEIPT_AI_RESULT_DATABASE_READY = "true";
+  const cleanup = await service.reconcileContractorReceipts(now);
+  assert.equal(cleanup.expiredAiResultsDeleted, 1);
+  assert.deepEqual(expiredResults.map((item) => item.requestId), ["current"]);
   failDelete = false;
   const next = new Date(now.getTime() + 2 * 86400_000);
   await service.reconcileContractorReceipts(next);

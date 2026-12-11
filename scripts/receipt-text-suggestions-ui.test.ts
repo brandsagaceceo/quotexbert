@@ -77,13 +77,18 @@ async function main() {
     for (const approve of [false, true]) {
       const page = await browser.newPage();
       try {
-        await page.setContent('<div id="root"></div>');
+        await page.route("http://receipt.test/", (route) => route.fulfill({ contentType: "text/html", body: '<div id="root"></div>' }));
+        await page.goto("http://receipt.test/");
         await page.addScriptTag({ path: join(dirname(require.resolve("react")), "umd", "react.development.js") });
         await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
         await page.addScriptTag({ content: `
           window.calls = [];
           Object.defineProperty(window.crypto, "randomUUID", { value: () => "receipt-request" });
           window.fetch = async (url, options) => {
+            if (!options || !options.body) {
+              window.calls.push({ url, recovery: true });
+              return { status: 200, ok: true, json: async () => ({ suggestions: { merchant: "Store", occurredOn: null, subtotal: null, tax: null, total: "11.30" }, creditsCharged: 4, remainingCredits: 96 }) };
+            }
             const body = JSON.parse(options.body); window.calls.push({ url, body });
             if (!body.approvedVersion) return { status: 409, ok: false, json: async () => ({ code: "AI_APPROVAL_REQUIRED", maxCredits: 10, receiptVersion: "version" }) };
             return { status: 200, ok: true, json: async () => ({ suggestions: { merchant: "Store", occurredOn: null, subtotal: null, tax: null, total: "11.30" }, creditsCharged: 4, remainingCredits: 96 }) };
@@ -96,7 +101,7 @@ async function main() {
             throw new Error("Unexpected import: " + name);
           };
           ${component}
-          ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.ReceiptTextSuggestions, { url: "/private-receipt", aiEnabled: true, disabled: false, onApply: (value) => { window.applied = value; } }));
+          ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.ReceiptTextSuggestions, { url: "/private-receipt", aiEnabled: true, recoveryEnabled: true, disabled: false, onApply: (value) => { window.applied = value; } }));
         ` });
         page.on("dialog", async (dialog) => {
           assert.match(dialog.message(), /private receipt.*10 AI credits/);
@@ -106,14 +111,17 @@ async function main() {
         if (approve) {
           await page.getByText("Total: 11.30").waitFor();
           assert.equal(await page.evaluate(() => (window as unknown as { applied?: unknown }).applied), undefined);
+          await page.getByRole("button", { name: "Recover last AI result" }).click();
+          await page.getByText("Recovered AI suggestions.", { exact: false }).waitFor();
           await page.getByRole("button", { name: "Review suggestions in expense form" }).click();
           assert.equal(await page.evaluate(() => (window as unknown as { applied: { total: string } }).applied.total), "11.30");
         } else {
           await page.getByText("AI request cancelled.", { exact: false }).waitFor();
         }
         const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ body: Record<string, unknown> }> }).calls);
-        assert.equal(calls.length, approve ? 2 : 1);
+        assert.equal(calls.length, approve ? 3 : 1);
         if (approve) assert.deepEqual(calls[1]?.body, { requestId: "receipt-request", approvedVersion: "version", approvedMaxCredits: 10 });
+        if (approve) assert.match((calls[2] as unknown as { url: string }).url, /requestId=receipt-request/);
       } finally { await page.close(); }
     }
     console.log("Receipt text suggestion interface checks passed");

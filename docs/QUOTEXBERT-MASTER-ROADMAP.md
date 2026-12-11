@@ -569,24 +569,34 @@ Separately, attached receipts can prepare AI suggestions through the existing
 private receipt and prepaid credit infrastructure for both assigned jobs and
 private projects. The contractor sees the maximum credit charge and explicitly
 approves sending the image to the provider; suggestions enter the existing
-editable form only on request and are never saved automatically. The server
+editable form only on request and are never saved as expense fields automatically. The server
 revalidates the receipt and spending settings, reserves credits, meters actual
 usage and returns reservations on handled failures. A changed receipt requires
-a fresh approval. AI receipt suggestions are **prepared / default off**, not
+a fresh approval. A proposed short-lived result record is now created in the
+same database transaction as credit settlement, allowing the same browser tab
+to recover suggestions for up to 24 hours without a second provider call.
+Recovery rechecks contractor ownership and receipt version, and remains
+available when AI spending is disabled. The existing receipt reconciliation
+endpoint deletes expired records in batches when the result database is ready;
+records can remain stored beyond expiry until that endpoint actually runs.
+AI receipt suggestions are **prepared / default off**, not
 production-verified. They require `CONTRACTOR_RECEIPT_AI_ENABLED`, the
 existing assistant, receipt, AutoPilot settings and credit-spending gates,
 configured economical-model rates, a conservative verified
 `CONTRACTOR_RECEIPT_AI_MAX_INPUT_TOKENS`, a configured provider and the global
-request limit. No rates, limits or flags were enabled. The provider may incur
+request limit. They also require the unexecuted
+`docs/proposals/contractor-receipt-ai-results.sql` proposal,
+`CONTRACTOR_RECEIPT_AI_RESULT_DATABASE_READY`,
+`CONTRACTOR_RECEIPT_AI_RESULT_CLEANUP_READY`, and an operationally verified
+receipt-reconciliation schedule. No schema, schedule, rates, limits or flags
+were enabled. The provider may incur
 cost even when a failed or oversized operation is refunded to the contractor.
 Focused mocked API/UI and TypeScript checks passed, not real provider, storage
 or database tests. Before enabling, review receipt privacy and provider terms,
-verify the input bound for the selected model, test transactional races and
-provider billing, and provide recovery for interrupted requests: the current
-wallet only releases an expired reservation when the same request is retried,
-and results are not persisted for recovery after a lost response. Uncertain
-settlement is reported without promising a refund. Keep this disabled until
-these operational requirements are approved and verified.
+verify the input bound and retention operations, and test transactional races,
+provider billing and interrupted-reservation reconciliation against real
+services. Uncertain settlement is reported without promising a refund. Keep this
+disabled until these operational requirements are approved and verified.
 
 ## Connected content continuation — 2026-12-10
 

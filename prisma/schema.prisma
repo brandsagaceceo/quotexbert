@@ -942,11 +942,30 @@ model ContractorJobFinancialEntry {
   receiptPath  String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  aiSuggestions ContractorReceiptAiResult[]
 
   @@index([contractorId, jobId, occurredOn])
   @@index([contractorId, savedProjectId, occurredOn])
   @@index([receiptPath])
   @@map("contractor_job_financial_entries")
+}
+
+model ContractorReceiptAiResult {
+  contractorId    String
+  requestId       String
+  entryId         String
+  entry           ContractorJobFinancialEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  receiptVersion  String
+  suggestions     Json
+  creditsCharged  Int
+  remainingCredits Int
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+
+  @@id([contractorId, requestId])
+  @@index([expiresAt])
+  @@index([entryId])
+  @@map("contractor_receipt_ai_results")
 }
 
 model ContractorReceiptObject {

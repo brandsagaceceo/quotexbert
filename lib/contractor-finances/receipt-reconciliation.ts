@@ -10,14 +10,15 @@ export function isReceiptReconciliationEnabled(): boolean {
       (process.env.QUOTEXBERT_PREVIEW_ISOLATED === "true" && process.env.CONTRACTOR_RECEIPT_RECONCILIATION_PREVIEW_ENABLED === "true"));
 }
 
-export async function reconcileContractorReceipts(now = new Date()): Promise<{ checked: number; retained: number; deletionAttempts: number; failed: number }> {
+export async function reconcileContractorReceipts(now = new Date()): Promise<{ checked: number; retained: number; deletionAttempts: number; failed: number; expiredAiResultsDeleted?: number }> {
   if (!isReceiptReconciliationEnabled()) throw new Error("RECEIPT_RECONCILIATION_DISABLED");
   const candidates = await prisma.contractorReceiptObject.findMany({
     where: { nextCheckAt: { lte: now } },
     orderBy: [{ nextCheckAt: "asc" }, { pathname: "asc" }], take: 100,
     select: { pathname: true },
   });
-  const result = { checked: 0, retained: 0, deletionAttempts: 0, failed: 0 };
+  const result: { checked: number; retained: number; deletionAttempts: number; failed: number; expiredAiResultsDeleted?: number } =
+    { checked: 0, retained: 0, deletionAttempts: 0, failed: 0 };
   for (const candidate of candidates) {
     try {
       const decision = await prisma.$transaction(async (tx) => {
@@ -52,6 +53,26 @@ export async function reconcileContractorReceipts(now = new Date()): Promise<{ c
     } catch (error) {
       result.failed++;
       console.error("[CONTRACTOR RECEIPT RECONCILIATION] Check failed", { errorType: error instanceof Error ? error.name : "UnknownError" });
+    }
+  }
+  if (process.env.CONTRACTOR_RECEIPT_AI_RESULT_DATABASE_READY === "true") {
+    try {
+      const expired = await prisma.contractorReceiptAiResult.findMany({
+        where: { expiresAt: { lte: now } },
+        orderBy: { expiresAt: "asc" }, take: 100,
+        select: { contractorId: true, requestId: true },
+      });
+      const deleted = expired.length
+        ? await prisma.contractorReceiptAiResult.deleteMany({
+            where: { expiresAt: { lte: now }, OR: expired },
+          })
+        : { count: 0 };
+      result.expiredAiResultsDeleted = deleted.count;
+    } catch (error) {
+      result.failed++;
+      console.error("[CONTRACTOR RECEIPT RECONCILIATION] AI result cleanup failed", {
+        errorType: error instanceof Error ? error.name : "UnknownError",
+      });
     }
   }
   return result;

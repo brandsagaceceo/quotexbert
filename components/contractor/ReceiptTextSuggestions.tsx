@@ -7,7 +7,7 @@ type BrowserTextDetector = new () => {
   detect(image: ImageBitmap): Promise<Array<{ rawValue: string }>>;
 };
 
-export function ReceiptTextSuggestions({ url, aiEnabled = false, onApply, disabled }: { url?: string; aiEnabled?: boolean; onApply: (value: ReceiptSuggestions) => void; disabled: boolean }) {
+export function ReceiptTextSuggestions({ url, aiEnabled = false, recoveryEnabled = false, onApply, disabled }: { url?: string; aiEnabled?: boolean; recoveryEnabled?: boolean; onApply: (value: ReceiptSuggestions) => void; disabled: boolean }) {
   const [suggestions, setSuggestions] = useState<ReceiptSuggestions | null>(null);
   const [pastedText, setPastedText] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -30,10 +30,11 @@ export function ReceiptTextSuggestions({ url, aiEnabled = false, onApply, disabl
           typeof data.receiptVersion !== "string") {
         throw new Error(data.error || "Unable to prepare AI receipt suggestions.");
       }
-      if (!window.confirm(`This sends your private receipt to the AI provider and may use up to ${data.maxCredits.toLocaleString()} AI credits. Approve?`)) {
+      if (!window.confirm(`This sends your private receipt to the AI provider and may use up to ${data.maxCredits.toLocaleString()} AI credits. Suggestions are temporarily stored for recovery and expire after 24 hours; deletion follows the next cleanup. Approve?`)) {
         setNotice("AI request cancelled. No credits were reserved or charged.");
         return;
       }
+      sessionStorage.setItem(`receipt-ai:${url}`, requestId);
       response = await send({ requestId, approvedVersion: data.receiptVersion, approvedMaxCredits: data.maxCredits });
       data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to analyze the receipt.");
@@ -41,8 +42,26 @@ export function ReceiptTextSuggestions({ url, aiEnabled = false, onApply, disabl
         throw new Error("The AI result could not be verified. Check your credit history before retrying.");
       }
       setSuggestions(data.suggestions);
-      setNotice(`AI credits charged: ${data.creditsCharged.toLocaleString()}. Remaining: ${data.remainingCredits.toLocaleString()}. Review every field before saving.`);
+      setNotice(`AI credits charged: ${data.creditsCharged.toLocaleString()}. Balance after this request: ${data.remainingCredits.toLocaleString()}. Review every field before saving.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to analyze the receipt."); }
+    finally { setBusy(false); }
+  };
+
+  const recoverAi = async () => {
+    if (!url || busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const requestId = sessionStorage.getItem(`receipt-ai:${url}`);
+      if (!requestId) throw new Error("No earlier AI request is available in this browser tab.");
+      const response = await fetch(`${url}/ai?requestId=${encodeURIComponent(requestId)}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to recover receipt suggestions.");
+      if (!data.suggestions || typeof data.suggestions !== "object" || !Number.isSafeInteger(data.creditsCharged) || !Number.isSafeInteger(data.remainingCredits)) {
+        throw new Error("The AI result could not be verified. Check your credit history before retrying.");
+      }
+      setSuggestions(data.suggestions);
+      setNotice(`Recovered AI suggestions. Credits charged: ${data.creditsCharged.toLocaleString()}. Balance after that request: ${data.remainingCredits.toLocaleString()}. Review every field before saving.`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to recover receipt suggestions."); }
     finally { setBusy(false); }
   };
 
@@ -88,6 +107,8 @@ export function ReceiptTextSuggestions({ url, aiEnabled = false, onApply, disabl
     </>}
     <button type="button" disabled={busy || disabled || (!url && !file)} onClick={scan} className="font-semibold text-rose-700 underline disabled:opacity-50">{busy ? "Reading receipt..." : "Suggest receipt details"}</button>
     {url && aiEnabled && <button type="button" disabled={busy || disabled} onClick={scanWithAi} className="ml-3 font-semibold text-rose-700 underline disabled:opacity-50">Suggest with AI</button>}
+    {url && recoveryEnabled && <button type="button" disabled={busy || disabled} onClick={recoverAi} className="ml-3 font-semibold text-rose-700 underline disabled:opacity-50">Recover last AI result</button>}
+    {url && recoveryEnabled && <p className="mt-1 text-slate-600">AI suggestions can be recovered in this browser tab for up to 24 hours if the receipt has not changed.</p>}
     <p className="mt-1 text-slate-600">The standard suggestion button uses your browser&apos;s optional text recognition, not a paid AI service. Results may be incomplete or wrong; review every field before saving.</p>
     <details className="mt-2">
       <summary className="cursor-pointer font-semibold text-rose-700">Paste recognized receipt text</summary>
