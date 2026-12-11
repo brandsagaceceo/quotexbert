@@ -17,6 +17,7 @@ export const dynamic = "force-dynamic";
 
 const EDITABLE_STATUSES = new Set(['draft', 'open', 'reviewing']);
 const SAFE_ASSIGNED_FIELDS = new Set(['photos']);
+const PHOTO_ONLY_STATUSES = new Set(['assigned', 'in_progress']);
 
 function cleanText(value: unknown, maxLength: number): string | undefined {
   if (typeof value !== 'string') return undefined;
@@ -83,7 +84,7 @@ export async function GET(
     return NextResponse.json({
       ...job,
       photos: parsePhotoList(job.photos),
-      canEdit: EDITABLE_STATUSES.has(job.status) || job.status === 'assigned',
+      canEdit: EDITABLE_STATUSES.has(job.status) || PHOTO_ONLY_STATUSES.has(job.status),
       readOnly: job.status === 'completed' || job.status === 'closed',
     });
   } catch (error) {
@@ -178,12 +179,15 @@ export async function PATCH(
       return NextResponse.json({ error: 'Completed jobs are read only' }, { status: 409 });
     }
 
-    const changedKeys = Object.keys(body).filter((key) => key !== 'homeownerId');
-    if (job.status === 'assigned' && changedKeys.some((key) => !SAFE_ASSIGNED_FIELDS.has(key))) {
+    const changedKeys = Object.keys(body).filter((key) => key !== 'homeownerId' && key !== 'confirmPhotoSharing');
+    if (PHOTO_ONLY_STATUSES.has(job.status) && changedKeys.some((key) => !SAFE_ASSIGNED_FIELDS.has(key))) {
       return NextResponse.json({ error: 'A selected contractor is attached to this job. Only photos can be updated.' }, { status: 409 });
     }
+    if (job.status === 'in_progress' && typeof body.photos !== 'undefined' && body.confirmPhotoSharing !== true) {
+      return NextResponse.json({ error: 'Confirm that job photos may be visible to contractors with access before saving.' }, { status: 400 });
+    }
 
-    if (!EDITABLE_STATUSES.has(job.status) && job.status !== 'assigned') {
+    if (!EDITABLE_STATUSES.has(job.status) && !PHOTO_ONLY_STATUSES.has(job.status)) {
       return NextResponse.json({ error: 'This job cannot be edited in its current state' }, { status: 409 });
     }
 
@@ -235,16 +239,26 @@ export async function PATCH(
     const shouldNotifyApplicants = importantFieldsChanged(job, updateData) && job.applications.length > 0;
 
     // Update the job
-    const updatedJob = await prisma.lead.update({
+    const updated = await prisma.lead.updateMany({
       where: {
-        id: resolvedParams.id
-      },
-      data: updateData,
+        id: resolvedParams.id,
+        homeownerId: authResult.user.dbUserId,
+        status: job.status,
+        photos: job.photos,
+        ...homeownerLeadVisibilityWhere(authResult.user.dbUserId),
+      }, data: updateData,
+    });
+    if (updated.count !== 1) {
+      return NextResponse.json({ error: 'The job changed while saving. Reload and review it before trying again.' }, { status: 409 });
+    }
+    const updatedJob = await prisma.lead.findFirst({
+      where: { id: resolvedParams.id, homeownerId: authResult.user.dbUserId, ...homeownerLeadVisibilityWhere(authResult.user.dbUserId) },
       include: {
         applications: true,
         aiEstimate: { select: { id: true } },
       },
     });
+    if (!updatedJob) return NextResponse.json({ error: 'Job updated but could not be reloaded. Refresh before trying again.' }, { status: 409 });
     if (nextPhotos) {
       const retainedPhotos = new Set(nextPhotos);
       await deleteUnreferencedPrivatePhotos(

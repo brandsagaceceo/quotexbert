@@ -29,6 +29,7 @@ export default function EditJobPage() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [readOnly, setReadOnly] = useState(false);
+  const photoOnly = status === 'assigned' || status === 'in_progress';
 
   // Load job data
   useEffect(() => {
@@ -82,10 +83,11 @@ export default function EditJobPage() {
       return;
     }
 
-    if (!formData.title || !formData.category || !formData.description || !formData.city || !formData.province) {
+    if (!photoOnly && (!formData.title || !formData.category || !formData.description || !formData.city || !formData.province)) {
       setError("Please fill in all required fields: Title, Category, Description, City, and Province.");
       return;
     }
+    if (photoOnly && !window.confirm("Photos saved to this posted job may be visible to contractors with access. Continue?")) return;
 
     setIsSubmitting(true);
     setError("");
@@ -96,7 +98,7 @@ export default function EditJobPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
+        body: JSON.stringify(photoOnly ? { photos, confirmPhotoSharing: true } : {
           title: formData.title,
           description: formData.description,
           category: formData.category,
@@ -151,7 +153,7 @@ export default function EditJobPage() {
           <p className="text-gray-600">Update your job details</p>
         </CardHeader>
         <CardContent>
-          {status === 'assigned' && (
+          {photoOnly && (
             <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-lg text-amber-800">
               A contractor has been selected for this job. To protect the agreement, only photos can be updated.
             </div>
@@ -175,7 +177,7 @@ export default function EditJobPage() {
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="e.g., Kitchen Renovation"
-                disabled={readOnly || status === 'assigned'}
+                disabled={readOnly || photoOnly}
                 required
               />
             </div>
@@ -190,7 +192,7 @@ export default function EditJobPage() {
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                disabled={readOnly || status === 'assigned'}
+                disabled={readOnly || photoOnly}
                 required
               >
                 <option value="">Select a category</option>
@@ -214,7 +216,7 @@ export default function EditJobPage() {
                 rows={6}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Describe your project in detail..."
-                disabled={readOnly || status === 'assigned'}
+                disabled={readOnly || photoOnly}
                 required
               />
             </div>
@@ -231,7 +233,7 @@ export default function EditJobPage() {
                 onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="e.g., $5,000 - $10,000"
-                disabled={readOnly || status === 'assigned'}
+                disabled={readOnly || photoOnly}
               />
             </div>
 
@@ -247,7 +249,7 @@ export default function EditJobPage() {
                 onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="e.g., Toronto"
-                disabled={readOnly || status === 'assigned'}
+                disabled={readOnly || photoOnly}
                 required
               />
             </div>
@@ -263,7 +265,7 @@ export default function EditJobPage() {
                   value={formData.province}
                   onChange={(e) => setFormData({ ...formData, province: e.target.value })}
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  disabled={readOnly || status === 'assigned'}
+                  disabled={readOnly || photoOnly}
                   required
                 >
                   <option value="ON">Ontario</option>
@@ -295,7 +297,7 @@ export default function EditJobPage() {
                 onChange={(e) => setFormData({ ...formData, zipCode: e.target.value })}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="e.g., M5H 2N2"
-                disabled={readOnly || status === 'assigned'}
+                disabled={readOnly || photoOnly}
               />
             </div>
 
