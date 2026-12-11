@@ -64,8 +64,18 @@ the contractor to approve that maximum and the server recalculates it on
 execution. It shows the actual charge and remaining balance after settlement.
 Navigation shortcuts still make no AI request. Focused mocked API/UI checks
 and TypeScript passed; database-backed charging, restoration and production
-are unverified. Older standalone AI quote endpoints have not yet been
-integrated with this approval and wallet flow; do not treat them as metered.
+are unverified. The standalone contractor quote-draft page now delegates to
+that same assistant and wallet. Only an active contractor can use this path;
+it shows the maximum credit charge and provider-data consent before generation,
+then shows the actual charge and remaining balance. Its editable output is
+plain text and must be reviewed; it does not promise a legally complete
+contract or fabricate a template when the model is unavailable. Focused
+mocked approval, role, output and TypeScript checks passed, but real provider
+and wallet behavior remain unverified. The separate older homeowner estimator
+endpoint is not part of this contractor-wallet flow.
+The assistant reports failed credit restoration or an uncertain settlement
+explicitly and directs contractors to support or credit history rather than
+implying a refund. Failure-path tests are mocked.
 
 The existing approved-estimate path now distinguishes a handled failure with a
 released reservation from an uncertain settlement or failed release, and tells

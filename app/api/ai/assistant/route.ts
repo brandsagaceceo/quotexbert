@@ -170,6 +170,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (
+    typeof body === "object" &&
+    body !== null &&
+    !Array.isArray(body) &&
+    (body as Record<string, unknown>).contractorOnly === true &&
+    role !== "contractor"
+  ) {
+    return NextResponse.json(
+      { error: "An active contractor account is required." },
+      { status: 403 },
+    );
+  }
+
   if (role !== "homeowner" && chat.photos.length > 0) {
     return NextResponse.json(
       { error: "Photo analysis is available to homeowners only" },
@@ -502,6 +515,7 @@ export async function POST(request: NextRequest) {
   }
 
   let creditReservation: AiCreditReservation | null = null;
+  let settlementStarted = false;
   try {
     const imageParts = await Promise.all(
       chat.photos.map(async (photo) => {
@@ -836,6 +850,7 @@ export async function POST(request: NextRequest) {
       ) {
         throw new Error("AI_USAGE_METERING_INVALID");
       }
+      settlementStarted = true;
       const settlement = await settleContractorAiCredits({
         reservation: creditReservation,
         usage,
@@ -877,11 +892,13 @@ export async function POST(request: NextRequest) {
           : null,
     });
   } catch (error) {
+    let releaseFailed = false;
     if (creditReservation) {
       try {
         await releaseContractorAiCredits(creditReservation);
         creditReservation = null;
       } catch (refundError) {
+        releaseFailed = true;
         console.error("[AI Assistant] Failed to release reserved credits", {
           errorType:
             refundError instanceof Error ? refundError.name : "UnknownError",
@@ -900,9 +917,13 @@ export async function POST(request: NextRequest) {
       error.message === "AI_ASSISTANT_INVALID_RESPONSE";
     return NextResponse.json(
       {
-        error: invalidResponse
-          ? "Assistant response could not be validated."
-          : "AI assistant request failed",
+        error: releaseFailed
+          ? "AI request failed and credit restoration could not be confirmed. Contact support before retrying."
+          : settlementStarted
+            ? "AI request could not be confirmed. Check your credit history before retrying."
+            : invalidResponse
+              ? "Assistant response could not be validated."
+              : "AI assistant request failed",
       },
       { status: invalidResponse ? 502 : 503 },
     );
