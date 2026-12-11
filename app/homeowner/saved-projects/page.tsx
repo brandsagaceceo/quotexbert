@@ -490,7 +490,7 @@ export default function SavedProjectsPage() {
                   <BlogProductRecommendations category={recommendationCategory} surface="saved_project" />
                 )}
                 {timelineProject === project.id && <SavedProjectTimeline projectId={project.id} />}
-                {activityProject === project.id && project.postedAsLeadId && <SavedProjectJobOverview jobId={project.postedAsLeadId} />}
+                {activityProject === project.id && project.postedAsLeadId && <SavedProjectJobOverview jobId={project.postedAsLeadId} jobStatus={project.postedAsLead?.status ?? null} />}
                 {editing?.id === project.id && (
                   <form onSubmit={handleSaveEdit} className="mt-4 space-y-3 border-t border-gray-200 pt-4">
                     <label className="block text-sm font-medium text-gray-700">

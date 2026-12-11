@@ -12,7 +12,7 @@ const quotesSchema = z.array(z.object({
 }));
 type Quote = z.infer<typeof quotesSchema>[number];
 
-export default function SavedProjectJobOverview({ jobId }: { jobId: string }) {
+export default function SavedProjectJobOverview({ jobId, jobStatus }: { jobId: string; jobStatus: string | null }) {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -38,6 +38,8 @@ export default function SavedProjectJobOverview({ jobId }: { jobId: string }) {
   return <section className="mt-4 border-t border-gray-200 pt-4" aria-label="Posted project activity">
     <h4 className="font-semibold text-gray-900">Posted project activity</h4>
     <p className="mt-1 text-sm text-gray-600">Quotes and appointments are linked to the posted job, not to your private timeline.</p>
+    {jobStatus === "pending_completion" && <p className="mt-2 text-sm text-amber-800">The contractor marked this job complete. <Link className="font-semibold underline" href={`/homeowner/jobs/${encodeURIComponent(jobId)}`}>Review and confirm the work</Link>.</p>}
+    {jobStatus === "completed" && <p className="mt-2 text-sm text-green-800">The homeowner has confirmed this job complete. <Link className="font-semibold underline" href={`/homeowner/jobs/${encodeURIComponent(jobId)}`}>View job</Link>.</p>}
     <h5 className="mt-3 text-sm font-semibold">Quotes</h5>
     {loading && <p className="text-sm">Loading quotes...</p>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

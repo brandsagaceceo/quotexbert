@@ -33,7 +33,7 @@ async function main() {
       };
       const exports = {};
       ${code}
-      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { jobId: "job1" }));
+      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { jobId: "job1", jobStatus: "pending_completion" }));
     ` });
     const quote = page.getByRole("link", { name: "Kitchen quote" });
     await quote.waitFor();
@@ -41,6 +41,7 @@ async function main() {
     assert.equal(await page.getByText("Other quote").count(), 0);
     await page.getByText("Appointments for job1").waitFor();
     assert.equal(await page.getByRole("link", { name: "Open job messages" }).getAttribute("href"), "/messages?leadId=job1");
+    assert.equal(await page.getByRole("link", { name: "Review and confirm the work" }).getAttribute("href"), "/homeowner/jobs/job1");
     console.log("Posted project shows only its quotes and links its existing appointment and message workflows");
   } finally { await browser.close(); }
 }

@@ -76,6 +76,9 @@ export default function SavedProjectTimeline({ projectId }: { projectId: string 
       <p className="mt-1 text-sm text-gray-600">Track your own planned dates and progress. These entries are private and are not contractor confirmations.</p>
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       {!loaded && error && <button type="button" className="mt-2 text-sm text-rose-700 underline" disabled={busy} onClick={() => void load()}>Retry</button>}
+      {loaded && milestones.length > 0 && <p className="mt-2 text-sm text-gray-700">
+        {milestones.filter((milestone) => milestone.status === "completed").length} of {milestones.length} {nextCursor ? "loaded milestones" : "milestones"} marked complete by you.
+      </p>}
       <ul className="mt-3 space-y-2">
         {milestones.map((milestone) => (
           <li key={milestone.id} className="rounded border border-gray-200 p-3 text-sm">

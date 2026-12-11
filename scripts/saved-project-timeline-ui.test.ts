@@ -41,6 +41,7 @@ async function main() {
     await page.getByLabel("Your progress").selectOption("completed");
     await page.getByRole("button", { name: "Save milestone" }).click();
     await page.getByText("2027-02-28 · completed").waitFor();
+    await page.getByText("1 of 1 milestones marked complete by you.").waitFor();
     await page.getByRole("button", { name: "Delete" }).click();
     await page.getByText("Plumbing", { exact: true }).waitFor({ state: "detached" });
     const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string }> }).calls);
