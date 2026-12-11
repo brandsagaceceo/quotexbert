@@ -73,6 +73,18 @@ the contractor to check history or contact support instead of claiming a
 refund. Focused mocked failure checks and TypeScript passed; real transaction
 and recovery behavior remain unverified.
 
+Interrupted AI reservations now have a separately gated, authenticated
+reconciliation endpoint. It scans bounded batches of reservations at least
+15 minutes old and uses the existing idempotent wallet refund; it does not
+reissue provider requests or enable AI spending. It reports failed checks and
+whether universal-wallet reconciliation was skipped. It requires the existing
+prepaid wallet and `CONTRACTOR_AI_CREDIT_RECONCILIATION_ENABLED`; isolated
+preview additionally requires the preview-specific gate. Nothing schedules
+or enables this endpoint. Operators must investigate skipped wallets, failures
+and malformed records. Focused mocked checks cover the gates, stale and current
+reservations, invalid records, refunds and retry behavior; PostgreSQL race
+behavior, recovery after response loss and production remain unverified.
+
 AutoPilot can now prepare an estimate approval request after a successful
 eligible run when the contractor has opted in and the separately default-off
 `CONTRACTOR_AUTOPILOT_ESTIMATE_QUEUE_ENABLED` gate and existing AutoPilot,

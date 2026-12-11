@@ -20,7 +20,7 @@ const AI_SOURCES: readonly CreditLedgerSource[] = [
   "legacy",
   "administrative",
 ];
-const RESERVATION_TTL_MS = 15 * 60 * 1000;
+export const AI_CREDIT_RESERVATION_TTL_MS = 15 * 60 * 1000;
 const METERING_KEY_PREFIXES = [
   "contractor-ai-reserve:",
   "contractor-ai-settle:",
@@ -614,7 +614,7 @@ export async function reserveContractorAiCredits(input: {
             createdAt: entry.createdAt,
           })),
         ];
-        const staleBefore = new Date(Date.now() - RESERVATION_TTL_MS);
+        const staleBefore = new Date(Date.now() - AI_CREDIT_RESERVATION_TTL_MS);
         if (
           allStaleReservations.length > 0 &&
           allStaleReservations.every(
@@ -806,6 +806,9 @@ export async function releaseContractorAiCredits(
           const metadata = metadataRecord(entry.metadata);
           if (metadata.meteringStatus === "settled") continue;
           if (metadata.meteringStatus === "refunded") continue;
+          if (metadata.meteringStatus !== "reserved") {
+            throw new Error("AI_CREDIT_RESERVATION_INVALID_STATUS");
+          }
           const refund = await postAiCreditEntry(
             {
               contractorId: reservation.contractorId,
@@ -846,6 +849,9 @@ export async function releaseContractorAiCredits(
           const metadata = metadataRecord(entry.metadata);
           if (metadata.meteringStatus === "settled") continue;
           if (metadata.meteringStatus === "refunded") continue;
+          if (metadata.meteringStatus !== "reserved") {
+            throw new Error("UNIVERSAL_AI_RESERVATION_INVALID_STATUS");
+          }
           const refund = await postUniversalCreditEntry(
             {
               contractorId: reservation.contractorId,
