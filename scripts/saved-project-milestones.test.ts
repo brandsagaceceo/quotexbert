@@ -12,6 +12,7 @@ function mock(name: string, exports: object) {
 
 let homeownerIds = ["owner"];
 let databaseCalls = 0;
+let milestoneVersion = new Date("2100-01-01T00:00:00.000Z");
 const records: Array<{ id: string; projectId: string; title: string; notes: string; plannedDate: string | null; status: string }> = [];
 const owns = (project: { id: string; homeownerId: { in: string[] } }) =>
   project.id === "project" && project.homeownerId.in.includes("owner");
@@ -29,11 +30,15 @@ mock("@/lib/prisma", { prisma: {
     },
     findMany: async ({ where }: { where: { project: Parameters<typeof owns>[0] } }) => owns(where.project) ? records : [],
     findFirst: async ({ where }: { where: { id: string; project: Parameters<typeof owns>[0] } }) =>
-      owns(where.project) && records.some((item) => item.id === where.id) ? { id: where.id } : null,
-    updateMany: async ({ where, data }: { where: { id: string; project: Parameters<typeof owns>[0] }; data: Partial<(typeof records)[number]> }) => {
+      owns(where.project) && records.some((item) => item.id === where.id) ? { id: where.id, updatedAt: milestoneVersion } : null,
+    updateMany: async ({ where, data }: { where: { id: string; project: Parameters<typeof owns>[0]; updatedAt: Date }; data: Partial<(typeof records)[number]> & { updatedAt: Date } }) => {
       const record = owns(where.project) && records.find((item) => item.id === where.id);
       if (!record) return { count: 0 };
-      Object.assign(record, data); return { count: 1 };
+      assert.equal(where.updatedAt.getTime(), milestoneVersion.getTime());
+      assert.ok(data.updatedAt.getTime() > milestoneVersion.getTime());
+      milestoneVersion = data.updatedAt;
+      const { updatedAt: _updatedAt, ...fields } = data;
+      Object.assign(record, fields); return { count: 1 };
     },
     deleteMany: async ({ where }: { where: { id: string; project: Parameters<typeof owns>[0] } }) => {
       const index = owns(where.project) ? records.findIndex((item) => item.id === where.id) : -1;
@@ -71,6 +76,7 @@ async function main() {
   assert.equal((await route.GET(request("GET", undefined, "?cursor=other"), params)).status, 400);
   assert.equal((await route.PATCH(request("PATCH", { ...input, id: "other" }), params)).status, 404);
   assert.equal((await route.PATCH(request("PATCH", { ...input, id: "milestone", status: "completed" }), params)).status, 200);
+  assert.equal(milestoneVersion.toISOString(), "2100-01-01T00:00:00.001Z");
   assert.equal(records[0]?.status, "completed");
   homeownerIds = ["other"];
   assert.equal((await route.DELETE(request("DELETE", { id: "milestone" }), params)).status, 404);

@@ -28,7 +28,11 @@ async function main() {
         return { ok: true, json: async () => ({ milestones, nextCursor: null }) };
       };
       window.confirm = () => true;
-      const require = (name) => { if (name === "react") return window.React; throw new Error(name); };
+      const require = (name) => {
+        if (name === "react") return window.React;
+        if (name === "@/components/SharedProjectMilestones") return { __esModule: true, default: () => null };
+        throw new Error(name);
+      };
       const exports = {};
       ${code}
       ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { projectId: "project" }));

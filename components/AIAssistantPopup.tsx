@@ -601,7 +601,7 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
         /^(open|show) my project timeline[.!?]*$/i.test(message)) {
       setMessages((prev) => [...prev, {
         role: 'assistant',
-        content: 'When available, open a saved project and choose Project timeline to record your own dates and progress. Entries are private and do not confirm work with a contractor.',
+        content: 'When available, open a saved project and choose Project timeline to record your own dates and progress. Entries remain private unless you explicitly share them; personal progress is not a contractor confirmation.',
         actions: [{ label: 'Open Saved Projects', href: '/homeowner/saved-projects', variant: 'primary' }],
       }]);
       return;

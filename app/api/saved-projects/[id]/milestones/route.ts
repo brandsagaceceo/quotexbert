@@ -70,10 +70,16 @@ export async function PATCH(request: Request, { params }: Context) {
     const milestoneId = body && typeof body === "object" && "id" in body ? body.id : null;
     if (!input || typeof milestoneId !== "string" || !milestoneId || milestoneId.length > 200)
       return NextResponse.json({ error: "Check the milestone details." }, { status: 400, headers });
-    const result = await prisma.savedProjectMilestone.updateMany({
-      where: { id: milestoneId, project: actor.where }, data: input,
+    const current = await prisma.savedProjectMilestone.findFirst({
+      where: { id: milestoneId, project: actor.where }, select: { updatedAt: true },
     });
-    if (result.count !== 1) return NextResponse.json({ error: "Milestone not found." }, { status: 404, headers });
+    if (!current) return NextResponse.json({ error: "Milestone not found." }, { status: 404, headers });
+    const updatedAt = new Date(Math.max(Date.now(), current.updatedAt.getTime() + 1));
+    const result = await prisma.savedProjectMilestone.updateMany({
+      where: { id: milestoneId, project: actor.where, updatedAt: current.updatedAt },
+      data: { ...input, updatedAt },
+    });
+    if (result.count !== 1) return NextResponse.json({ error: "Milestone changed. Reload and review it." }, { status: 409, headers });
     return NextResponse.json({ success: true }, { headers });
   } catch (error) {
     console.error("[PROJECT MILESTONES] Update failed", error);

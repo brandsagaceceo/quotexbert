@@ -1584,9 +1584,27 @@ model SavedProjectMilestone {
   status      String       @default("planned") @db.VarChar(20)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
+  sharing     SavedProjectMilestoneShare?
 
   @@index([projectId, plannedDate])
   @@map("saved_project_milestones")
+}
+
+model SavedProjectMilestoneShare {
+  milestoneId               String                @id
+  milestone                 SavedProjectMilestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  jobId                     String
+  jobVersion                DateTime
+  contractorId              String
+  homeownerConfirmedVersion DateTime?
+  homeownerConfirmedAt      DateTime?
+  contractorConfirmedVersion DateTime?
+  contractorConfirmedAt     DateTime?
+  createdAt                 DateTime              @default(now())
+  updatedAt                 DateTime              @updatedAt
+
+  @@index([jobId, contractorId])
+  @@map("saved_project_milestone_shares")
 }
 
 model HomeownerProperty {
