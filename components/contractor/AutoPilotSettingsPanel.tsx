@@ -125,6 +125,7 @@ export default function AutoPilotSettingsPanel() {
   const [featureReady, setFeatureReady] = useState(false);
   const [consultationOffersAvailable, setConsultationOffersAvailable] =
     useState(false);
+  const [estimateApprovalsAvailable, setEstimateApprovalsAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +146,7 @@ export default function AutoPilotSettingsPanel() {
         setConsultationOffersAvailable(
           data.consultationOffersAvailable === true,
         );
+        setEstimateApprovalsAvailable(data.estimateApprovalsAvailable === true);
         setHourlyRate(cadInput(data.settings.hourlyRateCents));
         setMinimumCallout(cadInput(data.settings.minimumCalloutFeeCents));
         setDailyLimit(creditsInput(data.settings.dailyCreditLimit));
@@ -334,11 +336,11 @@ export default function AutoPilotSettingsPanel() {
           onChange={(value) => update("consultationOffersEnabled", value)}
         />
         <Toggle
-          label="Prepare private preliminary quote drafts"
-          description="Unavailable until each complex estimate has server-validated approval before any AI credits are reserved."
+          label="Request approval for preliminary estimates"
+          description="When available, AutoPilot can prepare an approval request. No estimate credits are reserved and no draft is generated until you approve the maximum charge."
           checked={settings.preliminaryQuoteDraftsEnabled}
           onChange={(value) => update("preliminaryQuoteDraftsEnabled", value)}
-          disabled
+          disabled={!estimateApprovalsAvailable && !settings.preliminaryQuoteDraftsEnabled}
         />
         <Toggle
           label="Allow purchased universal credits for AI"

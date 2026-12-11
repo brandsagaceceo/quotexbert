@@ -13,7 +13,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Requested capability | Classification | Existing foundation / remaining work |
 | --- | --- | --- |
 | AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours. An explicit Ontario city allowlist and manual handoff are prepared behind separate gates; the profile radius is not distance-verified or enforced. Retain existing credit and spending gates. |
-| Preliminary estimates, approval and takeover | **PARTIAL / GATED** | Existing task-specific approvals and private quote drafts; per-conversation takeover and a manual preliminary subtotal calculator using saved AutoPilot rates or manually entered rates and optional charges are prepared. Automatic draft generation remains blocked without task-specific approval. |
+| Preliminary estimates, approval and takeover | **PREPARED / DEFAULT OFF** | Existing task-specific approvals and private quote drafts; per-conversation takeover and a manual preliminary subtotal calculator using saved AutoPilot rates or manually entered rates and optional charges are prepared. An opt-in AutoPilot run can queue an approval request; estimate generation and its reservation still require contractor approval. Real database concurrency and production remain unverified. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use inquiry links, editable summary notes, dated note history, status, follow-up dates, gated in-app reminders and private projects are prepared; external-provider integration and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with monthly pagination, optional private-project links, rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Real database concurrency checks remain outstanding. |
@@ -62,8 +62,23 @@ The existing approved-estimate path now distinguishes a handled failure with a
 released reservation from an uncertain settlement or failed release, and tells
 the contractor to check history or contact support instead of claiming a
 refund. Focused mocked failure checks and TypeScript passed; real transaction
-and recovery behavior remain unverified. Automatic estimate preparation from
-AutoPilot is still blocked pending its task-specific approval integration.
+and recovery behavior remain unverified.
+
+AutoPilot can now prepare an estimate approval request after a successful
+eligible run when the contractor has opted in and the separately default-off
+`CONTRACTOR_AUTOPILOT_ESTIMATE_QUEUE_ENABLED` gate and existing AutoPilot,
+task-approval, AI spending and per-conversation takeover gates are ready. The
+queue request makes no estimate provider call and reserves no estimate credits;
+the existing conversation approval shows the maximum, and only explicit
+approval starts reservation and generation of a private draft. Automated tasks
+recheck the opt-in and takeover under the existing conversation lock before
+reservation and settlement. Changed messages and settings invalidate stale
+requests; failed, declined or expired requests can be requested again. The
+normal AutoPilot reply is a separate AI operation subject to its own existing
+gates and charges. Direct automatic quote generation remains blocked. Focused
+mocked queue, takeover, retry and TypeScript checks passed; actual provider,
+wallet locking, race behavior and production remain unverified. Do not enable
+the new gate or automatic external communications without approval.
 
 The existing Revenue Centre now has an unsaved CAD pay-as-you-go scenario
 using tracked metered costs, the administrator's exchange-rate, package,
@@ -82,9 +97,8 @@ business identity, uniqueness and prior-trial verification. No introductory
 amount, automatic grant or billing has been approved or enabled.
 
 Remaining AI-phase work: verify all standard manual paths; verify and safely
-operate private receipt extraction with real storage and wallet transactions;
-connect approved AutoPilot estimates without bypassing takeover or spending
-limits; verify transparent costs, settlement and restoration across all AI
+operate private receipt extraction and AutoPilot estimates with real storage
+and wallet transactions; verify transparent costs, settlement and restoration across all AI
 actions; review trial eligibility and grant controls; and verify CAD economics
 against actual provider costs and explicitly approved margins. Existing packages are
 development proposals, not approved prices. Do not enable AI spending,

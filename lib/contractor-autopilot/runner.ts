@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { areAutoPilotConversationPausesEnabled, lockAutoPilotConversation } from "@/lib/contractor-autopilot/conversation-pause";
 import { areAutoPilotServiceAreasEnabled, isAutoPilotServiceCityEligible } from "@/lib/contractor-autopilot/service-area";
+import { isAutoPilotEstimateQueueEnabled } from "@/lib/contractor-autopilot/estimate-queue";
+import { requestEstimate } from "@/lib/contractor-ai-task-approvals/server";
 import { processAiCreditBalanceAlerts } from "@/lib/ai-credit-balance-alerts";
 import {
   calculateActualAiCredits,
@@ -946,12 +948,27 @@ export async function processContractorAutoPilotMessage(input: {
             });
           }
         }
-        return settlement;
+        return { settlement, latestMessageId: replyMessage?.id ?? inbound.id };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
     reservation = null;
-    if (result.includedAiCreditsCharged) {
+    if (settings.preliminaryQuoteDraftsEnabled && isAutoPilotEstimateQueueEnabled()) {
+      try {
+        const approval = await requestEstimate(inbound.conversation.contractorId, inbound.conversationId, {
+          expectedLastMessageId: result.latestMessageId,
+          settingsRevision: settings.settingsRevision,
+        });
+        if (!approval.ok) {
+          console.info("[CONTRACTOR AUTOPILOT] Estimate approval not queued", { runId: run.id, status: approval.status });
+        }
+      } catch (queueError) {
+        console.error("[CONTRACTOR AUTOPILOT] Estimate approval could not be queued", {
+          runId: run.id, errorType: queueError instanceof Error ? queueError.name : "UnknownError",
+        });
+      }
+    }
+    if (result.settlement.includedAiCreditsCharged) {
       try {
         await processAiCreditBalanceAlerts(inbound.conversation.contractorId);
       } catch (alertError) {
@@ -967,8 +984,8 @@ export async function processContractorAutoPilotMessage(input: {
     }
     if (
       meterConfig.lowBalanceThreshold !== null &&
-      result.balanceCredits +
-        (allowUniversalFallback ? result.universalBalanceCredits : 0) <=
+      result.settlement.balanceCredits +
+        (allowUniversalFallback ? result.settlement.universalBalanceCredits : 0) <=
         meterConfig.lowBalanceThreshold
     ) {
       console.info("[CONTRACTOR AUTOPILOT] Contractor AI balance is low", {

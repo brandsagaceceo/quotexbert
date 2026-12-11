@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { isAutoPilotEstimateQueueEnabled } from "@/lib/contractor-autopilot/estimate-queue";
+
+process.env.VERCEL_ENV = "preview";
+process.env.QUOTEXBERT_PREVIEW_ISOLATED = "true";
+process.env.CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_PREVIEW_ENABLED = "true";
+process.env.CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_ENABLED = "true";
+process.env.CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_DATABASE_READY = "true";
+process.env.CONTRACTOR_AUTOPILOT_DATABASE_READY = "true";
+process.env.CONTRACTOR_AUTOPILOT_DRAFTS_DATABASE_READY = "true";
+process.env.CONTRACTOR_AUTOPILOT_ENABLED = "true";
+process.env.CONTRACTOR_AI_TASK_APPROVALS_ENABLED = "true";
+process.env.CONTRACTOR_AI_TASK_APPROVALS_DATABASE_READY = "true";
+process.env.QUOTEXBERT_AI_ENABLED = "true";
+process.env.AI_PREPAID_CREDITS_ENABLED = "true";
+process.env.AI_PREPAID_CREDITS_DATABASE_READY = "true";
+process.env.CONTRACTOR_AI_CREDIT_SPENDING_ENABLED = "true";
+process.env.CONTRACTOR_AI_CREDIT_SPENDING_DATABASE_READY = "true";
+delete process.env.CONTRACTOR_AUTOPILOT_ESTIMATE_QUEUE_ENABLED;
+assert.equal(isAutoPilotEstimateQueueEnabled(), false);
+process.env.CONTRACTOR_AUTOPILOT_ESTIMATE_QUEUE_ENABLED = "true";
+assert.equal(isAutoPilotEstimateQueueEnabled(), true);
+delete process.env.CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_ENABLED;
+assert.equal(isAutoPilotEstimateQueueEnabled(), false);
+process.env.CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_ENABLED = "true";
+delete process.env.CONTRACTOR_AI_TASK_APPROVALS_DATABASE_READY;
+assert.equal(isAutoPilotEstimateQueueEnabled(), false);
+console.log("AutoPilot estimate queue is default-off and requires takeover and approval gates");

@@ -14,6 +14,7 @@ import {
   isContractorAutoPilotDatabaseReady,
   isContractorAutoPilotEnabled,
 } from "@/lib/contractor-autopilot/flags";
+import { isAutoPilotEstimateQueueEnabled } from "@/lib/contractor-autopilot/estimate-queue";
 import {
   getAiCreditMeterConfig,
   getContractorAiCreditSummary,
@@ -250,6 +251,7 @@ export async function GET(request: NextRequest) {
       enabled: isContractorAutoPilotEnabled() && meterConfig !== null,
       creditStatus,
       consultationOffersAvailable: areJobAppointmentsEnabled(),
+      estimateApprovalsAvailable: isAutoPilotEstimateQueueEnabled(),
       meteringConfigured: meterConfig !== null,
       maximumDailyCreditLimit: meterConfig?.dailyCreditLimit ?? null,
       maximumMonthlyCreditLimit: meterConfig?.monthlyCreditLimit ?? null,
@@ -275,7 +277,6 @@ export async function GET(request: NextRequest) {
       settings: {
         ...DEFAULT_AUTO_PILOT_SETTINGS,
         ...settings,
-        preliminaryQuoteDraftsEnabled: false,
         businessHours:
           settings?.businessHours ?? DEFAULT_AUTO_PILOT_SETTINGS.businessHours,
       },
@@ -326,11 +327,11 @@ export async function PATCH(request: NextRequest) {
   if ("error" in parsed) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
-  if (parsed.data.preliminaryQuoteDraftsEnabled === true) {
+  if (parsed.data.preliminaryQuoteDraftsEnabled === true && !isAutoPilotEstimateQueueEnabled()) {
     return NextResponse.json(
       {
         error:
-          "Preliminary quote drafts are unavailable until task-specific approval is supported.",
+          "AutoPilot estimate approval requests are not enabled in this environment.",
       },
       { status: 409 },
     );
