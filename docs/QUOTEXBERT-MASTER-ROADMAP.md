@@ -82,6 +82,20 @@ The assistant reports failed credit restoration or an uncertain settlement
 explicitly and directs contractors to support or credit history rather than
 implying a refund. Failure-path tests are mocked.
 
+The older conversation quote generator was a separate unmetered provider path
+and could fall back to invented amounts. It now returns an unavailable response
+instead of calling a provider. The existing quote builder creates free manual
+drafts or opens a private draft from the existing credit-approved estimate
+panel; neither path automatically sends a quote. The former instant-send
+shortcut was removed. Manual totals with no supplied breakdown no longer invent
+a labor/material split. Focused mocked manual, approval, ownership and quote
+lifecycle checks and TypeScript passed; production and real wallet behavior
+remain unverified.
+The existing marketplace-isolation test currently fails a source-text
+assertion expecting the removed generator to query a test conversation; that
+endpoint now returns 410 without accessing any conversation. The test file
+contains unrelated pre-existing local changes and was left untouched.
+
 The existing approved-estimate path now distinguishes a handled failure with a
 released reservation from an uncertain settlement or failed release, and tells
 the contractor to check history or contact support instead of claiming a

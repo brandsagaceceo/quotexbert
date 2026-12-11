@@ -260,11 +260,11 @@ export default function HomeownerQuotesPage() {
                     <div className="grid md:grid-cols-2 gap-4 mb-4">
                       <div>
                         <span className="text-sm font-medium text-gray-500">Labor Cost:</span>
-                        <span className="ml-2 text-gray-900">${quote.laborCost.toLocaleString()}</span>
+                        <span className="ml-2 text-gray-900">{quote.items.length === 0 && quote.totalCost > 0 && quote.laborCost === 0 && quote.materialCost === 0 ? 'Not provided' : `$${quote.laborCost.toLocaleString()}`}</span>
                       </div>
                       <div>
                         <span className="text-sm font-medium text-gray-500">Materials:</span>
-                        <span className="ml-2 text-gray-900">${quote.materialCost.toLocaleString()}</span>
+                        <span className="ml-2 text-gray-900">{quote.items.length === 0 && quote.totalCost > 0 && quote.laborCost === 0 && quote.materialCost === 0 ? 'Not provided' : `$${quote.materialCost.toLocaleString()}`}</span>
                       </div>
                       <div>
                         <span className="text-sm font-medium text-gray-500">Sent:</span>

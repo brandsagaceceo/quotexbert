@@ -31,8 +31,9 @@ const authenticatedRoutes: Array<[string, string]> = [
   ["homeowner quote action", homeownerAction],
   ["quote revision", revise],
   ["quote send", send],
-  ["quote generation", generate],
 ];
+assert.match(generate, /status: 410/, "the legacy unmetered generator must remain unavailable");
+assert.doesNotMatch(generate, /\bfetch\s*\(/, "the disabled generator must not call a provider");
 for (const [name, source] of authenticatedRoutes) {
   assert.match(
     source,
@@ -165,15 +166,4 @@ assert.match(
   /tx\.jobAcceptance\.count/,
   "job acceptance cap must account for legacy acceptance rows",
 );
-assert.match(
-  generate,
-  /fromUserId: contractorId, toUserId: conversation\.homeownerId/,
-  "AI quote generation must filter messages to the actual participant pair",
-);
-assert.match(
-  generate,
-  /fromUserId: conversation\.homeownerId, toUserId: contractorId/,
-  "AI quote generation must include only the reciprocal participant pair",
-);
-
 console.log("quote-authorization-security tests passed");

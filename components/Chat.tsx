@@ -53,7 +53,6 @@ interface ChatProps {
   onAutoDraftReview?: (draft: AutoDraftState['draft'], displayPrice: string, sourceSnippets: string[]) => void;
   /** Callback when the auto-draft CTA "Send Instantly" button is clicked.
    *  Returns a promise that resolves true on success, false on failure. */
-  onSendInstantly?: (draft: NonNullable<AutoDraftState['draft']>, displayPrice: string) => Promise<boolean>;
   /** When true, hides the "Draft quote ready" CTA because a quote is already sent/active */
   quoteSent?: boolean;
   /**
@@ -122,7 +121,7 @@ function Avatar({ user, size = "sm" }: { user: UserProfile | null | undefined; s
   );
 }
 
-export default function Chat({ thread, currentUserId, onDeleteThread, onBack, userRole, jobTitle, aiEnhanceEnabled, onAutoDraftReview, onSendInstantly, quoteSent, focusContractorId }: ChatProps) {
+export default function Chat({ thread, currentUserId, onDeleteThread, onBack, userRole, jobTitle, aiEnhanceEnabled, onAutoDraftReview, quoteSent, focusContractorId }: ChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -156,9 +155,6 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
   // Auto-draft CTA state
   const [autoDraftState, setAutoDraftState] = useState<AutoDraftState | null>(null);
   const [autoDraftDismissed, setAutoDraftDismissed] = useState(false);
-  const [instantSending, setInstantSending] = useState(false);
-  const [instantSendSuccess, setInstantSendSuccess] = useState(false);
-  const [instantSendError, setInstantSendError] = useState<string | null>(null);
   const lastAutoDraftVersionRef = useRef<string>('');
   const isSendingRef = useRef(false); // blocks interval fetchMessages during optimistic send
   const fetchingMessagesRef = useRef(false);
@@ -959,13 +955,13 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
         style={{ paddingBottom: 'max(6px, env(safe-area-inset-bottom, 6px))' }}
       >
         {/* Auto-draft CTA — contractor only, shown when price detected in conversation */}
-        {autoDraftState?.shouldSuggestDraft && !autoDraftDismissed && !instantSendSuccess && !quoteSent && (onAutoDraftReview || onSendInstantly) && (
+        {autoDraftState?.shouldSuggestDraft && !autoDraftDismissed && !quoteSent && onAutoDraftReview && (
           <div className="mb-2 rounded-xl border border-rose-200 bg-gradient-to-r from-rose-50 to-orange-50 px-3 py-2.5">
             <div className="flex items-center gap-2 mb-1">
               <svg className="w-4 h-4 text-rose-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              <span className="text-xs font-semibold text-rose-800">Draft quote ready</span>
+              <span className="text-xs font-semibold text-rose-800">Conversation details available</span>
               {autoDraftState.displayPrice && (
                 <span className="text-[10px] font-bold text-rose-600 bg-rose-100 px-1.5 py-0.5 rounded-full">
                   {autoDraftState.displayPrice}
@@ -973,7 +969,7 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
               )}
             </div>
             <p className="text-[11px] text-rose-700/80 leading-snug">
-              Based on your conversation · Using {autoDraftState.displayPrice} from chat
+              Review the conversation details and enter your own quote amount.
             </p>
             {/* Source snippet(s) */}
             {autoDraftState.sourceSnippets.length > 0 && (
@@ -983,20 +979,10 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
                 ))}
               </div>
             )}
-            {/* Instant send error */}
-            {instantSendError && (
-              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-red-600">
-                <svg className="w-3 h-3 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm-1-9v4h2V9H9zm0-4v2h2V5H9z" clipRule="evenodd" />
-                </svg>
-                <span>{instantSendError}</span>
-              </div>
-            )}
             <div className="flex items-center gap-2 mt-2">
               {onAutoDraftReview && (
                 <button
                   type="button"
-                  disabled={instantSending}
                   onClick={() => {
                     if (autoDraftState.draft && autoDraftState.displayPrice) {
                       onAutoDraftReview(autoDraftState.draft, autoDraftState.displayPrice, autoDraftState.sourceSnippets);
@@ -1007,64 +993,14 @@ export default function Chat({ thread, currentUserId, onDeleteThread, onBack, us
                   Review Quote
                 </button>
               )}
-              {onSendInstantly && (
-                <button
-                  type="button"
-                  disabled={instantSending}
-                  onClick={async () => {
-                    if (!autoDraftState.draft || !autoDraftState.displayPrice) return;
-                    setInstantSending(true);
-                    setInstantSendError(null);
-                    try {
-                      const ok = await onSendInstantly(autoDraftState.draft, autoDraftState.displayPrice);
-                      if (ok) {
-                        setInstantSendSuccess(true);
-                        setAutoDraftDismissed(true);
-                      } else {
-                        setInstantSendError('Failed to send. Try Review Quote instead.');
-                      }
-                    } catch {
-                      setInstantSendError('Network error. Try again.');
-                    } finally {
-                      setInstantSending(false);
-                    }
-                  }}
-                  className="px-3 py-1.5 bg-brand hover:bg-brand-dark text-white text-xs font-semibold rounded-lg transition-all shadow-sm disabled:opacity-60 flex items-center gap-1.5"
-                >
-                  {instantSending ? (
-                    <>
-                      <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      Sending…
-                    </>
-                  ) : (
-                    <>
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                      </svg>
-                      Send Instantly
-                    </>
-                  )}
-                </button>
-              )}
               <button
                 type="button"
-                disabled={instantSending}
                 onClick={() => setAutoDraftDismissed(true)}
                 className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-500 text-xs font-semibold rounded-lg border border-slate-200 transition-colors disabled:opacity-50"
               >
                 Dismiss
               </button>
             </div>
-          </div>
-        )}
-
-        {/* Send Instantly success state — compact, auto-fading */}
-        {instantSendSuccess && (
-          <div className="mb-2 rounded-xl border border-green-200 bg-green-50 px-3 py-2 flex items-center gap-2">
-            <svg className="w-4 h-4 text-green-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
-            <span className="text-xs font-semibold text-green-800">Quote sent successfully!</span>
           </div>
         )}
 

@@ -69,14 +69,10 @@ assert.match(
   "PUT must reject sending a quote with no/invalid amount with a clear message"
 );
 
-// ── 4. /api/quotes/generate — server no longer trusts body contractorId ────
+// ── 4. Legacy unmetered quote generation is disabled ────────────────────────
 const generateSource = fs.readFileSync("app/api/quotes/generate/route.ts", "utf8");
-assert.match(
-  generateSource,
-  /authResult\.user\.dbUserId !== conversation\.contractorId/,
-  "generate route must verify the authenticated caller matches the conversation's contractor"
-);
-assert.match(generateSource, /fromUserId: contractorId, toUserId: conversation\.homeownerId/, "generated quote context must only include this contractor-homeowner pair");
+assert.match(generateSource, /status: 410/);
+assert.doesNotMatch(generateSource, /\bfetch\s*\(/);
 
 // ── 5. Messaging must remain untouched ──────────────────────────────────────
 for (const messagingFile of [
@@ -158,7 +154,7 @@ assert.match(
 );
 assert.match(
   notificationLinks,
-  /\["quote_accepted", "quote_rejected", "quote_revision_requested"\]\.includes\(normalizedType\)[\s\S]*`\/contractor\/quotes\?quoteId=\$\{encodeURIComponent\(notification\.relatedId\)\}`/,
+  /\["quote_accepted", "quote_rejected", "quote_revision_requested"[^\]]*\]\.includes\(normalizedType\)[\s\S]*`\/contractor\/quotes\?quoteId=\$\{encodeURIComponent\(notification\.relatedId\)\}`/,
   "contractor quote notifications must open the exact affected quote",
 );
 assert.match(notificationBell, /import \{ getNotificationActionUrl \} from "@\/lib\/notification-action-url"/);

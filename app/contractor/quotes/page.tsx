@@ -196,31 +196,6 @@ export default function QuoteManagementPage() {
     }
   };
 
-  const generateQuote = async (conversationId: string) => {
-    try {
-      const response = await fetch('/api/quotes/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          conversationId,
-          contractorId: authUser?.id,
-        }),
-      });
-
-      if (response.ok) {
-        await fetchQuotes();
-        alert('Quote generated successfully!');
-      } else {
-        alert('Failed to generate quote');
-      }
-    } catch (error) {
-      console.error('Error generating quote:', error);
-      alert('Error generating quote');
-    }
-  };
-
   const addItem = () => {
     if (!selectedQuote) return;
     

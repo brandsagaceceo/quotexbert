@@ -1007,65 +1007,6 @@ export default function MessagesPage() {
                       setReviseQuoteId(undefined);
                       setShowQuoteBuilder(true);
                     }}
-                    onSendInstantly={async (draft, displayPrice) => {
-                      // Send Instantly: generate a quote via existing API, then immediately send it.
-                      // Reuses the same backend flow as LiveQuoteBuilder (generate → PUT with status=sent).
-                      let convId = bridgeConversationId;
-                      let contrId = bridgeContractorId;
-
-                      // Ensure bridge is resolved
-                      if (!convId && selectedThread) {
-                        try {
-                          const res = await fetch(`/api/conversations/for-thread?threadId=${encodeURIComponent(selectedThread.id)}`);
-                          if (!res.ok) return false;
-                          const data = await res.json();
-                          convId = data.conversationId;
-                          contrId = data.contractorId;
-                          setBridgeConversationId(data.conversationId);
-                          setBridgeHomeownerId(data.homeownerId);
-                          setBridgeContractorId(data.contractorId);
-                          setBridgeJobId(data.jobId);
-                        } catch { return false; }
-                      }
-                      if (!convId || !contrId) return false;
-
-                      try {
-                        // Step 1: Generate draft via existing API (reads real thread, applies validation)
-                        const genRes = await fetch('/api/quotes/generate', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ conversationId: convId, contractorId: contrId }),
-                        });
-                        const genData = await genRes.json();
-                        if (!genRes.ok || !genData.quote?.id) return false;
-
-                        // Step 2: Send it immediately via existing PUT (same as LiveQuoteBuilder saveQuote('sent'))
-                        const sendRes = await fetch(`/api/quotes/${genData.quote.id}`, {
-                          method: 'PUT',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            title: genData.quote.title,
-                            description: genData.quote.description,
-                            scope: genData.quote.scope,
-                            laborCost: genData.quote.laborCost,
-                            materialCost: genData.quote.materialCost,
-                            totalCost: genData.quote.totalCost,
-                            items: genData.quote.items,
-                            status: 'sent',
-                          }),
-                        });
-                        const sendData = await sendRes.json();
-                        if (!sendRes.ok) return false;
-
-                        // Success — update quote panel
-                        setAutoDraftPrefill(null);
-                        setLatestQuotes(prev => [sendData.quote as QuoteResult, ...prev.filter(q => q.id !== sendData.quote.id)]);
-                        if (convId) fetchLatestQuotes(convId);
-                        return true;
-                      } catch {
-                        return false;
-                      }
-                    }}
                   />
                 ) : (
                   <div className="flex items-center justify-center h-full p-4">

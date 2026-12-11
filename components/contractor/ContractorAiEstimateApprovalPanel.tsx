@@ -23,8 +23,10 @@ type ApprovalTask = {
 
 export default function ContractorAiEstimateApprovalPanel({
   conversationId,
+  onOpenDraft,
 }: {
   conversationId: string;
+  onOpenDraft?: (quoteId: string) => void;
 }) {
   const [tasks, setTasks] = useState<ApprovalTask[]>([]);
   const [available, setAvailable] = useState(false);
@@ -166,6 +168,12 @@ export default function ContractorAiEstimateApprovalPanel({
               Charged {task.creditsCharged.toLocaleString()} credits. Review and
               edit before sharing; this is not a binding quote.
             </p>
+            {onOpenDraft && task.quote && (
+              <button type="button" disabled={busy} onClick={() => { if (task.quote) onOpenDraft(task.quote.id); }}
+                className="mt-2 rounded-md border border-indigo-300 px-3 py-2 font-semibold text-indigo-700 disabled:opacity-50">
+                Open draft for review
+              </button>
+            )}
           </div>
         ))}
       {busy && (

@@ -95,7 +95,7 @@ export interface NormalizedQuoteDraft {
  * Rules:
  *  - All values clamped to [0, effectiveCap]
  *  - If line items exist, total = sum of items (items are the source of truth)
- *  - If only top-level values exist, derive 60/40 labor/material split
+ *  - Leave an unspecified labor/material breakdown at zero
  *  - labor + material must == total  (reconciled deterministically)
  *  - absurd values exceeding the effective cap are recalculated
  */
@@ -152,10 +152,6 @@ export function normalizeQuoteDraft(raw: RawQuoteDraft): NormalizedQuoteDraft {
     // No items — reconcile top-level values
     if (totalCost <= 0 && (laborCost > 0 || materialCost > 0)) {
       totalCost = Math.min(laborCost + materialCost, effectiveCap);
-    }
-    if (totalCost > 0 && laborCost <= 0 && materialCost <= 0) {
-      laborCost = Math.round(totalCost * 0.6 * 100) / 100;
-      materialCost = Math.round(totalCost * 0.4 * 100) / 100;
     }
     // Ensure labor+material == total
     const sum = laborCost + materialCost;
