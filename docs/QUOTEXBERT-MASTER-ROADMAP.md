@@ -4,6 +4,26 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Project management and Renovation Passport — development classification 2026-12-10
+
+| Capability | Classification | Existing foundation / remaining work |
+| --- | --- | --- |
+| Project timelines and progress | **PARTIAL / DEFAULT OFF** | Homeowners can maintain private dates, notes and their own progress on existing Saved Projects when `SAVED_PROJECT_MILESTONES_ENABLED` and `SAVED_PROJECT_MILESTONES_DATABASE_READY` are explicitly enabled after the [SQL proposal](./proposals/saved-project-milestones.sql) is reviewed and applied. It requires no AI or subscription. Contractor project timelines and shared workflows remain outstanding. |
+| Milestone confirmations, change orders and project completion | **NOT IMPLEMENTED** | A homeowner's private progress status is not a contractor confirmation, a change-order approval or a joint completion record. Shared ownership, consent and concurrency controls remain to build. |
+| Progress photos and centralized documents | **PARTIAL** | Existing Saved Project photos and visualizer concepts are private; private contractor receipts belong to contractor finance records. Dedicated progress-photo chronology and homeowner-controlled project documents are not established. Do not equate AI concepts with completed-work photos. |
+| Appointments, quotes and messaging | **PARTIAL** | Existing job and private-project appointments, quotes, homeowner quote comparison and conversations remain separate; a project-centered view and safe cross-party authorization remain outstanding. |
+| Renovation Passport and properties | **NOT IMPLEMENTED** | Saved Projects and private photos are a foundation, not a property registry or permanent renovation history. Property ownership, maintenance, warranties, verified contractor/cost history and multi-property organization remain to build. |
+| Unified assistant | **PARTIAL** | The existing assistant provides conditional timeline guidance and a no-model “open my project timeline” shortcut. It cannot inspect or confirm milestone entries. Passport guidance remains outstanding. |
+
+Focused mocked authorization/lifecycle and mobile UI tests, assistant validation
+and TypeScript passed locally; Prisma schema validation and client generation
+used a nonconnecting placeholder URL. The SQL proposal is **not applied**,
+the feature flags are **not enabled**, and database concurrency, real storage,
+production deployment and end-to-end behavior remain unverified. Draft PRs and
+branch history reviewed for these capabilities contained no identified
+alternative implementation. Paid AI, billing and external communications remain
+disabled. The pre-existing unstaged marketplace isolation test remains untouched.
+
 ## Contractor Virtual Office — development classification 2026-12-10
 
 This phase supersedes the earlier image, affiliate and content priorities;
@@ -1032,7 +1052,7 @@ available.
 | 5 | Contractor AutoPilot and private virtual office | **PARTIAL / GATED:** Existing AutoPilot settings, conversation replies, usage controls and private drafting groundwork exist. A complete private virtual office is not established; keep automation and paid AI gates unchanged. |
 | 6 | Contractor CRM, scheduling and follow-ups | **PARTIAL:** Existing jobs, conversations, notifications, follow-up cron and gated appointments/calendar export provide a foundation. A full private contractor CRM, customer management and follow-up workflow remain to build. |
 | 7 | Receipt scanning, expenses and job profitability | **NOT IMPLEMENTED:** Stripe receipt links exist, but receipt scanning, expense records and per-job profitability are not established. Reuse existing jobs and contractor ownership; propose schema and spending controls before activation. |
-| 8 | Project management, milestones and quote comparison | **PARTIAL:** Existing Saved Projects, jobs, quotes and completion status are present. Homeowners can select up to three quotes for the same job on the existing quotes page and compare scope, status, expiry, totals and available breakdowns; the view makes no AI calls and uses the existing owner-scoped API. Different scopes and missing breakdowns are not assumed equivalent. A dedicated milestone workflow remains outstanding. Focused mocked browser and selection tests and TypeScript passed locally; production behavior is unverified. |
+| 8 | Project management, milestones and quote comparison | **PARTIAL:** Existing Saved Projects, jobs, quotes and completion status are present. Homeowners can compare up to three same-job quotes and a default-off private timeline is prepared for Saved Projects. Shared milestone confirmations, change orders, completion and centralized documents remain outstanding. See the current classification above. |
 | 9 | Renovation Passport and multi-property accounts | **NOT IMPLEMENTED:** Existing homeowner profiles and Saved Projects are not a property passport or multi-property account model. Design against existing ownership before proposing schema. |
 | 10 | Customer-facing voice receptionist | **NOT IMPLEMENTED:** Browser transcription for the visualizer exists, but it is not an inbound customer voice receptionist. Provider choice, consent, operating costs and approval remain open. |
 | 11 | iOS application | **PARTIAL:** The existing Capacitor configuration and iOS Xcode shell exist. An independently verified build, device behavior, release signing and App Store readiness remain unverified. |

@@ -10,6 +10,7 @@ import { CANADIAN_POSTAL_CODE_REGEX } from "@/lib/validation/schemas";
 import BlogProductRecommendations from "@/components/BlogProductRecommendations";
 import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
 import { PrivatePhotoThumbnail } from "@/components/PrivatePhotoThumbnail";
+import SavedProjectTimeline from "@/components/homeowner/SavedProjectTimeline";
 
 interface SavedProject {
   id: string;
@@ -67,6 +68,7 @@ export default function SavedProjectsPage() {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [recommendationProject, setRecommendationProject] = useState<string | null>(null);
+  const [timelineProject, setTimelineProject] = useState<string | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -172,7 +174,7 @@ export default function SavedProjectsPage() {
   };
 
   const handleDelete = async (project: SavedProject) => {
-    if (!confirm(`Delete "${project.title}"? This cannot be undone.`)) return;
+    if (!confirm(`Delete "${project.title}" and its timeline milestones? This cannot be undone.`)) return;
 
     setDeleting(project.id);
     setError("");
@@ -437,6 +439,13 @@ export default function SavedProjectsPage() {
                     )}
                     <button
                       type="button"
+                      onClick={() => setTimelineProject(timelineProject === project.id ? null : project.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-200"
+                    >
+                      {timelineProject === project.id ? "Hide timeline" : "Project timeline"}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() =>
                         router.push(
                           `/homeowner/saved-projects?assistantProject=${encodeURIComponent(project.id)}`,
@@ -465,6 +474,7 @@ export default function SavedProjectsPage() {
                 {recommendationProject === project.id && recommendationCategory && (
                   <BlogProductRecommendations category={recommendationCategory} surface="saved_project" />
                 )}
+                {timelineProject === project.id && <SavedProjectTimeline projectId={project.id} />}
                 {editing?.id === project.id && (
                   <form onSubmit={handleSaveEdit} className="mt-4 space-y-3 border-t border-gray-200 pt-4">
                     <label className="block text-sm font-medium text-gray-700">

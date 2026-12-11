@@ -1558,6 +1558,7 @@ model SavedProject {
   postedAsLead        Lead?            @relation("SavedProjectToLead", fields: [postedAsLeadId], references: [id], onDelete: SetNull)
   financialEntries    ContractorJobFinancialEntry[]
   privateAppointments ContractorCustomerAppointment[]
+  milestones          SavedProjectMilestone[]
   
   // Metadata
   createdAt           DateTime         @default(now())
@@ -1569,6 +1570,21 @@ model SavedProject {
   @@index([category])
   @@index([createdAt])
   @@map("saved_projects")
+}
+
+model SavedProjectMilestone {
+  id          String       @id @default(cuid())
+  projectId   String
+  project     SavedProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String       @db.VarChar(120)
+  notes       String       @default("") @db.VarChar(2000)
+  plannedDate String?      @db.VarChar(10)
+  status      String       @default("planned") @db.VarChar(20)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([projectId, plannedDate])
+  @@map("saved_project_milestones")
 }
 
 // ============================================

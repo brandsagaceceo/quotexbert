@@ -1,0 +1,116 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+type Status = "planned" | "in_progress" | "completed";
+type Milestone = { id: string; title: string; notes: string; plannedDate: string | null; status: Status };
+type Draft = { id: string | null; title: string; notes: string; plannedDate: string; status: Status };
+const emptyDraft: Draft = { id: null, title: "", notes: "", plannedDate: "", status: "planned" };
+
+export default function SavedProjectTimeline({ projectId }: { projectId: string }) {
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const url = `/api/saved-projects/${encodeURIComponent(projectId)}/milestones`;
+
+  const load = useCallback(async (cursor?: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(cursor ? `${url}?cursor=${encodeURIComponent(cursor)}` : url);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load timeline.");
+      setMilestones((current) => cursor ? [...current, ...data.milestones] : data.milestones);
+      setNextCursor(data.nextCursor);
+      setLoaded(true);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not load timeline.");
+    } finally { setBusy(false); }
+  }, [url]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(url, {
+        method: draft.id ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(draft),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save milestone.");
+      setDraft(emptyDraft);
+      await load();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not save milestone.");
+    } finally { setBusy(false); }
+  };
+
+  const remove = async (milestone: Milestone) => {
+    if (!confirm(`Delete "${milestone.title}" from this timeline?`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(url, {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: milestone.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not delete milestone.");
+      if (draft.id === milestone.id) setDraft(emptyDraft);
+      await load();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not delete milestone.");
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <section className="mt-4 border-t border-gray-200 pt-4" aria-label="Private project timeline">
+      <h4 className="font-semibold text-gray-900">Private project timeline</h4>
+      <p className="mt-1 text-sm text-gray-600">Track your own planned dates and progress. These entries are private and are not contractor confirmations.</p>
+      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+      {!loaded && error && <button type="button" className="mt-2 text-sm text-rose-700 underline" disabled={busy} onClick={() => void load()}>Retry</button>}
+      <ul className="mt-3 space-y-2">
+        {milestones.map((milestone) => (
+          <li key={milestone.id} className="rounded border border-gray-200 p-3 text-sm">
+            <p className="font-semibold">{milestone.title}</p>
+            <p>{milestone.plannedDate || "No planned date"} · {milestone.status.replace("_", " ")}</p>
+            {milestone.notes && <p className="whitespace-pre-wrap">{milestone.notes}</p>}
+            <div className="mt-2 flex gap-4">
+              <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => setDraft({ ...milestone, plannedDate: milestone.plannedDate || "" })}>Edit</button>
+              <button type="button" className="text-rose-700 underline" disabled={busy} onClick={() => void remove(milestone)}>Delete</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {nextCursor && <button type="button" disabled={busy} className="mt-2 text-sm text-rose-700 underline" onClick={() => void load(nextCursor)}>Load more milestones</button>}
+      {loaded && <form className="mt-4 space-y-3" onSubmit={save}>
+        <h5 className="text-sm font-semibold">{draft.id ? "Edit milestone" : "Add milestone"}</h5>
+        <label className="block text-sm">Title
+          <input required maxLength={120} className="mt-1 w-full rounded border p-2" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+        </label>
+        <label className="block text-sm">Planned date (optional)
+          <input type="date" className="mt-1 block rounded border p-2" value={draft.plannedDate} onChange={(event) => setDraft({ ...draft, plannedDate: event.target.value })} />
+        </label>
+        <label className="block text-sm">Your progress
+          <select className="mt-1 block rounded border p-2" value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value as Status })}>
+            <option value="planned">Planned</option><option value="in_progress">In progress</option><option value="completed">Completed</option>
+          </select>
+        </label>
+        <label className="block text-sm">Notes (optional)
+          <textarea maxLength={2000} className="mt-1 w-full rounded border p-2" value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
+        </label>
+        <div className="flex gap-3">
+          <button type="submit" disabled={busy} className="rounded bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Working..." : "Save milestone"}</button>
+          {draft.id && <button type="button" disabled={busy} className="text-sm underline" onClick={() => setDraft(emptyDraft)}>Cancel edit</button>}
+        </div>
+      </form>}
+    </section>
+  );
+}

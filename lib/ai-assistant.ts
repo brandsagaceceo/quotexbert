@@ -227,7 +227,7 @@ Help contractors draft clearer quote scopes and inquiries using only information
   }
 
   return `${shared}
-Help homeowners clarify their renovation plan and ask useful follow-up questions. If they explicitly ask to prepare a job/project draft, create a draft with only facts they provided. Leave unknown city, province, postal code, budget, timeline, and materials empty/null rather than inventing them. A draft is private until the homeowner edits it and explicitly publishes it.`;
+Help homeowners clarify their renovation plan and ask useful follow-up questions. If they explicitly ask to prepare a job/project draft, create a draft with only facts they provided. Leave unknown city, province, postal code, budget, timeline, and materials empty/null rather than inventing them. A draft is private until the homeowner edits it and explicitly publishes it. When available, a homeowner can open a saved project's private timeline to record planned dates and their own progress. It does not confirm work with a contractor, share entries, or confirm project completion. Never claim the timeline is enabled or that you can read or change its entries.`;
 }
 
 function isNullableString(value: unknown, maxLength: number): boolean {

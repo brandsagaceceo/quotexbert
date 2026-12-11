@@ -597,6 +597,16 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
       return;
     }
 
+    if (isSignedIn && userType === 'homeowner' && assistantPhotos.length === 0 &&
+        /^(open|show) my project timeline[.!?]*$/i.test(message)) {
+      setMessages((prev) => [...prev, {
+        role: 'assistant',
+        content: 'When available, open a saved project and choose Project timeline to record your own dates and progress. Entries are private and do not confirm work with a contractor.',
+        actions: [{ label: 'Open Saved Projects', href: '/homeowner/saved-projects', variant: 'primary' }],
+      }]);
+      return;
+    }
+
     if (navigationIntent === 'visualizer') {
       const brief = buildAssistantProjectBrief(projectNotes, [...messages, userMsg]);
       setMessages((prev) => [...prev, {

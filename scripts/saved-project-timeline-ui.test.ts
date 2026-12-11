@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { chromium } from "@playwright/test";
+import ts from "typescript";
+
+async function main() {
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
+  });
+  try {
+    const code = ts.transpileModule(readFileSync("components\\homeowner\\SavedProjectTimeline.tsx", "utf8"), {
+      compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
+    }).outputText;
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.setContent('<div id="root"></div>');
+    await page.addScriptTag({ path: join(dirname(require.resolve("react")), "umd", "react.development.js") });
+    await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
+    await page.addScriptTag({ content: `
+      let milestones = [];
+      window.calls = [];
+      window.fetch = async (url, options = {}) => {
+        window.calls.push({ url, method: options.method || "GET" });
+        if (options.method === "POST") milestones.push({ ...JSON.parse(options.body), id: "m1" });
+        if (options.method === "PATCH") milestones = milestones.map((item) => item.id === "m1" ? { ...item, ...JSON.parse(options.body) } : item);
+        if (options.method === "DELETE") milestones = [];
+        return { ok: true, json: async () => ({ milestones, nextCursor: null }) };
+      };
+      window.confirm = () => true;
+      const require = (name) => { if (name === "react") return window.React; throw new Error(name); };
+      const exports = {};
+      ${code}
+      ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { projectId: "project" }));
+    ` });
+    await page.getByLabel("Title").fill("Plumbing");
+    await page.getByLabel("Planned date (optional)").fill("2027-02-28");
+    await page.getByRole("button", { name: "Save milestone" }).click();
+    await page.getByText("Plumbing", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByLabel("Your progress").selectOption("completed");
+    await page.getByRole("button", { name: "Save milestone" }).click();
+    await page.getByText("2027-02-28 · completed").waitFor();
+    await page.getByRole("button", { name: "Delete" }).click();
+    await page.getByText("Plumbing", { exact: true }).waitFor({ state: "detached" });
+    const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string }> }).calls);
+    assert.ok(calls.every((call) => call.url === "/api/saved-projects/project/milestones"));
+    assert.deepEqual(calls.map((call) => call.method), ["GET", "POST", "GET", "PATCH", "GET", "DELETE", "GET"]);
+    console.log("Private timeline create, edit and delete works at mobile width");
+  } finally { await browser.close(); }
+}
+main().catch((error) => { console.error(error); process.exitCode = 1; });
