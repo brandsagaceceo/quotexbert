@@ -9,24 +9,31 @@ function mock(name: string, exports: object) {
 let actor = "homeowner";
 let queries = 0;
 let changed = false;
+let concurrentLink = false;
 let savedData: object | null = null;
 const job: { id: string; homeownerId: string; contractorId: string; acceptedById: string; status: string; updatedAt: Date; savedProject: { id: string; homeownerId: string } | null } =
   { id: "job", homeownerId: "homeowner", contractorId: "contractor", acceptedById: "contractor", status: "in_progress", updatedAt: new Date("2026-01-01T00:00:00Z"), savedProject: null };
 mock("@/lib/server-auth", { resolveAuthUser: async () => ({ user: { dbUserId: actor } }) });
-mock("@/lib/prisma", { prisma: {
+const db = {
   user: { findUnique: async () => { queries++; return { role: actor === "homeowner" ? "homeowner" : "contractor", isActive: true }; } },
   lead: { findFirst: async ({ where }: { where: { savedProject?: { is: null }; updatedAt?: Date } }) => {
     if (!where.savedProject) return { ...job };
     if (changed || job.savedProject || where.updatedAt?.getTime() !== job.updatedAt.getTime()) return null;
     return { title: "Kitchen", description: "Renovation", category: "kitchen", budget: null, city: null, province: null, zipCode: null };
   } },
-  savedProject: { create: async ({ data }: { data: { homeowner: { connect: { id: string } }; postedAsLead: { connect: { id: string; homeownerId: string; savedProject: { is: null } } } } }) => {
-    assert.equal(data.homeowner.connect.id, "homeowner");
-    assert.equal(data.postedAsLead.connect.id, "job");
-    assert.equal(data.postedAsLead.connect.homeownerId, "homeowner");
-    assert.deepEqual(data.postedAsLead.connect.savedProject, { is: null });
+  savedProject: { create: async ({ data }: { data: { homeownerId: string; postedAsLeadId: string } }) => {
+    assert.equal(data.homeownerId, "homeowner");
+    assert.equal(data.postedAsLeadId, "job");
+    if (concurrentLink) {
+      const { Prisma } = await import("@prisma/client");
+      throw new Prisma.PrismaClientKnownRequestError("Concurrent project", { code: "P2002", clientVersion: "test" });
+    }
     savedData = data; job.savedProject = { id: "project", homeownerId: "homeowner" }; return { id: "project" };
   } },
+};
+mock("@/lib/prisma", { prisma: {
+  ...db,
+  $transaction: async (callback: (tx: typeof db) => Promise<unknown>) => callback(db),
 } });
 const route = require("../app/api/jobs/[id]/project-timeline/route") as typeof import("../app/api/jobs/[id]/project-timeline/route");
 const params = { params: Promise.resolve({ id: "job" }) };
@@ -46,6 +53,10 @@ async function main() {
   changed = true;
   assert.equal((await route.POST(request("POST"), params)).status, 409);
   changed = false;
+  concurrentLink = true;
+  assert.equal((await route.POST(request("POST"), params)).status, 409);
+  assert.equal(savedData, null);
+  concurrentLink = false;
   assert.equal((await route.POST(request("POST"), params)).status, 201);
   assert.ok(savedData && !("photos" in savedData));
   assert.equal((await (await route.GET(request("GET"), params)).json()).projectId, "project");

@@ -48,7 +48,9 @@ Private contractor milestones passed mocked scope/isolation, lifecycle and
 mobile checks alongside the existing homeowner and shared-milestone checks.
 Real database and production behavior remain unverified.
 The homeowner-initiated job-to-project link passed mocked ownership,
-existing-link, changed-job and mobile confirmation checks. Concurrent linking
+existing-link, changed-job, simulated unique-conflict and mobile confirmation
+checks. Creation uses a serializable transaction and the existing unique job
+link rather than reconnecting an existing project. Actual concurrent linking
 and real database behavior remain unverified; no photos are copied.
 
 ## Contractor Virtual Office — development classification 2026-12-10

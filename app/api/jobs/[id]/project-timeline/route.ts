@@ -39,18 +39,18 @@ export async function POST(_request: Request, { params }: Context) {
     if (actor.job.savedProject)
       return NextResponse.json({ projectId: actor.job.savedProject.id }, { headers: projectHeaders });
     const jobWhere = { ...currentJobWhere(actor), savedProject: { is: null } };
-    const job = await prisma.lead.findFirst({
-      where: jobWhere,
-      select: { title: true, description: true, category: true, budget: true, city: true, province: true, zipCode: true },
-    });
-    if (!job) return NextResponse.json({ error: "The job changed. Reload and try again." }, { status: 409, headers: projectHeaders });
-    const project = await prisma.savedProject.create({
-      data: {
-        ...job, status: "posted", homeowner: { connect: { id: actor.userId } },
-        postedAsLead: { connect: jobWhere },
-      },
-      select: { id: true },
-    });
+    const project = await prisma.$transaction(async (tx) => {
+      const job = await tx.lead.findFirst({
+        where: jobWhere,
+        select: { title: true, description: true, category: true, budget: true, city: true, province: true, zipCode: true },
+      });
+      if (!job) return null;
+      return tx.savedProject.create({
+        data: { ...job, status: "posted", homeownerId: actor.userId, postedAsLeadId: id },
+        select: { id: true },
+      });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    if (!project) return NextResponse.json({ error: "The job changed. Reload and try again." }, { status: 409, headers: projectHeaders });
     return NextResponse.json({ projectId: project.id }, { status: 201, headers: projectHeaders });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2025", "P2034"].includes(error.code))
