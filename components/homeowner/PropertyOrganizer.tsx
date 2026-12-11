@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import PropertyHistory from "@/components/homeowner/PropertyHistory";
 
 type Property = { id: string; name: string; address: string; notes: string; projects: { projectId: string }[] };
 type Draft = { id: string | null; name: string; address: string; notes: string };
@@ -12,6 +13,7 @@ export default function PropertyOrganizer({ projects }: { projects: { id: string
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const [historyProperty, setHistoryProperty] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -51,7 +53,7 @@ export default function PropertyOrganizer({ projects }: { projects: { id: string
       setDraft(emptyDraft);
   };
   const remove = async (property: Property) => {
-    if (!confirm(`Delete "${property.name}"? Its projects will remain saved but will no longer be linked to this property.`)) return;
+    if (!confirm(`Delete "${property.name}" and its history records? Projects will remain saved but will no longer be linked to this property.`)) return;
     if (await change("DELETE", { id: property.id }) && draft.id === property.id) setDraft(emptyDraft);
   };
 
@@ -71,7 +73,9 @@ export default function PropertyOrganizer({ projects }: { projects: { id: string
             <div className="mt-2 flex gap-4">
               <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => setDraft({ id: property.id, name: property.name, address: property.address, notes: property.notes })}>Edit</button>
               <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => void remove(property)}>Delete</button>
+              <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => setHistoryProperty(historyProperty === property.id ? null : property.id)}>{historyProperty === property.id ? "Hide history" : "Property history"}</button>
             </div>
+            {historyProperty === property.id && <PropertyHistory propertyId={property.id} />}
           </li>)}
         </ul>
         <form className="mt-4 space-y-3" onSubmit={save}>

@@ -1597,6 +1597,7 @@ model HomeownerProperty {
   address     String                 @default("") @db.VarChar(300)
   notes       String                 @default("") @db.VarChar(2000)
   projects    SavedProjectProperty[]
+  records     HomeownerPropertyRecord[]
   createdAt   DateTime               @default(now())
   updatedAt   DateTime               @updatedAt
 
@@ -1612,6 +1613,23 @@ model SavedProjectProperty {
 
   @@index([propertyId])
   @@map("saved_project_properties")
+}
+
+model HomeownerPropertyRecord {
+  id             String            @id @default(cuid())
+  propertyId     String
+  property       HomeownerProperty @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  kind           String            @db.VarChar(24)
+  title          String            @db.VarChar(120)
+  occurredOn     String?           @db.VarChar(10)
+  contractorName String            @default("") @db.VarChar(120)
+  costCents      Int?
+  notes          String            @default("") @db.VarChar(2000)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([propertyId, occurredOn])
+  @@map("homeowner_property_records")
 }
 
 // ============================================

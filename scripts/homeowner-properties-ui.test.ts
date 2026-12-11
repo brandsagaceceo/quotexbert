@@ -29,7 +29,11 @@ async function main() {
         return { ok: true, json: async () => ({ properties }) };
       };
       window.confirm = () => true;
-      const require = (name) => { if (name === "react") return window.React; throw new Error(name); };
+      const require = (name) => {
+        if (name === "react") return window.React;
+        if (name === "@/components/homeowner/PropertyHistory") return { __esModule: true, default: () => null };
+        throw new Error(name);
+      };
       const exports = {};
       ${code}
       ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default, { projects: [{ id: "job1", title: "Kitchen" }] }));
