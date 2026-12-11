@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
 import { formatBudgetDisplay } from '@/lib/currency';
+import { updateQuoteComparison } from '@/lib/quote-comparison';
 
 interface Quote {
   id: string;
@@ -21,6 +22,7 @@ interface Quote {
   rejectedAt: string | null;
   expiresAt: string | null;
   isEdited: boolean;
+  version?: number;
   aiAnalysis: string | null;
   confidenceScore: number;
   job: {
@@ -67,6 +69,12 @@ export default function HomeownerQuotesPage() {
   const [loadError, setLoadError] = useState('');
   const [linkError, setLinkError] = useState('');
   const [processing, setProcessing] = useState(false);
+  const [comparisonIds, setComparisonIds] = useState<string[]>([]);
+  const [comparisonError, setComparisonError] = useState('');
+  const comparisonQuotes = comparisonIds.flatMap((id) => {
+    const quote = quotes.find((item) => item.id === id);
+    return quote ? [quote] : [];
+  });
 
   useEffect(() => {
     if (!authLoading && authUser && isSignedIn && authUser.role === 'homeowner') {
@@ -86,6 +94,7 @@ export default function HomeownerQuotesPage() {
       const data: Quote[] = await response.json();
       if (!Array.isArray(data)) throw new Error('Invalid quotes response. Please try again.');
       setQuotes(data);
+      setComparisonIds((current) => current.filter((id) => data.some((quote) => quote.id === id)));
       const url = new URL(window.location.href);
       const linkedQuoteId = url.searchParams.get('quoteId');
       if (linkedQuoteId) {
@@ -164,6 +173,18 @@ export default function HomeownerQuotesPage() {
       minute: '2-digit'
     });
   };
+  const toggleComparison = (quote: Quote) => {
+    const result = updateQuoteComparison(comparisonIds, quote, quotes);
+    setComparisonIds(result.ids);
+    setComparisonError(result.error ?? '');
+  };
+  const formatMoney = (value: number) => new Intl.NumberFormat('en-CA', {
+    style: 'currency', currency: 'CAD',
+  }).format(value);
+  const formatBreakdown = (quote: Quote, value: number) =>
+    quote.items.length === 0 && quote.totalCost > 0 && quote.laborCost === 0 && quote.materialCost === 0
+      ? 'Not provided'
+      : formatMoney(value);
 
   if (authLoading || (isSignedIn && authUser?.role === 'homeowner' && loading)) {
     return (
@@ -206,6 +227,40 @@ export default function HomeownerQuotesPage() {
           </div>
         )}
 
+        {quotes.length > 0 && !loadError && (
+          <section aria-labelledby="compare-quotes-heading" className="mb-6 rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
+            <h2 id="compare-quotes-heading" className="text-xl font-semibold text-gray-900">Compare quotes</h2>
+            <p className="mt-1 text-sm text-gray-600">Select up to three quotes for the same project. Compare scope and status as well as price; confirm taxes and exclusions with each contractor.</p>
+            {comparisonError && <p role="alert" className="mt-2 text-sm text-red-700">{comparisonError}</p>}
+            {comparisonQuotes.length > 0 && (
+              <>
+                <p className="mt-3 text-sm text-gray-700">{comparisonQuotes.length} selected for {comparisonQuotes[0]?.job.title}</p>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="min-w-[36rem] w-full border-collapse text-left text-sm">
+                    <caption className="sr-only">Selected quotes for {comparisonQuotes[0]?.job.title}</caption>
+                    <thead><tr><th scope="col" className="border p-3">Details</th>{comparisonQuotes.map((quote) => (
+                      <th scope="col" key={quote.id} className="border p-3">
+                        {quote.contractor.contractorProfile?.companyName || quote.contractor.name}
+                        <span className="block font-normal">{quote.title} · version {quote.version ?? 1}</span>
+                      </th>
+                    ))}</tr></thead>
+                    <tbody>
+                      <tr><th scope="row" className="border p-3">Total</th>{comparisonQuotes.map((quote) => <td key={quote.id} className="border p-3">{formatMoney(quote.totalCost)}</td>)}</tr>
+                      <tr><th scope="row" className="border p-3">Labour</th>{comparisonQuotes.map((quote) => <td key={quote.id} className="border p-3">{formatBreakdown(quote, quote.laborCost)}</td>)}</tr>
+                      <tr><th scope="row" className="border p-3">Materials</th>{comparisonQuotes.map((quote) => <td key={quote.id} className="border p-3">{formatBreakdown(quote, quote.materialCost)}</td>)}</tr>
+                      <tr><th scope="row" className="border p-3">Status</th>{comparisonQuotes.map((quote) => <td key={quote.id} className="border p-3">{quote.status.replace(/_/g, ' ')}</td>)}</tr>
+                      <tr><th scope="row" className="border p-3">Sent / expires</th>{comparisonQuotes.map((quote) => <td key={quote.id} className="border p-3">{formatDate(quote.sentAt)} / {formatDate(quote.expiresAt)}</td>)}</tr>
+                      <tr><th scope="row" className="border p-3 align-top">Scope</th>{comparisonQuotes.map((quote) => <td key={quote.id} className="border p-3 align-top whitespace-pre-wrap">{quote.scope}</td>)}</tr>
+                      <tr><th scope="row" className="border p-3 align-top">Line items</th>{comparisonQuotes.map((quote) => <td key={quote.id} className="border p-3 align-top">{quote.items.length ? <ul className="list-disc pl-4">{quote.items.map((item) => <li key={item.id}>{item.description} ({item.category}, quantity {item.quantity}): {formatMoney(item.totalPrice)}{item.notes && <span className="block whitespace-pre-wrap">{item.notes}</span>}</li>)}</ul> : 'Not itemized'}</td>)}</tr>
+                    </tbody>
+                  </table>
+                </div>
+                <button type="button" className="mt-3 text-sm font-semibold text-rose-700 underline" onClick={() => { setComparisonIds([]); setComparisonError(''); }}>Clear comparison</button>
+              </>
+            )}
+          </section>
+        )}
+
         {loadError ? (
           <div role="alert" className="bg-white rounded-lg shadow p-8 text-center">
             <p className="text-red-700 mb-4">{loadError}</p>
@@ -233,6 +288,10 @@ export default function HomeownerQuotesPage() {
                 <div className="p-4 sm:p-6">
                   <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start mb-4">
                     <div className="flex-1 min-w-0">
+                      <label className="mb-3 flex items-center gap-2 text-sm font-medium text-gray-700">
+                        <input type="checkbox" checked={comparisonIds.includes(quote.id)} onChange={() => toggleComparison(quote)} />
+                        Compare {quote.title} from {quote.contractor.contractorProfile?.companyName || quote.contractor.name}
+                      </label>
                       <h3 className="text-xl font-semibold text-gray-900 mb-2">
                         {quote.title}
                       </h3>
