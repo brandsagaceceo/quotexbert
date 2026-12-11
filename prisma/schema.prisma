@@ -1669,12 +1669,22 @@ model HomeownerPropertyRecord {
   occurredOn     String?           @db.VarChar(10)
   contractorName String            @default("") @db.VarChar(120)
   costCents      Int?
+  costClassification HomeownerPropertyRecordCostBasis?
   notes          String            @default("") @db.VarChar(2000)
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
   @@index([propertyId, occurredOn])
   @@map("homeowner_property_records")
+}
+
+model HomeownerPropertyRecordCostBasis {
+  recordId        String                  @id
+  record          HomeownerPropertyRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  basis           String                  @db.VarChar(16)
+  recordUpdatedAt DateTime
+
+  @@map("homeowner_property_record_cost_bases")
 }
 
 model HomeownerPropertyDocument {

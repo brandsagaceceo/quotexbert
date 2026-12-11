@@ -24,7 +24,7 @@ async function main() {
         const body = options.body ? JSON.parse(options.body) : null;
         window.calls.push({ url, method: options.method || "GET", body });
         if (options.method === "POST") records.push({ ...body, id: "record" });
-        return { ok: true, json: async () => ({ records, nextCursor: null }) };
+        return { ok: true, json: async () => ({ records, costBasisEnabled: true, nextCursor: null }) };
       };
       const require = (name) => { if (name === "react") return window.React; throw new Error(name); };
       const exports = {};
@@ -37,14 +37,16 @@ async function main() {
     await page.getByRole("alert").getByText("Enter a non-negative CAD amount with at most two decimal places.").waitFor();
     await page.getByLabel("Amount in CAD (optional)").fill("100.05");
     await page.getByLabel("Record type").selectOption("maintenance");
+    await page.getByLabel("Amount type").selectOption("estimated");
     await page.getByRole("button", { name: "Save record" }).click();
     await page.getByText("Roof maintenance", { exact: true }).waitFor();
-    await page.getByText("Amount: $100.05").waitFor();
-    const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string; body: { costCents: number; kind: string } | null }> }).calls);
+    await page.getByText("Estimated cost: $100.05").waitFor();
+    const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ url: string; method: string; body: { costCents: number; kind: string; costBasis: string } | null }> }).calls);
     const post = calls.find((call) => call.method === "POST");
     assert.equal(post?.url, "/api/homeowner/properties/p1/records");
     assert.equal(post?.body?.costCents, 10005);
     assert.equal(post?.body?.kind, "maintenance");
+    assert.equal(post?.body?.costBasis, "estimated");
     console.log("Property history validates and saves exact CAD amounts at mobile width");
   } finally { await browser.close(); }
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { readBoundedJson } from "@/lib/bounded-json-body";
 import { resolveHomeownerIdentity } from "@/lib/homeowner-auth";
-import { arePropertyRecordsEnabled, parsePropertyRecord } from "@/lib/homeowner-property-records";
+import { arePropertyRecordCostBasesEnabled, arePropertyRecordsEnabled, parsePropertyRecord, parsePropertyRecordCostBasis } from "@/lib/homeowner-property-records";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,16 @@ export async function GET(request: Request, { params }: Context) {
       take: 101, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     const visible = records.slice(0, 100);
-    return NextResponse.json({ records: visible, nextCursor: records.length > 100 ? visible[visible.length - 1]?.id : null }, { headers });
+    const costBasisEnabled = arePropertyRecordCostBasesEnabled();
+    const bases = costBasisEnabled ? await prisma.homeownerPropertyRecordCostBasis.findMany({
+      where: { recordId: { in: visible.map((record) => record.id) }, record: { property: actor.where } },
+      select: { recordId: true, recordUpdatedAt: true, basis: true },
+    }) : [];
+    const result = visible.map((record) => {
+      const basis = bases.find((entry) => entry.recordId === record.id && entry.recordUpdatedAt.getTime() === record.updatedAt.getTime());
+      return { ...record, costBasis: record.costCents !== null && (basis?.basis === "actual" || basis?.basis === "estimated") ? basis.basis : "unspecified" };
+    });
+    return NextResponse.json({ records: result, costBasisEnabled, nextCursor: records.length > 100 ? visible[visible.length - 1]?.id : null }, { headers });
   } catch (error) {
     console.error("[PROPERTY HISTORY] Load failed", error);
     return NextResponse.json({ error: "Unable to load property history." }, { status: 500, headers });
@@ -46,13 +55,23 @@ export async function POST(request: Request, { params }: Context) {
     const { id } = await params;
     const actor = await authorize(id);
     if (actor.response) return actor.response;
-    const input = parsePropertyRecord(await readBoundedJson(request));
-    if (!input) return NextResponse.json({ error: "Check the history record." }, { status: 400, headers });
-    const record = await prisma.homeownerPropertyRecord.create({ data: { ...input, property: { connect: actor.where } } });
+    const body = await readBoundedJson(request);
+    const input = parsePropertyRecord(body);
+    const basis = parsePropertyRecordCostBasis(body);
+    if (!input || !basis || (input.costCents === null && basis !== "unspecified"))
+      return NextResponse.json({ error: "Check the history record and amount classification." }, { status: 400, headers });
+    if (basis !== "unspecified" && !arePropertyRecordCostBasesEnabled())
+      return NextResponse.json({ error: "Amount classification is not enabled." }, { status: 503, headers });
+    const record = basis === "unspecified" ? await prisma.homeownerPropertyRecord.create({ data: { ...input, property: { connect: actor.where } } }) :
+      await prisma.$transaction(async (tx) => {
+        const created = await tx.homeownerPropertyRecord.create({ data: { ...input, property: { connect: actor.where } } });
+        await tx.homeownerPropertyRecordCostBasis.create({ data: { recordId: created.id, basis, recordUpdatedAt: created.updatedAt } });
+        return created;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return NextResponse.json({ record }, { status: 201, headers });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")
-      return NextResponse.json({ error: "Property not found." }, { status: 404, headers });
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2025", "P2034"].includes(error.code))
+      return NextResponse.json({ error: "The property or record changed. Reload and try again." }, { status: 409, headers });
     console.error("[PROPERTY HISTORY] Create failed", error);
     return NextResponse.json({ error: "Unable to save history record." }, { status: 500, headers });
   }
@@ -65,13 +84,45 @@ export async function PATCH(request: Request, { params }: Context) {
     if (actor.response) return actor.response;
     const body = await readBoundedJson(request);
     const input = parsePropertyRecord(body);
+    const basis = parsePropertyRecordCostBasis(body);
     const recordId = body && typeof body === "object" && "id" in body ? body.id : null;
-    if (!input || typeof recordId !== "string" || !recordId || recordId.length > 200)
+    if (!input || !basis || (input.costCents === null && basis !== "unspecified") || typeof recordId !== "string" || !recordId || recordId.length > 200)
       return NextResponse.json({ error: "Check the history record." }, { status: 400, headers });
-    const result = await prisma.homeownerPropertyRecord.updateMany({ where: { id: recordId, property: actor.where }, data: input });
+    if (basis !== "unspecified" && !arePropertyRecordCostBasesEnabled())
+      return NextResponse.json({ error: "Amount classification is not enabled." }, { status: 503, headers });
+    const where = { id: recordId, property: actor.where };
+    const basisProvided = !!body && typeof body === "object" && "costBasis" in body;
+    const result = process.env.HOMEOWNER_PROPERTY_RECORD_COST_BASIS_DATABASE_READY !== "true" ?
+      await prisma.homeownerPropertyRecord.updateMany({ where, data: input }) :
+      await prisma.$transaction(async (tx) => {
+        const previous = await tx.homeownerPropertyRecord.findFirst({ where, select: { costCents: true, updatedAt: true } });
+        if (!previous) return { count: 0 };
+        const updated = await tx.homeownerPropertyRecord.updateMany({ where, data: input });
+        if (updated.count !== 1) return updated;
+        if (basis === "unspecified" && (basisProvided || previous.costCents !== input.costCents)) {
+          await tx.homeownerPropertyRecordCostBasis.deleteMany({ where: { recordId, record: { property: actor.where } } });
+        } else {
+          const record = await tx.homeownerPropertyRecord.findFirstOrThrow({ where, select: { updatedAt: true } });
+          if (basis === "unspecified") {
+            await tx.homeownerPropertyRecordCostBasis.updateMany({
+              where: { recordId, recordUpdatedAt: previous.updatedAt, record: { property: actor.where } },
+              data: { recordUpdatedAt: record.updatedAt },
+            });
+          } else {
+            await tx.homeownerPropertyRecordCostBasis.upsert({
+              where: { recordId, record: { property: actor.where } },
+              create: { record: { connect: where }, basis, recordUpdatedAt: record.updatedAt },
+              update: { basis, recordUpdatedAt: record.updatedAt },
+            });
+          }
+        }
+        return updated;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (result.count !== 1) return NextResponse.json({ error: "Record not found." }, { status: 404, headers });
     return NextResponse.json({ success: true }, { headers });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2025", "P2034"].includes(error.code))
+      return NextResponse.json({ error: "The record changed. Reload and try again." }, { status: 409, headers });
     console.error("[PROPERTY HISTORY] Update failed", error);
     return NextResponse.json({ error: "Unable to update history record." }, { status: 500, headers });
   }

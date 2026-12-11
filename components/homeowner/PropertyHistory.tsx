@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Kind = "renovation" | "maintenance" | "future_plan";
-type RecordEntry = { id: string; kind: Kind; title: string; occurredOn: string | null; contractorName: string; costCents: number | null; notes: string };
-type Draft = { id: string | null; kind: Kind; title: string; occurredOn: string; contractorName: string; amount: string; notes: string };
-const emptyDraft: Draft = { id: null, kind: "renovation", title: "", occurredOn: "", contractorName: "", amount: "", notes: "" };
+type CostBasis = "actual" | "estimated" | "unspecified";
+type RecordEntry = { id: string; kind: Kind; title: string; occurredOn: string | null; contractorName: string; costCents: number | null; costBasis?: CostBasis; notes: string };
+type Draft = { id: string | null; kind: Kind; title: string; occurredOn: string; contractorName: string; amount: string; costBasis: CostBasis; notes: string };
+const emptyDraft: Draft = { id: null, kind: "renovation", title: "", occurredOn: "", contractorName: "", amount: "", costBasis: "unspecified", notes: "" };
 
 export default function PropertyHistory({ propertyId }: { propertyId: string }) {
   const [records, setRecords] = useState<RecordEntry[]>([]);
@@ -14,6 +15,7 @@ export default function PropertyHistory({ propertyId }: { propertyId: string }) 
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [costBasisEnabled, setCostBasisEnabled] = useState(false);
   const url = `/api/homeowner/properties/${encodeURIComponent(propertyId)}/records`;
   const load = useCallback(async (next?: string) => {
     setBusy(true); setError("");
@@ -22,6 +24,7 @@ export default function PropertyHistory({ propertyId }: { propertyId: string }) 
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load property history.");
       setRecords((current) => next ? [...current, ...data.records] : data.records);
+      setCostBasisEnabled(Boolean(data.costBasisEnabled));
       setCursor(data.nextCursor); setLoaded(true);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not load property history."); }
     finally { setBusy(false); }
@@ -44,7 +47,9 @@ export default function PropertyHistory({ propertyId }: { propertyId: string }) 
     const [whole, fraction = ""] = amount.split(".");
     const costCents = amount ? Number(whole) * 100 + Number(fraction.padEnd(2, "0")) : null;
     if (costCents !== null && costCents > 2_147_483_647) { setError("Amount is too large."); return; }
-    if (await change(draft.id ? "PATCH" : "POST", { ...draft, occurredOn: draft.occurredOn || null, costCents }))
+    if (costBasisEnabled && costCents === null && draft.costBasis !== "unspecified") { setError("Enter an amount or choose an unspecified amount type."); return; }
+    const { costBasis, ...fields } = draft;
+    if (await change(draft.id ? "PATCH" : "POST", { ...fields, ...(costBasisEnabled ? { costBasis } : {}), occurredOn: draft.occurredOn || null, costCents }))
       setDraft(emptyDraft);
   };
   const remove = async (record: RecordEntry) => {
@@ -53,7 +58,7 @@ export default function PropertyHistory({ propertyId }: { propertyId: string }) 
   };
   return <section className="mt-3 border-t pt-3" aria-label="Private property history">
     <h4 className="font-semibold">Private property history</h4>
-    <p className="text-sm text-gray-600">Manually recorded details are unverified. Use notes to distinguish actual costs from estimates; this does not store documents or photographs.</p>
+    <p className="text-sm text-gray-600">Manually recorded details are unverified. {costBasisEnabled ? "Label amounts as actual or estimated when known." : "Use notes to distinguish actual costs from estimates."} This does not store documents or photographs.</p>
     {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
     {!loaded && error && <button type="button" disabled={busy} onClick={() => void load()} className="text-sm text-rose-700 underline">Retry</button>}
     {loaded && <>
@@ -61,10 +66,10 @@ export default function PropertyHistory({ propertyId }: { propertyId: string }) 
         <p className="font-semibold">{record.title}</p>
         <p>{record.kind.replace("_", " ")} · {record.occurredOn || "Date not recorded"}</p>
         {record.contractorName && <p>Contractor: {record.contractorName}</p>}
-        {record.costCents !== null && <p>Amount: {new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(record.costCents / 100)}</p>}
+        {record.costCents !== null && <p>{costBasisEnabled ? record.costBasis === "actual" ? "Actual cost" : record.costBasis === "estimated" ? "Estimated cost" : "Amount (type not specified)" : "Amount"}: {new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD" }).format(record.costCents / 100)}</p>}
         {record.notes && <p className="whitespace-pre-wrap">{record.notes}</p>}
         <div className="mt-2 flex gap-4">
-          <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => setDraft({ ...record, occurredOn: record.occurredOn || "", amount: record.costCents === null ? "" : (record.costCents / 100).toFixed(2) })}>Edit</button>
+          <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => setDraft({ ...record, costBasis: record.costBasis || "unspecified", occurredOn: record.occurredOn || "", amount: record.costCents === null ? "" : (record.costCents / 100).toFixed(2) })}>Edit</button>
           <button type="button" disabled={busy} className="text-rose-700 underline" onClick={() => void remove(record)}>Delete</button>
         </div>
       </li>)}</ul>
@@ -76,6 +81,7 @@ export default function PropertyHistory({ propertyId }: { propertyId: string }) 
         <label className="block text-sm">Date (optional)<input type="date" value={draft.occurredOn} onChange={(event) => setDraft({ ...draft, occurredOn: event.target.value })} className="mt-1 block rounded border p-2" /></label>
         <label className="block text-sm">Contractor name (optional)<input maxLength={120} value={draft.contractorName} onChange={(event) => setDraft({ ...draft, contractorName: event.target.value })} className="mt-1 w-full rounded border p-2" /></label>
         <label className="block text-sm">Amount in CAD (optional)<input inputMode="decimal" value={draft.amount} onChange={(event) => setDraft({ ...draft, amount: event.target.value })} className="mt-1 block rounded border p-2" /></label>
+        {costBasisEnabled && <label className="block text-sm">Amount type<select value={draft.costBasis} onChange={(event) => setDraft({ ...draft, costBasis: event.target.value as CostBasis })} className="mt-1 block rounded border p-2"><option value="unspecified">Not specified</option><option value="actual">Actual cost</option><option value="estimated">Estimated cost</option></select></label>}
         <label className="block text-sm">Notes (optional)<textarea maxLength={2000} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} className="mt-1 w-full rounded border p-2" /></label>
         <div className="flex gap-3"><button type="submit" disabled={busy} className="rounded bg-brand px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Working..." : "Save record"}</button>
           {draft.id && <button type="button" disabled={busy} className="text-sm underline" onClick={() => setDraft(emptyDraft)}>Cancel edit</button>}</div>
