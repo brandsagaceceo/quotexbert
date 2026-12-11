@@ -48,6 +48,16 @@ selection are configured by this change; callers have not been switched to an
 economical model. Focused meter tests and TypeScript passed. Real wallet
 transactions, cost economics and production remain unverified.
 
+The contractor path of the unified assistant now fails closed when prepaid
+credit spending is disabled instead of calling the model unmetered. Before
+reservation it returns the calculated maximum; the existing assistant asks
+the contractor to approve that maximum and the server recalculates it on
+execution. It shows the actual charge and remaining balance after settlement.
+Navigation shortcuts still make no AI request. Focused mocked API/UI checks
+and TypeScript passed; database-backed charging, restoration and production
+are unverified. Older standalone AI quote endpoints have not yet been
+integrated with this approval and wallet flow; do not treat them as metered.
+
 Remaining AI-phase work: verify all standard manual paths; prepare and test
 private receipt extraction with explicit review and per-task credit approval;
 connect approved AutoPilot estimates without bypassing takeover or spending

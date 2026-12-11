@@ -616,10 +616,7 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
       setAssistantBusy(true);
       try {
         const history = buildAssistantHistory(projectNotes, [...messages, userMsg]);
-        const response = await fetch('/api/ai/assistant', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const requestBody = {
             requestId: crypto.randomUUID(),
             messages: history,
             photos: assistantPhotos,
@@ -629,9 +626,24 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
             ...(assistantJobId ? { jobId: assistantJobId } : {}),
             ...(assistantProfileContext ? { profileContext: 'contractor' } : {}),
             ...(assistantContractorQuoteId ? { contractorQuoteId: assistantContractorQuoteId } : {}),
-          }),
-        });
-        const result = await response.json();
+        };
+        const sendRequest = (body: typeof requestBody & { approvedMaxCredits?: number }) =>
+          fetch('/api/ai/assistant', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+        let response = await sendRequest(requestBody);
+        let result = await response.json();
+        if (userType === 'contractor' && result.code === 'AI_APPROVAL_REQUIRED' &&
+            Number.isSafeInteger(result.maxCredits) && result.maxCredits > 0) {
+          if (!window.confirm(`This request may use up to ${new Intl.NumberFormat('en-CA').format(result.maxCredits)} AI credits. Approve this maximum?`)) {
+            setMessages((prev) => [...prev, { role: 'assistant', content: 'AI request cancelled. No credits were reserved or charged.' }]);
+            return;
+          }
+          response = await sendRequest({ ...requestBody, approvedMaxCredits: result.maxCredits });
+          result = await response.json();
+        }
         if (!response.ok || typeof result.reply !== 'string') {
           const error = new Error(
             typeof result.error === 'string'
@@ -646,7 +658,7 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
           role: 'assistant',
           content: `${result.reply}${
               Number.isSafeInteger(result.remainingAiCredits)
-                ? `\n\nAI credits remaining: ${new Intl.NumberFormat('en-CA').format(result.remainingAiCredits)}${
+                ? `\n\n${Number.isSafeInteger(result.chargedAiCredits) ? `AI credits charged: ${new Intl.NumberFormat('en-CA').format(result.chargedAiCredits)}. ` : ''}AI credits remaining: ${new Intl.NumberFormat('en-CA').format(result.remainingAiCredits)}${
                     result.lowAiCreditBalance === true
                       ? ' (low balance; review the available credit options below)'
                       : ''

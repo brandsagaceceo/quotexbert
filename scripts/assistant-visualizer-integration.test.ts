@@ -80,6 +80,44 @@ test("contractor must confirm before a request that could spend AI credits", asy
   assert.equal(fetches, 0);
 });
 
+test("contractor approves the displayed maximum before the assistant can spend", async () => {
+  for (const approve of [false, true]) {
+    const requests: Array<Record<string, unknown>> = [];
+    const confirmations: string[] = [];
+    type Message = { role: string; content: string };
+    let messages: Message[] = [];
+    const context = {
+      inputValue: "Help prepare my quote", projectNotes: "", messages: [],
+      assistantPhotos: [], assistantBusy: false, photoUploadBusy: false,
+      isSignedIn: true, authUser: { id: "contractor-1" }, guidedAiEnabled: true, userType: "contractor",
+      assistantEstimateId: null, assistantQuoteId: null, assistantProjectId: null, assistantJobId: null,
+      assistantProfileContext: null, assistantContractorQuoteId: null,
+      getAssistantNavigationIntent, getContractorOfficeNavigationIntent, buildAssistantHistory,
+      crypto: { randomUUID: () => "same-request" },
+      setMessages: (update: (previous: Message[]) => Message[]) => { messages = update(messages); },
+      setInputValue: () => {}, setAssistantBusy: () => {},
+      window: { confirm: (message: string) => { confirmations.push(message); return confirmations.length === 1 || approve; } },
+      fetch: async (_url: string, init: RequestInit) => {
+        requests.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+        return requests.length === 1
+          ? { ok: false, json: async () => ({ code: "AI_APPROVAL_REQUIRED", maxCredits: 12 }) }
+          : { ok: true, json: async () => ({ reply: "Draft guidance", chargedAiCredits: 5, remainingAiCredits: 20 }) };
+      },
+    };
+    const { handleSendMessage } = vm.runInNewContext(code, context) as { handleSendMessage: () => Promise<void> };
+    await handleSendMessage();
+    assert.match(confirmations[1] ?? "", /12 AI credits/);
+    assert.equal(requests.length, approve ? 2 : 1);
+    if (approve) {
+      assert.equal(requests[1]?.approvedMaxCredits, 12);
+      assert.equal(requests[1]?.requestId, requests[0]?.requestId);
+      assert.match(messages.at(-1)?.content ?? "", /AI credits charged: 5\. AI credits remaining: 20/);
+    } else {
+      assert.match(messages.at(-1)?.content ?? "", /No credits were reserved or charged/);
+    }
+  }
+});
+
 test("contractor office navigation gives guidance without AI spending or automatic navigation", async () => {
   for (const [inputValue, href] of [
     ["Open my customers", "/contractor/customers"],

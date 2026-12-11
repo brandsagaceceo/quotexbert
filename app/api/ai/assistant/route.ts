@@ -124,6 +124,12 @@ export async function POST(request: NextRequest) {
       { status: 403 },
     );
   }
+  if (role === "contractor" && !isContractorAiCreditSpendingEnabled()) {
+    return NextResponse.json(
+      { error: "Contractor AI is not enabled. Manual office tools remain available." },
+      { status: 503 },
+    );
+  }
 
   let homeownerIdentity: Awaited<
     ReturnType<typeof resolveHomeownerIdentity>
@@ -495,14 +501,6 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const withinLimit = await consumeAssistantAllowance(identity.user.dbUserId);
-  if (!withinLimit) {
-    return NextResponse.json(
-      { error: "Assistant usage limit reached. Try again later." },
-      { status: 429 },
-    );
-  }
-
   let creditReservation: AiCreditReservation | null = null;
   try {
     const imageParts = await Promise.all(
@@ -544,8 +542,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let reservedCredits: number | null = null;
+    let estimatedInputTokens: number | null = null;
     if (contractorCreditSpendingEnabled && meterConfig) {
-      const estimatedInputTokens = estimateInputTokenUpperBound({
+      estimatedInputTokens = estimateInputTokenUpperBound({
         systemPrompt: buildAssistantSystemPrompt(role),
         history,
         latestMessage: latestMessage.content,
@@ -568,7 +568,7 @@ export async function POST(request: NextRequest) {
           { status: 413 },
         );
       }
-      const reservedCredits = calculateReservedAiCredits(
+      reservedCredits = calculateReservedAiCredits(
         estimatedInputTokens,
         CONTRACTOR_ASSISTANT_MAX_OUTPUT_TOKENS,
         meterConfig,
@@ -582,6 +582,32 @@ export async function POST(request: NextRequest) {
           { status: 503 },
         );
       }
+      const approvedMaxCredits = bodyRecord.approvedMaxCredits;
+      if (
+        !Number.isSafeInteger(approvedMaxCredits) ||
+        typeof approvedMaxCredits !== "number" ||
+        approvedMaxCredits < reservedCredits
+      ) {
+        return NextResponse.json(
+          {
+            code: "AI_APPROVAL_REQUIRED",
+            error: "Review and approve the maximum AI credit charge before continuing.",
+            maxCredits: reservedCredits,
+          },
+          { status: 409 },
+        );
+      }
+    }
+
+    const withinLimit = await consumeAssistantAllowance(identity.user.dbUserId);
+    if (!withinLimit) {
+      return NextResponse.json(
+        { error: "Assistant usage limit reached. Try again later." },
+        { status: 429 },
+      );
+    }
+
+    if (contractorCreditSpendingEnabled && meterConfig && reservedCredits !== null && estimatedInputTokens !== null) {
       const reservationResult = await reserveContractorAiCredits({
         contractorId: identity.user.dbUserId,
         requestId,
@@ -779,6 +805,7 @@ export async function POST(request: NextRequest) {
     }
 
     let remainingAiCredits: number | null = null;
+    let chargedAiCredits: number | null = null;
     let lowAiCreditBalance = false;
     if (creditReservation && meterConfig) {
       const responseUsage = response.usage;
@@ -815,6 +842,7 @@ export async function POST(request: NextRequest) {
         actualCredits,
         providerCostUsdMicros,
       });
+      chargedAiCredits = actualCredits;
       creditReservation = null;
       if (settlement.includedAiCreditsCharged) {
         try {
@@ -841,7 +869,7 @@ export async function POST(request: NextRequest) {
       reply: parsed.reply,
       followUpQuestions: parsed.followUpQuestions,
       ...(remainingAiCredits !== null
-        ? { remainingAiCredits, lowAiCreditBalance }
+        ? { remainingAiCredits, chargedAiCredits, lowAiCreditBalance }
         : {}),
       jobDraft:
         parsed.jobDraft && savedProjectId
