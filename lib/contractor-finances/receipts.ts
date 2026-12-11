@@ -7,7 +7,7 @@ import { validateOriginalPhoto } from "@/lib/image-optimization";
 import { prisma } from "@/lib/prisma";
 import { createContractorReceiptPath, getContractorReceipt, uploadContractorReceipt } from "@/lib/upload";
 
-type Subject = "job" | "project";
+export type ReceiptSubject = "job" | "project";
 const MAX_BYTES = 5 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 const HOUR_MS = 60 * 60 * 1000;
@@ -17,7 +17,7 @@ export function isReceiptRemovalEnabled(): boolean {
   return process.env.CONTRACTOR_RECEIPT_REMOVAL_ENABLED === "true" && isReceiptReconciliationEnabled();
 }
 
-async function getReceiptScope(subject: Subject, id: string): Promise<
+export async function getReceiptScope(subject: ReceiptSubject, id: string): Promise<
   { response: NextResponse } | { contractorId: string; where: Prisma.ContractorJobFinancialEntryWhereInput }
 > {
   if (subject === "project") {
@@ -60,7 +60,7 @@ async function readImage(request: Request): Promise<Buffer | null> {
   return length ? Buffer.concat(chunks, length) : null;
 }
 
-export async function getReceipt(subject: Subject, id: string, entryId: string) {
+export async function getReceipt(subject: ReceiptSubject, id: string, entryId: string) {
   try {
     const actor = await getReceiptScope(subject, id);
     if ("response" in actor) return actor.response;
@@ -81,7 +81,7 @@ export async function getReceipt(subject: Subject, id: string, entryId: string) 
   }
 }
 
-export async function postReceipt(subject: Subject, id: string, entryId: string, request: Request) {
+export async function postReceipt(subject: ReceiptSubject, id: string, entryId: string, request: Request) {
   try {
     const actor = await getReceiptScope(subject, id);
     if ("response" in actor) return actor.response;
@@ -140,7 +140,7 @@ export async function postReceipt(subject: Subject, id: string, entryId: string,
   }
 }
 
-export async function removeReceipt(subject: Subject, id: string, entryId: string) {
+export async function removeReceipt(subject: ReceiptSubject, id: string, entryId: string) {
   try {
     if (!isReceiptRemovalEnabled()) return NextResponse.json({ error: "Receipt removal is not enabled." }, { status: 503 });
     const actor = await getReceiptScope(subject, id);

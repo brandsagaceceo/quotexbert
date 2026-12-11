@@ -74,6 +74,48 @@ async function main() {
         }
       } finally { await page.close(); }
     }
+    for (const approve of [false, true]) {
+      const page = await browser.newPage();
+      try {
+        await page.setContent('<div id="root"></div>');
+        await page.addScriptTag({ path: join(dirname(require.resolve("react")), "umd", "react.development.js") });
+        await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
+        await page.addScriptTag({ content: `
+          window.calls = [];
+          Object.defineProperty(window.crypto, "randomUUID", { value: () => "receipt-request" });
+          window.fetch = async (url, options) => {
+            const body = JSON.parse(options.body); window.calls.push({ url, body });
+            if (!body.approvedVersion) return { status: 409, ok: false, json: async () => ({ code: "AI_APPROVAL_REQUIRED", maxCredits: 10, receiptVersion: "version" }) };
+            return { status: 200, ok: true, json: async () => ({ suggestions: { merchant: "Store", occurredOn: null, subtotal: null, tax: null, total: "11.30" }, creditsCharged: 4, remainingCredits: 96 }) };
+          };
+          const policy = (() => { const exports = {}; ${policy} return exports; })();
+          const exports = {};
+          const require = (name) => {
+            if (name === "react") return window.React;
+            if (name === "@/lib/contractor-finances/receipt-text") return policy;
+            throw new Error("Unexpected import: " + name);
+          };
+          ${component}
+          ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.ReceiptTextSuggestions, { url: "/private-receipt", aiEnabled: true, disabled: false, onApply: (value) => { window.applied = value; } }));
+        ` });
+        page.on("dialog", async (dialog) => {
+          assert.match(dialog.message(), /private receipt.*10 AI credits/);
+          if (approve) await dialog.accept(); else await dialog.dismiss();
+        });
+        await page.getByRole("button", { name: "Suggest with AI" }).click();
+        if (approve) {
+          await page.getByText("Total: 11.30").waitFor();
+          assert.equal(await page.evaluate(() => (window as unknown as { applied?: unknown }).applied), undefined);
+          await page.getByRole("button", { name: "Review suggestions in expense form" }).click();
+          assert.equal(await page.evaluate(() => (window as unknown as { applied: { total: string } }).applied.total), "11.30");
+        } else {
+          await page.getByText("AI request cancelled.", { exact: false }).waitFor();
+        }
+        const calls = await page.evaluate(() => (window as unknown as { calls: Array<{ body: Record<string, unknown> }> }).calls);
+        assert.equal(calls.length, approve ? 2 : 1);
+        if (approve) assert.deepEqual(calls[1]?.body, { requestId: "receipt-request", approvedVersion: "version", approvedMaxCredits: 10 });
+      } finally { await page.close(); }
+    }
     console.log("Receipt text suggestion interface checks passed");
   } finally { await browser.close(); }
 }

@@ -515,7 +515,7 @@ function operationKey(contractorId: string, requestId: string): string {
 export async function reserveContractorAiCredits(input: {
   contractorId: string;
   requestId: string;
-  operationType: "assistant" | "autopilot" | "estimate";
+  operationType: "assistant" | "autopilot" | "estimate" | "receipt";
   model: string;
   estimatedInputTokens: number;
   maxOutputTokens: number;

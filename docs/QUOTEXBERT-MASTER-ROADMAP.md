@@ -18,7 +18,7 @@ paid AI, unapproved billing or automatic external communication is enabled.
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use inquiry links, editable summary notes, dated note history, status, follow-up dates, gated in-app reminders and private projects are prepared; external-provider integration and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with monthly pagination, optional private-project links, rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Real database concurrency checks remain outstanding. |
 | Quote follow-up reminders | **PARTIAL / DEFAULT OFF** | Quote-specific dates, private notes, a manually checked dashboard queue and scheduled in-app contractor reminders are prepared. Real database concurrency and scheduled delivery verification remain outstanding; no customer message is sent. |
-| Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental browser text recognition can suggest some labelled fields where supported; paid AI extraction remains missing and disabled. |
+| Receipt photos, extraction and manual expenses | **PARTIAL / DEFAULT OFF** | Manual expenses, editable receipt details and one private original photo per expense are prepared. Experimental local recognition and separately gated, user-approved AI suggestions require review before saving. Real AI, storage and wallet verification remain outstanding. |
 | Job profitability and actual revenue | **PARTIAL / DEFAULT OFF** | Assigned jobs have existing quote values and a saved planning selection; private customer projects have a manually entered planning value. Both support recorded revenue, actual and planned costs and separate recorded and estimated profit calculations behind gates. Complete actual profit remains missing; quoted amounts are never assumed received. |
 | Unified assistant and contractor dashboard | **PARTIAL** | The existing dashboard and QuoteXbert AI assistant provide gated office guidance, including no-AI navigation shortcuts for customers, appointments, finances and AutoPilot. The assistant cannot inspect private records or operate these workflows. |
 
@@ -58,8 +58,8 @@ and TypeScript passed; database-backed charging, restoration and production
 are unverified. Older standalone AI quote endpoints have not yet been
 integrated with this approval and wallet flow; do not treat them as metered.
 
-Remaining AI-phase work: verify all standard manual paths; prepare and test
-private receipt extraction with explicit review and per-task credit approval;
+Remaining AI-phase work: verify all standard manual paths; verify and safely
+operate private receipt extraction with real storage and wallet transactions;
 connect approved AutoPilot estimates without bypassing takeover or spending
 limits; verify transparent costs, settlement and restoration across all AI
 actions; review trial eligibility and grant controls; and prepare CAD economics
@@ -490,8 +490,30 @@ The expense form also accepts a local photo for suggestions before saving;
 that photo is not uploaded or attached. Attaching the original remains a
 separate step after saving and requires the receipt-upload gates.
 Mocked browser and parser checks passed; actual device recognition accuracy
-and browser availability have not been verified. This is not paid AI receipt
-extraction, which is not implemented or enabled.
+and browser availability have not been verified.
+
+Separately, attached receipts can prepare AI suggestions through the existing
+private receipt and prepaid credit infrastructure for both assigned jobs and
+private projects. The contractor sees the maximum credit charge and explicitly
+approves sending the image to the provider; suggestions enter the existing
+editable form only on request and are never saved automatically. The server
+revalidates the receipt and spending settings, reserves credits, meters actual
+usage and returns reservations on handled failures. A changed receipt requires
+a fresh approval. AI receipt suggestions are **prepared / default off**, not
+production-verified. They require `CONTRACTOR_RECEIPT_AI_ENABLED`, the
+existing assistant, receipt, AutoPilot settings and credit-spending gates,
+configured economical-model rates, a conservative verified
+`CONTRACTOR_RECEIPT_AI_MAX_INPUT_TOKENS`, a configured provider and the global
+request limit. No rates, limits or flags were enabled. The provider may incur
+cost even when a failed or oversized operation is refunded to the contractor.
+Focused mocked API/UI and TypeScript checks passed, not real provider, storage
+or database tests. Before enabling, review receipt privacy and provider terms,
+verify the input bound for the selected model, test transactional races and
+provider billing, and provide recovery for interrupted requests: the current
+wallet only releases an expired reservation when the same request is retried,
+and results are not persisted for recovery after a lost response. Uncertain
+settlement is reported without promising a refund. Keep this disabled until
+these operational requirements are approved and verified.
 
 ## Connected content continuation — 2026-12-10
 
