@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { buildAssistantSystemPrompt } from "../lib/ai-assistant";
+import { getContractorOfficeNavigationIntent } from "../lib/ai-assistant-navigation";
 
 const prompt = buildAssistantSystemPrompt("contractor");
 assert.match(prompt, /one-use, expire after 24 hours, and must be shared manually/);
 assert.match(prompt, /customer-provided trade, municipality and timing, which are not automatically verified or matched/i);
 assert.match(prompt, /private customer projects can be managed from the customer record/i);
+assert.match(prompt, /private timeline records contractor-entered planned dates and progress without sharing them with customers or confirming completion/i);
+assert.equal(getContractorOfficeNavigationIntent("Open my private project timeline"), "timeline");
+assert.equal(getContractorOfficeNavigationIntent("How should I plan my project timeline?"), null);
 assert.match(prompt, /quoted value is a planning amount, not a quote document or received revenue/i);
 assert.match(prompt, /manually calculate a labor-only amount in private-project finances/i);
 assert.match(prompt, /customer follow-up reminders, when enabled, are in-app reminders to the contractor/i);
