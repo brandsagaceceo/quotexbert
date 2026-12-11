@@ -4,6 +4,42 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Live feature increment — 2026-12-11
+
+Commit `396e90c` completes the private contractor milestone customer-confirmation
+link workflow in code. It is pushed to `live` but remains **default off and
+production unverified**. This section supersedes the Dec 10 checkpoint's
+unfinished-link status; no other feature was started.
+
+The contractor may manually issue a 24-hour bearer link only for a completed
+milestone on their own private customer project. The token is random and only
+its hash is stored. Links are bound to the milestone, project and customer
+versions; contractors can revoke a link or recorded confirmation; active or
+confirmed links cannot be silently replaced by duplicate requests; confirmation
+uses an atomic one-use update. A new random UUIDv4 link epoch is required on
+every activation and must be rotated after each disable/re-enable cycle, which
+invalidates outstanding links from the previous epoch. The customer page strips
+the URL fragment before requesting a preview, tolerates React Strict Mode effect
+replay, is no-index/no-referrer/no-store, and omits third-party tracking and
+Clerk scripts. Anyone possessing a link can confirm; identity is not verified.
+No email/message is sent, and confirmation does not close a job or authorize
+payment.
+
+The database model and dependent SQL are proposals only; no migration was
+applied. Keep the feature disabled until the exact schema is reviewed and
+approved for the target database, the existing private CRM/project/timeline
+gates and `CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_ENABLED` and
+`CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_DATABASE_READY` are correctly
+configured, and distributed rate limiting covers both contractor link
+management and the public preview/confirm endpoint. Set
+`CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_RATE_LIMIT_READY=true` only after
+that protection is in place. Configure a fresh UUIDv4
+`CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_LINK_EPOCH` for each activation;
+never reuse an earlier epoch. No production deployment, paid service, AI or
+billing activation was performed. Focused mocked lifecycle tests and
+`npm.cmd run typecheck` passed; real PostgreSQL concurrency and production
+rate-limit configuration remain unverified.
+
 ## Overnight checkpoint — 2026-12-10
 
 Development is stopped. Verified development increments through `c50690d` were
@@ -42,7 +78,7 @@ contractor billing and AI work.
 | --- | --- | --- |
 | Project timelines and progress | **PARTIAL / DEFAULT OFF** | Homeowners can maintain private dates, notes and their own progress on existing Saved Projects when `SAVED_PROJECT_MILESTONES_ENABLED` and `SAVED_PROJECT_MILESTONES_DATABASE_READY` are explicitly enabled after the [SQL proposal](./proposals/saved-project-milestones.sql) is reviewed and applied. Behind the additional `JOB_PROJECT_TIMELINE_LINK_ENABLED` gate, a homeowner can explicitly create a linked Saved Project for an assigned job that does not already have one; the job's descriptive fields are copied, not its photos. Existing linked projects are reused. The same milestone records and editor also support contractor-owned private customer projects behind their existing CRM/project gates, `CONTRACTOR_CUSTOMER_PROJECT_MILESTONES_ENABLED` and the milestone database-ready gate. Contractor entries are private to the contractor; they are not sent to customers and do not confirm completion. Neither manual timeline requires AI or a subscription. Shared workflows beyond the explicitly shared assigned-job milestones remain outstanding. |
 | Project completion confirmation | **IMPLEMENTED / PRODUCTION UNVERIFIED** | The existing assigned-job flow lets the hired contractor mark work complete and the homeowner confirm it through the existing lead endpoints and job/chat interfaces. This records separate timestamps and changes the job status; it is not the same as confirming individual milestones. Do not rebuild it. |
-| Milestone confirmations | **PARTIAL / DEFAULT OFF** | For a posted Saved Project with an assigned contractor, a homeowner can explicitly share an individual milestone and its notes. Either participant can separately confirm the current completed version; edits invalidate confirmations. Access is tied to the assigned contractor and the current job version; any job update invalidates sharing until explicitly re-shared. It does not close the job or authorize payment. `SHARED_PROJECT_MILESTONES_ENABLED`, `SHARED_PROJECT_MILESTONES_DATABASE_READY`, the private timeline gates and the dependent [SQL proposal](./proposals/saved-project-milestone-shares.sql) are required. Jobs without a linked project require the homeowner's separate opt-in project creation described above. Real database concurrency and assignment races remain unverified. Contractor-owned private projects do not support customer confirmations. |
+| Milestone confirmations | **IMPLEMENTED / DEFAULT OFF / PRODUCTION UNVERIFIED** | For a posted Saved Project with an assigned contractor, a homeowner can explicitly share an individual milestone and its notes. Either participant can separately confirm the current completed version; edits invalidate confirmations. Access is tied to the assigned contractor and the current job version; any job update invalidates sharing until explicitly re-shared. Separately, a contractor can manually issue an expiring one-use confirmation link for a completed milestone in their own private customer project. Link creation and revocation are contractor/customer scoped; active duplicates are blocked; milestone, project and customer edits invalidate the link; an atomic compare-and-set permits only one confirmation. A UUIDv4 epoch invalidates prior links when rotated. The bearer does not verify identity, send a message, close a job or authorize payment. This path requires the default-off `CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_ENABLED`, `CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_DATABASE_READY`, `CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_RATE_LIMIT_READY` and fresh `CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_LINK_EPOCH` in addition to existing private CRM/project/milestone gates. The [SQL proposal](./proposals/contractor-private-milestone-confirmations.sql) is unapplied; production readiness requires reviewed/approved schema and distributed rate limiting for management and public endpoints. Real PostgreSQL concurrency and production behavior remain unverified. |
 | Change orders | **PARTIAL / DEFAULT OFF** | Assigned-job participants can prepare immutable requests containing scope, schedule impact and an optional signed CAD amount; only the other participant may approve or reject, and the requester may withdraw. The owner can see historical requests; job changes invalidate pending requests for response and the assigned contractor's access until a new request is made. The workflow records a response but does not amend a contract, update a quote, initiate payment or send a message. `JOB_CHANGE_ORDERS_ENABLED`, `JOB_CHANGE_ORDERS_DATABASE_READY` and the [SQL proposal](./proposals/job-change-orders.sql) are required. Real database concurrency, notification operations, contract integration and production remain unverified. Contractor-owned private projects are not covered. |
 | Progress photos and centralized documents | **PARTIAL / DEFAULT OFF** | Existing Saved Project photos and visualizer concepts are private; contractor receipts remain in contractor finance records. Published-job photos can be visible to contractors with marketplace access, not just the hired contractor; the job editor warns homeowners and rejects stale in-progress photo changes. Separately gated property-level private file storage prepares owner-uploaded invoices, receipts, warranties, maintenance documents and before/progress/after photos, optionally dated and linked to an owned project currently assigned to the property. A homeowner can explicitly share an individual project photo with the currently assigned contractor, using `JOB_PROGRESS_PHOTOS_ENABLED`, `JOB_PROGRESS_PHOTOS_DATABASE_READY` and the dependent [SQL proposal](./proposals/job-progress-photo-shares.sql). Both participants can see dated shared photos and download originals; the homeowner can stop sharing, but downloaded copies cannot be recalled. With the additional default-off `JOB_PROGRESS_PHOTO_CONTRACTOR_UPLOADS_ENABLED` gate and private-file reconciliation enabled, the homeowner can expressly allow the assigned contractor to add photos to the homeowner's private project files. Permission is revocable; uploads are not messages and use no AI credits. Access and permission are tied to the current job version; changes require explicit re-sharing or renewed permission. Homeowners can re-share existing photos after job completion. Moving/unlinking the project's property revokes shares and upload permission. The property list orders dated items by date; a saved-project panel filters to the project's current property. Files remain with the original property if a project moves; deleting a project clears its link without deleting the file. It uses the existing private Blob store, validates image data and PDF headers, and serves private originals as downloads; PDFs are not malware-scanned. Labels and dates are participant assertions, not verified evidence. Actual production storage verification remains outstanding. Do not equate AI concepts with completed-work photos. |
 | Appointments, quotes and messaging | **PARTIAL** | A posted homeowner Saved Project can show its existing owner-scoped job quotes, completion state and reuse the assigned-job appointment panel and messages link. Appointment availability remains gated; private contractor project appointments stay separate. Cross-party project records and a unified contractor project view remain outstanding. |

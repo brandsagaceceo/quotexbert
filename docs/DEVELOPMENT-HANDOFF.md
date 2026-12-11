@@ -1,5 +1,51 @@
 # QuoteXbert development handoff
 
+## Live continuation — 2026-12-11
+
+The existing private contractor milestone customer-confirmation feature was
+completed in code commit `396e90c` on `live`. The original local
+`checkpoint/private-milestone-confirmation-wip` branch remains an unchanged
+recovery copy; its eight-file patch was reconciled into `live` once, not
+re-applied from the duplicate dirty files. The pre-existing
+`scripts\marketplace-test-isolation.test.ts` edit remains uncommitted and was
+not included. The separate `C:\Users\quote\QuoteXbert` recovery checkout was
+not modified.
+
+The contractor can manually issue a single-use link for a completed milestone
+in their own private customer project. Link creation is owner-scoped; tokens
+are random, stored as hashes and expire after 24 hours. Milestone, project or
+customer changes invalidate a link; contractors can revoke it; duplicate
+issuance is blocked while a current link or confirmation exists; and
+confirmation uses an atomic one-use update. A per-activation UUIDv4 epoch
+invalidates outstanding links across a disable/re-enable cycle when rotated.
+The confirmation page clears the URL fragment before its preview request and
+retains it across Strict Mode effect replay. The route is no-index, no-referrer
+and no-store and omits third-party tracking and Clerk scripts. Anyone holding
+the bearer link can confirm; it does not verify identity, send an external
+message, close a job or authorize payment.
+
+Focused validation passed:
+
+- `.\node_modules\.bin\tsx.cmd scripts\private-contractor-milestone-confirmation.test.ts`
+- `npm.cmd run typecheck`
+
+Prisma Client was regenerated for the additive schema field; no database
+migration or production change was applied. Keep the feature off until the
+proposed SQL is reviewed and separately approved for the target database,
+existing contractor CRM/private-project/timeline gates are ready, and
+distributed rate limiting is verified for both authenticated link management
+and public preview/confirm requests. Set
+`CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_RATE_LIMIT_READY=true` only after
+that protection exists. Set a fresh UUIDv4
+`CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_LINK_EPOCH` for each activation and
+never reuse a prior value. The actual database concurrency and production rate
+limiter remain unverified. No paid AI, billing, external communications or
+other feature work was started.
+
+The next step is **not another feature**: obtain approval for production
+activation requirements only if desired. Preserve the unrelated marketplace
+test edit until separately reviewed.
+
 ## Overnight shutdown — 2026-12-10
 
 **Stop point:** verified development was pushed to `live` through `c50690d`;
