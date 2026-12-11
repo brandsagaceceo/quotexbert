@@ -8,6 +8,7 @@ import LoadingState from '@/components/ui/LoadingState';
 import JobPhotoGallery from '@/components/JobPhotoGallery';
 import { JobAppointments } from '@/components/JobAppointments';
 import JobChangeOrders from '@/components/JobChangeOrders';
+import JobProgressPhotos from '@/components/JobProgressPhotos';
 import JobProjectTimeline from '@/components/homeowner/JobProjectTimeline';
 import {
   ArrowLeft,
@@ -106,6 +107,7 @@ export default function HomeownerJobDetailPage() {
   const [requestingMoreQuotes, setRequestingMoreQuotes] = useState(false);
   const [confirmingCompletion, setConfirmingCompletion] = useState(false);
   const [showChangeOrders, setShowChangeOrders] = useState(false);
+  const [showProgressPhotos, setShowProgressPhotos] = useState(false);
   const [showProjectTimeline, setShowProjectTimeline] = useState(false);
   const [completionError, setCompletionError] = useState("");
   const [completionSuccess, setCompletionSuccess] = useState("");
@@ -310,6 +312,12 @@ export default function HomeownerJobDetailPage() {
         </div>
 
         <JobAppointments jobId={job.id} />
+        {['assigned', 'in_progress', 'pending_completion', 'completed'].includes(job.status) && <div>
+          <button type="button" className="text-sm font-semibold text-rose-700 underline" onClick={() => setShowProgressPhotos((current) => !current)}>
+            {showProgressPhotos ? "Hide shared photos" : "View shared photos"}
+          </button>
+          {showProgressPhotos && <JobProgressPhotos jobId={job.id} />}
+        </div>}
         {['assigned', 'in_progress', 'pending_completion', 'completed'].includes(job.status) && <div>
           <button type="button" className="text-sm font-semibold text-rose-700 underline" onClick={() => setShowProjectTimeline((current) => !current)}>
             {showProjectTimeline ? "Hide project timeline" : "Project timeline"}

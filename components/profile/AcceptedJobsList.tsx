@@ -6,6 +6,7 @@ import { CheckCircle2, Clock, MapPin, DollarSign, MessageCircle, AlertCircle, Ph
 import { JobAppointments } from '@/components/JobAppointments';
 import SharedProjectMilestones from '@/components/SharedProjectMilestones';
 import JobChangeOrders from '@/components/JobChangeOrders';
+import JobProgressPhotos from '@/components/JobProgressPhotos';
 
 interface AcceptedJob {
   id: string;
@@ -38,6 +39,7 @@ export default function AcceptedJobsList({
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('all');
   const [sharedJobId, setSharedJobId] = useState<string | null>(null);
   const [changeOrderJobId, setChangeOrderJobId] = useState<string | null>(null);
+  const [photoJobId, setPhotoJobId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchAcceptedJobs();
@@ -269,6 +271,11 @@ export default function AcceptedJobsList({
               </div>
 
               {ACTIVE_JOB_STATUSES.has(job.status) && <JobAppointments jobId={job.id} />}
+              <button type="button" className="mt-3 block text-sm font-semibold text-rose-700 underline"
+                onClick={() => setPhotoJobId(photoJobId === job.id ? null : job.id)}>
+                {photoJobId === job.id ? "Hide shared photos" : "View shared photos"}
+              </button>
+              {photoJobId === job.id && <JobProgressPhotos jobId={job.id} />}
               <button type="button" className="mt-3 block text-sm font-semibold text-rose-700 underline"
                 onClick={() => setSharedJobId(sharedJobId === job.id ? null : job.id)}>
                 {sharedJobId === job.id ? "Hide shared milestones" : "View shared milestones"}

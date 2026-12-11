@@ -1687,11 +1687,25 @@ model HomeownerPropertyDocument {
   occurredOn  String?           @db.VarChar(10)
   contentType String            @db.VarChar(40)
   state       String            @default("pending") @db.VarChar(20)
+  progressShare JobProgressPhotoShare?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
   @@index([propertyId, occurredOn])
   @@map("homeowner_property_documents")
+}
+
+model JobProgressPhotoShare {
+  documentId   String                    @id
+  document     HomeownerPropertyDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  jobId        String
+  jobVersion   DateTime
+  contractorId String
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
+
+  @@index([jobId, contractorId])
+  @@map("job_progress_photo_shares")
 }
 
 model HomeownerPropertyDocumentObject {

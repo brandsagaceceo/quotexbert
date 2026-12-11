@@ -8,7 +8,7 @@ const labels: Record<string, string> = {
   before_photo: "Before photo", progress_photo: "Progress photo", after_photo: "After photo", other: "Other",
 };
 
-export default function PropertyDocuments({ propertyId, projects, onlyProjectId }: { propertyId: string; projects: { id: string; title: string }[]; onlyProjectId?: string }) {
+export default function PropertyDocuments({ propertyId, projects, onlyProjectId, jobId }: { propertyId: string; projects: { id: string; title: string }[]; onlyProjectId?: string; jobId?: string | null }) {
   const [documents, setDocuments] = useState<Document[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -77,9 +77,24 @@ export default function PropertyDocuments({ propertyId, projects, onlyProjectId 
     } finally { setBusy(false); }
   };
 
+  const share = async (document: Document) => {
+    if (!jobId || !confirm(`Share "${document.title}" with the currently assigned contractor? They can download the original.`)) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/progress-photos`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: document.id }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not share the photo.");
+      setNotice("The photo is shared with the currently assigned contractor. You can stop sharing from the job's shared photos.");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not share the photo.");
+    } finally { setBusy(false); }
+  };
+
   return <section className="mt-4 border-t pt-4" aria-label="Private property documents">
     <h3 className="font-semibold">Private documents and photos</h3>
-    <p className="mt-1 text-gray-600">Only your homeowner account can access these files. Choose real before, progress and after photos, not AI concepts. Labels and dates are not verified. Files stay with this property if a linked project moves.</p>
+    <p className="mt-1 text-gray-600">These files are private unless you explicitly share a photo with your assigned contractor. Choose real before, progress and after photos, not AI concepts. Labels and dates are not verified. Files stay with this property if a linked project moves.</p>
     <p className="mt-1 text-gray-600">PDF, JPEG, PNG or WebP up to 5 MB. Files are downloaded, not scanned for malware.</p>
     {error && <p role="alert" className="mt-2 text-red-700">{error}</p>}
     {notice && <p role="status" className="mt-2 text-gray-700">{notice}</p>}
@@ -92,6 +107,8 @@ export default function PropertyDocuments({ propertyId, projects, onlyProjectId 
           {document.state === "active"
             ? <a className="text-rose-700 underline" href={`${base}/${encodeURIComponent(document.id)}`}>Download</a>
             : <p className="text-gray-600">{document.state === "uploading" ? "Upload not confirmed; remove it or wait for cleanup." : document.state === "deleting" ? "Deletion not confirmed; retry removal." : "Upload not completed."}</p>}
+          {jobId && document.state === "active" && ["before_photo", "progress_photo", "after_photo"].includes(document.kind) &&
+            <button type="button" disabled={busy} className="ml-3 text-rose-700 underline" onClick={() => void share(document)}>Share with contractor</button>}
           <button type="button" disabled={busy} className="ml-3 text-rose-700 underline" onClick={() => void remove(document)}>Remove</button>
         </li>)}
       </ul>

@@ -5,7 +5,7 @@ import PropertyDocuments from "@/components/homeowner/PropertyDocuments";
 
 type Property = { id: string; name: string; projects: { projectId: string }[] };
 
-export default function ProjectPropertyDocuments({ project }: { project: { id: string; title: string } }) {
+export default function ProjectPropertyDocuments({ project }: { project: { id: string; title: string; postedAsLeadId?: string | null } }) {
   const [property, setProperty] = useState<Property | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
@@ -32,6 +32,6 @@ export default function ProjectPropertyDocuments({ project }: { project: { id: s
   if (!property) return <p className="mt-4 text-sm text-gray-600">Assign this project to a property in the property organizer before adding private files.</p>;
   return <div className="mt-4 text-sm">
     <p>Property: {property.name}</p>
-    <PropertyDocuments propertyId={property.id} projects={[project]} onlyProjectId={project.id} />
+    <PropertyDocuments propertyId={property.id} projects={[project]} onlyProjectId={project.id} jobId={project.postedAsLeadId ?? null} />
   </div>;
 }

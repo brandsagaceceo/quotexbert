@@ -12,6 +12,7 @@ function mock(name: string, exports: object) {
 
 let actor = "owner";
 let queries = 0;
+let revokedShares = 0;
 const properties: Array<{ id: string; homeownerId: string; name: string; address: string; notes: string }> = [
   { id: "foreign-property", homeownerId: "other", name: "Other", address: "", notes: "" },
 ];
@@ -21,7 +22,11 @@ type OwnerWhere = { id: string; homeownerId: { in: string[] } };
 const findOwned = <T extends { id: string; homeownerId: string }>(items: T[], where: OwnerWhere) =>
   items.find((item) => item.id === where.id && where.homeownerId.in.includes(item.homeownerId));
 const transactionClient = {
-  savedProject: { findFirst: async ({ where }: { where: OwnerWhere }) => findOwned(projects, where) || null },
+  savedProject: { findFirst: async ({ where }: { where: OwnerWhere }) => {
+    const project = findOwned(projects, where);
+    return project ? { ...project, propertyLink: links.find((link) => link.projectId === project.id) || null } : null;
+  } },
+  jobProgressPhotoShare: { deleteMany: async () => { revokedShares++; return { count: 1 }; } },
   homeownerProperty: {
     findMany: async ({ where }: { where: { homeownerId: { in: string[] } } }) => {
       queries++;
@@ -90,10 +95,15 @@ async function main() {
   assert.equal((await route.PATCH(request("PATCH", { action: "assign", projectId: "project", propertyId: "foreign-property" }))).status, 404);
   assert.equal((await route.PATCH(request("PATCH", { action: "assign", projectId: "foreign-project", propertyId: "property" }))).status, 404);
   assert.equal((await route.PATCH(request("PATCH", { action: "assign", projectId: "project", propertyId: "property" }))).status, 200);
+  process.env.JOB_PROGRESS_PHOTOS_DATABASE_READY = "true";
+  assert.equal((await route.PATCH(request("PATCH", { action: "assign", projectId: "project", propertyId: "property" }))).status, 200);
+  assert.equal((await route.PATCH(request("PATCH", { action: "assign", projectId: "project", propertyId: "foreign-property" }))).status, 404);
+  assert.equal(revokedShares, 0);
   assert.equal((await route.PATCH(request("PATCH", { action: "edit", id: "foreign-property", name: "Changed", address: "", notes: "" }))).status, 404);
   assert.equal((await route.PATCH(request("PATCH", { action: "edit", id: "property", name: "Renamed", address: "", notes: "" }))).status, 200);
   assert.equal(properties[1]?.name, "Renamed");
   assert.equal((await route.PATCH(request("PATCH", { action: "assign", projectId: "project", propertyId: null }))).status, 200);
+  assert.equal(revokedShares, 1);
   assert.equal(links.length, 0);
   assert.equal((await route.PATCH(request("PATCH", { action: "assign", projectId: "project", propertyId: "property" }))).status, 200);
   const response = await route.GET();
