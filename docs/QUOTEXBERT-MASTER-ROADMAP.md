@@ -4,6 +4,38 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Overnight checkpoint — 2026-12-10
+
+Development is stopped. Verified development increments through `c50690d` were
+pushed to `live`; the checkpoint documentation follows that commit. Feature
+preparations below are not evidence of production activation or verification.
+All existing activation, migration, spending and communications restrictions
+remain in force.
+
+The next unfinished increment is a **private contractor milestone customer
+confirmation link**. Its unverified work is preserved separately in the local
+branch `checkpoint/private-milestone-confirmation-wip` at `4a81388`, based on
+`c50690d`; it is not part of `live` and has not been pushed. The same edits
+remain uncommitted in the `C:\Users\quote\QuoteXbert-ai-qa` worktree. The
+unrelated pre-existing marketplace isolation test edit is also still
+uncommitted and was not included in the checkpoint branch.
+
+The WIP proposes a manually shared 24-hour bearer link, not identity
+verification or automatic communication. TypeScript passed on the WIP, but
+focused API and UI tests and feature review have not been completed. Do not
+deploy or enable it: distributed public endpoint protection, fragment exposure
+to third-party scripts, React Strict Mode behavior, outstanding links across
+gate disable/re-enable, real database concurrency and its proposed SQL all
+require review. No production migration is authorized.
+
+Tomorrow, first preserve the existing dirty worktree and consult
+[DEVELOPMENT-HANDOFF.md](./DEVELOPMENT-HANDOFF.md) for the exact continuation
+and validation steps. Complete the missing project-management and Passport
+capabilities before moving to the next genuinely missing feature. The sections
+below remain the authoritative detailed inventory of outstanding features and
+activation blockers, including the deferred image, affiliate, content,
+contractor billing and AI work.
+
 ## Project management and Renovation Passport — development classification 2026-12-10
 
 | Capability | Classification | Existing foundation / remaining work |

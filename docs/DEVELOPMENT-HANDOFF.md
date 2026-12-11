@@ -1,5 +1,71 @@
 # QuoteXbert development handoff
 
+## Overnight shutdown — 2026-12-10
+
+**Stop point:** verified development was pushed to `live` through `c50690d`;
+this handoff and the master roadmap are the subsequent checkpoint change.
+No new feature was completed during shutdown. The complete list of today's
+commits can be reproduced from the release history with
+`git log --since="2026-12-10 00:00:00 -0500" --oneline live`.
+
+Today's completed, locally verified increments, subject to their existing
+default-off gates and production limitations, include:
+
+- Responsive image variants, eligible compression and content image use;
+  Amazon catalogue recommendations, curated guides, reporting/API preparation
+  and connected editorial scheduling and approval.
+- Contractor conversations and the private Virtual Office: customer CRM,
+  inquiry links and consent, notes and follow-ups, calendar and appointment
+  confirmations, private projects, receipt handling, finance and profit
+  summaries, and no-model assistant guidance.
+- Existing AI-credit integration for approved model-powered office actions,
+  cost scenarios, reservation and recovery, receipt suggestions, metered quote
+  drafts and AutoPilot approval, service-area and manual-takeover controls.
+  Final pricing and paid activation were not approved.
+- Project and Passport foundations: homeowner and contractor timelines,
+  assigned-job links, shared milestones and change requests, progress photos
+  with homeowner-controlled sharing and contractor upload permission,
+  owner-controlled properties and history, classified costs, project-linked
+  records, private documents and file cleanup, assistant navigation, and a
+  partial owner-only JSON property summary export.
+
+These are not blanket claims that the features are enabled, production-tested,
+or complete. The [master roadmap](./QUOTEXBERT-MASTER-ROADMAP.md) contains the
+individual classifications, limitations, proposals and remaining checklist.
+Focused mocked checks and TypeScript were run during development; real
+production, PostgreSQL concurrency, external providers and private storage
+remain unverified where stated in the roadmap. Proposed SQL was not applied.
+
+**Unfinished work:** private contractor milestone confirmation links are WIP
+only. Their eight changed/new files are saved in local branch
+`checkpoint/private-milestone-confirmation-wip` at `4a81388`, parent `c50690d`,
+and also remain uncommitted in `C:\Users\quote\QuoteXbert-ai-qa`. This branch
+was intentionally not pushed or deployed; it is a local recovery copy, not a
+verified release. `npm.cmd run typecheck` passed at shutdown, but focused
+feature tests and review were not run. The separate pre-existing change to
+`scripts\marketplace-test-isolation.test.ts` remains uncommitted and was not
+included in the WIP branch or otherwise changed.
+
+**Exact continuation:** work in `C:\Users\quote\QuoteXbert-ai-qa`, first inspect
+`git status` and the local WIP branch without overwriting existing changes.
+Resume the milestone link only after checking existing code and roadmap:
+complete focused ownership, expiration, one-use, revocation, stale-version,
+failure and UI tests; investigate Strict Mode fragment handling, third-party
+script exposure, real distributed rate limiting and outstanding links across
+gate disable/re-enable. A bearer link does not verify a customer's identity.
+Review the proposed SQL and concurrency behavior; do not activate or migrate
+without separate approval. Update the roadmap after a verified increment.
+
+Remaining priorities include contractor-private change requests and completion
+coverage, the complete owner-controlled and portable Renovation Passport,
+remaining cross-party project workflows and assistant guidance. The earlier
+image, Amazon and content limitations are deferred rather than finished;
+unapproved AI pricing, paid generation, live billing, automatic external
+communications, storage spending and production migrations remain disabled.
+The master roadmap also retains the other outstanding development batches.
+After the project/Passport phase is genuinely complete, continue with the next
+missing roadmap feature rather than duplicating existing systems.
+
 ## Contractor Virtual Office — private customer increment
 
 Private customer self-confirmation can optionally create an in-app contractor
