@@ -49,7 +49,7 @@ async function main() {
         confirmation: (window as unknown as { confirmation: string }).confirmation,
       }));
       assert.match(result.confirmation, /contractors with access/);
-      assert.deepEqual(result.calls.find((call) => call.method === "PATCH")?.body, { photos: ["https://example.test/progress.jpg"], confirmPhotoSharing: true });
+      assert.deepEqual(result.calls.find((call) => call.method === "PATCH")?.body, { photos: ["https://example.test/progress.jpg"], expectedPhotos: [], confirmPhotoSharing: true });
       await page.close();
     }
     console.log("Assigned and in-progress jobs save only photos after sharing confirmation");

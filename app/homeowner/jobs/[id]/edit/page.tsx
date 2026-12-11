@@ -24,6 +24,7 @@ export default function EditJobPage() {
     zipCode: ""
   });
   const [photos, setPhotos] = useState<string[]>([]);
+  const [initialPhotos, setInitialPhotos] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -56,6 +57,7 @@ export default function EditJobPage() {
           zipCode: job.zipCode || ""
         });
         setPhotos(job.photos || []);
+        setInitialPhotos(job.photos || []);
         setStatus(job.status || "");
         setReadOnly(Boolean(job.readOnly));
       } else {
@@ -98,7 +100,7 @@ export default function EditJobPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(photoOnly ? { photos, confirmPhotoSharing: true } : {
+        body: JSON.stringify(photoOnly ? { photos, expectedPhotos: initialPhotos, confirmPhotoSharing: true } : {
           title: formData.title,
           description: formData.description,
           category: formData.category,

@@ -179,12 +179,22 @@ export async function PATCH(
       return NextResponse.json({ error: 'Completed jobs are read only' }, { status: 409 });
     }
 
-    const changedKeys = Object.keys(body).filter((key) => key !== 'homeownerId' && key !== 'confirmPhotoSharing');
+    const changedKeys = Object.keys(body).filter((key) => key !== 'homeownerId' && key !== 'confirmPhotoSharing' && key !== 'expectedPhotos');
     if (PHOTO_ONLY_STATUSES.has(job.status) && changedKeys.some((key) => !SAFE_ASSIGNED_FIELDS.has(key))) {
       return NextResponse.json({ error: 'A selected contractor is attached to this job. Only photos can be updated.' }, { status: 409 });
     }
     if (job.status === 'in_progress' && typeof body.photos !== 'undefined' && body.confirmPhotoSharing !== true) {
       return NextResponse.json({ error: 'Confirm that job photos may be visible to contractors with access before saving.' }, { status: 400 });
+    }
+    if (PHOTO_ONLY_STATUSES.has(job.status) && typeof body.photos !== 'undefined' &&
+        (job.status === 'in_progress' || typeof body.expectedPhotos !== 'undefined')) {
+      if (!Array.isArray(body.expectedPhotos) || body.expectedPhotos.length > 10 ||
+          !body.expectedPhotos.every((photo: unknown) => typeof photo === 'string')) {
+        return NextResponse.json({ error: 'Reload the job before updating its photos.' }, { status: 400 });
+      }
+      if (JSON.stringify(body.expectedPhotos) !== JSON.stringify(parsePhotoList(job.photos))) {
+        return NextResponse.json({ error: 'The job photos changed. Reload and review them before trying again.' }, { status: 409 });
+      }
     }
 
     if (!EDITABLE_STATUSES.has(job.status) && !PHOTO_ONLY_STATUSES.has(job.status)) {

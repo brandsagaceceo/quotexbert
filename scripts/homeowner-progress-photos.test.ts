@@ -35,17 +35,19 @@ const request = (body: object) => new Request("http://localhost", { method: "PAT
 async function main() {
   const photo = "https://example.test/photo.jpg";
   assert.equal((await route.PATCH(request({ photos: [photo] }), params)).status, 400);
-  assert.equal((await route.PATCH(request({ photos: [photo], title: "Changed", confirmPhotoSharing: true }), params)).status, 409);
-  assert.equal((await route.PATCH(request({ photos: ["https://example.test/foreign"], confirmPhotoSharing: true }), params)).status, 400);
+  assert.equal((await route.PATCH(request({ photos: [photo], title: "Changed", confirmPhotoSharing: true, expectedPhotos: [] }), params)).status, 409);
+  assert.equal((await route.PATCH(request({ photos: ["https://example.test/foreign"], confirmPhotoSharing: true, expectedPhotos: [] }), params)).status, 400);
   actor = "other";
-  assert.equal((await route.PATCH(request({ photos: [photo], confirmPhotoSharing: true }), params)).status, 404);
+  assert.equal((await route.PATCH(request({ photos: [photo], confirmPhotoSharing: true, expectedPhotos: [] }), params)).status, 404);
   actor = "owner"; conflict = true;
-  assert.equal((await route.PATCH(request({ photos: [photo], confirmPhotoSharing: true }), params)).status, 409);
+  assert.equal((await route.PATCH(request({ photos: [photo], confirmPhotoSharing: true, expectedPhotos: [photo] }), params)).status, 409);
+  assert.equal((await route.PATCH(request({ photos: [photo], confirmPhotoSharing: true, expectedPhotos: [] }), params)).status, 409);
   assert.equal(cleanups, 0);
   conflict = false;
-  assert.equal((await route.PATCH(request({ photos: [photo], confirmPhotoSharing: true }), params)).status, 200);
+  assert.equal((await route.PATCH(request({ photos: [photo], confirmPhotoSharing: true, expectedPhotos: [] }), params)).status, 200);
   assert.equal(job.photos, JSON.stringify([photo]));
   assert.equal(cleanups, 1);
+  assert.equal((await route.PATCH(request({ photos: [], confirmPhotoSharing: true, expectedPhotos: [] }), params)).status, 409);
   job.status = "assigned";
   assert.equal((await route.PATCH(request({ photos: [] }), params)).status, 200);
   job.status = "completed";
