@@ -11,7 +11,7 @@ This is the single development checklist for the existing QuoteXbert platform.
 | Project timelines and progress | **PARTIAL / DEFAULT OFF** | Homeowners can maintain private dates, notes and their own progress on existing Saved Projects when `SAVED_PROJECT_MILESTONES_ENABLED` and `SAVED_PROJECT_MILESTONES_DATABASE_READY` are explicitly enabled after the [SQL proposal](./proposals/saved-project-milestones.sql) is reviewed and applied. It requires no AI or subscription. Contractor project timelines and shared workflows remain outstanding. |
 | Milestone confirmations, change orders and project completion | **NOT IMPLEMENTED** | A homeowner's private progress status is not a contractor confirmation, a change-order approval or a joint completion record. Shared ownership, consent and concurrency controls remain to build. |
 | Progress photos and centralized documents | **PARTIAL** | Existing Saved Project photos and visualizer concepts are private; private contractor receipts belong to contractor finance records. Dedicated progress-photo chronology and homeowner-controlled project documents are not established. Do not equate AI concepts with completed-work photos. |
-| Appointments, quotes and messaging | **PARTIAL** | Existing job and private-project appointments, quotes, homeowner quote comparison and conversations remain separate; a project-centered view and safe cross-party authorization remain outstanding. |
+| Appointments, quotes and messaging | **PARTIAL** | A posted homeowner Saved Project can show its existing owner-scoped job quotes and reuse the assigned-job appointment panel and messages link. Appointment availability remains gated; private contractor project appointments stay separate. Cross-party project records and a unified contractor project view remain outstanding. |
 | Renovation Passport and properties | **PARTIAL / DEFAULT OFF** | A private owner-created property organizer can label properties and link existing homeowner Saved Projects when `HOMEOWNER_PROPERTIES_ENABLED` and `HOMEOWNER_PROPERTIES_DATABASE_READY` are enabled after the [SQL proposal](./proposals/homeowner-properties.sql) is reviewed and applied. Deleting a property removes associations, not projects. Labels are not proof of property ownership. Maintenance, warranties, invoices, verified contractor/cost history, portability and a complete permanent Passport remain to build. |
 | Unified assistant | **PARTIAL** | The existing assistant provides conditional timeline and property guidance plus no-model “open my project timeline” and “open my properties” shortcuts. It cannot inspect or confirm records and does not claim that the organizer is a complete Passport. |
 
@@ -23,6 +23,9 @@ production deployment and end-to-end behavior remain unverified. Draft PRs and
 branch history reviewed for these capabilities contained no identified
 alternative implementation. Paid AI, billing and external communications remain
 disabled. The pre-existing unstaged marketplace isolation test remains untouched.
+The posted-project activity panel and appointment-error display also passed
+focused mocked browser checks and existing appointment policy checks; the
+connected production journey has not been verified.
 
 ## Contractor Virtual Office — development classification 2026-12-10
 

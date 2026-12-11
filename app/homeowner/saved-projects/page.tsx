@@ -12,6 +12,7 @@ import { getRecommendationCategory } from "@/lib/inspiration/recommendation-cate
 import { PrivatePhotoThumbnail } from "@/components/PrivatePhotoThumbnail";
 import SavedProjectTimeline from "@/components/homeowner/SavedProjectTimeline";
 import PropertyOrganizer from "@/components/homeowner/PropertyOrganizer";
+import SavedProjectJobOverview from "@/components/homeowner/SavedProjectJobOverview";
 
 interface SavedProject {
   id: string;
@@ -71,6 +72,7 @@ export default function SavedProjectsPage() {
   const [recommendationProject, setRecommendationProject] = useState<string | null>(null);
   const [timelineProject, setTimelineProject] = useState<string | null>(null);
   const [showProperties, setShowProperties] = useState(false);
+  const [activityProject, setActivityProject] = useState<string | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -452,6 +454,11 @@ export default function SavedProjectsPage() {
                     >
                       {timelineProject === project.id ? "Hide timeline" : "Project timeline"}
                     </button>
+                    {project.postedAsLeadId && <button
+                      type="button"
+                      onClick={() => setActivityProject(activityProject === project.id ? null : project.id)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-200"
+                    >{activityProject === project.id ? "Hide job activity" : "Quotes and appointments"}</button>}
                     <button
                       type="button"
                       onClick={() =>
@@ -483,6 +490,7 @@ export default function SavedProjectsPage() {
                   <BlogProductRecommendations category={recommendationCategory} surface="saved_project" />
                 )}
                 {timelineProject === project.id && <SavedProjectTimeline projectId={project.id} />}
+                {activityProject === project.id && project.postedAsLeadId && <SavedProjectJobOverview jobId={project.postedAsLeadId} />}
                 {editing?.id === project.id && (
                   <form onSubmit={handleSaveEdit} className="mt-4 space-y-3 border-t border-gray-200 pt-4">
                     <label className="block text-sm font-medium text-gray-700">

@@ -145,7 +145,8 @@ export function JobAppointments({ jobId }: { jobId: string }) {
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
-  if (!loaded || !available) return null;
+  if (!loaded) return null;
+  if (!available) return error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null;
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="job-appointments-heading">
