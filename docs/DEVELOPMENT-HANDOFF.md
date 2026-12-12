@@ -1,6 +1,66 @@
 # QuoteXbert development handoff
 
-## Current continuation — Contractor Virtual Office material pricing
+## Current continuation — prepaid AI credits
+
+Continued on `development/unified-quote-assistant` from `53e3138`. The existing
+wallets, Stripe integration/webhook, usage ledger, credit approval,
+reservation/refund flow, unified assistant and Revenue Management Centre
+remain authoritative.
+
+Added a one-time AI-only purchase control to the existing contractor credits
+page. It is returned only when both the universal-credit purchase and
+contractor AI-spending gates and the contractor's explicit purchased-credit
+fallback permission are enabled; the checkout API independently enforces those
+gates, requires explicit purchase consent, validates the AI-only allocation,
+and uses the client request UUID as Stripe's idempotency key.
+Stripe dynamic payment methods are used. The existing webhook remains
+responsible for paid-session fulfillment. Existing proposed CAD package values
+remain unapproved, and no feature flags, payment configuration or billing
+activation were changed.
+
+Routine contractor assistant text requests now select the cheaper of the
+configured routine/advanced models by recorded provider rates. Photo requests,
+draft-quote context and clearly complex renovation prompts use the advanced
+model. Requests fail closed if the selected model has no matching complete
+meter configuration; reservations, estimates, settlement and the recorded
+model stay aligned.
+
+The Revenue Management Centre now supports up to eight package sizes per
+scenario and displays each illustrative CAD provider-cost and minimum-price
+recommendation. FX, margin, processor fees and overhead must be explicitly
+entered; no result is saved or activated. These provider costs use configured
+token rates, not provider invoices. Actual CAD revenue attribution and audited
+profit margins remain unavailable.
+
+Already present and reused: separate AI/lead balances, balance and transaction
+history, maximum-credit previews, explicit AI spending authorization,
+idempotent usage reservations, failed-operation credit release and admin
+usage/cost reporting. Introductory AI credits are configurable in the existing
+trial proposal, but trials remain disabled because identity verification,
+legacy reconciliation and one-trial-per-business safeguards are incomplete.
+
+Focused validation passed:
+
+- `.\node_modules\.bin\tsx.cmd scripts\contractor-ai-model-routing.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\universal-ai-credit-checkout-api.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\contractor-ai-credit-history-api.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\contractor-ai-economics.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\contractor-ai-economics-api.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\contractor-ai-economics-ui.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\ai-credit-meter.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\ai-credit-release.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\contractor-assistant-recovery.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\contractor-ai-credit-reconciliation.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\ai-assistant-validation.test.ts`
+
+Source-only TypeScript validation passed for 1,230 files. Standard
+`tsc --noEmit` still reports only the pre-existing stale `.next/types`
+optional-request errors for contractor appointments and customers. No
+production migration, billing/AI activation, external communication or paid
+action occurred. Preserve the unrelated
+`scripts\marketplace-test-isolation.test.ts` modification and recovery checkout.
+
+## Previous increment — Contractor Virtual Office material pricing
 
 Continued on `development/unified-quote-assistant` from `4d5c68f`. The existing
 CRM, customer inquiries, appointment calendar, quote workspace, follow-ups,

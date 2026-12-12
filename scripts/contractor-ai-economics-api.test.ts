@@ -41,6 +41,22 @@ async function main() {
   assert.deepEqual((await response.json()).payAsYouGoScenario, {
     status: "illustrative", isScenario: true, providerCostCadCents: 125, minimumPriceCadCents: 195,
   });
+  response = await route.GET(new NextRequest(
+    `http://localhost?${params}&packageCredits=200`,
+  ));
+  const packageScenarioData = await response.json();
+  const packageScenarios = packageScenarioData.payAsYouGoScenarios;
+  assert.deepEqual(
+    packageScenarios.map((scenario: { packageCredits: number; minimumPriceCadCents: number }) => ({
+      packageCredits: scenario.packageCredits,
+      minimumPriceCadCents: scenario.minimumPriceCadCents,
+    })),
+    [
+      { packageCredits: 100, minimumPriceCadCents: 195 },
+      { packageCredits: 200, minimumPriceCadCents: 358 },
+    ],
+  );
+  assert.equal(packageScenarioData.payAsYouGoScenario, null);
   incomplete = true;
   response = await route.GET(new NextRequest(`http://localhost?${params}`));
   assert.equal((await response.json()).payAsYouGoScenario.status, "unavailable");

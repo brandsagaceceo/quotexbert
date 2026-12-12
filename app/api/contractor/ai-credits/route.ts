@@ -3,8 +3,10 @@ import { prisma } from "@/lib/prisma";
 import {
   isAiPrepaidCreditsEnabled,
   isContractorAiCreditSpendingEnabled,
+  isUniversalCreditPurchasesEnabled,
   isUniversalAiCreditFallbackEnabled,
 } from "@/lib/credit-flags";
+import { PROPOSED_UNIVERSAL_CREDIT_PACKAGES } from "@/lib/proposed-contractor-plans";
 import {
   getContractorAiLifetimeSpentCredits,
   getAiCreditMeterConfig,
@@ -98,6 +100,10 @@ export async function GET() {
   const allowUniversalFallback =
     isUniversalAiCreditFallbackEnabled() &&
     contractorAiSettings?.allowUniversalCreditFallback === true;
+  const aiCreditPurchasesEnabled =
+    isUniversalCreditPurchasesEnabled() &&
+    isContractorAiCreditSpendingEnabled() &&
+    allowUniversalFallback;
   const universalWallet = isUniversalAiCreditFallbackDatabaseReady()
     ? await prisma.universalCreditWallet.findUnique({
         where: { contractorId: authResult.user.dbUserId },
@@ -115,7 +121,7 @@ export async function GET() {
           where: {
             walletId: universalWallet.id,
             purpose: "ai",
-            kind: { in: ["ai_usage", "refund", "adjustment"] },
+            kind: { in: ["purchase", "ai_usage", "refund", "adjustment"] },
           },
           orderBy: { createdAt: "desc" },
           take: 50,
@@ -288,6 +294,12 @@ export async function GET() {
     lifetimeSpentCredits,
     nextAllowanceRefreshAt: nextAllowanceRefresh?.toISOString() ?? null,
     autoPilotUsage,
+    creditPurchase: {
+      enabled: aiCreditPurchasesEnabled,
+      packages: aiCreditPurchasesEnabled
+        ? PROPOSED_UNIVERSAL_CREDIT_PACKAGES
+        : [],
+    },
     ...(meterSummary
       ? {
           ...meterSummary,

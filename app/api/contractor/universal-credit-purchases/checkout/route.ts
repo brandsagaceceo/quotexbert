@@ -3,8 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { stripe } from "@/lib/stripe";
 import { resolveAuthUser } from "@/lib/server-auth";
 import {
+  isContractorAiCreditSpendingEnabled,
   isUniversalCreditPurchasesEnabled,
+  isUniversalAiCreditFallbackEnabled,
 } from "@/lib/credit-flags";
+import { isContractorAutoPilotDatabaseReady } from "@/lib/contractor-autopilot/flags";
 import {
   PROPOSED_UNIVERSAL_CREDIT_PACKAGES,
 } from "@/lib/proposed-contractor-plans";
@@ -34,10 +37,69 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await request.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return NextResponse.json(
+          { success: false, error: "A valid purchase request is required." },
+          { status: 400 },
+        );
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(
+        { success: false, error: "A valid purchase request is required." },
+        { status: 400 },
+      );
+    }
+    const idempotencyKey = request.headers.get("Idempotency-Key")?.trim();
+    if (body?.consent !== true) {
+      return NextResponse.json(
+        { success: false, error: "Explicit one-time purchase consent is required." },
+        { status: 400 },
+      );
+    }
+    if (
+      !idempotencyKey ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        idempotencyKey,
+      )
+    ) {
+      return NextResponse.json(
+        { success: false, error: "A valid purchase request ID is required." },
+        { status: 400 },
+      );
+    }
     const priceCad = body?.priceCad;
     const leadCredits = body?.leadCredits;
     const aiCredits = body?.aiCredits;
+    if (
+      typeof priceCad !== "number" ||
+      typeof leadCredits !== "number" ||
+      typeof aiCredits !== "number"
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Select a valid package and credit allocation." },
+        { status: 400 },
+      );
+    }
+    if (aiCredits > 0 && !isContractorAiCreditSpendingEnabled()) {
+      return NextResponse.json(
+        { success: false, error: "AI credit purchases are unavailable until prepaid AI spending is enabled." },
+        { status: 503 },
+      );
+    }
+    if (
+      aiCredits > 0 &&
+      (!isUniversalAiCreditFallbackEnabled() ||
+        !isContractorAutoPilotDatabaseReady())
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Purchased AI credit use is not enabled." },
+        { status: 503 },
+      );
+    }
     const creditPackage = PROPOSED_UNIVERSAL_CREDIT_PACKAGES.find(
       (candidate) => candidate.priceCad === priceCad,
     );
@@ -81,6 +143,19 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
+    if (aiCredits > 0) {
+      const contractorAiSettings =
+        await prisma.contractorAutoPilotSettings.findUnique({
+          where: { contractorId: contractor.id },
+          select: { allowUniversalCreditFallback: true },
+        });
+      if (contractorAiSettings?.allowUniversalCreditFallback !== true) {
+        return NextResponse.json(
+          { success: false, error: "Enable purchased AI credit use before buying this allocation." },
+          { status: 403 },
+        );
+      }
+    }
 
     const customerId = await resolveOwnedStripeCustomerId({
       userId: contractor.id,
@@ -108,7 +183,6 @@ export async function POST(request: Request) {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       customer: customerId,
-      payment_method_types: ["card"],
       line_items: [
         {
           price_data: {
@@ -133,7 +207,7 @@ export async function POST(request: Request) {
         leadCredits: String(leadCredits),
         aiCredits: String(aiCredits),
       },
-    });
+    }, { idempotencyKey });
 
     return NextResponse.json({ success: true, checkoutUrl: session.url });
   } catch (error) {

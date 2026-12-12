@@ -81,6 +81,10 @@ interface CreditWalletSummary {
   lifetimeSpentCredits?: number;
   purchasedAiBalanceCredits?: number;
   universalAiFallbackEnabled?: boolean;
+  creditPurchase?: {
+    enabled: boolean;
+    packages: { priceCad: number; credits: number }[];
+  };
   autoPilotUsage?: {
     responses: number;
     qualificationConversations: number;
@@ -103,6 +107,117 @@ interface CreditWalletSummary {
     refunded?: boolean;
     refundRequest?: { id: string; status: string } | null;
   }[];
+}
+
+function AiCreditPurchase({
+  purchase,
+}: {
+  purchase: CreditWalletSummary["creditPurchase"];
+}) {
+  const [selectedPrice, setSelectedPrice] = useState<number | null>(null);
+  const requestId = useRef<string | null>(null);
+  const pendingRequest = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const availablePackages = purchase?.enabled ? purchase.packages : [];
+
+  if (availablePackages.length === 0) return null;
+
+  const selectedPackage = availablePackages.find(
+    (creditPackage) => creditPackage.priceCad === selectedPrice,
+  );
+  const startCheckout = async () => {
+    if (!selectedPackage || pendingRequest.current) return;
+    if (
+      !window.confirm(
+        `Continue to secure checkout to pay $${selectedPackage.priceCad} CAD once for ${selectedPackage.credits.toLocaleString("en-CA")} AI credits? These credits are separate from marketplace lead credits.`,
+      )
+    ) {
+      return;
+    }
+
+    pendingRequest.current = true;
+    const activeRequestId = requestId.current ?? crypto.randomUUID();
+    requestId.current = activeRequestId;
+    setPending(true);
+    setError(null);
+    try {
+      const response = await fetch(
+        "/api/contractor/universal-credit-purchases/checkout",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": activeRequestId,
+          },
+          body: JSON.stringify({
+            priceCad: selectedPackage.priceCad,
+            leadCredits: 0,
+            aiCredits: selectedPackage.credits,
+            consent: true,
+          }),
+        },
+      );
+      const result = await response.json();
+      if (!response.ok || typeof result.checkoutUrl !== "string") {
+        setError(result.error || "Unable to start secure checkout.");
+        return;
+      }
+      window.location.assign(result.checkoutUrl);
+    } catch {
+      setError("Unable to start secure checkout. Retry safely or contact support.");
+    } finally {
+      pendingRequest.current = false;
+      setPending(false);
+    }
+  };
+
+  return (
+    <div className="mt-5 rounded-lg border border-slate-200 p-3">
+      <h4 className="text-sm font-bold text-gray-800">Purchase AI credits</h4>
+      <p className="mt-1 text-xs text-gray-600">
+        One-time CAD checkout. This allocation is for AI use only and does not
+        add marketplace lead credits.
+      </p>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label className="text-xs font-medium text-gray-700">
+          Package
+          <select
+            aria-label="AI credit package"
+            value={selectedPrice ?? ""}
+            disabled={pending}
+            onChange={(event) => {
+              const nextPrice = Number(event.target.value);
+              setSelectedPrice(Number.isSafeInteger(nextPrice) ? nextPrice : null);
+              requestId.current = null;
+              setError(null);
+            }}
+            className="mt-1 block rounded border border-gray-300 px-2 py-2 text-sm"
+          >
+            <option value="">Select a package</option>
+            {availablePackages.map((creditPackage) => (
+              <option key={creditPackage.priceCad} value={creditPackage.priceCad}>
+                ${creditPackage.priceCad} CAD — {creditPackage.credits.toLocaleString("en-CA")} AI credits
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          disabled={!selectedPackage || pending}
+          onClick={() => void startCheckout()}
+          className="rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {pending ? "Starting checkout..." : "Continue to Stripe"}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-xs text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function LeadCreditProblemReport({
@@ -770,7 +885,7 @@ export default function SubscriptionsPage() {
                   className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
                 >
                   Your AI credit balance is low. Review the available credit
-                  options below; purchases are not active.
+                  options below.
                 </p>
               )}
             {wallet.lifetimeSpentCredits !== undefined && (
@@ -839,6 +954,9 @@ export default function SubscriptionsPage() {
             <h4 className="mt-5 text-sm font-bold text-gray-800">
               Recent transactions
             </h4>
+            {title === "AI credits" && (
+              <AiCreditPurchase purchase={wallet.creditPurchase} />
+            )}
             {wallet.transactions.length ? (
               <ul className="mt-2 divide-y divide-gray-100">
                 {wallet.transactions.map((transaction) => (
@@ -936,7 +1054,9 @@ export default function SubscriptionsPage() {
           </p>
         )}
         <p className="mt-4 border-t border-gray-100 pt-3 text-xs text-gray-500">
-          Credit purchases and paid access are not active.
+          {wallet?.creditPurchase?.enabled
+            ? "AI credit purchases use the separately gated one-time Stripe checkout."
+            : "Credit purchases and paid access are not active."}
         </p>
       </article>
     );

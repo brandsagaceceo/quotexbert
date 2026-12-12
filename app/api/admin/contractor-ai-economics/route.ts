@@ -32,21 +32,33 @@ export async function GET(request: NextRequest) {
       { status: 400 },
     );
   }
-  let scenario: AiPayAsYouGoScenario | null = null;
+  let scenarios: AiPayAsYouGoScenario[] | null = null;
   if (request.nextUrl.searchParams.has("scenario")) {
-    const fields = ["packageCredits", "usdToCadMicros", "targetMarginBps", "processorFeeBps", "processorFixedCents", "overheadCents"] as const;
+    const packageCreditValues = request.nextUrl.searchParams.getAll("packageCredits");
+    const fields = ["usdToCadMicros", "targetMarginBps", "processorFeeBps", "processorFixedCents", "overheadCents"] as const;
     const values = fields.map((field) => request.nextUrl.searchParams.get(field));
     if (request.nextUrl.searchParams.get("scenario") !== "1" ||
+        packageCreditValues.length < 1 ||
+        packageCreditValues.length > 8 ||
+        packageCreditValues.some((value) => !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) <= 0) ||
+        new Set(packageCreditValues).size !== packageCreditValues.length ||
         values.some((value) => value === null || !/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)))) {
       return NextResponse.json({ error: "Provide all scenario inputs as non-negative whole numbers." }, { status: 400 });
     }
-    const [packageCredits, usdToCadMicros, targetMarginBps, processorFeeBps, processorFixedCents, overheadCents] = values.map(Number);
-    if (packageCredits === undefined || usdToCadMicros === undefined || targetMarginBps === undefined ||
+    const [usdToCadMicros, targetMarginBps, processorFeeBps, processorFixedCents, overheadCents] = values.map(Number);
+    if (usdToCadMicros === undefined || targetMarginBps === undefined ||
         processorFeeBps === undefined || processorFixedCents === undefined || overheadCents === undefined ||
-        packageCredits === 0 || usdToCadMicros === 0 || targetMarginBps + processorFeeBps >= 10_000) {
+        usdToCadMicros === 0 || targetMarginBps + processorFeeBps >= 10_000) {
       return NextResponse.json({ error: "Check package size, exchange rate, margin and processing fee." }, { status: 400 });
     }
-    scenario = { packageCredits, usdToCadMicros, targetMarginBps, processorFeeBps, processorFixedCents, overheadCents };
+    scenarios = packageCreditValues.map((value) => ({
+      packageCredits: Number(value),
+      usdToCadMicros,
+      targetMarginBps,
+      processorFeeBps,
+      processorFixedCents,
+      overheadCents,
+    }));
   }
   const since = new Date(
     Date.now() - (range === "30d" ? 30 : 90) * 24 * 60 * 60 * 1000,
@@ -149,24 +161,45 @@ export async function GET(request: NextRequest) {
     `;
 
     const totals = summarizeAiEconomicsRows(rows);
-    let payAsYouGoScenario: object | null = null;
-    if (scenario) {
-      try {
-        payAsYouGoScenario = { status: "illustrative", ...estimateAiPayAsYouGoScenario(totals, scenario) };
-      } catch (error) {
-        if (!(error instanceof Error) || error.message !== "AI_SCENARIO_INSUFFICIENT_DATA") throw error;
-        payAsYouGoScenario = {
-          status: "unavailable",
-          reason: "A complete, cost-recorded usage sample with charged credits and no pending reservations is required.",
-        };
-      }
-    }
+    const payAsYouGoScenarios = scenarios
+      ? scenarios.map((scenario) => {
+          try {
+            return {
+              packageCredits: scenario.packageCredits,
+              status: "illustrative",
+              ...estimateAiPayAsYouGoScenario(totals, scenario),
+            };
+          } catch (error) {
+            if (!(error instanceof Error) || error.message !== "AI_SCENARIO_INSUFFICIENT_DATA") throw error;
+            return {
+              packageCredits: scenario.packageCredits,
+              status: "unavailable",
+              reason: "A complete, cost-recorded usage sample with charged credits and no pending reservations is required.",
+            };
+          }
+        })
+      : null;
+    const singleScenario =
+      payAsYouGoScenarios?.length === 1 ? payAsYouGoScenarios[0] : null;
+    const payAsYouGoScenario = singleScenario
+      ? {
+          status: singleScenario.status,
+          ...("isScenario" in singleScenario
+            ? {
+                isScenario: singleScenario.isScenario,
+                providerCostCadCents: singleScenario.providerCostCadCents,
+                minimumPriceCadCents: singleScenario.minimumPriceCadCents,
+              }
+            : { reason: singleScenario.reason }),
+        }
+      : null;
 
     return NextResponse.json({
       range,
       since: since.toISOString(),
       generatedAt: new Date().toISOString(),
       payAsYouGoScenario,
+      payAsYouGoScenarios,
       totals: {
         completedOperations: totals.completedOperations.toString(),
         refundedOperations: totals.refundedOperations.toString(),

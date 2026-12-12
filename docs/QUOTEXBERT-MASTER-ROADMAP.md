@@ -4,7 +4,52 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
-## Current development increment — Contractor Virtual Office and AI AutoPilot
+## Current development increment — prepaid AI credits
+
+Continued on `development/unified-quote-assistant` from `53e3138`. This
+increment reuses the existing AI/lead wallets, Stripe Checkout and webhook,
+reservation/settlement/refund ledger, unified assistant and Revenue Management
+Centre. It adds a one-time AI-only checkout control to the existing contractor
+credit page, shown only when universal purchases, prepaid AI spending and the
+contractor's explicit purchased-credit fallback permission are enabled. The
+server requires explicit consent, enforces an idempotency key for Stripe
+Checkout creation, and preserves the existing webhook fulfillment.
+The checkout route remains default-off; no prices were approved and no billing
+or AI spending was activated.
+
+The contractor assistant now selects the configured lower-cost model for
+routine text requests when its recorded provider rates justify that choice.
+Photo, quote-drafting and explicitly complex renovation requests retain the
+advanced model. Every selected model must have its own complete prepaid meter
+configuration; complex requests do not silently downgrade when that model's
+meter is missing. Existing pre-action maximum-credit approval and settlement
+remain authoritative.
+
+The existing Revenue Management Centre scenario tool now calculates
+illustrative CAD provider-cost and minimum-price recommendations for up to
+eight configurable package sizes from complete recorded usage. Exchange rate,
+margin, processing fees and overhead remain explicit administrator inputs;
+results are not saved or activated. Metered provider cost still uses configured
+token rates rather than reconciled provider invoices, and actual CAD revenue
+and profit margin are not reported.
+
+Already present and reused: separate AI and marketplace lead balances,
+transaction history, pre-action credit estimates, per-request reservations,
+failed-operation credit release, duplicate AI-request protection, spending
+caps, AutoPilot/receipt metering, and admin token/cost reporting. Complimentary
+trial credits remain gated because a verified business identity and
+one-trial-per-business protection are not established.
+
+Focused model-routing, checkout, credit-history, assistant, credit-release,
+reservation-reconciliation, unit-economics, admin API/UI and credit-meter
+tests passed. Source-only TypeScript validation passed for 1,230 source files.
+The standard project check still reports only the known stale
+`.next/types` optional-request errors in contractor appointments and customers.
+No database migration, production setting, external communication or paid
+action was activated. The unrelated marketplace test edit and existing
+recovery checkout remain untouched.
+
+## Previous increment — Contractor Virtual Office and AI AutoPilot
 
 Continued on `development/unified-quote-assistant` from `4d5c68f`. The existing
 CRM, customer inquiries, appointments, quotes, follow-ups, finance/receipt
@@ -1738,7 +1783,7 @@ marketplace journey testing after service is restored.
 ## Contractor continuation checkpoint — 2026-12-08
 
 - The existing Draft Only conversation panel can refresh after a draft finishes, without reopening the conversation. It will not replace an unsent message, and conversation changes remount the panel so old drafts are not shown in another conversation. This does not enable AI processing or sending.
-- The proposed subscription checkout and one-time universal-credit purchase APIs still have no purchase controls in the subscriptions preview. Do not expose them until trial/business eligibility, payment acceptance, taxes and activation are approved and tested. In particular, the introductory-trial reservation is unique by contractor account, not independently verified business identity; one trial per business is **not established**.
+- Historical status, superseded by the current prepaid-credit increment above: the proposed subscription checkout and one-time universal-credit purchase APIs had no purchase controls in the subscriptions preview. A gated AI-only control now exists; do not enable it until payment acceptance, tax readiness and activation are approved and tested. Introductory-trial reservation remains unique by contractor account, not independently verified business identity; one trial per business is **not established**.
 - Focused financial policy and gate tests passed, but they are not end-to-end proof of the eleven requested financial flows. Stripe test-mode configuration and isolated application-to-PostgreSQL financial tests remain unverified. Do not use real accounts or interpret mocked policy tests as payment, concurrency, refund, or cross-account isolation acceptance.
 - Production migration status remains unknown: this worktree is not linked to Vercel and its process has no `DATABASE_URL`. Securely match the Production connection to the exact database without printing its value, inspect `_prisma_migrations` read-only, compare against the migration order below, verify a restorable backup, and obtain approval for the exact batch. `20261206190000_add_job_appointments` is independent of the credit chain; determine whether it belongs in the rollout rather than blindly applying all pending migrations.
 - Stripe activation remains blocked on a verified test-mode account/webhook and isolated fixtures, approved trial/business eligibility and transition rules, pricing/tax/FX and AI-meter decisions, recoverability and migration approval. First exercise checkout, invoice retry, refunds, cancellation and duplicate events in test mode; then seek separate authorization for a small Production cohort. Do not set enablement or database-ready flags as part of this checkpoint.
@@ -1820,7 +1865,7 @@ Recommendation: evaluate Terra for routine work and Astra for approved complex t
 - Existing code: `lib/billing.ts`, `lib/subscription-access.ts`, `app/api/claim-lead/route.ts`, `app/api/jobs/[id]/accept/route.ts`, `app/api/admin/lead-pricing/route.ts`, `components/ClaimLeadButton.tsx`, `prisma/schema.prisma`.
 - Status: PARTIAL
 - Code release: `eed1cbb` is pushed to `live` and its Vercel Production deployment is Ready.
-- Remaining work: The existing lead wallet/ledger, default-off balance/history APIs, idempotent entry helpers, category-subscription bypass, exact-lead unlock checks and refund restoration/revocation are prepared. The gated Job Board unlock prices from the existing lead-pricing table, confirms the exact price, checks eligibility and acceptance limits transactionally, and spends a complete source-attributed lead-wallet balance or (when its refund workflow and schema are ready) the separate purchased universal lead allocation; ordinary subscribed-category leads remain included and are not charged twice. The lead-access resolver recognizes refunded versus active unlocks from both ledgers. Dead-lead review now accepts either ledger's exact lead-unlock transaction, and admin approval restores the same allocation once with source provenance; the universal-ledger path remains gated by its additional database-readiness and enablement flags. The subscriptions page exposes problem reporting for both sources. These refund, unlock and UI changes are local and not deployed. Existing AI entry points do not yet consume prepaid allowances. The subscriptions page combines lead, AI and (when available) universal balances while retaining separate source ledgers. The assumptions-based unit-economics calculator requires explicit inputs and contains no invented historical metrics. The display, calculator and transactional entitlement guard are in the Ready `e0ef0b8` deployment. Source attribution and refund provenance are in `449cc50` (Production Ready, independently verified by the owner). Universal-credit foundation `68baaca` and release tracking `cbdc24a` are pushed to `live`; `cbdc24a` Production Ready was confirmed. Allocation split `2b2afe6` is pushed to `live` and its Production deployment is Ready. The split adds separate lead/AI balances, purpose-isolated deductions/refunds, idempotent purpose-specific purchases, and wallet/API allocation display. Local code prepares default-off universal package checkout and paid-session fulfillment with a validated, non-duplicating lead/AI allocation; it is not deployed or active. Paid subscription grant plumbing is also local and gated. Focused Job Board, lead-claiming, category-access and billing checks, TypeScript, Prisma validation and production builds have passed for preceding increments. Migration `20261207120000_split_universal_credit_allocations` is prepared and unapplied; it aborts if the old universal wallet has any transaction or nonzero balance. A local, default-off dead-lead review flow supports text evidence and admin approval/rejection; no evidence-file upload/storage is included. Migrations `20261207130000_add_lead_credit_refund_reviews`, `20261207140000_add_contractor_introductory_trials`, and `20261207150000_support_universal_lead_credit_refunds` are prepared and unapplied. Migrations `20261207100000_add_credit_ledger_sources` and `20261207110000_add_universal_credit_wallet` are also unapplied in Production; review the full dependency chain and verify a recovery point before requesting migration approval.
+- Remaining work: The existing lead wallet/ledger, default-off balance/history APIs, idempotent entry helpers, category-subscription bypass, exact-lead unlock checks and refund restoration/revocation are prepared. The gated Job Board unlock prices from the existing lead-pricing table, confirms the exact price, checks eligibility and acceptance limits transactionally, and spends a complete source-attributed lead-wallet balance or (when its refund workflow and schema are ready) the separate purchased universal lead allocation; ordinary subscribed-category leads remain included and are not charged twice. The lead-access resolver recognizes refunded versus active unlocks from both ledgers. Dead-lead review now accepts either ledger's exact lead-unlock transaction, and admin approval restores the same allocation once with source provenance; the universal-ledger path remains gated by its additional database-readiness and enablement flags. The subscriptions page exposes problem reporting for both sources. These refund, unlock and UI changes are local and not deployed. The unified contractor assistant, approved AutoPilot actions and receipt workflows now consume prepaid AI allowances when their feature gates are enabled. The subscriptions page combines lead, AI and (when available) universal balances while retaining separate source ledgers. The assumptions-based unit-economics calculator requires explicit inputs and contains no invented historical metrics. The display, calculator and transactional entitlement guard are in the Ready `e0ef0b8` deployment. Source attribution and refund provenance are in `449cc50` (Production Ready, independently verified by the owner). Universal-credit foundation `68baaca` and release tracking `cbdc24a` are pushed to `live`; `cbdc24a` Production Ready was confirmed. Allocation split `2b2afe6` is pushed to `live` and its Production deployment is Ready. The split adds separate lead/AI balances, purpose-isolated deductions/refunds, idempotent purpose-specific purchases, and wallet/API allocation display. Local code prepares default-off universal package checkout and paid-session fulfillment with a validated, non-duplicating lead/AI allocation; it is not deployed or active. Paid subscription grant plumbing is also local and gated. Focused Job Board, lead-claiming, category-access and billing checks, TypeScript, Prisma validation and production builds have passed for preceding increments. Migration `20261207120000_split_universal_credit_allocations` is prepared and unapplied; it aborts if the old universal wallet has any transaction or nonzero balance. A local, default-off dead-lead review flow supports text evidence and admin approval/rejection; no evidence-file upload/storage is included. Migrations `20261207130000_add_lead_credit_refund_reviews`, `20261207140000_add_contractor_introductory_trials`, and `20261207150000_support_universal_lead_credit_refunds` are prepared and unapplied. Migrations `20261207100000_add_credit_ledger_sources` and `20261207110000_add_universal_credit_wallet` are also unapplied in Production; review the full dependency chain and verify a recovery point before requesting migration approval.
 - Dependencies: Final lead-credit conversion values and approved charge/refund model.
 - Approval requirements: Production migrations, live credits, charge values and refund behavior require owner approval. Keep `LEAD_CREDITS_ENABLED`, `LEAD_CREDITS_DATABASE_READY`, `LEAD_CREDIT_REFUNDS_ENABLED`, `LEAD_CREDIT_REFUNDS_DATABASE_READY`, `UNIVERSAL_CREDITS_ENABLED`, `UNIVERSAL_CREDITS_DATABASE_READY`, `UNIVERSAL_CREDIT_PURCHASES_ENABLED` and `UNIVERSAL_CREDIT_PURCHASES_DATABASE_READY` unset until the relevant migrations and business rules are approved.
 - Activation checklist: Review and approve the exact migrations and verify a recoverable Production backup; review the proposed development configuration and display-only trade-group mapping; set up owner-approved Stripe prices/products without changing active subscriptions; approve the billing transition and any live charge activation; confirm seven-day trial eligibility, renewal/cancellation disclosures and duplicate-trial prevention; approve dead-lead refund criteria and evidence retention; measure actual AI provider costs, lead conversion/refund rates and unit economics before enabling top-ups or spending.

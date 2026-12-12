@@ -6,6 +6,7 @@ import {
   parseAssistantResponse,
 } from "@/lib/ai-assistant";
 import { getOpenAIClient, OPENAI_MODELS } from "@/lib/openai-client";
+import { selectContractorAssistantModel } from "@/lib/contractor-ai-model-routing";
 import { reserveGlobalAiRequest } from "@/lib/ai-usage-budget";
 import {
   CONTRACTOR_ASSISTANT_MAX_OUTPUT_TOKENS,
@@ -13,7 +14,6 @@ import {
   calculateProviderCostUsdMicros,
   calculateReservedAiCredits,
   estimateInputTokenUpperBound,
-  getAiCreditMeterConfig,
   isValidAiCreditRequestId,
   releaseContractorAiCredits,
   reserveContractorAiCredits,
@@ -460,8 +460,19 @@ export async function POST(request: NextRequest) {
 
   const contractorCreditSpendingEnabled =
     role === "contractor" && isContractorAiCreditSpendingEnabled();
+  const latestUserMessage =
+    chat.messages[chat.messages.length - 1]?.content ?? "";
+  const contractorModelSelection = contractorCreditSpendingEnabled
+    ? selectContractorAssistantModel({
+        latestMessage: latestUserMessage,
+        photoCount: chat.photos.length,
+        contractorQuoteId: chat.contractorQuoteId,
+      })
+    : null;
+  const selectedModel =
+    contractorModelSelection?.model ?? OPENAI_MODELS.homeownerAssistant;
   const configuredMeter = contractorCreditSpendingEnabled
-    ? getAiCreditMeterConfig(OPENAI_MODELS.homeownerAssistant)
+    ? contractorModelSelection?.meterConfig ?? null
     : null;
   const contractorAiSettings =
     contractorCreditSpendingEnabled && isContractorAutoPilotDatabaseReady()
@@ -613,7 +624,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const withinLimit = await consumeAssistantAllowance(identity.user.dbUserId);
+    const withinLimit = await consumeAssistantAllowance(
+      identity.user.dbUserId,
+      selectedModel,
+    );
     if (!withinLimit) {
       return NextResponse.json(
         { error: "Assistant usage limit reached. Try again later." },
@@ -626,7 +640,7 @@ export async function POST(request: NextRequest) {
         contractorId: identity.user.dbUserId,
         requestId,
         operationType: "assistant",
-        model: OPENAI_MODELS.homeownerAssistant,
+        model: selectedModel,
         estimatedInputTokens,
         maxOutputTokens: CONTRACTOR_ASSISTANT_MAX_OUTPUT_TOKENS,
         requiredCredits: reservedCredits,
@@ -698,8 +712,11 @@ export async function POST(request: NextRequest) {
 
     const response = await client.responses.create(
       {
-        model: OPENAI_MODELS.homeownerAssistant,
-        reasoning: { effort: "low" },
+        model: selectedModel,
+        ...(contractorModelSelection?.tier === "advanced" ||
+        !contractorModelSelection
+          ? { reasoning: { effort: "low" as const } }
+          : {}),
         max_output_tokens: CONTRACTOR_ASSISTANT_MAX_OUTPUT_TOKENS,
         store: false,
         input: [
@@ -930,7 +947,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-async function consumeAssistantAllowance(userId: string) {
+async function consumeAssistantAllowance(userId: string, model: string) {
   const windowStart = new Date(Date.now() - 60 * 60 * 1000);
   return prisma.$transaction(
     async (transaction) => {
@@ -947,7 +964,7 @@ async function consumeAssistantAllowance(userId: string) {
         data: {
           eventName: "ai_assistant_usage",
           userId,
-          eventData: { model: OPENAI_MODELS.homeownerAssistant },
+          eventData: { model },
         },
       });
       return true;
