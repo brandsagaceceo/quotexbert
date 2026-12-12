@@ -215,6 +215,36 @@ assert.match(builderSource, /if \(!response\.ok\)[\s\S]*Could not discard the dr
 assert.match(builderSource, /catch \(err\) \{\s*setError\(err instanceof Error \? err\.message/);
 assert.match(builderSource, /disabled=\{saving \|\| sending \|\| discarding\}/);
 
+test("accepting a quote refreshes the project status only after success", async () => {
+  const source = fs.readFileSync("app/messages/page.tsx", "utf8");
+  const ast = ts.createSourceFile("page.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let handler: ts.Expression | undefined;
+  const visit = (node: ts.Node) => {
+    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "handleQuoteAccept") handler = node.initializer;
+    ts.forEachChild(node, visit);
+  };
+  visit(ast);
+  assert.ok(handler);
+  const code = ts.transpileModule(`(${handler.getText(ast)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  let ok = true;
+  const refreshed: string[] = [];
+  const accept = vm.runInNewContext(code, {
+    selfUserId: "homeowner",
+    bridgeConversationId: "conversation",
+    fetch: async () => ({ ok }),
+    fetchLatestQuotes: async () => { refreshed.push("quotes"); },
+    fetchThreads: async () => { refreshed.push("threads"); },
+  }) as (quoteId: string) => Promise<void>;
+  await accept("quote");
+  assert.deepEqual(refreshed, ["quotes", "threads"]);
+  refreshed.length = 0;
+  ok = false;
+  await accept("quote");
+  assert.deepEqual(refreshed, []);
+});
+
 test("invalid homeowner quote responses preserve the notification link for retry", async () => {
   const ast = ts.createSourceFile("page.tsx", homeownerQuotesPage, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let loader: ts.Expression | undefined;

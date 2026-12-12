@@ -444,6 +444,7 @@ export default function MessagesPage() {
     });
     if (res.ok && bridgeConversationId) {
       await fetchLatestQuotes(bridgeConversationId);
+      await fetchThreads();
     }
   };
 
