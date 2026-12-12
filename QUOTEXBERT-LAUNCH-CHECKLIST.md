@@ -15,6 +15,50 @@ deployed commit, effective flags, production database and recovery point were
 not verified in this planning increment. Existing live billing or email must
 not be presumed disabled or changed. Preserve existing customers and services.
 
+## Phase 1 compatibility preparation results
+
+- The local and GitHub development heads were `ba998e6` before this increment;
+  GitHub `live` was `b1aaa5c` and the separate restoration branch was
+  `683a889`. The public homepage returned HTTP 200; `/feed` and
+  `/api/inspiration/posts` returned 404. These checks do not identify the
+  deployed commit, database, effective flags or working customer journeys.
+- Vercel authentication was unavailable. Historical GitHub status identifies
+  successful `quotexbert-production` deployment `HZteu9fbS1kyrQMG7XKqMrp5GZq6`
+  for commit `bfc80bb`; this is only a **candidate** recovery reference, not
+  a verified current deployment or usable rollback. Preserve the existing
+  deployment and verify its alias, commit and rollback before any release.
+- Selectively integrated restoration commit `f6295a09`'s code and tests:
+  required request parameters for both contractor GET handlers and
+  request-time `/api/stats` with a real error instead of invented metrics.
+  The restoration branch and its later documentation remain intact.
+- A fresh isolated source snapshot built successfully, generating 1,699 static
+  pages. Full TypeScript validation passed both there against freshly generated
+  Next route types and in the development worktree. The Next build skips its
+  type and lint checks; TypeScript was run separately and **lint was not run**.
+- The two stale regression assertions were corrected. The retired quote
+  generator's actual handler was separately tested for HTTP 410 without account
+  or provider access; existing transaction ownership assertions were retained.
+  Focused appointment, CRM, stats, marketplace isolation, job acceptance and
+  notification ownership tests passed. These mocked/local results do not prove
+  deployed behavior. The unrelated marketplace test edits remain unstaged.
+- Historical `bfc80bb` versus the current Prisma schema shows new models and
+  changes to `SavedProject`: nullable `homeownerId`, new nullable
+  `privateCustomerId` and `contractorQuotedValueCents`. Some homeowner paths
+  explicitly omit the new fields, but gates and selective queries do not prove
+  whole-release compatibility. Most changes are review-only SQL proposals, not
+  checked-in Prisma migrations. The previously inspected Neon branch was not
+  established as the Vercel target, so actual production incompatibilities,
+  migration history and recoverable backup remain **unverified**.
+- **Not ready to merge or release the whole development branch to `live`.**
+  First obtain authenticated read-only deployment and target-database evidence,
+  compare actual schema/query paths, and verify a restorable backup and rollback.
+  The request-type fix, explicit stats failure and existing notification
+  ownership fix are candidates for a smaller pre-migration release, not
+  confirmed safe: verify their dependencies against the actual deployed
+  baseline, rehearse and obtain owner release approval first.
+- No production migration, deployment, flag, paid automation, billing or
+  external communication was performed in this increment.
+
 ## Release controls and order
 
 - [ ] Preserve the current production deployment and a verified rollback
@@ -25,17 +69,12 @@ not be presumed disabled or changed. Preserve existing customers and services.
 - [ ] Preserve the separate recovery checkout and the unstaged
   `scripts/marketplace-test-isolation.test.ts` edit. Review the latter
   independently; do not stage, overwrite or silently discard it.
-- [ ] Reconcile `fix/production-restoration-preflight` **selectively** into a
-  reviewed integration candidate. Its `f6295a09` commit fixes generated Next
-  route types for contractor appointments/customers and changes `/api/stats`
-  to request-time execution with an explicit failure rather than fabricated
-  statistics. It also updates focused tests. The fixes are **not** in the
-  baseline development branch. Preserve later development and
-  `683a8892` documentation; do not replace either branch wholesale.
-- [ ] In a low-RAM isolated preview, resolve the regressions below; run full
-  project TypeScript, relevant security/integration tests and one production
-  build. The `lint` script only prints “Linting disabled”; it is not a lint
-  pass. Use a configured appropriate linter when performing final validation.
+- [x] Selectively reconcile the code and tests from restoration commit
+  `f6295a09` without replacing either branch or its documentation.
+- [x] Resolve the two local regressions and run a clean isolated production
+  build, full TypeScript and focused security/integration tests. This was not
+  a deployed preview test. The `lint` script only prints “Linting disabled”;
+  use a configured appropriate linter during final validation.
 - [ ] Identify the exact production database from the deployment's connection
   without exposing credentials. Read its migration history and actual schema,
   compare the candidate Prisma client's default-selected fields and SQL with
@@ -410,11 +449,24 @@ to owner approval in addition to the per-migration rule above.
   `INSPIRATION_SCHEDULED_PUBLISHING_ENABLED` /
   `INSPIRATION_SCHEDULED_PUBLISHING_LIVE_APPROVED`, optional
   `INSPIRATION_CONFIGURED_DRAFT_SCHEDULE_ENABLED`, `CRON_SECRET`, isolated
-  preview and private Blob configuration. Feed tables are not created by a
-  migration on this branch: the preserved #31 candidate
-  `20261203200000_add_inspiration_feed_and_catalog` depends on its earlier
-  SEO candidates. Compare actual schema and prepare reviewed immutable DDL;
-  do not merge #31 wholesale. Verify moderation staffing and image licences.
+  preview and private Blob configuration. The public Feed requires both
+  `INSPIRATION_FEED_ENABLED=true` and `INSPIRATION_DATABASE_READY=true`;
+  preview writes additionally require `QUOTEXBERT_PREVIEW_ISOLATED=true` and
+  `INSPIRATION_PREVIEW_WRITES_ENABLED=true`. Keep these off until approved.
+  Feed tables are not created by a migration on this branch. The preserved #31
+  candidate `20261203200000_add_inspiration_feed_and_catalog` creates 12 Feed,
+  catalogue, article-link and bundle tables and references existing `users`,
+  `portfolio_items` and `seo_articles`. Basic Feed queries also select
+  catalogue links and counts, even when no products exist. The candidate's
+  earlier SEO controls and content-proposal migrations are part of that
+  historical sequence, but have not been established as intrinsic prerequisites
+  for manual Feed; curated automation uses SEO settings separately. Their
+  schema differs from current proposals: do not apply or merge them wholesale.
+  Identify the minimum exact DDL against the actual database, reconcile it with
+  the current Prisma models and migration history, and rehearse it before
+  requesting separate schema approval. Verify private Blob credentials/store,
+  moderation staffing and image licences; scheduled publishing and paid
+  generation remain independently disabled.
 - **Work / production tests:** Test both roles, image upload/compression and
   responsive display, all interactions, reports/blocks, contact bypass,
   private media, rights and scheduler deduplication in isolated storage/DB.
@@ -699,31 +751,21 @@ approvals. See the individual entries for prerequisite secrets and providers.
 - [ ] Diagnose authenticated `/api/quotes` 500 and manual quote authentication
   with redacted logs and authorized sessions; anonymous 401 and mocked tests
   are not proof of resolution. Check Clerk redirects and the deployed commit.
-- [ ] Integrate and verify restoration commit `f6295a09` as above, including
-  request-time `/api/stats` and honest error behavior. The historical local
-  build passed on that branch; no equivalent production build or integration
-  is claimed for the current development branch.
-- [ ] Standard `tsc --noEmit` previously reported generated `.next/types`
-  errors for optional `GET(request?: Request)` in contractor appointments and
-  customers. Source-only TypeScript passed for 1,272 files at the baseline.
-  Regenerate route types and run the **full** check after reconciling the
-  restoration fix; do not mask real source errors by deleting generated types.
-- [ ] `scripts/multi-contractor-isolation.test.ts` still fails its source-text
-  expectation for `prisma.conversation.upsert`; the current transaction uses
-  `tx.conversation.upsert`. Verify the behavioral isolation guarantee before
-  updating any assertion. Rechecked locally on 2026-12-12.
-- [ ] The preserved, locally modified `scripts/marketplace-test-isolation.test.ts`
-  still fails its source assertion requiring isolation in the retired
-  `/api/quotes/generate` route, which now returns 410. Review the uncommitted
-  test change and test actual isolation/410 behavior before changing it.
-  Rechecked locally on 2026-12-12; no test edit was made here.
+- [x] Integrate the restoration fix and verify request-time stats success and
+  error behavior locally.
+- [x] Regenerate Next route types in the clean build and pass the full
+  TypeScript check with the corrected required GET request parameters.
+- [x] Update the transaction-based multi-contractor source assertion and pass
+  the separate job-acceptance recovery/isolation behavioral tests.
+- [x] Update the retired quote-generator assertion and independently exercise
+  its HTTP 410 handler. Preserve unrelated local marketplace test changes.
 - [x] The older handoff's cron expected-route-list failure is no longer
   reproduced at this baseline: `scripts/cron-authorization.test.ts` passed
   both mocked checks on 2026-12-12. Keep it in the final regression suite;
   this does not verify deployed scheduler behavior.
-- [ ] Run focused notification ownership regression after integration and
-  verify the fix is present in the deployed commit. Recheck authorization and
-  caching with two distinct accounts.
+- [x] Run focused notification ownership regression after integration.
+- [ ] Verify the notification fix is in the deployed commit and recheck
+  authorization and caching with two distinct accounts in an approved test.
 - [ ] Reassess banner and Feed image commercial-use rights before publication.
   Keep the approved homepage banner artwork/ZIP private until each source
   photograph is cleared; use already-cleared public fallbacks meanwhile.

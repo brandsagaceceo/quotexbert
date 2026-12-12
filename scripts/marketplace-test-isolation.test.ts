@@ -179,7 +179,7 @@ try {
       [
         /canDiscoverMarketplaceTestLead\(currentLead,\s*contractorId\)/,
         /if \(!isGod && !isTestJob\)/,
-        /if \(!isTestJob\)[\s\S]*?sendJobAcceptedEmail/,
+        /if \(!isTestJob && !alreadyAccepted\)\s*\{[\s\S]*?sendJobAcceptedEmail/,
       ],
     ],
     [
@@ -210,7 +210,7 @@ try {
     ],
     [
       "app/api/quotes/generate/route.ts",
-      [/canUseMarketplaceTestConversation\(conversation\.job,\s*conversation\)/],
+      [/status:\s*410/],
     ],
     [
       "app/api/quotes/[id]/send/route.ts",

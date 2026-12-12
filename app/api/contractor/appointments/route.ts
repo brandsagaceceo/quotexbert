@@ -35,15 +35,15 @@ function afterCursor(kind: CalendarCursor["kind"], cursor: CalendarCursor | null
   return { OR: [{ startsAt: { gt: cursor.at } }, ...sameTime] };
 }
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   if (!areJobAppointmentsEnabled()) {
     return NextResponse.json({ error: "Appointment scheduling is unavailable." }, { status: 503 });
   }
   try {
-    const search = request ? new URL(request.url).searchParams : null;
-    const from = search?.get("from") ?? null;
-    const until = search?.get("until") ?? null;
-    const rawCursor = search?.get("cursor") ?? null;
+    const search = new URL(request.url).searchParams;
+    const from = search.get("from");
+    const until = search.get("until");
+    const rawCursor = search.get("cursor");
     const cursor = rawCursor === null ? null : parseCalendarCursor(rawCursor);
     if (rawCursor !== null && !cursor) return NextResponse.json({ error: "Invalid calendar cursor." }, { status: 400 });
     const now = new Date();

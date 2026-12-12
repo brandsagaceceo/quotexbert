@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const [totalJobs, totalContractors, reviews] = await Promise.all([
@@ -22,11 +24,6 @@ export async function GET() {
     });
   } catch (error) {
     console.error('Error fetching stats:', error);
-    return NextResponse.json({
-      totalJobs: 50,
-      totalContractors: 15,
-      avgRating: 4.8,
-      totalReviews: 45
-    });
+    return NextResponse.json({ error: 'Failed to fetch stats' }, { status: 500 });
   }
 }

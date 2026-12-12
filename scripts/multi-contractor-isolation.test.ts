@@ -11,7 +11,7 @@ const legacyConversationRoute = fs.readFileSync("app/api/conversations/[id]/mess
 const contractorInboxRoute = fs.readFileSync("app/api/contractor/conversations/route.ts", "utf8");
 const repairScript = fs.readFileSync("scripts/repair-multi-contractor-conversations.ts", "utf8");
 
-assert.match(acceptRoute, /prisma\.conversation\.upsert/, "acceptance creates or reuses a conversation");
+assert.match(acceptRoute, /tx\.conversation\.upsert/, "acceptance creates or reuses a conversation within the transaction");
 assert.match(acceptRoute, /jobId_homeownerId_contractorId/, "conversation identity uses job, homeowner, and contractor");
 assert.match(acceptRoute, /conversationMessage\.findFirst/, "repeated acceptance does not reseed messages");
 assert.match(acceptRoute, /conversationId: conversation\.id/, "acceptance notification identifies the isolated conversation");

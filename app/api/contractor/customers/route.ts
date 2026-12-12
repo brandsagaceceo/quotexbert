@@ -14,11 +14,11 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   try {
     const actor = await getCrmContractor();
     if ("response" in actor) return actor.response;
-    const cursor = request ? new URL(request.url).searchParams.get("cursor") : null;
+    const cursor = new URL(request.url).searchParams.get("cursor");
     if (cursor !== null && (!cursor || cursor.length > 200)) return NextResponse.json({ error: "Invalid customer cursor." }, { status: 400 });
     if (cursor) {
       const existing = await prisma.contractorCustomer.findFirst({ where: { id: cursor, contractorId: actor.contractorId }, select: { id: true } });
