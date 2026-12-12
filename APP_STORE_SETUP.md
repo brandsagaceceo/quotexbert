@@ -1,5 +1,14 @@
 # QuoteXbert - iOS/Android App Setup Guide
 
+> **Development foundation only — do not submit or distribute.** The current
+> Capacitor configuration loads the existing production website using
+> `server.url`, which Capacitor documents as intended for live reload, not
+> production. Native authentication, account deletion, push delivery, universal
+> links, App Store payment compliance and device testing are not complete.
+> The current authoritative iOS status and Mac-only steps are in the
+> [development handoff](./docs/DEVELOPMENT-HANDOFF.md#ios-application-foundation).
+> The older instructions below are historical and are not a release checklist.
+
 ## Overview
 Your Next.js web app is now configured to be wrapped as a native iOS/Android app using Capacitor. The app will load your production website (https://www.quotexbert.com) inside a native wrapper.
 
@@ -17,11 +26,11 @@ Your Next.js web app is now configured to be wrapped as a native iOS/Android app
 
 ## How It Works
 
-The native apps will:
+The existing native projects are intended to:
 1. Open a native webview
 2. Load your production website
-3. Provide native app features (notifications, camera, etc.)
-4. Be installable from App Store/Google Play
+3. Add native capabilities once implemented and configured
+4. Support store distribution only after platform review and device validation
 
 ## Next Steps for iOS App Store
 

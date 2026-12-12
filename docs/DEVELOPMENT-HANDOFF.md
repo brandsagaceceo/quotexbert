@@ -1,5 +1,73 @@
 # QuoteXbert development handoff
 
+## iOS application foundation
+
+Continued on `development/unified-quote-assistant` from `057eb29`. The existing
+single Capacitor iOS project, PWA manifest, Clerk authentication, responsive
+site header and role-aware mobile navigation are reused; there is no second
+backend or separate homeowner/contractor app. Existing web routes cover the
+requested product areas, but individual iOS workflows have not been verified.
+The existing shared assistant remains in the website.
+
+The iOS Capacitor 8 Swift package was synchronized with the installed app,
+push and splash plugins. Camera and photo-library usage descriptions, native
+push delegate forwarding, a bundled branded network-error screen and
+HTTPS-only server configuration were added. The App plugin handles cold/warm
+universal-link events for a small exact allowlist of existing paths; query
+strings and fragments are rejected, and authorization remains with the
+existing website. No custom URL scheme, associated-domain entitlement or
+Apple domain association is enabled. Push is infrastructure only: no prompt,
+registration, token storage, APNs credentials, delivery, or sending exists.
+No payment, paid service, notification, production setting or database
+migration was activated.
+
+**Not ready for TestFlight or App Store submission.** The existing
+`server.url` loads the public production site, not this development branch.
+Capacitor says this mode is intended for live reload, not production, and
+Apple requires more than a repackaged website. Choose and implement a
+production-supported native/hybrid architecture before release; the bundled
+page is an error screen, not an offline copy of the app. Do not treat the
+current remote WebView as an approved shipping architecture. Clerk session,
+OAuth and cookie behavior, navigation, photo selection and uploads are
+unverified on iOS. The existing privacy page offers a deletion request, but
+there is no verified in-app account deletion and complete data-erasure flow.
+Native notification preferences, secure device-token registration and
+revocation, backend delivery, consent/retention, accessibility and iOS
+permission management remain to be implemented and tested.
+
+Apple [guidelines](https://developer.apple.com/app-store/review/guidelines/)
+require in-app account deletion when account creation is offered (5.1.1),
+and features beyond a repackaged site (4.2). Review 3.1.1 and applicable
+regional exceptions for AI credits, subscriptions and lead access separately
+from physical services (3.1.3(e)); the existing website's Stripe checkout has
+not been reviewed or made iOS-compliant. Also review third-party sign-in
+requirements (4.8), feed and messaging moderation (1.2), privacy disclosures,
+third-party AI consent, SDK privacy manifests and tracking permissions.
+No Apple payment flow or prices were added or approved.
+
+**Mac / approved cloud macOS build steps:** after obtaining appropriate Apple
+account and signing permissions separately, use a Mac with a compatible Xcode
+and Node, clone the development branch, run `npm ci`, then `npx cap sync ios`
+and `npx cap open ios`. Windows Capacitor sync generated backslashes in Swift
+package paths; the checked-in package uses portable forward slashes and a Mac
+sync should regenerate them correctly. Select an available simulator in Xcode,
+build and exercise both roles, login/logout, camera/photo picker, app
+background/foreground and network-failure retry. For a real device, configure
+the approved team, bundle ID and signing profile; verify camera permissions and
+revoke them in iOS Settings. Universal links additionally require the
+associated-domains capability and an `apple-app-site-association` file
+containing the actual Apple team and bundle IDs on the verified domain; test
+cold/warm links and authentication on a device. For push, configure the approved
+APNs capability, credentials, device registration/unregistration and sender,
+then verify opt-in, denial and sign-out on a physical device. Finally test
+approved account deletion, privacy flows, all purchase paths and App Review
+requirements before requesting any distribution approval. This Windows
+session cannot run Xcode, iOS Simulator, code signing or physical-device tests.
+
+Focused deep-link and lifecycle tests, native sync/configuration checks and
+source TypeScript validation passed. The unrelated marketplace test edit is
+preserved.
+
 ## Voice gateway and inbound preview foundation
 
 The isolated inbound gateway can optionally offer a keypad-only human callback
@@ -114,7 +182,7 @@ Focused browser-mock tests covered opt-in, transcription without sending,
 read-aloud, permission errors, size limits and cleanup; source TypeScript
 validation passed. No real microphone, telephony provider or AI request was used.
 
-## Current increment — voice receptionist offline foundation
+## Paused increment — voice receptionist offline foundation
 
 Continued from `90e6945` on `development/unified-quote-assistant`. Existing
 browser speech recognition, the unified assistant prompt, structured job-draft

@@ -3,10 +3,12 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   appId: 'com.quotexbert.app',
   appName: 'QuoteXbert',
-  webDir: 'out', // Not used since we're using server.url
+  webDir: 'mobile-shell',
   server: {
-    url: 'https://www.quotexbert.com', // Points to production website
-    cleartext: true
+    // Existing remote-web preview; not a production-ready Capacitor deployment.
+    url: 'https://www.quotexbert.com',
+    cleartext: false,
+    errorPath: 'index.html'
   },
   plugins: {
     SplashScreen: {

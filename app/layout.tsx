@@ -5,6 +5,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import SiteHeader from "./_components/site-header";
 import SiteFooter from "./_components/site-footer";
 import MobileBottomNav from "@/components/MobileBottomNav";
+import MobileDeepLinks from "@/components/MobileDeepLinks";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { ToastProvider } from "@/components/ToastProvider";
 import dynamicImport from "next/dynamic";
@@ -289,6 +290,7 @@ export default async function RootLayout({
           )}
           {!isSensitiveCustomerReview && <SiteFooter />}
           {!isSensitiveCustomerReview && <MobileBottomNav />}
+          {!isSensitiveCustomerReview && <MobileDeepLinks />}
           {!isSensitiveCustomerReview && <AIAssistantPopup />}
           {!isSensitiveCustomerReview && <ReferralTracker />}
           {!isSensitiveCustomerReview && process.env.NODE_ENV === 'development' && (

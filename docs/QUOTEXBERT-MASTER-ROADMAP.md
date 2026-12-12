@@ -4,7 +4,20 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
-## Current development increment — voice receptionist foundation
+## Current development increment — iOS application foundation
+
+**PARTIAL / NOT RELEASE READY.** Reused the single existing Capacitor iOS
+project, responsive role-aware website navigation and existing backend. Added
+camera/photo usage descriptions, native push plugin/delegate groundwork, a
+bundled connection-error screen and strictly allowlisted deep-link event
+handling. No push registration, native service, billing or production change
+was activated. The current remote `server.url` is for preview, not a
+production-supported architecture; account deletion, native auth validation,
+push delivery, domain association, App Store payment compliance and real iOS
+testing remain blockers. See the [handoff](./DEVELOPMENT-HANDOFF.md#ios-application-foundation)
+for exact Mac steps and review requirements.
+
+## Paused increment — voice receptionist foundation
 
 Added an unhosted, default-off Twilio inbound/consent and WebSocket gateway
 factory with short-lived signed tickets, one-use reservation claims, bounded
@@ -59,7 +72,7 @@ live call history, summaries/notifications, authenticated account handoffs, real
 escalation, automatic retention and enforced spending/call limits remain
 unimplemented. The preview storage and sandbox are not substitutes. Complete and verify
 the safety and infrastructure requirements in the
-[development handoff](./DEVELOPMENT-HANDOFF.md#current-increment--voice-receptionist-offline-foundation)
+[development handoff](./DEVELOPMENT-HANDOFF.md#paused-increment--voice-receptionist-offline-foundation)
 before requesting separate provider, spending, migration and activation
 approval. The handoff compares Canadian Twilio and Telnyx availability and
 published prices with OpenAI realtime model costs; pricing and privacy/residency
