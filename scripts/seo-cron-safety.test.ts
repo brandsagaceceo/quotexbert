@@ -43,9 +43,17 @@ async function callCron(authorization?: string) {
 
 async function main() {
   const config = JSON.parse(readFileSync("vercel.json", "utf8")) as {
-    crons: Array<{ path: string }>;
+    crons: Array<{ path: string; schedule: string }>;
   };
-  assert.equal(config.crons.some((cron) => cron.path === "/api/cron/seo-drafts"), false);
+  assert.deepEqual(
+    config.crons
+      .filter((cron) => cron.path.startsWith("/api/cron/seo-"))
+      .sort((left, right) => left.path.localeCompare(right.path)),
+    [
+      { path: "/api/cron/seo-drafts", schedule: "0 14 * * *" },
+      { path: "/api/cron/seo-publishing", schedule: "0 * * * *" },
+    ],
+  );
   const originalSecret = process.env.CRON_SECRET;
   const originalFlag = process.env.SEO_DRAFT_AUTOMATION_ENABLED;
   const originalAutoPublishFlag = process.env.SEO_AUTO_PUBLISH_ENABLED;

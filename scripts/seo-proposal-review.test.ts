@@ -49,6 +49,7 @@ let events: Array<Record<string, unknown>> = [];
 let admin = true;
 let enabled = true;
 let failEvent = false;
+let duplicatePublishedContent: string | null = null;
 let proposalSelection: Record<string, unknown> | null = null;
 let articleSelection: Record<string, unknown> | null = null;
 const tx = {
@@ -67,8 +68,19 @@ const tx = {
     },
   },
   seoArticle: {
-    findMany: async ({ select }: { select: Record<string, unknown> }) => {
+    findMany: async ({
+      select,
+      where,
+    }: {
+      select: Record<string, unknown>;
+      where?: { id?: { not?: string }; status?: string };
+    }) => {
       articleSelection = select;
+      if (where?.status === "published" && where.id?.not) {
+        return duplicatePublishedContent
+          ? [{ content: duplicatePublishedContent }]
+          : [];
+      }
       return [article];
     },
     findUnique: async () => structuredClone(article),
@@ -138,6 +150,11 @@ async function main() {
   assert.equal((await POST(request("approve"))).status, 409);
   assert.equal(proposal.status, "pending");
   assert.equal(events.length, 0);
+  duplicatePublishedContent = proposedData.content;
+  assert.equal((await POST(request("approve"))).status, 409);
+  assert.equal(proposal.status, "pending");
+  assert.equal(article.content, content);
+  duplicatePublishedContent = null;
   proposal.proposedData = { ...proposedData, content: `${content}\n\nUnbounded legacy change` };
   assert.equal((await POST(request("approve"))).status, 409);
   assert.equal(proposal.status, "pending");

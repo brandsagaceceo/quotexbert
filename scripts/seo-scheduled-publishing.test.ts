@@ -38,6 +38,7 @@ let paused = false;
 let authorized = false;
 let raced = false;
 let duplicate = false;
+let duplicateByContent = false;
 let events = 0;
 let published = false;
 const tx = {
@@ -56,14 +57,19 @@ const tx = {
     findMany: async ({
       where,
     }: {
-      where: { status: string; id?: { in: string[] } };
+      where: { status: string; id?: { in?: string[]; not?: string } };
     }) =>
       where.status === "approved"
-        ? where.id?.in.includes(article.id)
+        ? where.id?.in?.includes(article.id)
           ? [article]
           : []
         : duplicate
-          ? [{ slug: "other", title: article.title, topicId: "other" }]
+          ? [{
+              slug: "other",
+              title: duplicateByContent ? "A distinct article title" : article.title,
+              topicId: "other",
+              content: duplicateByContent ? article.content : "Different article content",
+            }]
           : [],
     updateMany: async ({
       where,
@@ -118,12 +124,15 @@ async function main() {
   process.env.CRON_SECRET = "test-secret";
   process.env.VERCEL_ENV = "production";
   delete process.env.SEO_SCHEDULED_PUBLISHING_ENABLED;
+  delete process.env.SEO_PUBLISHING_SCHEMA_READY;
   assert.equal((await call("Bearer wrong")).status, 401);
   assert.equal((await call("Bearer test-secret")).status, 200);
   assert.equal(isSeoScheduledPublishingEnabled(), false);
   process.env.SEO_SCHEDULED_PUBLISHING_ENABLED = "true";
   assert.equal(isSeoScheduledPublishingEnabled(), false);
   process.env.SEO_SCHEDULED_PUBLISHING_LIVE_APPROVED = "true";
+  assert.equal(isSeoScheduledPublishingEnabled(), false);
+  process.env.SEO_PUBLISHING_SCHEMA_READY = "true";
   assert.equal(isSeoScheduledPublishingEnabled(), true);
   assert.equal((await publishDueSeoArticle(now)).reason, "disabled");
   enabled = true;
@@ -138,7 +147,10 @@ async function main() {
   authorized = true;
   duplicate = true;
   assert.equal((await publishDueSeoArticle(now)).blockedCount, 1);
+  duplicateByContent = true;
+  assert.equal((await publishDueSeoArticle(now)).blockedCount, 1);
   duplicate = false;
+  duplicateByContent = false;
   raced = true;
   assert.equal((await publishDueSeoArticle(now)).publishedCount, 0);
   raced = false;

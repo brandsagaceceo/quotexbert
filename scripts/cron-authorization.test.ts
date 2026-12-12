@@ -94,6 +94,10 @@ mockModule("@/lib/seo/article-generation", {
   isSeoDraftAutomationEnabled: () => false,
   generateNextSeoDraft: () => { drafts++; },
 });
+mockModule("@/lib/seo/scheduled-publishing", {
+  isSeoScheduledPublishingEnabled: () => false,
+  publishDueSeoArticle: async () => ({ publishedCount: 0, reason: "disabled" }),
+});
 
 type Route = { GET: (request: NextRequest) => Promise<Response>; POST?: (request: NextRequest) => Promise<Response> };
 const routes: Array<{ path: string; route: Route; expectedModels: string[] }> = [
@@ -104,6 +108,7 @@ const routes: Array<{ path: string; route: Route; expectedModels: string[] }> = 
   { path: "inspiration-drafts", route: require("../app/api/cron/inspiration-drafts/route"), expectedModels: [] },
   { path: "inspiration-publishing", route: require("../app/api/cron/inspiration-publishing/route"), expectedModels: [] },
   { path: "seo-drafts", route: require("../app/api/cron/seo-drafts/route"), expectedModels: [] },
+  { path: "seo-publishing", route: require("../app/api/cron/seo-publishing/route"), expectedModels: [] },
 ];
 
 test("all scheduled and cron routes fail closed before work and accept valid credentials", async () => {

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { isCatalogueGuideRewritten } from "@/lib/seo/catalogue-guide";
 import { CATALOGUE_GUIDE_SLOT_PREFIX } from "@/lib/seo/affiliate-products";
+import { hasDuplicateSeoArticleContent } from "@/lib/seo/article-validation";
 import { APPROVED_SEO_TOPICS } from "@/lib/seo/topics";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,27 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     });
     if (!article)
       return NextResponse.json({ error: "Article not found" }, { status: 404 });
+
+    if (action === "approve" || action === "publish") {
+      const otherArticles = await prisma.seoArticle.findMany({
+        where: { id: { not: article.id }, status: { not: "failed" } },
+        select: { content: true },
+      });
+      if (
+        hasDuplicateSeoArticleContent(
+          article.content,
+          otherArticles.map((other) => other.content),
+        )
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "This article duplicates existing content. Edit it before approval.",
+          },
+          { status: 409 },
+        );
+      }
+    }
 
     let data: { status: string; approvedAt?: Date; publishedAt?: Date };
     if (action === "approve") {

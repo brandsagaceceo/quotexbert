@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
-import { parseSeoArticleEdits } from "@/lib/seo/article-validation";
+import {
+  hasDuplicateSeoArticleContent,
+  parseSeoArticleEdits,
+} from "@/lib/seo/article-validation";
 import { APPROVED_SEO_TOPICS } from "@/lib/seo/topics";
 import { isSafeBundleSectionUpdate } from "@/lib/seo/bundle-sections";
 
@@ -130,6 +133,18 @@ export async function POST(request: NextRequest) {
           throw new ProposalConflict("The proposed update is invalid or changes fields outside the guide text.");
         if (!isSafeBundleSectionUpdate(article.content, edits.content, proposal.reason))
           throw new ProposalConflict("The proposal has unsafe or legacy section boundaries. Reject it and prepare a fresh update.");
+        const otherPublishedArticles = await tx.seoArticle.findMany({
+          where: { id: { not: article.id }, status: "published" },
+          select: { content: true },
+        });
+        if (
+          hasDuplicateSeoArticleContent(
+            edits.content,
+            otherPublishedArticles.map((other) => other.content),
+          )
+        ) {
+          throw new ProposalConflict("This update duplicates another published article.");
+        }
         const updated = await tx.seoArticle.updateMany({
           where: { id: article.id, status: "published", updatedAt: proposal.baseUpdatedAt },
           data: { content: edits.content },

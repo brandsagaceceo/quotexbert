@@ -1,6 +1,7 @@
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
 import { prisma } from "@/lib/prisma";
 import {
+  hasDuplicateSeoArticleContent,
   normalizeSeoTitle,
   parseSeoArticleEdits,
 } from "@/lib/seo/article-validation";
@@ -13,6 +14,7 @@ import { APPROVED_SEO_TOPICS } from "@/lib/seo/topics";
 
 export function isSeoScheduledPublishingEnabled(): boolean {
   if (process.env.SEO_SCHEDULED_PUBLISHING_ENABLED !== "true") return false;
+  if (process.env.SEO_PUBLISHING_SCHEMA_READY !== "true") return false;
   return process.env.VERCEL_ENV === "production"
     ? process.env.SEO_SCHEDULED_PUBLISHING_LIVE_APPROVED === "true"
     : process.env.QUOTEXBERT_PREVIEW_ISOLATED === "true" &&
@@ -83,7 +85,7 @@ export async function publishDueSeoArticle(now = new Date()) {
       });
       const published = await tx.seoArticle.findMany({
         where: { status: "published" },
-        select: { slug: true, title: true, topicId: true },
+        select: { slug: true, title: true, topicId: true, content: true },
       });
       let blockedCount = 0;
       for (const article of candidates) {
@@ -125,6 +127,10 @@ export async function publishDueSeoArticle(now = new Date()) {
               other.slug === article.slug ||
               other.topicId === article.topicId ||
               normalizeSeoTitle(other.title) === normalizedTitle,
+          ) ||
+          hasDuplicateSeoArticleContent(
+            article.content,
+            published.map((other) => other.content),
           );
         if (
           !topic ||

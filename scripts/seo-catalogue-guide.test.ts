@@ -67,6 +67,7 @@ mock("@/lib/seo/catalogue-selection", { selectSeoCatalogueProductIds: async () =
 mock("@/lib/prisma", { prisma: {
   $transaction: async (run: (client: typeof tx) => Promise<unknown>) => run(tx),
   seoArticle: {
+    findMany: async () => [],
     findUnique: async () => ({
       id: "article", status: articleStatus, updatedAt: new Date("2026-01-01"),
       slotKey: `catalogue-guide-v1-${topic.id}`, topicId: topic.id, content,

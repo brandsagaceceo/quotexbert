@@ -1252,16 +1252,31 @@ disabled until these operational requirements are approved and verified.
   (default Monday/Wednesday/Friday). The preference is used for dates assigned
   by the existing draft generator. Administrators can explicitly authorize
   individual approved articles and configure or pause automatic publication;
-  the cron endpoint additionally requires `SEO_SCHEDULED_PUBLISHING_ENABLED`
-  and, in Production, `SEO_SCHEDULED_PUBLISHING_LIVE_APPROVED`. Preview requires
-  `QUOTEXBERT_PREVIEW_ISOLATED` and
-  `SEO_SCHEDULED_PUBLISHING_PREVIEW_ENABLED`. All must be explicitly `true`.
-  No flag or scheduler was enabled. The gated worker checks review, editorial
-  validation, duplicate topics/titles, one automatic publication per day and
-  the preferred weekly limit; the weekly limit is not a hard restriction on
-  concurrent manual publication. Existing local topics, internal links and
-  sitemap behavior remain in place. Paid generation remains hard-disabled;
-  automatic image selection and production verification remain outstanding.
+  daily draft and hourly approved-publication cron entries are registered.
+  Both remain no-ops until their feature gates are explicitly enabled. Drafting
+  requires `SEO_DRAFT_AUTOMATION_ENABLED`, `SEO_DRAFT_BUDGET_APPROVED`,
+  `SEO_PUBLISHING_SCHEMA_READY`, `SEO_DRAFT_OPENAI_API_KEY`,
+  `AI_GLOBAL_DAILY_REQUEST_LIMIT`,
+  `SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS`,
+  `SEO_DRAFT_CONTEXT_WINDOW_TOKENS`,
+  `SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION`, and
+  `SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION`.
+  Production additionally requires `SEO_DRAFT_AUTOMATION_LIVE_APPROVED`;
+  preview requires `QUOTEXBERT_PREVIEW_ISOLATED` and
+  `SEO_DRAFT_AUTOMATION_PREVIEW_ENABLED`. Scheduled publication requires
+  `SEO_SCHEDULED_PUBLISHING_ENABLED` and `SEO_PUBLISHING_SCHEMA_READY`;
+  Production additionally requires `SEO_SCHEDULED_PUBLISHING_LIVE_APPROVED`,
+  while preview requires `QUOTEXBERT_PREVIEW_ISOLATED` and
+  `SEO_SCHEDULED_PUBLISHING_PREVIEW_ENABLED`. No environment settings were
+  changed in this increment; deployed values remain unverified.
+  Content duplicates are checked across generated drafts, administrative
+  approval/manual publication, scheduled publication and approved guide
+  updates, in addition to existing topic/title/slug checks. The detail-page CTA
+  now links to both the free estimate and project posting. Curated queries and
+  topics remain source-managed; the current branch has no Search Console
+  opportunity integration or admin topic editor. No paid generation or
+  automatic publication was activated; production verification and automatic
+  image selection remain outstanding.
 - **SEO schema proposal:** The Prisma models `SeoPublishingSettings` and
   `SeoPublishingEvent` are present, but no repository migration creates their
   tables. [The proposed SQL](./proposals/seo-publishing-schema.sql) creates only
@@ -1276,26 +1291,30 @@ disabled until these operational requirements are approved and verified.
   the existing article migration and proposal, and verified concurrent runs
   and transactional rollback; Production readiness remains unverified.
 - **Amazon — PARTIAL / GATED:** Feed and blog recommendations continue to use
-  active, verified, approved catalogue products and the existing disclosure.
+  active, verified, approved catalogue products and Amazon's required
+  disclosure, “As an Amazon Associate I earn from qualifying purchases.”
   Visualizer results can show existing catalogue recommendations matched to
   locally identified renovation categories, without sending the project
   description to the recommendations endpoint. Only active, verified products
   with approved Amazon.ca destinations and tagged links are returned. Direct Amazon links emit an
   `affiliate_outbound_click` event through existing Google Analytics when it is
   configured; counts are clicks, not sales or commissions, and can be missed.
-  No new reporting dashboard or provider was activated. The admin product form
-  requires the **Approved Associates tracking URL**, including the Amazon.ca
-  `tag`, for each product; the Production account/tag is unverified. Product
-  imagery, buying-guide coverage, full recommendation coverage and dependable
-  reporting remain outstanding. No scraping, restricted image rehosting or
-  fabricated product data was added.
+  The existing report review reads merchant-supplied commission data locally in
+  the browser and does not retain historical reports. The official Creators API
+  lookup remains disabled. Recommendations require
+  `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY`, so they cannot
+  be independently enabled before that schema is approved and ready. The admin
+  product form requires the **Approved
+  Associates tracking URL**, including the Amazon.ca `tag`, for each product;
+  the Production account/tag and permissions are unverified. Product imagery,
+  buying-guide coverage and durable revenue reconciliation remain outstanding.
+  No scraping, restricted image rehosting or fabricated product data was added.
 - **Release:** Feature flags, billing, paid generation and Production schema
-  were not changed. On 2026-12-10 the public site returned HTTP 402 with Vercel
-  `DEPLOYMENT_DISABLED`; the latest GitHub-reported successful Production
-  deployment is historical, not proof the current site is available.
-  Deployment and live acceptance remain unverified; verify hosting recovery,
-  migration history, Amazon permissions, analytics configuration and all
-  existing gates before rollout.
+  were not changed. The user's latest direction says the public site is
+  operational; this feature increment did not verify which commit is deployed.
+  Deployment and live acceptance remain deferred to the separately requested
+  launch-preparation phase. Production migration history, Amazon permissions,
+  analytics configuration and all existing gates remain unverified.
 
 ## Feature-development priorities — 2026-12-09
 
@@ -1313,8 +1332,8 @@ available.
 | 2 | Contractor Virtual Office and AI AutoPilot | **PARTIAL / GATED:** Existing contractor customers, private projects, scheduling, finances, job board, settings and AutoPilot controls are the foundation. Complete only genuinely missing functionality within those systems; preserve manual free workflows and do not enable paid automation or external communications. |
 | 3 | Affordable prepaid AI credits | **PARTIAL / DEFAULT OFF:** Separate lead and AI credit ledgers, reservations, settlement and purchase groundwork exist. Complete the approved affordable prepaid AI-credit experience without merging balances, changing unapproved prices, or enabling billing/spending flags prematurely. |
 | 4 | Inspiration Feed | **PARTIAL / GATED:** Existing posts, images, comments, likes, saves, follows, moderation and product links are implemented. Daily draft and hourly approved-publishing workers are scheduled but remain behind existing feature/database flags, approved migration and storage readiness; no paid generation or automatic publishing is enabled. |
-| 5 | Automatic SEO blog functionality | **PARTIAL / GATED:** Existing topics, SEO metadata, editorial review and gated publishing infrastructure exist. Complete the approved automation using existing workflows; keep schedules, paid generation and production schema changes disabled until separately approved. |
-| 6 | Amazon affiliate integration | **PARTIAL:** Existing approved product links, URL validation/disclosures, affiliate records and recommendation paths exist. Complete approved product/article coverage and dependable reporting without scraping, restricted imagery, automatic publishing or fabricated commissions. |
+| 5 | Automatic SEO blog functionality | **PARTIAL / GATED:** Existing metadata, sitemap, local topics, editorial review and frequency controls remain. Daily draft and hourly approved-publication workers are registered with new fail-closed budget, schema and environment approval gates; duplicate article content is checked on generation and all publication/update paths. No gate configuration was changed or activated in this increment; deployed values remain unverified. Admin-editable topics and Search Console opportunity integration are not present in this branch. |
+| 6 | Amazon affiliate integration | **PARTIAL / GATED:** Existing approved catalogue, blog/Feed/visualizer recommendations, outbound-click events, report-file review and Amazon-required disclosure remain. Recommendations depend on Feed/database readiness. Creators API, account permissions, product media and persistent revenue reporting require separate setup/approval; no prices, availability, ratings or commissions are fabricated. |
 | 7 | AI voice receptionist | **NOT IMPLEMENTED:** Browser transcription for the visualizer exists, but it is not an inbound customer voice receptionist. Provider, consent, operating costs and approval remain open. |
 | 8 | iOS application | **PARTIAL:** Existing Capacitor configuration and iOS shell exist. An independently verified build, device behavior, release signing and App Store readiness remain unverified. |
 

@@ -941,10 +941,12 @@ deployment, enablement or live acceptance.
 | `c1f68f7` | Prepare approved SEO publication, curated Feed drafts and category-matched affiliate recommendations. |
 | `19db1a0` | Add responsive blog card photos and loading/broken-image states for blog cards and heroes. |
 
-Focused checks passed throughout the increments. At shutdown, `npm run
-typecheck` and ten focused image, portfolio, Feed, SEO and affiliate test
-results passed. The cron missing-secret messages in the test output were
-expected gate tests, not evidence about the production environment.
+For the SEO/Amazon increment, 17 focused SEO, affiliate, schedule and cron test
+scripts passed. Source-only TypeScript validation passed for 1,230 files after
+excluding generated `.next/types`. Standard `tsc --noEmit` still reports the
+two known stale optional-request errors in generated appointment/customer
+types; no new source errors were reported. Cron missing-secret and simulated
+provider-failure logs were expected gate tests, not production observations.
 Earlier guarded disposable PostgreSQL tests covered financial adjustments and
 the proposed pricing audit, and SEO scheduling concurrency, rollback,
 authorization and UTC handling. Those disposable databases were removed and
@@ -956,8 +958,8 @@ their test cluster stopped; no production migration was run.
 | --- | --- | --- |
 | Images | Browser and Sharp server compression for profile, portfolio and Feed display uploads, with a practical 500 KiB target; portfolio upload fixed; loading/failure states on Feed, portfolio and blog images. Lead/evidence originals and logos are preserved. | Production size, quality, browser and storage behavior not verified. Other photo inputs, blog uploads, dedicated thumbnails and broader responsive work remain incomplete. |
 | Inspiration Feed | Existing posts, likes, saves, comments, sharing, categories, moderation and approved product links; daily gated curated-draft checks at 14:00 UTC and hourly approved-post publishing are registered with the project scheduler. | Both workers remain disabled by existing feature/database and Production approval flags; no paid generation or automatic publishing is active. Production Feed, schema and storage readiness are unverified. Text screening cannot replace human image, QR and rights review. |
-| SEO blogs | Existing GTA/Durham topics, internal links and sitemap; preferences for three, four or five weekday slots, defaulting to Monday/Wednesday/Friday at 14:00 UTC; explicit per-article authorization and gated publication. | No new publishing flag or scheduler was enabled. Paid draft generation remains hard-disabled. The proposed settings/event table SQL is not a production migration; review actual history and definitions, verify backup and obtain approval before any production DDL. Images and live editorial flow remain incomplete. |
-| Amazon Associates | Existing approved catalogue, disclosures and Feed/blog links; category-based visualizer recommendations; optional outbound click events via existing analytics. Clicks are not sales or commissions. | Production tag, analytics and product permissions are unverified. Enter an approved Amazon.ca Associates URL with its `tag` in the admin product field **Approved Associates tracking URL** for each product. Approved imagery, buying-guide coverage and reliable reporting remain incomplete; do not scrape or rehost restricted imagery. |
+| SEO blogs | Existing GTA/Durham topics, internal links, metadata and sitemap; human review; configurable weekday slots; daily draft and hourly approved-publication cron registrations; normalized duplicate-body checks across generation and publication/update paths. | No draft or scheduled-publishing gate was activated in this increment; deployed values remain unverified. A dedicated key, approved monthly budget/model rates, global request limit, schema readiness, explicit environment approval and the unapplied settings/event schema proposal remain requirements. Topics are source-managed; current branch lacks Search Console opportunity data and admin topic editing. Images and live editorial flow remain incomplete. |
+| Amazon Associates | Existing approved catalogue, blog/Feed/visualizer recommendations, outbound click events, browser-local review of supplied Amazon reports and Amazon's required disclosure. | Recommendations remain behind existing Feed/database gates. Production account/tag, tracking URLs, analytics and product permissions are unverified. Creators API remains disabled; report summaries are not persisted, so historical revenue reconciliation is unavailable. Product imagery and buying-guide coverage remain incomplete; do not scrape or rehost restricted imagery. |
 | Renovation assistant | Existing popup supports homeowner and contractor context, private editable job drafts, explicit confirmations, reviewed text handoffs and attaching owned results to existing projects. | Guided AI and spending retain existing gates. Cross-device conversation history, direct photo handoff and live end-to-end testing remain outstanding. |
 | Revenue centre | Admin read-only subscriber review, readiness overview, hypothetical acquisition planning and gated, audited credit controls; separate lead and AI ledgers retained. | Financial configuration and actual Stripe state are unverified. Pricing writes are deliberately locked; approved prices, persistent configuration, reconciliation and activation decisions remain outstanding. No billing or customer subscriptions were changed. |
 
@@ -967,9 +969,10 @@ and [SEO schema proposal](./proposals/seo-publishing-schema.sql).
 
 ### Outstanding bugs and production blockers
 
-- On December 9 Eastern time the public site still returned HTTP 402 with
-  `DEPLOYMENT_DISABLED`. A historical successful deployment does not establish
-  that any of today's commits are deployed or that production is available.
+- The previous handoff recorded an HTTP 402 on December 9, but the user's latest
+  direction says the public website is operational. This feature increment did
+  not investigate Vercel or verify the deployed commit; defer deployment and
+  compatibility checks to the separately requested launch-preparation phase.
 - The historical `GET /api/quotes` HTTP 500 and manual quote-draft
   authentication failure remain unresolved. Fresh redacted runtime logs and
   real-session verification are needed after hosting is restored. The complete
@@ -992,10 +995,13 @@ and [SEO schema proposal](./proposals/seo-publishing-schema.sql).
 1. Finish the current image optimization scope, preserving evidence originals.
 2. Complete Inspiration Feed functionality and rights-reviewed content
    preparation while retaining moderation and existing gates.
-3. Finish controlled SEO article generation, images and editorial workflows;
-   keep paid generation disabled until explicitly approved.
-4. Complete approved Amazon product imagery, buying-guide and recommendation
-   coverage and dependable reporting using existing infrastructure.
+3. Configure and verify the existing SEO schema proposal and approval gates
+   only after explicit approval; keep paid generation and automatic publishing
+   disabled until then. Topic/query management and Search Console integration
+   remain code-managed/not available in this branch.
+4. Configure eligible Amazon account/tag access and approved product media;
+   preserve report provenance and add durable revenue reconciliation only after
+   the required data/permission path is approved.
 5. Continue the existing renovation assistant and photo estimator/visualizer.
 6. Complete contractor AutoPilot/private office, then CRM, scheduling and
    follow-ups, without bypassing existing approval or spending controls.
@@ -1246,12 +1252,27 @@ provider or cloud database was used.
    private information and image rights remains mandatory. Keep both flags
    unset until database/recovery approval, isolated real-storage verification,
    moderation staffing and separate activation approval.
-3. **Blog:** The existing scheduler is Monday/Wednesday/Friday at 14:00 UTC,
-   but paid drafting is hard-disabled and automatic public publishing remains
-   off. Verify a supported model, structured outputs, token limits, actual
-   provider pricing and billing reconciliation, full generation-level duplicate
-   handling and metadata. Obtain explicit budget approval and a dedicated key
-   before considering a separately reviewed activation. Keep human approval.
+3. **SEO and affiliate content:** Daily drafting and hourly approved-publishing
+   cron entries are registered, but no gate was activated in this increment;
+   deployed values remain unverified.
+   Drafting additionally requires `SEO_DRAFT_AUTOMATION_ENABLED`,
+   `SEO_DRAFT_BUDGET_APPROVED`, `SEO_PUBLISHING_SCHEMA_READY`,
+   `SEO_DRAFT_OPENAI_API_KEY`, `AI_GLOBAL_DAILY_REQUEST_LIMIT`,
+   `SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS`,
+   `SEO_DRAFT_CONTEXT_WINDOW_TOKENS`,
+   `SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION`, and
+   `SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION`, plus environment-specific
+   approval. Scheduled publishing also requires the verified schema and
+   per-article authorization.
+   The proposed settings/event SQL is not a production migration; review actual
+   history and definitions, verify a recoverable backup, and obtain approval
+   before any production DDL. Content-body duplicate checks now cover generation
+   and publication/update paths. The current topic list is source-managed;
+   Search Console opportunity data and admin topic editing are absent.
+   Amazon's official Associates disclosure is present; the Creators API remains
+   disabled, product/account permissions are unverified, and report summaries
+   are browser-local rather than retained. Preserve actual report provenance
+   and do not invent conversion or commission data.
 4. **HQ:** Reconcile #32 selectively with current `live`; do not overwrite
    `app\create-lead\page.tsx`. The PR's migration alters `"Lead"` while the
    current baseline maps the table to `leads`; its original SQL failed locally,

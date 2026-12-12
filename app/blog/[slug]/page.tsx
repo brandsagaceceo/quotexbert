@@ -14525,12 +14525,20 @@ export default function BlogPostPage() {
             <p className="text-slate-600 mb-6">
               Get instant estimates from verified contractors in your area
             </p>
-            <Link 
-              href="/"
-              className="inline-block bg-brand hover:bg-brand-dark text-white px-8 py-4 rounded-lg font-semibold transition-all transform hover:scale-105"
-            >
-              Get Free Estimate
-            </Link>
+            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Link
+                href="/"
+                className="inline-block bg-brand hover:bg-brand-dark text-white px-8 py-4 rounded-lg font-semibold transition-all transform hover:scale-105"
+              >
+                Get Free Estimate
+              </Link>
+              <Link
+                href="/create-lead"
+                className="inline-block rounded-lg border border-brand bg-white px-8 py-4 font-semibold text-brand transition-colors hover:bg-rose-50"
+              >
+                Post Your Project
+              </Link>
+            </div>
           </div>
         </div>
       </div>

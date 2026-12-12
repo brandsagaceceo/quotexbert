@@ -1,3 +1,5 @@
+import { AMAZON_ASSOCIATE_DISCLOSURE } from "@/lib/inspiration/constants";
+
 export interface ApprovedAffiliateProduct {
   id: string;
   name: string;
@@ -11,8 +13,7 @@ export interface ApprovedAffiliateProduct {
 export const APPROVED_AFFILIATE_PRODUCTS: readonly ApprovedAffiliateProduct[] =
   [];
 
-export const AFFILIATE_DISCLOSURE =
-  "Some links may be affiliate links. QuoteXbert may earn a commission if you purchase through them, at no additional cost to you.";
+export const AFFILIATE_DISCLOSURE = AMAZON_ASSOCIATE_DISCLOSURE;
 
 export const CATALOGUE_SELECTION_ACTION = "catalogue_selection_mode";
 export const CATALOGUE_GUIDE_SLOT_PREFIX = "catalogue-guide-v1-";

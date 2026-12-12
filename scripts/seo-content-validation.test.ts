@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  hasDuplicateSeoArticleContent,
   parseGeneratedSeoArticle,
   parseSeoArticleEdits,
 } from "../lib/seo/article-validation";
@@ -10,6 +11,8 @@ import {
 } from "../lib/seo/article-generation";
 import { APPROVED_SEO_TOPICS } from "../lib/seo/topics";
 import { getSeoDraftingClient } from "../lib/openai-client";
+import { AFFILIATE_DISCLOSURE } from "../lib/seo/affiliate-products";
+import { AMAZON_ASSOCIATE_DISCLOSURE } from "../lib/inspiration/constants";
 
 const topic = APPROVED_SEO_TOPICS[0];
 assert.ok(topic);
@@ -40,6 +43,24 @@ const validArticle = {
 };
 
 assert.ok(parseGeneratedSeoArticle(validArticle, topic));
+assert.equal(AFFILIATE_DISCLOSURE, AMAZON_ASSOCIATE_DISCLOSURE);
+assert.equal(
+  hasDuplicateSeoArticleContent(
+    content.replace(/\r?\n/g, "\r\n").replace(
+      `(${topic.internalLinks[0]})`,
+      "(/a-different-approved-url)",
+    ),
+    [content],
+  ),
+  true,
+);
+assert.equal(
+  hasDuplicateSeoArticleContent(`${content}\n\nAn additional original section.`, [
+    content,
+  ]),
+  false,
+);
+assert.equal(hasDuplicateSeoArticleContent("Short draft", ["Short draft"]), false);
 assert.equal(
   parseGeneratedSeoArticle(
     {
@@ -101,14 +122,25 @@ const mondayAfterSlot = getNextPublicationSlot(
 assert.equal(mondayAfterSlot.toISOString(), "2026-03-04T14:00:00.000Z");
 
 async function verifyDraftSafety() {
-  const originalFlag = process.env.SEO_DRAFT_AUTOMATION_ENABLED;
-  const originalApproval = process.env.SEO_DRAFT_BUDGET_APPROVED;
-  const originalSharedKey = process.env.OPENAI_API_KEY;
-  const originalDraftKey = process.env.SEO_DRAFT_OPENAI_API_KEY;
+  const variables = [
+    "SEO_DRAFT_AUTOMATION_ENABLED",
+    "SEO_DRAFT_BUDGET_APPROVED",
+    "SEO_DRAFT_AUTOMATION_LIVE_APPROVED",
+    "SEO_DRAFT_AUTOMATION_PREVIEW_ENABLED",
+    "SEO_PUBLISHING_SCHEMA_READY",
+    "QUOTEXBERT_PREVIEW_ISOLATED",
+    "AI_GLOBAL_DAILY_REQUEST_LIMIT",
+    "SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS",
+    "SEO_DRAFT_CONTEXT_WINDOW_TOKENS",
+    "SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION",
+    "SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION",
+    "VERCEL_ENV",
+    "OPENAI_API_KEY",
+    "SEO_DRAFT_OPENAI_API_KEY",
+  ] as const;
+  const originals = new Map(variables.map((name) => [name, process.env[name]]));
   try {
-    delete process.env.SEO_DRAFT_AUTOMATION_ENABLED;
-    delete process.env.SEO_DRAFT_BUDGET_APPROVED;
-    delete process.env.SEO_DRAFT_OPENAI_API_KEY;
+    for (const name of variables) delete process.env[name];
     process.env.OPENAI_API_KEY = "test-shared-key";
     assert.equal(isSeoDraftAutomationEnabled(), false);
     process.env.SEO_DRAFT_AUTOMATION_ENABLED = "true";
@@ -120,15 +152,30 @@ async function verifyDraftSafety() {
     assert.ok(getSeoDraftingClient());
     assert.equal(isSeoDraftAutomationEnabled(), false);
     assert.deepEqual(await generateNextSeoDraft(), { kind: "disabled" });
+
+    process.env.SEO_DRAFT_BUDGET_APPROVED = "true";
+    process.env.SEO_PUBLISHING_SCHEMA_READY = "true";
+    process.env.AI_GLOBAL_DAILY_REQUEST_LIMIT = "10";
+    process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = "1000000";
+    process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "100000";
+    process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "1000000";
+    process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "1000000";
+    process.env.VERCEL_ENV = "preview";
+    process.env.QUOTEXBERT_PREVIEW_ISOLATED = "true";
+    process.env.SEO_DRAFT_AUTOMATION_PREVIEW_ENABLED = "true";
+    assert.equal(isSeoDraftAutomationEnabled(), true);
+    delete process.env.SEO_PUBLISHING_SCHEMA_READY;
+    assert.equal(isSeoDraftAutomationEnabled(), false);
+    process.env.SEO_PUBLISHING_SCHEMA_READY = "true";
+    process.env.VERCEL_ENV = "production";
+    assert.equal(isSeoDraftAutomationEnabled(), false);
+    process.env.SEO_DRAFT_AUTOMATION_LIVE_APPROVED = "true";
+    assert.equal(isSeoDraftAutomationEnabled(), true);
   } finally {
-    if (originalFlag === undefined) delete process.env.SEO_DRAFT_AUTOMATION_ENABLED;
-    else process.env.SEO_DRAFT_AUTOMATION_ENABLED = originalFlag;
-    if (originalApproval === undefined) delete process.env.SEO_DRAFT_BUDGET_APPROVED;
-    else process.env.SEO_DRAFT_BUDGET_APPROVED = originalApproval;
-    if (originalSharedKey === undefined) delete process.env.OPENAI_API_KEY;
-    else process.env.OPENAI_API_KEY = originalSharedKey;
-    if (originalDraftKey === undefined) delete process.env.SEO_DRAFT_OPENAI_API_KEY;
-    else process.env.SEO_DRAFT_OPENAI_API_KEY = originalDraftKey;
+    for (const [name, value] of originals) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
   }
 }
 

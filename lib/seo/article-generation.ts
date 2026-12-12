@@ -4,12 +4,19 @@ import {
   OPENAI_MODELS,
 } from "@/lib/openai-client";
 import {
+  getGlobalAiDailyRequestLimit,
+  getSeoDraftBudgetLimit,
+  isSeoDraftSpendConfigurationComplete,
   reserveGlobalAiRequest,
   reserveSeoDraftSpend,
   settleSeoDraftSpend,
 } from "@/lib/ai-usage-budget";
 import { prisma } from "@/lib/prisma";
-import { normalizeSeoTitle, parseGeneratedSeoArticle } from "@/lib/seo/article-validation";
+import {
+  hasDuplicateSeoArticleContent,
+  normalizeSeoTitle,
+  parseGeneratedSeoArticle,
+} from "@/lib/seo/article-validation";
 import {
   AFFILIATE_DISCLOSURE,
   APPROVED_AFFILIATE_PRODUCTS,
@@ -135,7 +142,7 @@ export async function generateNextSeoDraft() {
               approvedAffiliateProducts: APPROVED_AFFILIATE_PRODUCTS,
               requiredDisclosure:
                 APPROVED_AFFILIATE_PRODUCTS.length > 0
-                  ? "Show a clear affiliate disclosure adjacent to any selected affiliate recommendations."
+                  ? AFFILIATE_DISCLOSURE
                   : null,
               verifiedPriceData: null,
               verifiedExternalSources: [],
@@ -170,7 +177,14 @@ export async function generateNextSeoDraft() {
     }
 
     const normalizedTitle = normalizeSeoTitle(generated.title);
-    if (await isDuplicateTopic(draftSlug, normalizedTitle, reservation.id)) {
+    if (
+      await isDuplicateTopic(
+        draftSlug,
+        normalizedTitle,
+        reservation.id,
+        generated.content,
+      )
+    ) {
       return recordFailure(reservation.id, slotKey, "DuplicateArticle");
     }
 
@@ -220,8 +234,23 @@ export async function generateNextSeoDraft() {
 }
 
 export function isSeoDraftAutomationEnabled() {
-  // Keep drafting off until a real application-side monetary cap is enforced.
-  return false;
+  const safelyConfigured =
+    process.env.SEO_DRAFT_AUTOMATION_ENABLED === "true" &&
+    process.env.SEO_DRAFT_BUDGET_APPROVED === "true" &&
+    process.env.SEO_PUBLISHING_SCHEMA_READY === "true" &&
+    getSeoDraftingClient() !== null &&
+    getGlobalAiDailyRequestLimit() !== null &&
+    getSeoDraftBudgetLimit() !== null &&
+    isSeoDraftSpendConfigurationComplete();
+  if (!safelyConfigured) return false;
+
+  if (process.env.VERCEL_ENV === "production") {
+    return process.env.SEO_DRAFT_AUTOMATION_LIVE_APPROVED === "true";
+  }
+  return (
+    process.env.QUOTEXBERT_PREVIEW_ISOLATED === "true" &&
+    process.env.SEO_DRAFT_AUTOMATION_PREVIEW_ENABLED === "true"
+  );
 }
 
 export function getNextPublicationSlot(now = new Date()) {
@@ -257,16 +286,21 @@ async function isDuplicateTopic(
   slug: string,
   normalizedTitle: string,
   exceptId: string,
+  content: string,
 ) {
   const existing = await prisma.seoArticle.findMany({
     where: { status: { not: "failed" }, id: { not: exceptId } },
-    select: { slug: true, title: true },
+    select: { slug: true, title: true, content: true },
   });
   return (
     existing.some(
       (article) =>
         article.slug === slug ||
         normalizeSeoTitle(article.title) === normalizedTitle,
+    ) ||
+    hasDuplicateSeoArticleContent(
+      content,
+      existing.map((article) => article.content),
     ) ||
     Object.keys(blogPostMetadata).includes(slug) ||
     Object.values(blogPostMetadata).some(

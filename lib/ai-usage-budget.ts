@@ -93,6 +93,10 @@ export function getSeoDraftBudgetLimit(): number | null {
   return positiveInteger(process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS);
 }
 
+export function isSeoDraftSpendConfigurationComplete(): boolean {
+  return getSeoDraftBudgetLimit() !== null && seoDraftPricing() !== null;
+}
+
 function seoDraftPricing() {
   const contextTokens = positiveInteger(
     process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS,

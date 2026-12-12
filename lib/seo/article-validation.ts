@@ -20,6 +20,29 @@ export function normalizeSeoTitle(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+export function hasDuplicateSeoArticleContent(
+  content: string,
+  existingContents: string[],
+): boolean {
+  const normalized = normalizeSeoArticleContent(content);
+  return (
+    normalized.length >= 200 &&
+    existingContents.some(
+      (existing) => normalizeSeoArticleContent(existing) === normalized,
+    )
+  );
+}
+
+function normalizeSeoArticleContent(content: string): string {
+  return content
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, " $1 ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, " $1 ")
+    .replace(/<[^>]*>/g, " ")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
 export function parseGeneratedSeoArticle(
   value: unknown,
   topic: SeoTopic,

@@ -8,6 +8,8 @@ let articleApprovedAt: Date | null = null;
 let articleUpdateCount = 0;
 let simulateConflict = false;
 let listCount = 0;
+let articleContent = "Article content";
+let otherArticles: Array<{ content: string }> = [];
 let scheduledFor: Date | null = null;
 let scheduleDetails: string[] = [];
 
@@ -36,7 +38,8 @@ installModuleMock("@/lib/prisma", {
         sessionUserId ? { id: "admin-db", email: sessionEmail } : null,
     },
     seoArticle: {
-      findMany: async () => {
+      findMany: async (args?: { where?: { id?: { not?: string } } }) => {
+        if (args?.where?.id?.not) return otherArticles;
         listCount += 1;
         return [
           {
@@ -45,7 +48,7 @@ installModuleMock("@/lib/prisma", {
             title: "A Practical Ontario Home Renovation Planning Guide",
             slug: "topic-slug",
             excerpt: "An article excerpt for homeowner planning.",
-            content: "Article content",
+            content: articleContent,
             category: "Kitchen",
             tags: "[]",
             seoTitle: "Ontario Renovation Planning: Homeowner Guide",
@@ -67,6 +70,7 @@ installModuleMock("@/lib/prisma", {
         topicId: "whitby-kitchen-cabinet-replacement",
         status: articleStatus,
         updatedAt: new Date(),
+        content: articleContent,
       }),
       updateMany: async (args: {
         data: { status: string; approvedAt?: Date | null };
@@ -161,6 +165,15 @@ async function main() {
   const listed = await listRoute.GET();
   assert.equal(listed.status, 200);
   assert.equal(listCount, 1);
+
+  articleContent = articleEdits.content;
+  otherArticles = [{ content: articleEdits.content }];
+  const updatesBeforeDuplicate = articleUpdateCount;
+  assert.equal((await postAction("approve")).status, 409);
+  assert.equal(articleStatus, "draft");
+  assert.equal(articleUpdateCount, updatesBeforeDuplicate);
+  otherArticles = [];
+  articleContent = "Article content";
 
   assert.equal((await postAction("publish")).status, 409);
   assert.equal(articleStatus, "draft");
