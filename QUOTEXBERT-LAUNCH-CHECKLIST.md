@@ -50,11 +50,17 @@ disabled or changed. Preserve existing customers and services.
   reported zero users, matching the recorded empty QA baseline and differing
   from the previously recorded production baseline of 155; this does not
   independently identify the connected database. The public Feed API
-  returned an empty list. No authenticated tests or test writes were made.
-- **Still blocked:** the owner must sign in to a fictional test account.
-  Verify the deployed Preview's database identity, isolation and effective
-  configuration before writes. Confirm outbound communications and paid
-  automation are disabled.
+  returned an empty list.
+- After sign-in, the Preview health endpoint reported one user and a read-only
+  query of the separate QA database found one user with the displayed first
+  name and no selected role. Deployment-specific runtime logs reported that
+  outbound email was disabled in isolated Preview. This is stronger evidence
+  of QA isolation, but does not independently verify every provider or flag.
+- **Still blocked:** the signed-in account was treated as an administrator:
+  homeowner role selection was refused by the existing safeguard. No role
+  change occurred. Sign in with the fictional non-administrator homeowner
+  account before proceeding, and verify remaining provider isolation and
+  effective configuration.
   Test homeowner and contractor journeys, Feed moderation and role
   restrictions, storage authorization, effective flags, cron behavior and
   rollback before requesting deployment approval. Preview storage success
