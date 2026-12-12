@@ -58,9 +58,11 @@ disabled or changed. Preserve existing customers and services.
   of QA isolation, but does not independently verify every provider or flag.
 - **Still blocked:** the signed-in account was treated as an administrator:
   homeowner role selection was refused by the existing safeguard. No role
-  change occurred. Sign in with the fictional non-administrator homeowner
-  account before proceeding, and verify remaining provider isolation and
-  effective configuration.
+  change occurred. The Clerk Development instance used by this Preview lists
+  five users, all created before this session; the signed-in account predates
+  the requested fictional accounts. Confirm the test accounts exist in this
+  instance and sign in with the non-administrator homeowner before proceeding.
+  Verify remaining provider isolation and effective configuration.
   Test homeowner and contractor journeys, Feed moderation and role
   restrictions, storage authorization, effective flags, cron behavior and
   rollback before requesting deployment approval. Preview storage success
