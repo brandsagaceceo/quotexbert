@@ -52,16 +52,19 @@ disabled or changed. Preserve existing customers and services.
   independently identify the connected database. The public Feed API
   returned an empty list.
 - After sign-in, the Preview health endpoint reported one user and a read-only
-  query of the separate QA database found one user with the displayed first
-  name and no selected role. Deployment-specific runtime logs reported that
-  outbound email was disabled in isolated Preview. This is stronger evidence
-  of QA isolation, but does not independently verify every provider or flag.
+  query of the separate QA database matched the authenticated Preview profile
+  by its exact user ID and creation timestamp. This verifies the active
+  database connection without a separate test write. Deployment-specific
+  runtime logs reported that outbound email was disabled in isolated Preview;
+  other provider isolation and flags still require verification.
 - **Still blocked:** the signed-in account was treated as an administrator:
   homeowner role selection was refused by the existing safeguard. No role
   change occurred. The Clerk Development instance used by this Preview lists
   five users, all created before this session; the signed-in account predates
   the requested fictional accounts. Confirm the test accounts exist in this
   instance and sign in with the non-administrator homeowner before proceeding.
+  Two Development account forms were prepared, but the owner must enter and
+  submit the required passwords; no new accounts have been created yet.
   Verify remaining provider isolation and effective configuration.
   Test homeowner and contractor journeys, Feed moderation and role
   restrictions, storage authorization, effective flags, cron behavior and
