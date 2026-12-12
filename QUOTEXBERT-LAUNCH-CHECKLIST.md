@@ -80,6 +80,10 @@ disabled or changed. Preserve existing customers and services.
 - A read-only QA query confirmed that the fictional Handyman job is published
   and open, and the active fictional contractor has no subscription records.
   The Preview administrator sign-in page was opened in Clerk Development mode.
+- With explicit owner approval, one non-billable Handyman entitlement was
+  inserted for the fictional contractor in the isolated QA database only.
+  Its seven-day access window ends `2026-12-19 22:19:32` UTC. It does not
+  establish Stripe checkout, webhook delivery or production billing behavior.
 - McAfee WebAdvisor reported blocking unidentified potentially risky content
   on the subscription page; no protection was disabled or bypassed. The exact
   blocked resource and its effect on checkout have not been established.
