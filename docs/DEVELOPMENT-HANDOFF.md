@@ -1,5 +1,23 @@
 # QuoteXbert development handoff
 
+## Telephone audio protocol foundation
+
+Added a disconnected Twilio Media Streams / OpenAI Realtime protocol bridge.
+It translates simulated mu-law input and output, verifies stream identifiers,
+event order and confirmed session configuration, bounds buffering, and clears
+and truncates interrupted responses using acknowledged playback markers. It
+uses the existing receptionist prompt and configures no account-action tools.
+The host must authenticate provider connections, obtain consent and reserve
+spending before opening a model socket. Focused protocol tests use synthetic
+audio only; no provider socket, call or paid request was opened.
+
+This is not yet a callable service: no webhook, WebSocket host, atomic spend
+reservation, hard hang-up, callback queue, account handoff, retention controls
+or production activation exists. Real provider compatibility, interruption
+timing and full call behavior require isolated integration testing after
+approval. The protocol bridge alone does not enforce the call duration or
+budget and must not be used to activate calls.
+
 ## Assistant browser voice preview
 
 The existing unified assistant has optional turn-by-turn browser dictation and
@@ -40,7 +58,7 @@ disconnected Twilio form-signature adapter is available for future integration;
 it has no public webhook and cannot receive calls.
 
 **This is preparation, not a 24/7 receptionist.** No telephone number,
-provider, realtime media bridge, telephone speech synthesis, telephone model session, call
+provider connection, realtime media host, telephone speech synthesis, telephone model session, call
 processing, customer authentication, human handoff, call record, notification,
 retention/deletion workflow, persistent settings, or enforceable budget and
 duration limit has been connected. The sandbox's cost calculator is not a

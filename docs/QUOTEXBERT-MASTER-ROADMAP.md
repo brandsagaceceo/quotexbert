@@ -6,6 +6,11 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Current development increment — voice receptionist foundation
 
+An unconnected protocol bridge now translates Twilio and realtime audio with
+bounded buffers, stream checks and interruption handling. It has only been
+tested with synthetic events, is not a callable service and does not enforce
+spending or duration. See the [handoff](./DEVELOPMENT-HANDOFF.md#telephone-audio-protocol-foundation).
+
 The existing assistant now also includes default-off, opt-in browser speech
 input and explicitly requested read-aloud. Transcripts require manual review
 and send through the existing assistant; no telephone provider is connected.
