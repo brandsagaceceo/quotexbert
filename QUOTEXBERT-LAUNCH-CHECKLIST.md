@@ -64,15 +64,19 @@ disabled or changed. Preserve existing customers and services.
 - The homeowner saved a clearly labeled fictional project privately and saw
   it in saved projects. Messages opened with no conversations; the Feed
   loaded empty and its submission form opened. The homeowner's attempt to
-  view the moderation queue returned Forbidden. These checks do not verify
-  sending messages, job publication, image upload or moderation.
-- **Still blocked:** publish the isolated test job and submit the prepared
-  Feed image only with the required action-specific approvals. Test the
-  contractor, quotes, messaging and moderation journeys, application-level
-  storage authorization, effective flags, cron behavior and rollback before
-  requesting deployment approval. Preview storage success alone would not
-  prove production Blob/OIDC access. Verify sandbox webhook delivery without
-  altering live payment settings.
+  view the moderation queue returned Forbidden. These initial checks did not
+  verify sending messages, job publication, image upload or moderation.
+- Following approval, the fictional saved project was posted to the Preview
+  job board and its homeowner detail page showed it open for applications.
+  A neutral synthetic image was submitted for Feed review; the success
+  message reported it pending review, and the Feed remained empty. This
+  establishes neither authorized image retrieval nor moderation.
+- **Still blocked:** sign in as the fictional contractor and test applications,
+  quotes, messaging and Feed restrictions. Test Feed moderation,
+  application-level storage authorization, effective flags, cron behavior
+  and rollback before requesting deployment approval. Preview storage
+  success alone would not prove production Blob/OIDC access. Verify sandbox
+  webhook delivery without altering live payment settings.
 
 ## Deployment blocker follow-up: 2026-12-12
 
