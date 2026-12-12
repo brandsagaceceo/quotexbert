@@ -10,10 +10,258 @@ feature-specific entries and verify the actual target before acting.
 **No item below authorizes a deployment, schema change, paid service,
 communications, purchase, or flag change.** Code in a branch is not evidence
 that it is deployed, enabled, compatible with production, or accepted by users.
-The owner's report says the public website is operational; its currently
-deployed commit, effective flags, production database and recovery point were
-not verified in this planning increment. Existing live billing or email must
-not be presumed disabled or changed. Preserve existing customers and services.
+Later phase entries below record owner-reported independent checks. Effective
+flags and a tested recovery point still require verification. Existing live
+billing or email must not be presumed disabled or changed. Preserve existing
+customers and services.
+
+## Phase 2: production access and approval plan
+
+- On 2026-12-12 the owner reported an independent Vercel verification that
+  `www.quotexbert.com` is assigned to `quotexbert-production`, deployment
+  `dpl_HZteu9fbS1kyrQMG7XKqMrp5GZq6`, commit `bfc80bb`, status READY. This
+  identifies the current recovery **reference**, but does not establish that
+  redeployment/alias rollback is available or that its database is recoverable.
+  The shared Vercel page in this session still displays the login screen, so
+  these details have not been independently rechecked in this session.
+- The owner reports independently authenticated Vercel/Neon checks identifying
+  the target as Neon project `quotexbert` (`frosty-rice-23069632`), branch
+  `production` (`br-winter-rain-ahov6rvc`), database `neondb`; the production
+  `DATABASE_URL` hostname matches its compute. The reported read-only query
+  found only completed migrations `0_init` and
+  `20261104130000_add_seo_article_workflow`, no Inspiration Feed tables and
+  no newer private-project fields on `saved_projects`. These are user-provided
+  independent results, not queries run by this session. They do not establish
+  all other table/column definitions or rule out manually applied DDL.
+- The owner reports a six-hour Neon recovery window, two older archived recovery
+  branches and no listed snapshots. None is a verified fresh recovery point or
+  successful restore. Preserve the current production deployment and existing
+  branches; obtain explicit approval before creating a recovery copy or
+  changing aliases.
+- The local and GitHub development branch both matched
+  `8ad40b01871189f8f8e1bebe6b1516259e9a99f2` at the start of this phase.
+  The unrelated marketplace test edits remain uncommitted. This session has
+  no authenticated Vercel session, Vercel CLI, production database connection
+  or Neon API credential. No production query or change was performed.
+- **Remaining inspection:** access to the same verified production branch
+  with schema-only read permission, or a suitably redacted catalog report, is
+  needed to confirm every relevant table, column, constraint, index, migration
+  checksum and pre-existing/manual DDL. Compare these with the release Prisma
+  client and enabled query paths, including ungated default selections. Do not
+  send passwords, tokens, connection strings or customer data in chat.
+- **Recovery:** inspect the provider's actual backup/PITR coverage and point
+  in time; verify a recoverable, encrypted backup with a successful isolated
+  restore before seeking migration approval. Check that the existing deployment
+  can be reassigned to the domain and that old code remains compatible with
+  any proposed new schema. Creating a backup, restore, branch or changing an
+  alias requires the owner's separate approval and any applicable cost review.
+- **Minimum changes:** the supplied findings confirm Feed tables and private
+  project fields are missing; the full release's exact migration set and the
+  smallest safe Feed batch still depend on the complete catalog and selected
+  activation scope. The dependency-ordered candidate plan follows below.
+  The 12-table #31 Feed migration is a historical candidate, not an approved
+  minimum: it includes Feed interactions, affiliate links and content bundles
+  and references `users`, `portfolio_items` and `seo_articles`. Basic Feed
+  queries also access product links and interaction counts. Reconcile its
+  definitions with current Prisma models rather than applying the historical
+  migration sequence wholesale. Manual Feed requires both
+  `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY`, plus verified
+  private Blob storage and moderation; scheduled publishing and paid AI remain
+  off. Preview writes additionally require isolated-preview write flags.
+- **Approval and release order:** (1) read-only identity/schema and backup
+  review; (2) enumerate the smallest dependency-complete DDL and configuration
+  for the selected release and manual Feed, with old/new code compatibility;
+  (3) rehearse each change and rollback on an isolated production-like copy;
+  (4) present exact SQL, costs, risks and results for separate owner approval
+  of each production schema change; (5) after release approval deploy reviewed
+  compatible code with new features off and verify the domain and rollback;
+  (6) only with separate Feed activation approval, enable the necessary flags
+  and test manual Feed with authorized accounts. Stop on incompatibility or
+  unexpected cost. No billing, paid generation or automatic publishing is
+  approved.
+
+### Migration approval plan — draft, not executable authorization
+
+The reported migration records identify history, **not** the complete live
+schema. Offline comparison of the first two migration files with the current
+Prisma models found numerous tables and two existing-table column differences;
+this is an inventory to verify against production, not a production schema
+dump. In particular, the `bfc80bb` *source* schema already contains Feed and
+credit models, although the reported live database has no Feed tables. A
+source-to-source diff alone would therefore miss real drift. Never run the
+offline diff, `prisma migrate deploy`, `db push`, or all pending migrations
+against production as a shortcut.
+
+#### First: manual Feed and moderation
+
+1. Verify the actual definitions and keys of `users`, `portfolio_items` and
+   `seo_articles`, plus the absence of all 12 candidate tables and conflicting
+   indexes. Prepare and independently review one immutable migration from the
+   existing [Feed SQL candidate](https://github.com/brandsagaceceo/quotexbert/blob/2325576368410f017643939ff0269670a86b911f/prisma/migrations/20261203200000_add_inspiration_feed_and_catalog/migration.sql),
+   without merging PR #31. It creates:
+   - Parents: `inspiration_posts`, `affiliate_products`.
+   - Post/user interactions: `inspiration_comments`, `inspiration_post_likes`,
+     `inspiration_post_saves`, `inspiration_follows`, `inspiration_blocks`,
+     `inspiration_reports`, `inspiration_moderation_events`.
+   - Links/workflow: `inspiration_post_products`, `affiliate_product_articles`,
+     `inspiration_content_bundles`. Bundle/article foreign keys refer to
+     `seo_articles`; post authors and portfolio links refer to existing parent
+     tables. Preserve the candidate's unique keys, indexes and foreign keys.
+2. The public Feed queries product links, likes and comments. More importantly,
+   the admin overview reads `inspiration_content_bundles`, and moderation
+   unconditionally updates it even for a manually submitted post. Omitting
+   bundles breaks moderation. `affiliate_product_articles` is used for
+   article/product management; it is not shown to be needed for basic manual
+   post moderation. The 12-table candidate is a coherent review unit, **not a
+   proven irreducible minimum**. Offline comparison found its column names and
+   definitions match current Prisma for all 12 tables; indexes, foreign keys,
+   checks, actual production drift and every selected workflow still need
+   verification. Manual Feed does not intrinsically require the prior PR SEO
+   proposal migration; do not assume all historical PR dependencies must run.
+3. New empty tables should not rewrite existing user, portfolio or article
+   rows, but parent-key conflicts, table/index name collisions, lock duration,
+   permissions, storage and production traffic must be checked. Test with
+   isolated real private Blob storage and authorized accounts. Keep both Feed
+   readiness flags off until the schema, review workflow and storage pass.
+   Paid generation and scheduled publishing remain off.
+4. Rollback: disable Feed writes and flags, preserve/export any newly created
+   posts, reports, moderation records, product links and images under the
+   approved retention policy; revert the application/alias only after checking
+   compatibility. Drop new objects in reverse dependency order only if no
+   accepted data would be lost and the owner separately approves; otherwise use
+   an audited forward fix or verified isolated restore. Table removal does not
+   remove Blob objects.
+
+#### Second: existing quote and saved-project compatibility
+
+- **Potential quote failure:** `quotes.aiTaskApprovalId` is absent from the
+  first two migration files, but current `prisma.quote.findMany` in
+  `/api/quotes` uses `include` without restricting scalar fields. If the
+  actual column is absent, the generated client may query it and fail. This is
+  a testable hypothesis for the reported HTTP 500, not a diagnosis. Read-only
+  confirm the column and capture redacted database/application error evidence.
+- The checked-in exact candidate
+  [`20261207200000_add_contractor_ai_task_approvals`](prisma/migrations/20261207200000_add_contractor_ai_task_approvals/migration.sql)
+  creates `contractor_ai_task_approvals`, adds nullable `quotes.aiTaskApprovalId`,
+  its unique index and foreign keys to approvals, `users` and `conversations`.
+  It does not activate AI. Check for manually applied objects and duplicate
+  constraints; adding/indexing a column on a populated `quotes` table takes
+  locks and must be rehearsed. A nullable-column-only compatibility patch is a
+  possible smaller alternative **only** if all writes are disabled and its
+  later reconciliation with this migration is explicitly designed; do not
+  apply both versions. Roll back by reverting code first; never drop the
+  column or approval records once populated without an approved data plan.
+- For `saved_projects`, the existing
+  [`contractor-customers.sql`](docs/proposals/contractor-customers.sql) creates
+  the referenced `contractor_customers` table. Then
+  [`contractor-private-saved-projects.sql`](docs/proposals/contractor-private-saved-projects.sql)
+  makes `homeownerId` nullable, adds nullable `privateCustomerId`, its foreign
+  key/index, and owner/publishing checks.
+  [`contractor-job-financial-entries.sql`](docs/proposals/contractor-job-financial-entries.sql)
+  creates the finance table; after both prerequisites,
+  [`contractor-private-project-finances.sql`](docs/proposals/contractor-private-project-finances.sql)
+  adds nullable `saved_projects.contractorQuotedValueCents` and extends
+  `contractor_job_financial_entries` with `savedProjectId`, constraints and an
+  index. These exact proposals are candidates, not checked-in Prisma
+  migrations. Confirm existing rows satisfy each check and foreign key, and
+  rehearse table scans and locks before approval.
+- If only gated-off default scalar reads need compatibility, adding the two
+  nullable `saved_projects` columns without enabling private projects may be a
+  smaller candidate than the whole private workflow. This is **not yet an
+  executable migration**: confirm catalog, all read/write paths, constraints,
+  no private-project writes and a migration-history strategy first. Do not
+  subsequently run proposals that add the same columns unchanged. For full
+  private projects, the owner/customer checks and finance dependencies above
+  remain necessary. Before restoring `homeownerId NOT NULL` on rollback,
+  account for every private-owned row; dropping columns or finance tables can
+  destroy project, customer or financial history. Prefer compatible forward
+  repair or a verified restore over destructive rollback.
+
+#### Other checked-in migration candidates — conditional, not a batch
+
+All entries below are unrecorded according to the supplied migration history;
+their tables may nevertheless already exist from manual DDL. Each exact file is
+under `prisma/migrations/<name>/migration.sql`. Apply none merely because it
+appears here. Reconcile checksums, privileges, schema, data and feature gates;
+retain ledgers and customer records on rollback. A separately approved change
+may include only its reviewed prerequisites:
+
+| Candidate, in prerequisite order | Tables touched | Data risk / rollback |
+| --- | --- | --- |
+| `20261206180000_add_contractor_credit_ledgers` | `lead_credit_wallets`, `lead_credit_transactions`, `ai_credit_wallets`, `ai_credit_transactions` | New financial ledgers; preserve balances and transactions, never drop after use. |
+| `20261206190000_add_job_appointments` | `job_appointments` | Independent of credit chain; preserve appointments and verify parent user/job keys. |
+| `20261207100000_add_credit_ledger_sources` | `lead_credit_transactions`, `ai_credit_transactions` | Requires the first ledger migration; defaults/indexes affect existing ledger rows and locks. |
+| `20261207110000_add_universal_credit_wallet` | `universal_credit_wallets`, `universal_credit_transactions` | New financial records; preserve and reconcile all balances on rollback. |
+| `20261207120000_split_universal_credit_allocations` | `universal_credit_wallets`, `universal_credit_transactions` | Requires universal wallets; explicitly aborts for nonzero balances or any transactions and drops `balanceCredits`. Never bypass its check; restore/reconcile balances before reversal. |
+| `20261207130000_add_lead_credit_refund_reviews` | `lead_credit_refund_requests` | Requires lead transactions; preserve refund history and referenced ledger rows. |
+| `20261207140000_add_contractor_introductory_trials` | `contractor_introductory_trials` | Trial/subscription identifiers and customer state must be retained and reconciled. Does not authorize trials. |
+| `20261207150000_support_universal_lead_credit_refunds` | `lead_credit_refund_requests` | Requires refund requests and universal transactions; adds exclusive-source check and foreign key. Validate existing rows and preserve both sources. |
+| `20261207160000_add_contractor_autopilot` | `contractor_autopilot_settings`, `contractor_autopilot_runs` | Preserve settings/run history and validate parent user/conversation/message references. No automation approval. |
+| `20261207170000_add_autopilot_settings_revision` | `contractor_autopilot_settings` | Requires settings table; adds a defaulted revision; preserve revision semantics on rollback. |
+| `20261207180000_track_autopilot_usage_stats` | `contractor_autopilot_runs` | Requires runs table; preserve usage/cost data. |
+| `20261207190000_add_ai_credit_balance_alerts` | `contractor_autopilot_settings`, `ai_credit_alert_deliveries` | Requires settings; preserve alert/deduplication history and do not enable email. |
+| `20261207200000_add_contractor_ai_task_approvals` | `contractor_ai_task_approvals`, `quotes` | Quote compatibility candidate above; validate existing columns/indexes and preserve approval references. |
+| `20261207210000_add_contractor_monthly_credit_topups` | `contractor_monthly_credit_topups` | Preserve billing and idempotency records; no top-up activation. |
+| `20261207220000_add_contractor_autopilot_drafts` | `contractor_autopilot_runs` | Requires runs table; preserve draft content. |
+| `20261212090000_add_voice_receptionist_admin` | `voice_receptionist_settings`, `voice_receptionist_calls` | Voice is deferred; preserve any existing call/retention records and do not enable service. |
+
+#### Review-only SQL proposals — optional feature dependencies
+
+These are not included in the recorded Prisma history. Verify actual schema,
+assemble one immutable reviewed migration per approved scope, and do not run
+overlapping create and upgrade proposals together:
+
+- Customer office: `contractor-customers.sql` precedes
+  `contractor-customer-notes.sql`, `contractor-customer-appointments.sql` and
+  private project references. `contractor-customer-inquiry-links.sql` creates
+  its own links table. The current customers CREATE already contains the
+  columns in `contractor-customer-follow-up-reminders-upgrade.sql` and
+  `contractor-customer-inquiry-consent-upgrade.sql`; the current appointments
+  CREATE already contains `confirmationRevision` from
+  `contractor-customer-appointment-confirmation-upgrade.sql`.
+  `contractor-private-project-appointments.sql` additionally needs customer,
+  appointment and private-project schemas.
+- Finance/receipts: `contractor-job-financial-entries.sql` precedes
+  `contractor-receipt-ai-results.sql`, `contractor-receipt-object-registry.sql`
+  and `contractor-private-project-finances.sql`;
+  `contractor-private-project-receipts.sql` later removes a no-receipt check.
+  `contractor-job-finance-quotes.sql` references existing users, leads and
+  quotes. Keep receipts disabled until storage reconciliation/retention is
+  ready; preserve all entries and private objects.
+- Change orders and milestones: `job-change-orders.sql` precedes
+  `private-project-job-change-orders.sql`, which also needs customers and
+  saved projects. `saved-project-milestones.sql` precedes
+  `saved-project-milestone-shares.sql` and
+  `contractor-private-milestone-confirmations.sql`.
+  `contractor-private-project-completions.sql` needs customers and saved
+  projects. The change-order upgrade relaxes non-null constraints and adds
+  ownership/check constraints: validate every existing row before adding
+  checks, and retain approvals/tokens/history on rollback.
+- Office extensions: `contractor-autopilot-material-rates.sql`,
+  `contractor-autopilot-conversation-pauses.sql`,
+  `contractor-autopilot-service-areas.sql`, and
+  `contractor-quote-follow-ups.sql` use existing users/conversations/quotes.
+  The current follow-ups CREATE already contains `remindedFor`, so do not also
+  apply `contractor-quote-follow-up-reminders-upgrade.sql`.
+- Deferred property expansion: `homeowner-properties.sql` precedes
+  `homeowner-property-records.sql` and `homeowner-property-documents.sql`;
+  records precede `homeowner-property-record-cost-basis.sql` and
+  `homeowner-property-record-projects.sql`, while documents precede
+  `job-progress-photo-shares.sql`. Preserve ownership, document registry,
+  erasure queue and Blob records. Do not activate deferred expansion.
+- Optional SEO: `seo-publishing-schema.sql` creates settings/events;
+  `amazon-associates-settings.sql` adds the current tag/schedule fields and
+  requires settings. `seo-content-update-proposals.sql` is for article/bundle
+  review, not basic manual Feed. The historical PR SEO controls also create
+  settings/events, add `seo_articles.scheduleSource` and impose a different
+  weekly-limit check: reconcile rather than applying both. Preserve editorial
+  history and do not enable automatic publishing.
+
+All destructive rollback or restoration changes require separate approval.
+For every selected migration, record exact SQL and checksum, prerequisite
+schema, preflight row/constraint checks, expected locks, compatible app
+versions, isolated rehearsal, migration-history registration method and
+forward/rollback plan. Obtain a fresh verified recovery point first.
 
 ## Phase 1 compatibility preparation results
 
@@ -46,9 +294,10 @@ not be presumed disabled or changed. Preserve existing customers and services.
   `privateCustomerId` and `contractorQuotedValueCents`. Some homeowner paths
   explicitly omit the new fields, but gates and selective queries do not prove
   whole-release compatibility. Most changes are review-only SQL proposals, not
-  checked-in Prisma migrations. The previously inspected Neon branch was not
-  established as the Vercel target, so actual production incompatibilities,
-  migration history and recoverable backup remain **unverified**.
+  checked-in Prisma migrations. At the time of this phase, the Neon branch had
+  not been matched to the Vercel target; see the later owner-reported match
+  and migration findings above. Complete schema compatibility and a
+  recoverable backup remain **unverified**.
 - **Not ready to merge or release the whole development branch to `live`.**
   First obtain authenticated read-only deployment and target-database evidence,
   compare actual schema/query paths, and verify a restorable backup and rollback.
@@ -75,14 +324,12 @@ not be presumed disabled or changed. Preserve existing customers and services.
   build, full TypeScript and focused security/integration tests. This was not
   a deployed preview test. The `lint` script only prints “Linting disabled”;
   use a configured appropriate linter during final validation.
-- [ ] Identify the exact production database from the deployment's connection
-  without exposing credentials. Read its migration history and actual schema,
-  compare the candidate Prisma client's default-selected fields and SQL with
-  that schema even for gated features, and check storage associations. Verify
-  an encrypted, recoverable backup with a tested restore and documented
-  point-in-time recovery. A historically inspected Neon branch was **not**
-  proven to be the Vercel target; its historical short retention is not a
-  verified backup.
+- [ ] Using the reported matched production database and migration history,
+  verify the remaining actual schema, compare the candidate Prisma client's
+  default-selected fields and SQL even for gated features, and check storage
+  associations. Verify an encrypted, recoverable backup with a tested restore
+  and documented point-in-time recovery. Six-hour retention and older branches
+  are not a verified fresh backup.
 - [ ] Rehearse each exact, dependency-ordered schema change against an isolated
   production-like copy, including existing data, locking, rollback and old/new
   application compatibility. Request **separate owner approval for each
