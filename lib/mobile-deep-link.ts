@@ -2,7 +2,8 @@ const MOBILE_PATHS = new Set([
   "/", "/feed", "/create-lead", "/visualizer", "/contractors", "/messages",
   "/notifications", "/profile", "/quotes", "/contractor/dashboard",
   "/contractor/jobs", "/contractor/customers", "/contractor/appointments",
-  "/contractor/quotes",
+  "/contractor/quotes", "/contractor/settings", "/homeowner/estimates",
+  "/homeowner/jobs", "/homeowner/quotes", "/homeowner/saved-projects",
 ]);
 
 export function mobileDeepLinkPath(value: string): string | null {

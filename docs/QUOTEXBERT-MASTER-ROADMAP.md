@@ -10,8 +10,9 @@ This is the single development checklist for the existing QuoteXbert platform.
 project, responsive role-aware website navigation and existing backend. Added
 camera/photo usage descriptions, native push plugin/delegate groundwork, a
 bundled connection-error screen and strictly allowlisted deep-link event
-handling. An iOS-only profile panel shows notification permission without
-requesting it, and links to the existing privacy and notification settings.
+handling for existing homeowner and contractor pages. An iOS-only profile panel
+shows notification permission without requesting it, and links to the existing
+privacy and notification settings.
 The existing mobile header provides iOS role-specific links to the existing
 homeowner and contractor tools without bypassing their safeguards.
 Existing notification list and mark-read endpoints now verify account ownership.

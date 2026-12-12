@@ -75,8 +75,8 @@ async function main() {
     await page.waitForFunction(() => typeof Reflect.get(window, "completeLaunch") === "function");
     await page.evaluate(() => Reflect.get(window, "completeLaunch")({ url: "https://www.quotexbert.com/feed" }));
     await page.waitForFunction(() => Reflect.get(window, "paths").length === 2);
-    await page.evaluate(() => Reflect.get(window, "appListener")({ url: "https://www.quotexbert.com/contractor/jobs" }));
-    assert.deepEqual(await page.evaluate(() => Reflect.get(window, "paths")), ["/messages", "/feed", "/contractor/jobs"]);
+    await page.evaluate(() => Reflect.get(window, "appListener")({ url: "https://www.quotexbert.com/homeowner/saved-projects" }));
+    assert.deepEqual(await page.evaluate(() => Reflect.get(window, "paths")), ["/messages", "/feed", "/homeowner/saved-projects"]);
     await page.evaluate(() => Reflect.get(window, "root").unmount());
     await page.waitForFunction(() => Reflect.get(window, "removed") === 2);
     await page.evaluate(() => {

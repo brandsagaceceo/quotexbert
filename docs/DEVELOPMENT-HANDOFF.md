@@ -20,9 +20,10 @@ The iOS Capacitor 8 Swift package was synchronized with the installed app,
 push and splash plugins. Camera and photo-library usage descriptions, native
 push delegate forwarding, a bundled branded network-error screen and
 HTTPS-only server configuration were added. The App plugin handles cold/warm
-universal-link events for a small exact allowlist of existing paths; query
-strings and fragments are rejected, and authorization remains with the
-existing website. No custom URL scheme, associated-domain entitlement or
+universal-link events for a small exact allowlist of existing paths, including
+homeowner project pages and contractor settings; query strings and fragments
+are rejected, and authorization remains with the existing website. No custom
+URL scheme, associated-domain entitlement or
 Apple domain association is enabled. Push is infrastructure only: no prompt,
 registration, token storage, APNs credentials, delivery, or sending exists.
 The existing profile now shows an iOS-only privacy panel with the current
