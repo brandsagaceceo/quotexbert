@@ -4,6 +4,27 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Current development increment — voice receptionist foundation
+
+From `90e6945`, prepared an offline, admin-authenticated planning sandbox
+using the existing unified assistant prompt, draft parser and navigation
+classifiers. It validates fictional consented callback requests and summaries
+and computes illustrative call costs; no customer information is retained.
+The disconnected Twilio signature adapter has no webhook or live provider.
+No number, telephone call, paid AI, notification, production migration or
+external communication was activated.
+
+**PARTIAL / NOT LIVE:** Two-way voice, inbound calls, saved settings and call
+history, summaries/notifications, authenticated account handoffs, real
+escalation, retention/deletion controls and enforced spending/call limits remain
+unimplemented. The sandbox is not a substitute for these. Complete and verify
+the safety and infrastructure requirements in the
+[development handoff](./DEVELOPMENT-HANDOFF.md#current-increment--voice-receptionist-offline-foundation)
+before requesting separate provider, spending, migration and activation
+approval. The handoff compares Canadian Twilio and Telnyx availability and
+published prices with OpenAI realtime model costs; pricing and privacy/residency
+must be rechecked for the chosen account.
+
 ## Current development increment — prepaid AI credits
 
 Continued on `development/unified-quote-assistant` from `53e3138`. This
@@ -1334,7 +1355,7 @@ available.
 | 4 | Inspiration Feed | **PARTIAL / GATED:** Existing posts, images, comments, likes, saves, follows, moderation and product links are implemented. Daily draft and hourly approved-publishing workers are scheduled but remain behind existing feature/database flags, approved migration and storage readiness; no paid generation or automatic publishing is enabled. |
 | 5 | Automatic SEO blog functionality | **PARTIAL / GATED:** Existing metadata, sitemap, local topics, editorial review and frequency controls remain. Daily draft and hourly approved-publication workers are registered with new fail-closed budget, schema and environment approval gates; duplicate article content is checked on generation and all publication/update paths. No gate configuration was changed or activated in this increment; deployed values remain unverified. Admin-editable topics and Search Console opportunity integration are not present in this branch. |
 | 6 | Amazon affiliate integration | **PARTIAL / GATED:** Existing approved catalogue, blog/Feed/visualizer recommendations, outbound-click events, report-file review and Amazon-required disclosure remain. Recommendations depend on Feed/database readiness. Creators API, account permissions, product media and persistent revenue reporting require separate setup/approval; no prices, availability, ratings or commissions are fabricated. |
-| 7 | AI voice receptionist | **NOT IMPLEMENTED:** Browser transcription for the visualizer exists, but it is not an inbound customer voice receptionist. Provider, consent, operating costs and approval remain open. |
+| 7 | AI voice receptionist | **PARTIAL / OFFLINE ONLY:** Admin-only fictional-call planning, consent validation, cost scenarios, a disconnected Twilio signature adapter and shared assistant prompt/draft/navigation reuse exist. Inbound calls, live two-way voice, persistence, support escalation, real budget enforcement and activation remain unimplemented; provider and privacy approvals remain open. |
 | 8 | iOS application | **PARTIAL:** Existing Capacitor configuration and iOS shell exist. An independently verified build, device behavior, release signing and App Store readiness remain unverified. |
 
 Further Renovation Passport development and advanced multiple-property

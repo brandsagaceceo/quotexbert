@@ -1,5 +1,74 @@
 # QuoteXbert development handoff
 
+## Current increment — voice receptionist offline foundation
+
+Continued from `90e6945` on `development/unified-quote-assistant`. Existing
+browser speech recognition, the unified assistant prompt, structured job-draft
+parser and navigation intent classifiers were inspected and reused. Browser
+dictation is not an inbound telephone service.
+
+Added an administrator-authenticated, browser-local preparation sandbox.
+It is linked from the admin dashboard in local development, is directly
+available at `/admin/voice-receptionist` in preview, and returns 404 in
+Production. It classifies fictional requests
+through the existing assistant navigation, validates separately consented
+fictional callback requests and summaries, and calculates an illustrative
+maximum call cost from manually supplied USD microdollar rates and limits.
+Nothing is stored, sent, scheduled or charged, and the inputs must never be
+real customer data. The telephone-oriented assistant prompt wraps the existing
+unified prompt and explicitly prohibits unverified account access, job
+publishing, appointments and payments. The existing assistant parser validates
+homeowner drafts for future review; no draft is saved or submitted. A single
+disconnected Twilio form-signature adapter is available for future integration;
+it has no public webhook and cannot receive calls.
+
+**This is preparation, not a 24/7 receptionist.** No telephone number,
+provider, realtime media bridge, speech synthesis, model session, call
+processing, customer authentication, human handoff, call record, notification,
+retention/deletion workflow, persistent settings, or enforceable budget and
+duration limit has been connected. The sandbox's cost calculator is not a
+budget or cost ledger. No live feature flag can enable this foundation. Before
+activation, implement and independently verify signed provider webhooks and
+stream authentication using the provider's official SDK, replay/idempotency
+and call lifecycle handling, a reliable bidirectional media host, hard
+concurrent monetary reservations and hang-up limits, explicit Canadian privacy
+and recording-consent guidance, an authenticated account handoff, explicit
+action confirmation, an authorized support queue, deletion/retention controls,
+and isolated end-to-end testing. Obtain owner approval before any number,
+provider charge, production schema or production activation.
+
+### Provider evaluation (public list prices, checked 2026-12-12)
+
+- [Twilio Canada voice](https://www.twilio.com/en-us/voice/pricing/ca) lists a
+  local number at $1.15/month, local inbound calls at $0.0085/minute, and
+  [bidirectional Media Streams](https://www.twilio.com/docs/voice/media-streams)
+  at $0.0044/minute. Streaming needs a secure WebSocket service and signed
+  requests. These are separate from AI, tax and other service charges; verify
+  billing currency, Canadian availability, region and the account-specific
+  quote. Media Streams documentation lists the US as its default region.
+- [Telnyx Canada](https://telnyx.com/phone-numbers/canada) advertises local
+  numbers from $1/month and Canadian inbound calling.
+  [Telnyx Voice API](https://telnyx.com/pricing/voice-api) lists $0.002/minute
+  plus the applicable SIP trunk rate and $0.0035/minute for media streaming.
+  Its published rates are USD; Canadian route rates, taxes and actual area-code
+  inventory require confirmation. Telnyx supports signed bidirectional
+  [media streams](https://developers.telnyx.com/docs/voice/programmable-voice/media-streaming).
+- [OpenAI Realtime](https://developers.openai.com/api/docs/guides/realtime)
+  supports speech-to-speech over WebSocket/WebRTC.
+  [GPT-Realtime-2.1](https://developers.openai.com/api/docs/models/gpt-realtime-2.1)
+  lists audio input/output at $32/$64 per million tokens, plus text costs. These
+  rates are not a per-call quote: actual usage, transport, exchange rates and
+  taxes vary. No provider has been selected or activated. Compare verified
+  Canadian pricing, service reliability, privacy/residency and full operating
+  cost before selection; no claim of a guaranteed SLA has been verified.
+
+Focused `voice-receptionist.test.ts`, `voice-receptionist-admin.test.ts`,
+`voice-receptionist-ui.test.ts`, `ai-assistant-validation.test.ts`, and
+`contractor-office-assistant.test.ts` passed. The browser test uses a fictional
+offline page and verifies no network requests. Source-only TypeScript validation
+passed with generated `.next/types` excluded. The unrelated marketplace test
+edit and recovery checkout remain untouched.
+
 ## Current continuation — prepaid AI credits
 
 Continued on `development/unified-quote-assistant` from `53e3138`. The existing

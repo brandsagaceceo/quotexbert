@@ -28,6 +28,13 @@ export default function AdminDashboard() {
   }, [user, authLoading, router]);
 
   const adminSections = [
+    ...(process.env.NODE_ENV === "development" ? [{
+      title: "Voice Receptionist Preparation",
+      description: "Test guidance and illustrative costs without activating calls",
+      href: "/admin/voice-receptionist",
+      icon: Cog6ToothIcon,
+      color: "from-brand-dark to-brand"
+    }] : []),
     {
       title: "Revenue Management Centre",
       description: "Review billing readiness, credits, pricing and revenue records",
