@@ -10,7 +10,9 @@ This is the single development checklist for the existing QuoteXbert platform.
 project, responsive role-aware website navigation and existing backend. Added
 camera/photo usage descriptions, native push plugin/delegate groundwork, a
 bundled connection-error screen and strictly allowlisted deep-link event
-handling. No push registration, native service, billing or production change
+handling. An iOS-only profile panel shows notification permission without
+requesting it, and links to the existing privacy and notification settings.
+No push registration, native service, billing or production change
 was activated. The current remote `server.url` is for preview, not a
 production-supported architecture; account deletion, native auth validation,
 push delivery, domain association, App Store payment compliance and real iOS

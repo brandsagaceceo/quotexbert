@@ -18,6 +18,10 @@ strings and fragments are rejected, and authorization remains with the
 existing website. No custom URL scheme, associated-domain entitlement or
 Apple domain association is enabled. Push is infrastructure only: no prompt,
 registration, token storage, APNs credentials, delivery, or sending exists.
+The existing profile now shows an iOS-only privacy panel with the current
+notification permission, links to existing notification preferences and the
+privacy policy, and guidance for changing device permissions in iPhone
+Settings. It does not request permission or imply push delivery works.
 No payment, paid service, notification, production setting or database
 migration was activated.
 
@@ -31,6 +35,13 @@ current remote WebView as an approved shipping architecture. Clerk session,
 OAuth and cookie behavior, navigation, photo selection and uploads are
 unverified on iOS. The existing privacy page offers a deletion request, but
 there is no verified in-app account deletion and complete data-erasure flow.
+Apple's [account-deletion guidance](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/)
+states that ordinary apps should not require an email or support flow. The
+existing Clerk deletion webhook marks accounts inactive and optionally queues
+property-document erasure; it does not delete all account data. Some billing
+and credit relations restrict deletion. A complete authenticated request,
+identity verification, retention/erasure policy, execution, retry and
+confirmation workflow must be designed and verified before enabling deletion.
 Native notification preferences, secure device-token registration and
 revocation, backend delivery, consent/retention, accessibility and iOS
 permission management remain to be implemented and tested.

@@ -13,6 +13,7 @@ import { optimizeBrowserPhoto } from "@/lib/browser-photo-optimization";
 import SavedProjectsList from "@/components/SavedProjectsList";
 import AcceptedJobsList from "@/components/profile/AcceptedJobsList";
 import ProfileMessagesPreview from "@/components/profile/ProfileMessagesPreview";
+import MobilePrivacyControls from "@/components/MobilePrivacyControls";
 import OverflowDetector from "@/components/dev/OverflowDetector";
 import LoadingState from "@/components/ui/LoadingState";
 import OnboardingTour from "@/components/OnboardingTour";
@@ -935,6 +936,8 @@ export default function UnifiedProfilePage() {
             </div>
           </div>
         </div>
+
+      <MobilePrivacyControls />
 
       {/* Navigation Tabs */}
       <div className="bg-white sticky z-30" style={{ top: 'var(--header-height, 64px)' }}>
