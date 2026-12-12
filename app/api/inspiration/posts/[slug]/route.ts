@@ -25,7 +25,12 @@ export async function GET(
     const viewer = clerkUserId
       ? await prisma.user.findFirst({
           where: { OR: [{ id: clerkUserId }, { clerkUserId }] },
-          select: { id: true },
+          select: {
+            id: true,
+            role: true,
+            isActive: true,
+            contractorProfile: { select: { id: true } },
+          },
         })
       : null;
     const post = await prisma.inspirationPost.findFirst({
@@ -211,6 +216,11 @@ export async function GET(
         liked: Boolean(liked),
         saved: Boolean(saved),
         followingCreator: Boolean(following),
+        commentPermission: !clerkUserId
+          ? "sign-in"
+          : viewer?.role === "homeowner" && viewer.isActive && !viewer.contractorProfile
+            ? "allowed"
+            : "homeowner-only",
         comments: comments
           .filter((comment) => !hiddenCommenterIds.has(comment.author.id))
           .map((comment) => ({
@@ -226,7 +236,7 @@ export async function GET(
             ),
           })),
       },
-    });
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error(
       "[INSPIRATION_POST] Failed to load detail",

@@ -37,6 +37,7 @@ interface PostDetail {
   liked: boolean;
   saved: boolean;
   followingCreator: boolean;
+  commentPermission: "allowed" | "sign-in" | "homeowner-only";
   comments: {
     id: string;
     body: string;
@@ -353,28 +354,44 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
 
           <section id="comments" className="mt-8">
             <h2 className="text-lg font-bold text-[#260611]">Comments</h2>
-            <form onSubmit={submitComment} className="mt-3 flex gap-2">
-              <label className="sr-only" htmlFor="inspiration-comment">
-                Add a comment
-              </label>
-              <input
-                id="inspiration-comment"
-                value={comment}
-                onChange={(event) => setComment(event.target.value)}
-                maxLength={1000}
-                placeholder="Share a helpful idea (no contact details or links)"
-                className="min-h-11 min-w-0 flex-1 rounded-xl border border-rose-100 px-4 text-sm outline-none focus:border-brand"
-              />
-              <button
-                type="submit"
-                disabled={submitting || !comment.trim()}
-                aria-label="Post comment"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-50"
-              >
-                <Send size={16} aria-hidden="true" />
-                Post
-              </button>
-            </form>
+            {post.commentPermission === "allowed" ? (
+              <form onSubmit={submitComment} className="mt-3 flex gap-2">
+                <label className="sr-only" htmlFor="inspiration-comment">
+                  Add a comment
+                </label>
+                <input
+                  id="inspiration-comment"
+                  value={comment}
+                  onChange={(event) => setComment(event.target.value)}
+                  maxLength={1000}
+                  placeholder="Share a helpful idea (no contact details or links)"
+                  className="min-h-11 min-w-0 flex-1 rounded-xl border border-rose-100 px-4 text-sm outline-none focus:border-brand"
+                />
+                <button
+                  type="submit"
+                  disabled={submitting || !comment.trim()}
+                  aria-label="Post comment"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  <Send size={16} aria-hidden="true" />
+                  Post
+                </button>
+              </form>
+            ) : post.commentPermission === "sign-in" ? (
+              <p className="mt-3 text-sm text-slate-600">
+                <Link
+                  href={`/sign-in?redirect_url=${encodeURIComponent(`/feed/${slug}#comments`)}`}
+                  className="font-bold text-brand hover:underline"
+                >
+                  Sign in
+                </Link>{" "}
+                with a homeowner account to comment.
+              </p>
+            ) : (
+              <p className="mt-3 text-sm text-slate-600">
+                Commenting requires an active homeowner account without a contractor profile.
+              </p>
+            )}
             {message && (
               <p role="status" className="mt-2 text-sm text-brand">
                 {message}

@@ -82,11 +82,12 @@ function request(
   fileSize = 1,
   mimeType = "image/webp",
   contentType = "diy",
+  caption = "A useful storage idea.",
 ) {
   const data = new FormData();
   for (const [key, value] of Object.entries({
     title: "Oak shelves",
-    caption: "A useful storage idea.",
+    caption,
     imageAlt: "Oak shelves",
     category: "diy",
     contentType,
@@ -151,6 +152,14 @@ async function main() {
   contractorProfileActive = true;
   const contractor = await POST(request());
   assert.equal(contractor.status, 400);
+  const solicitation = await POST(request(1, "image/webp", "contractor", "Contact me for a quote."));
+  assert.equal(solicitation.status, 400);
+  assert.equal(uploadCount, 2);
+  const projectPhoto = await POST(request(1, "image/webp", "contractor"));
+  assert.equal(projectPhoto.status, 201);
+  const contractorBeforeAfter = await POST(request(1, "image/webp", "before_after"));
+  assert.equal(contractorBeforeAfter.status, 201);
+  assert.equal(created?.beforeAfter, true);
   console.log("Inspiration submission tests passed");
 }
 

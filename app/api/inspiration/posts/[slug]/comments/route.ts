@@ -183,6 +183,18 @@ export async function POST(
 
     const created = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${authResult.user.dbUserId}))`;
+      // Serialize eligibility with role changes and contractor-profile creation.
+      const [author] = await tx.$queryRaw<
+        Array<{ role: string | null; isActive: boolean }>
+      >`SELECT "role", "isActive" FROM "users" WHERE "id" = ${authResult.user.dbUserId} FOR UPDATE`;
+      if (!author || author.role !== "homeowner" || !author.isActive) {
+        throw new HomeownerCommentOnlyError();
+      }
+      const contractorProfile = await tx.contractorProfile.findUnique({
+        where: { userId: authResult.user.dbUserId },
+        select: { id: true },
+      });
+      if (contractorProfile) throw new HomeownerCommentOnlyError();
       const recent = await tx.inspirationComment.count({
         where: {
           authorId: authResult.user.dbUserId,
@@ -201,6 +213,11 @@ export async function POST(
     });
     return NextResponse.json({ comment: created }, { status: 201 });
   } catch (error) {
+    if (error instanceof HomeownerCommentOnlyError)
+      return NextResponse.json(
+        { error: "Commenting requires an active homeowner account without a contractor profile." },
+        { status: 403 },
+      );
     if (error instanceof CommentLimitError)
       return NextResponse.json(
         { error: "Please wait before posting more comments." },
@@ -225,3 +242,4 @@ function safeErrorType(error: unknown): string {
 }
 
 class CommentLimitError extends Error {}
+class HomeownerCommentOnlyError extends Error {}

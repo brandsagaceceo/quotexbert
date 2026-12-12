@@ -748,12 +748,20 @@ to owner approval in addition to the per-migration rule above.
 - **Implemented:** Single-image feed, before/after composites, homeowner and
   contractor posts, likes/comments/saves/shares, filters, moderation, approved
   affiliate links and estimator/visualizer/job calls to action. Curated draft
-  and approved-post scheduled workers exist.
+  and approved-post scheduled workers exist. Comment creation is restricted
+  server-side to active homeowner accounts without any contractor profile;
+  switching an existing contractor account to homeowner does not bypass this.
+  Contractors can read comments and continue to post eligible project images,
+  like, save and share. Existing text screening and human image review remain
+  required to prevent contact information and solicitation in posts.
 - **Incomplete / disabled:** Feed, database readiness, scheduled publishing
   and draft automation are gated; actual deployment values need verification.
-  Paid content generation is not implemented. Automated text screening
-  cannot guarantee detection of contact details in images/QR codes; human
-  rights, privacy and moderation review remains necessary.
+  Paid content generation and threaded replies are not implemented. Automated
+  text screening cannot guarantee detection of contact details in images/QR
+  codes; human rights, privacy and moderation review remains necessary. The
+  existing public contractor directory/profile pages can display contact
+  details; blocking Feed comments alone does not establish site-wide protection
+  against off-platform contact or separate-account misuse.
 - **Environment / database / accounts:** `INSPIRATION_FEED_ENABLED`,
   `INSPIRATION_DATABASE_READY`, `INSPIRATION_PREVIEW_WRITES_ENABLED`,
   `INSPIRATION_DRAFT_AUTOMATION_ENABLED` /
@@ -780,8 +788,10 @@ to owner approval in addition to the per-migration rule above.
   moderation staffing and image licences; scheduled publishing and paid
   generation remain independently disabled.
 - **Work / production tests:** Test both roles, image upload/compression and
-  responsive display, all interactions, reports/blocks, contact bypass,
-  private media, rights and scheduler deduplication in isolated storage/DB.
+  responsive display, all interactions, contractor role-switch/direct-request
+  denial, reports/blocks, contact bypass, private media, rights and scheduler
+  deduplication in isolated storage/DB. Review public directory/profile
+  contact exposure and define any required marketplace-wide policy separately.
 - **Approval:** Exact schema, storage, Feed exposure, editorial workflow and
   scheduled publication each require approval.
 

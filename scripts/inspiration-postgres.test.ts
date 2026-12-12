@@ -58,6 +58,9 @@ async function main() {
         { id: admin, email: `${admin}@example.invalid`, role: "admin" },
       ],
     });
+    await prisma.contractorProfile.create({
+      data: { userId: contractor, companyName: "Fictional contractor", trade: "General" },
+    });
     const form = new FormData();
     for (const [key, value] of Object.entries({
       title: "Fictional shelf inspiration", caption: "A simple shelf idea.",
@@ -88,6 +91,12 @@ async function main() {
     assert.equal(await prisma.inspirationPostLike.count({ where: { postId: post.id } }), 1);
     assert.equal((await act({ action: "save", active: true })).status, 200);
     assert.equal(await prisma.inspirationPostSave.count({ where: { postId: post.id, userId: contractor } }), 1);
+    assert.equal((await comments.POST(jsonRequest(`${path}/comments`, "POST", { body: "A useful idea." }), { params: { slug: post.slug } })).status, 403);
+    assert.equal(await prisma.inspirationComment.count({ where: { postId: post.id } }), 0);
+    await prisma.user.update({ where: { id: contractor }, data: { role: "homeowner" } });
+    assert.equal((await comments.POST(jsonRequest(`${path}/comments`, "POST", { body: "Switched role." }), { params: { slug: post.slug } })).status, 403);
+    await prisma.user.update({ where: { id: contractor }, data: { role: "contractor" } });
+    actor = homeowner;
     assert.equal((await comments.POST(jsonRequest(`${path}/comments`, "POST", { body: "A useful idea." }), { params: { slug: post.slug } })).status, 201);
     assert.equal((await comments.POST(jsonRequest(`${path}/comments`, "POST", { body: "Email me at person@example.invalid" }), { params: { slug: post.slug } })).status, 400);
     const concurrentComments = await Promise.all(
@@ -98,6 +107,7 @@ async function main() {
     );
     assert.equal(concurrentComments.filter((response) => response.status === 201).length, 4);
     assert.equal(concurrentComments.filter((response) => response.status === 429).length, 3);
+    actor = contractor;
     assert.equal((await act({ action: "report", reason: "privacy" })).status, 201);
     assert.equal((await act({ action: "report", reason: "privacy" })).status, 409);
     const list = await posts.GET(new NextRequest("http://localhost/api/inspiration/posts"));
