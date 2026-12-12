@@ -1,0 +1,749 @@
+# QuoteXbert launch checklist
+
+Planning baseline: `development/unified-quote-assistant` at `5d80bf6`,
+2026-12-12. This is the single launch execution checklist; the
+[master roadmap](docs/QUOTEXBERT-MASTER-ROADMAP.md) and
+[development handoff](docs/DEVELOPMENT-HANDOFF.md) retain detailed evidence and
+historical context. Where older status entries conflict, use the newer
+feature-specific entries and verify the actual target before acting.
+
+**No item below authorizes a deployment, schema change, paid service,
+communications, purchase, or flag change.** Code in a branch is not evidence
+that it is deployed, enabled, compatible with production, or accepted by users.
+The owner's report says the public website is operational; its currently
+deployed commit, effective flags, production database and recovery point were
+not verified in this planning increment. Existing live billing or email must
+not be presumed disabled or changed. Preserve existing customers and services.
+
+## Release controls and order
+
+- [ ] Preserve the current production deployment and a verified rollback
+  target; confirm the public-domain deployment's commit, aliases, GitHub
+  integration, branch and environment scopes in Vercel. Confirm that `live`
+  is the actual production branch before pushing or promoting. Do not rely on
+  historical deployment IDs as a current rollback target.
+- [ ] Preserve the separate recovery checkout and the unstaged
+  `scripts/marketplace-test-isolation.test.ts` edit. Review the latter
+  independently; do not stage, overwrite or silently discard it.
+- [ ] Reconcile `fix/production-restoration-preflight` **selectively** into a
+  reviewed integration candidate. Its `f6295a09` commit fixes generated Next
+  route types for contractor appointments/customers and changes `/api/stats`
+  to request-time execution with an explicit failure rather than fabricated
+  statistics. It also updates focused tests. The fixes are **not** in the
+  baseline development branch. Preserve later development and
+  `683a8892` documentation; do not replace either branch wholesale.
+- [ ] In a low-RAM isolated preview, resolve the regressions below; run full
+  project TypeScript, relevant security/integration tests and one production
+  build. The `lint` script only prints “Linting disabled”; it is not a lint
+  pass. Use a configured appropriate linter when performing final validation.
+- [ ] Identify the exact production database from the deployment's connection
+  without exposing credentials. Read its migration history and actual schema,
+  compare the candidate Prisma client's default-selected fields and SQL with
+  that schema even for gated features, and check storage associations. Verify
+  an encrypted, recoverable backup with a tested restore and documented
+  point-in-time recovery. A historically inspected Neon branch was **not**
+  proven to be the Vercel target; its historical short retention is not a
+  verified backup.
+- [ ] Rehearse each exact, dependency-ordered schema change against an isolated
+  production-like copy, including existing data, locking, rollback and old/new
+  application compatibility. Request **separate owner approval for each
+  exact production schema change**. Never run all pending migrations, `db push`,
+  seed, repair or cleanup commands against production by default. Some SQL is
+  only a proposal, not a Prisma migration.
+- [ ] Deploy the reviewed compatible code with new gates off, after owner
+  release approval. Verify build logs, deployment commit, domain, core journeys,
+  errors and rollback readiness; do not equate an HTTP 200 with a full release
+  acceptance. Production test accounts, records, messages, uploads or cleanup
+  require separate authorization and isolation.
+- [ ] Activate only one approved, dependency-complete capability/cohort at a
+  time, in this order: existing manual core; approved manual office/project
+  features; Feed and manually reviewed content; approved credit and billing
+  paths; approved AI actions; scheduled/automatic operations; voice and iOS
+  only after their independent blockers are closed. Each step needs verified
+  schema, configuration, isolated acceptance, owner approval, monitoring and a
+  disable/rollback plan. Retain manual free workflows, separate lead and AI
+  balances, and human approvals. Pause on unexpected charges or privacy errors.
+- [ ] Monitor function invocations, CPU, errors, database and storage costs,
+  cron executions, polling and support issues during each cohort. Earlier
+  reductions are not verified production savings; prior short-window metrics
+  did not establish the full-period cause of the earlier hosting suspension.
+  Avoid broad cache changes until authenticated/private paths are tested.
+
+## Shared configuration and test rules
+
+Names below identify dependencies to **verify**, not values to copy or proof
+that a variable is required for every route. Never put secrets in this file or
+logs. Use environment-specific credentials and isolated test services.
+
+- Core: `DATABASE_URL`; Clerk's `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`,
+  `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SECRET` when webhook handling is used;
+  verify the actual `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_BASE_URL` and
+  `NEXT_PUBLIC_URL` consumers and Clerk redirect/domain configuration.
+  Confirm `ADMIN_EMAILS`/`ADMIN_TOKEN` usage and administrative authorization.
+- Private files/images: verify `BLOB_READ_WRITE_TOKEN`,
+  `PRIVATE_BLOB_STORE_ID`/`BLOB_STORE_ID` as used by the selected path, actual
+  private store association, access policy, upload limits, lifecycle, cost and
+  restore. Optional legacy S3 uses `S3_ENDPOINT`, `S3_BUCKET`,
+  `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`; do not assume both stores are
+  required. Test with approved isolated storage.
+- Email/cron: `CRON_SECRET`, `RESEND_API_KEY`, sender configuration
+  (`FROM_EMAIL`/`MAIL_FROM` as consumed) and `UNSUBSCRIBE_SECRET`; verify
+  provider account, verified domain, suppression, consent and scheduler
+  authentication before separately approving external delivery.
+- AI: `OPENAI_API_KEY`, `QUOTEXBERT_AI_ENABLED`,
+  `AI_GLOBAL_DAILY_REQUEST_LIMIT`; individual gates and metering below apply.
+  Confirm provider account, model availability, limits, privacy and spending
+  approval. Free navigation/manual actions must not invoke a model.
+- Analytics are optional and require privacy/consent review: current source
+  references `NEXT_PUBLIC_GA_MEASUREMENT_ID`/`NEXT_PUBLIC_GA4_ID`,
+  `NEXT_PUBLIC_GTM_ID`, `NEXT_PUBLIC_CLARITY_ID` and PostHog settings. Do not
+  assume events imply revenue. Firebase-related public settings exist; verify
+  whether any selected journey actually needs Firebase before configuring it.
+- Preview-only write gates, including `QUOTEXBERT_PREVIEW_ISOLATED`, are for
+  genuinely isolated preview databases/services, not an authorization to write
+  to production. `*_DATABASE_READY` and `*_RATE_LIMIT_READY` flags assert
+  operator-verified readiness; they do not create schema or rate limiting.
+
+## Feature-by-feature launch inventory
+
+Each entry inherits the shared configuration and release controls. “None
+identified” means no additional feature-specific migration was established by
+this review; baseline compatibility must still be verified. “Approval” refers
+to owner approval in addition to the per-migration rule above.
+
+### Public website, identity, profiles and accessibility
+
+- **Implemented:** Homepage, navigation, homeowner/contractor registration,
+  Clerk-backed login, roles, profiles, contractor discovery and responsive
+  website/PWA foundation.
+- **Incomplete / disabled:** Real sign-in, signup, OAuth redirects, role
+  transitions, account recovery and full account deletion are not accepted
+  end-to-end. Deletion webhook deactivates the account and can queue
+  property-document erasure; it is not complete account-wide deletion.
+  Disability access, mobile layouts and image rights require final review.
+- **Environment / database / accounts:** Shared core/Clerk and applicable
+  storage settings; existing baseline schema, no extra migration identified
+  for basic navigation. Clerk production domain, webhook signing and authorized
+  redirect settings must match the deployed site.
+- **Work / production tests:** Test registration, both roles, login/logout,
+  session expiry, permissions, profile changes, desktop/mobile navigation,
+  keyboard/screen-reader access and privacy. Design verified deletion,
+  retention, subscriptions and retry/confirmation handling before claiming
+  deletion compliance.
+- **Approval:** Release and any retention/deletion policy or production test
+  accounts; separate approval for schema and any external communication.
+
+### Photo estimates, visualization and saved projects
+
+- **Implemented:** Existing photo upload, estimator, visualizer, saved
+  estimates/projects and assistant handoffs; image optimization is reused.
+- **Incomplete / disabled:** Provider/model use, costs, upload and iOS behavior
+  require end-to-end verification. Direct photo handoff and cross-device
+  assistant history are incomplete. Existing evidence originals are preserved;
+  not every image source has responsive variants.
+- **Environment / database / accounts:** Shared AI and private storage;
+  `ASTRA_ESTIMATOR_ENABLED` and `LEGACY_HOMEOWNER_AI_ESTIMATOR_ENABLED` apply
+  to their respective estimator paths; inspect their actual defaults.
+  Baseline schema and any selected saved-project proposals must be checked.
+  Provider account and Blob permissions must be verified.
+- **Work / production tests:** In approved preview, test valid/invalid uploads,
+  supported devices, estimator accuracy/disclaimers, image failure/retry,
+  credit/cost behavior, visualization results, ownership and save/reopen.
+  Verify no invented amounts or unapproved spending.
+- **Approval:** Paid provider usage, pricing, storage cost and any production
+  activation; manual browsing and project work remain free.
+
+### Jobs, leads, quotes, messaging and reviews
+
+- **Implemented:** Homeowner job posting, contractor job board/access,
+  participant-scoped messages, manual quote creation/sending/comparison,
+  acceptance, assigned-job completion and existing review eligibility.
+- **Incomplete / disabled:** Historical authenticated `/api/quotes` HTTP 500
+  and manual-quote authentication failure remain undiagnosed; anonymous 401s
+  observed in the older restoration review do not resolve them. Full real
+  multi-contractor journey, image attachments and review authorization remain
+  unverified. The old unmetered instant quote generator intentionally returns
+  410; use the existing manual or explicitly credit-approved draft path.
+- **Environment / database / accounts:** Shared core, Clerk and storage;
+  `MARKETPLACE_TEST_HOMEOWNER_USER_ID` and
+  `MARKETPLACE_TEST_CONTRACTOR_USER_ID` are a paired isolation mechanism,
+  not ordinary production test data. `CONVERSATION_IMAGES_ENABLED`,
+  `CONVERSATION_IMAGES_LIVE_APPROVED` and preview gate apply to gated
+  attachments. No new base quote migration identified; verify existing
+  schema and participant records. Paid lead prerequisites are below.
+- **Work / production tests:** Use redacted runtime logs and approved isolated
+  homeowner plus multiple contractor identities. Reproduce/fix quote GET/POST
+  and auth failures, test create/view/send/compare/accept, inbox isolation,
+  attachments, completion and eligible/ineligible reviews. Do not send real
+  messages or create visible jobs without authorization.
+- **Approval:** Production test identities/data, messaging and any paid lead
+  access require explicit authorization; do not bypass lead entitlement.
+
+### Appointments and private customer confirmation
+
+- **Implemented:** Marketplace appointment requests, confirmation,
+  conflict checking and calendar download; gated private-customer calendar and
+  manually shared expiring confirmation links.
+- **Incomplete / disabled:** Public link rate limiting is an operator
+  prerequisite, not supplied by a readiness flag. Real PostgreSQL locking,
+  secret lifecycle, privacy and notification delivery are unverified;
+  private links prove possession, not customer identity.
+- **Environment / database / accounts:** `JOB_APPOINTMENTS_ENABLED`,
+  `JOB_APPOINTMENTS_DATABASE_READY`, CRM gates,
+  `CONTRACTOR_CUSTOMER_APPOINTMENTS_ENABLED`,
+  `CONTRACTOR_CUSTOMER_CONFIRMATION_ENABLED`,
+  `CONTRACTOR_CUSTOMER_CONFIRMATION_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_CONFIRMATION_RATE_LIMIT_READY`,
+  `CONTRACTOR_CUSTOMER_CONFIRMATION_SECRET`; optional
+  `CONTRACTOR_CUSTOMER_CONFIRMATION_NOTIFICATIONS_ENABLED`.
+  Review Prisma `20261206190000_add_job_appointments` and
+  `contractor-customer-appointments.sql`;
+  `contractor-customer-appointment-confirmation-upgrade.sql` may be needed
+  for an older isolated table, not automatically for every DB.
+  No external calendar provider is connected.
+- **Work / production tests:** Test ownership, conflicts/concurrency, time
+  zones, link expiry, changes, revocation, secret rotation, rate limits and
+  calendar download. Keep external notifications off pending approval.
+- **Approval:** Schema, secret deployment, feature activation and any
+  customer communications.
+
+### Virtual Office: CRM, inquiries and follow-ups
+
+- **Implemented:** Free private CRM, customer notes/status, manually shared
+  one-use inquiry links, consent recording, follow-up queues and optional
+  contractor-only in-app reminders.
+- **Incomplete / disabled:** These features are default-off in code; actual
+  production flags are unverified. Inquiry identity verification, distributed
+  public rate limiting, link retention and real transaction/concurrency
+  acceptance are incomplete; no automatic customer message is implied.
+- **Environment / database / accounts:** `CONTRACTOR_CRM_ENABLED`,
+  `CONTRACTOR_CRM_DATABASE_READY`; preview isolation and
+  `CONTRACTOR_CRM_PREVIEW_ENABLED`; corresponding
+  `CONTRACTOR_CUSTOMER_NOTES_*`, `CONTRACTOR_CUSTOMER_INQUIRIES_*`,
+  `CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_*` and
+  `CONTRACTOR_QUOTE_FOLLOWUPS_*` / `CONTRACTOR_QUOTE_FOLLOWUP_REMINDERS_*`
+  enabled/database-ready flags; inquiry consent and rate-limit readiness;
+  optional `CONTRACTOR_CUSTOMER_INQUIRY_NOTIFICATIONS_ENABLED`.
+  Review `contractor-customers.sql`, `contractor-customer-notes.sql`,
+  `contractor-customer-inquiry-links.sql`,
+  `contractor-customer-inquiry-consent-upgrade.sql`,
+  `contractor-customer-follow-up-reminders-upgrade.sql`,
+  `contractor-quote-follow-ups.sql` and
+  `contractor-quote-follow-up-reminders-upgrade.sql`. Upgrades are conditional
+  on the actual earlier schema. No new provider is required for manual CRM;
+  email/cron configuration applies only to selected delivery.
+- **Work / production tests:** Verify contractor ownership, privacy, expiry,
+  duplicate/replay protection, consent evidence, pagination, follow-up
+  deduplication and disabled states. Test actual distributed limits and
+  PostgreSQL behavior before any public link.
+- **Approval:** Exact schema, retention, link activation and any notifications
+  or external delivery. Manual office use must not require AI credits or a
+  subscription.
+
+### Projects, milestones, changes and completion
+
+- **Implemented:** Existing Saved Projects, assigned-job timeline, gated
+  private customer projects and appointments, shared milestones, customer
+  milestone confirmation, change-order history and private completion/
+  deficiency responses with manually shared expiring one-use links. Approved
+  project values are not automatically treated as received revenue.
+- **Incomplete / disabled:** Feature/schema gates remain default off; actual
+  production state is unverified. Bearer links do not establish identity,
+  authorize payment or automatically send messages; private completion does
+  not grant marketplace review eligibility. Distributed limits, link-script
+  exposure, real database races and customer acceptance remain to be tested.
+- **Environment / database / accounts:** CRM/project gates;
+  `SAVED_PROJECT_MILESTONES_ENABLED` / `_DATABASE_READY`,
+  `JOB_PROJECT_TIMELINE_LINK_ENABLED`,
+  `SHARED_PROJECT_MILESTONES_ENABLED` / `_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_PROJECT_MILESTONES_ENABLED`,
+  `CONTRACTOR_CUSTOMER_PROJECT_APPOINTMENTS_ENABLED` / `_DATABASE_READY`,
+  `JOB_CHANGE_ORDERS_ENABLED` / `_DATABASE_READY`, plus each
+  `CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_*`,
+  `CONTRACTOR_CUSTOMER_PROJECT_CHANGE_ORDERS_*` and
+  `CONTRACTOR_CUSTOMER_PROJECT_COMPLETION_*` enablement, database,
+  rate-limit and fresh UUIDv4 link-epoch setting. Rotate each epoch on
+  reactivation. Review `contractor-private-saved-projects.sql`,
+  `contractor-private-project-appointments.sql`,
+  `saved-project-milestones.sql`, `saved-project-milestone-shares.sql`,
+  `contractor-private-milestone-confirmations.sql`, `job-change-orders.sql`
+  before `private-project-job-change-orders.sql`, and
+  `contractor-private-project-completions.sql`. No external provider is
+  required for manual link sharing.
+- **Work / production tests:** Test participant isolation, edits invalidating
+  consent, link revocation/expiry/single use, duplicates, concurrent responses,
+  epoch rotation, deficiencies, history, completion dates and no payment or
+  AI side effects. Establish distributed rate limiting before readiness flags.
+- **Approval:** Each selected schema, privacy/rate-limit design and feature
+  activation; no automatic communications without separate approval.
+
+### Expenses, receipts, profitability and pricing
+
+- **Implemented:** Free manual job/private-project finance entries,
+  planned-versus-actual costs, recorded revenue, estimated profitability,
+  manual labour calculator, contractor material prices and optional receipt
+  suggestions. AI-assisted receipt or estimate outputs require review.
+- **Incomplete / disabled:** Financial results are only as complete as the
+  manually recorded data and are not tax accounting. Receipt storage,
+  reconciliation, erasure, AI results and material catalog are gated and
+  production-unverified. OCR capability varies by device; old blob inventory
+  and tombstone retention require policy.
+- **Environment / database / accounts:** `CONTRACTOR_FINANCES_ENABLED` /
+  `_DATABASE_READY`, `CONTRACTOR_FINANCE_QUOTES_ENABLED` / `_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_PROJECT_FINANCES_ENABLED` / `_DATABASE_READY`,
+  `CONTRACTOR_RECEIPTS_ENABLED`, `CONTRACTOR_RECEIPT_REGISTRY_DATABASE_READY`,
+  `CONTRACTOR_RECEIPT_RECONCILIATION_ENABLED`,
+  `CONTRACTOR_RECEIPT_REMOVAL_ENABLED`, private project receipt/retention
+  gates, `CONTRACTOR_AUTOPILOT_MATERIAL_RATES_ENABLED` /
+  `_DATABASE_READY`; AI receipt flags, limits and credit gates only for AI.
+  Review `contractor-job-financial-entries.sql`,
+  `contractor-job-finance-quotes.sql`,
+  `contractor-private-project-finances.sql`,
+  `contractor-private-project-receipts.sql`,
+  `contractor-receipt-object-registry.sql`,
+  `contractor-receipt-ai-results.sql` and
+  `contractor-autopilot-material-rates.sql`, in dependency order. Private
+  Blob setup and verified cleanup are required for uploaded receipts.
+- **Work / production tests:** Verify expense/revenue separation, edited quotes,
+  tax/rounding, private ownership, no-credit manual paths, actual object
+  recovery, late uploads, deletion/retry/retention and AI maximum-cost consent.
+- **Approval:** Schema, storage and retention, any paid AI and controlled
+  activation; no new prices are approved.
+
+### Unified QuoteXbert AI assistant and AutoPilot
+
+- **Implemented:** One existing assistant provides free role-aware navigation,
+  project/quote guidance and reviewed draft handoffs. Existing AutoPilot has
+  settings, human takeover, service cities, labour/material pricing, task
+  approvals and private preliminary drafts.
+- **Incomplete / disabled:** AutoPilot and related gates are default off;
+  live state is unverified. Service-city matching is not a verified radius.
+  Cross-device history/direct photo transfer and real provider/transaction
+  validation remain incomplete. Contractor approval and spending caps are
+  prerequisites, not evidence that automatic messages are approved.
+- **Environment / database / accounts:** Shared AI and credit settings;
+  `CONTRACTOR_AUTOPILOT_ENABLED` / `_DATABASE_READY`,
+  `CONTRACTOR_AUTOPILOT_DRAFTS_DATABASE_READY`,
+  `CONTRACTOR_AI_TASK_APPROVALS_ENABLED` / `_DATABASE_READY`,
+  `CONTRACTOR_AUTOPILOT_ESTIMATE_QUEUE_ENABLED`,
+  `CONTRACTOR_AUTOPILOT_ECONOMICAL_MODEL_ENABLED`, and corresponding
+  conversation-pause/service-area/material-rate flags. Prisma migrations
+  `20261207160000_add_contractor_autopilot`,
+  `20261207170000_add_autopilot_settings_revision`,
+  `20261207180000_track_autopilot_usage_stats`,
+  `20261207200000_add_contractor_ai_task_approvals` and
+  `20261207220000_add_contractor_autopilot_drafts`, as applicable, plus
+  `contractor-autopilot-conversation-pauses.sql`,
+  `contractor-autopilot-service-areas.sql` and material-rate proposal.
+  Verify provider account and per-model rates/limits.
+- **Work / production tests:** Test both roles' navigation without model calls,
+  photo context, explicit credit estimates and consent, approval/decline,
+  stale settings, takeover races, bounded costs, uncertain settlement and
+  human review before sharing. Disable global AutoPilot before disabling its
+  pause or service-area gates: otherwise legacy behavior may ignore those
+  stored protections.
+- **Approval:** Each schema, paid AI budgets/models, automation scope and
+  any customer-facing response or communication.
+
+### AI credits, lead credits, subscriptions and revenue administration
+
+- **Implemented:** Separate AI and lead wallets/ledgers, balances/history,
+  reservations, settlement/release and idempotency, purchase/webhook
+  groundwork, lead unlock/refund review, and Revenue Management Centre with
+  illustrative cost scenarios. Existing Stripe integration is reused.
+- **Incomplete / disabled:** New purchases, top-ups, fallback, grants,
+  adjustments and trials are gated; effective live state is unverified.
+  Complimentary credits require verified business uniqueness and legacy trial
+  reconciliation. Actual CAD revenue, fees/refunds/disputes and margins are
+  not reconciled; scenario rates are not invoices. Pricing writes are locked.
+  Credit package prices and trial terms have not been approved.
+- **Environment / database / accounts:** `STRIPE_SECRET_KEY`,
+  `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, existing
+  Stripe product/price settings as applicable; `LEAD_CREDITS_ENABLED` /
+  `_DATABASE_READY`, `LEAD_CREDIT_REFUNDS_ENABLED` / `_DATABASE_READY`,
+  `AI_PREPAID_CREDITS_ENABLED` / `_DATABASE_READY`,
+  `CONTRACTOR_AI_CREDIT_SPENDING_ENABLED` / `_DATABASE_READY`,
+  `UNIVERSAL_CREDITS_ENABLED` / `_DATABASE_READY`,
+  `UNIVERSAL_CREDIT_PURCHASES_ENABLED` / `_DATABASE_READY`,
+  `UNIVERSAL_AI_CREDIT_FALLBACK_ENABLED` / `_DATABASE_READY`,
+  `UNIVERSAL_LEAD_CREDIT_REFUNDS_ENABLED` / `_DATABASE_READY`,
+  `CONTRACTOR_TRIALS_ENABLED` / `_DATABASE_READY`,
+  `CONTRACTOR_MONTHLY_CREDIT_TOPUPS_ENABLED` / `_DATABASE_READY` /
+  `_TAX_READY`, `SUBSCRIPTION_CREDIT_GRANTS_ENABLED` / `_DATABASE_READY`,
+  `STRIPE_CREDIT_REVERSAL_REVIEW_ENABLED` / `_DATABASE_READY`,
+  `ADMIN_CREDIT_ADJUSTMENTS_ENABLED`. Meter needs
+  `AI_PREPAID_METER_MODEL`, optional `AI_PREPAID_ALTERNATE_METER_MODEL`,
+  `AI_PREPAID_DAILY_CREDIT_LIMIT`, `AI_PREPAID_MONTHLY_CREDIT_LIMIT`,
+  `AI_PREPAID_MAX_INPUT_TOKENS`, and input, cached-input and output credit
+  and USD-microdollar rates for each configured `AI_PREPAID` /
+  `AI_PREPAID_ALTERNATE` prefix, as defined in `lib/ai-credit-meter.ts`.
+  Confirm actual Stripe account, test/live mode, webhook, tax and approved
+  product configuration; never put secrets in public variables.
+- **Schema / work / production tests:** Review the exact ledger, source,
+  universal wallet/allocation, refund, trial, alerts and top-up migrations
+  in the migration inventory below and
+  [revenue approval review](docs/REVENUE-ACTIVATION-APPROVAL.md). The universal
+  split intentionally aborts on old wallet activity/balance; do not bypass it.
+  In isolated Stripe test mode and real isolated PostgreSQL, verify legacy
+  subscriber entitlements, checkout, webhook signature/retries, one-time
+  grants, concurrent spend, failure/refund/dispute handling, reversals,
+  cancellation, taxes, attribution, credit separation and manual-free paths.
+- **Approval:** Exact CAD prices and packages, tax/terms, trial eligibility,
+  refund/reconciliation policy, schema, billing, provider spending and each
+  production cohort. No new billing or paid automation is approved.
+
+### Inspiration Feed and image moderation
+
+- **Implemented:** Single-image feed, before/after composites, homeowner and
+  contractor posts, likes/comments/saves/shares, filters, moderation, approved
+  affiliate links and estimator/visualizer/job calls to action. Curated draft
+  and approved-post scheduled workers exist.
+- **Incomplete / disabled:** Feed, database readiness, scheduled publishing
+  and draft automation are gated; actual deployment values need verification.
+  Paid content generation is not implemented. Automated text screening
+  cannot guarantee detection of contact details in images/QR codes; human
+  rights, privacy and moderation review remains necessary.
+- **Environment / database / accounts:** `INSPIRATION_FEED_ENABLED`,
+  `INSPIRATION_DATABASE_READY`, `INSPIRATION_PREVIEW_WRITES_ENABLED`,
+  `INSPIRATION_DRAFT_AUTOMATION_ENABLED` /
+  `INSPIRATION_DRAFT_AUTOMATION_LIVE_APPROVED`,
+  `INSPIRATION_SCHEDULED_PUBLISHING_ENABLED` /
+  `INSPIRATION_SCHEDULED_PUBLISHING_LIVE_APPROVED`, optional
+  `INSPIRATION_CONFIGURED_DRAFT_SCHEDULE_ENABLED`, `CRON_SECRET`, isolated
+  preview and private Blob configuration. Feed tables are not created by a
+  migration on this branch: the preserved #31 candidate
+  `20261203200000_add_inspiration_feed_and_catalog` depends on its earlier
+  SEO candidates. Compare actual schema and prepare reviewed immutable DDL;
+  do not merge #31 wholesale. Verify moderation staffing and image licences.
+- **Work / production tests:** Test both roles, image upload/compression and
+  responsive display, all interactions, reports/blocks, contact bypass,
+  private media, rights and scheduler deduplication in isolated storage/DB.
+- **Approval:** Exact schema, storage, Feed exposure, editorial workflow and
+  scheduled publication each require approval.
+
+### SEO blogs and Amazon affiliates
+
+- **Implemented:** Local renovation topics, cost guides, metadata, canonical
+  URLs, sitemap, editorial review, article scheduling, duplicate checks,
+  manual image crediting and estimate/job links. Existing approved Amazon.ca
+  catalogue supports blog/Feed/visualizer recommendations, disclosure and
+  outbound click events; supplied reports can be reviewed locally.
+- **Incomplete / disabled:** Paid draft generation and automatic publishing
+  stay gated; deployed state is unverified. Topic editing/Search Console
+  opportunities, automatic image selection, approved product media and durable
+  actual commission reconciliation remain incomplete. Creators API remains
+  disabled; click events are not sales or revenue. Do not invent prices,
+  availability, reviews or commissions.
+- **Environment / database / accounts:** `SEO_DRAFT_AUTOMATION_ENABLED`,
+  `SEO_DRAFT_BUDGET_APPROVED`, `SEO_PUBLISHING_SCHEMA_READY`,
+  `SEO_DRAFT_OPENAI_API_KEY`, `AI_GLOBAL_DAILY_REQUEST_LIMIT`,
+  `SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS`,
+  `SEO_DRAFT_CONTEXT_WINDOW_TOKENS`,
+  `SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION`,
+  `SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION`,
+  `SEO_DRAFT_AUTOMATION_LIVE_APPROVED`,
+  `SEO_DRAFT_AUTOMATION_PREVIEW_ENABLED`,
+  `SEO_SCHEDULED_PUBLISHING_ENABLED` /
+  `SEO_SCHEDULED_PUBLISHING_LIVE_APPROVED`,
+  `SEO_SCHEDULED_PUBLISHING_PREVIEW_ENABLED`,
+  `QUOTEXBERT_PREVIEW_ISOLATED` and `CRON_SECRET`. Recommendations also
+  depend on Feed gates and approved tagged Amazon.ca links.
+  `AMAZON_CREATORS_CLIENT_ID` and
+  `AMAZON_CREATORS_CLIENT_SECRET` are relevant only if an eligible official
+  integration is separately approved. Verify Associates account, tracking
+  tag, product permissions, disclosures and provider budget.
+- **Schema / work / production tests:** Verify baseline
+  `20261104130000_add_seo_article_workflow`; review
+  `seo-publishing-schema.sql`, `seo-content-update-proposals.sql`,
+  `amazon-associates-settings.sql` and the Feed candidate dependencies for
+  the selected workflows. Test metadata, sitemap, duplicates, approval,
+  schedule races, budget exhaustion/uncertain reservations, disclosures,
+  tracked outbound URLs and report provenance with isolated data.
+- **Approval:** Exact schema, Amazon account/API setup and imagery, paid AI
+  budget, content/publication automation and activation separately.
+
+### Administrator, security, notifications and operations
+
+- **Implemented:** Admin dashboard, editorial/moderation tools, revenue
+  visibility, existing in-app/email notification infrastructure and cron
+  authentication. Development commit `5c66ba11` scopes notification list,
+  mark-read and mark-all-read to the authenticated user and disables caching
+  on the list response; it is not proof the fix is deployed.
+- **Incomplete / disabled:** Verify admin identities, permissions and
+  auditability in production; some revenue data is unreconciled and pricing
+  writes remain locked. New gated notification modes and cron jobs are not
+  independently verified live. Browser push is not the iOS push system.
+- **Environment / database / accounts:** Shared admin, email, cron,
+  notification and storage dependencies. Selected admin, credit, SEO and Feed
+  schemas/flags are listed in their feature entries; no blanket migration is
+  authorized. Verify Vercel scheduler, email provider, alerts and access roles.
+  The current `vercel.json` registers four operational and four content cron
+  routes; registration alone does not mean a gated task is enabled.
+- **Work / production tests:** Test unauthenticated/foreign-owner notification
+  list and mutations, no-store responses, admin authorization, cron missing/
+  invalid secret, preference handling, suppression, logging without secrets,
+  scheduler execution and mobile privacy. Review polling, CPU, CORS/cache,
+  storage access, permission boundaries and rollback.
+- **Approval:** Production configuration, customer notifications, cron
+  activation and any financial/admin mutation policies.
+
+### Voice receptionist — paused, not a callable service
+
+- **Implemented:** Admin-only offline/preview preparation, synthetic-call
+  consent/cost sandbox, disconnected Twilio signature/media gateway and
+  OpenAI Realtime adapter, preview reservation/storage helpers and optional
+  separately gated browser dictation/read-aloud using the existing assistant.
+- **Incomplete / disabled:** No running 24/7 service, live telephone number,
+  authenticated account handoff, completed live callback/summary/notification
+  flow, automatic retention, verified provider hang-up or hard spend ceiling.
+  Preview flags reject production. Unsettled reservations remain held;
+  configured budgets are not proven caps on provider charges.
+- **Environment / database / accounts:** Preview-only
+  `VOICE_RECEPTIONIST_GATEWAY_PREVIEW_ENABLED`,
+  `VOICE_RECEPTIONIST_PREVIEW_DATABASE_READY`,
+  `VOICE_RECEPTIONIST_PREVIEW_REALTIME_ENABLED`,
+  `VOICE_RECEPTIONIST_REALTIME_MODEL`,
+  `VOICE_RECEPTIONIST_CALL_HASH_KEY`, `OPENAI_API_KEY`, and optional
+  `NEXT_PUBLIC_ASSISTANT_BROWSER_VOICE_ENABLED`. Prisma
+  `20261212090000_add_voice_receptionist_admin` is prepared, not verified
+  applied; preview tests need an isolated database. Provider selection,
+  Canadian availability, privacy/consent and actual pricing need renewed
+  review; no telephone account or number is approved.
+- **Work / production tests:** Complete secure signed gateway, replay and
+  lifecycle, actual provider compatibility and hang-up, accounting and
+  reconciliation, human escalation, consent, data retention and action
+  authorization; test using approved fictional/controlled calls and real
+  isolated PostgreSQL before considering activation.
+- **Approval:** Separate provider, number, spending, privacy, schema,
+  communications and production activation decisions. Keep paused until then.
+
+### iOS application
+
+- **Implemented:** One existing Capacitor iOS project with role-aware website
+  navigation, camera/photo descriptions, push delegate groundwork, bundled
+  connection error, limited exact-path deep links and iOS privacy guidance.
+- **Incomplete / disabled:** Current `server.url` loads the public site, not
+  this development branch, and Capacitor documents it for live reload, not
+  production. It is not a verified App Store architecture. Native auth,
+  account deletion, APNs/token storage/sender, associated domains, production
+  universal links, payment-policy compliance and real iOS testing remain
+  incomplete. No device push registration or delivery is enabled.
+- **Environment / database / accounts:** Reuse shared website/Clerk settings;
+  no iOS-specific database migration is established for the foundation.
+  Apple developer team/signing, bundle ID, associated-domain AASA, APNs and
+  provider credentials require separate authorized setup. Review App Store
+  4.2, 5.1.1, 4.8, 1.2 and applicable 3.1 payment rules for AI, lead
+  subscriptions and physical services separately.
+- **Work / production tests:** Implement and verify a supported shipping
+  architecture and complete deletion/retention and purchase policy. On a
+  Mac or approved macOS cloud host, clone the branch, use `npm ci`,
+  `npx cap sync ios`, `npx cap open ios`; build with Xcode, test both roles,
+  Clerk/OAuth, camera/photos, permissions, offline errors, cold/warm links,
+  real APNs, privacy and all purchase paths on simulator and physical device.
+  See [handoff Mac steps](docs/DEVELOPMENT-HANDOFF.md#ios-application-foundation).
+- **Approval:** Apple account/signing, paid services, privacy policies, schema,
+  payment changes, distribution and submission. No enrollment or submission
+  is authorized by this checklist.
+
+### Renovation Passport and advanced properties — deferred
+
+- **Implemented:** Existing owner-controlled properties, history, project
+  linking, private files and partial owner-only JSON summary export are
+  prepared behind gates; existing marketplace completion dates can appear in
+  explicitly linked property history.
+- **Incomplete / disabled:** Further Passport and advanced multiple-property
+  expansion is **deferred, not cancelled**. Owner-consented private contractor
+  completion transfer and complete portable export are not implemented;
+  bearer links do not verify homeowner identity. Files are metadata-only in
+  the partial export; it is not a backup.
+- **Environment / database / accounts:** `HOMEOWNER_PROPERTIES_*`,
+  `HOMEOWNER_PROPERTY_RECORDS_*`, cost-basis/project-link/document gates,
+  `HOMEOWNER_PROPERTY_DOCUMENT_RECONCILIATION_ENABLED`,
+  `HOMEOWNER_PROPERTY_EXPORT_ENABLED`, `JOB_PROGRESS_PHOTOS_*` and
+  `JOB_PROGRESS_PHOTO_CONTRACTOR_UPLOADS_ENABLED`, plus private storage and
+  Clerk webhook settings. Review `homeowner-properties.sql`,
+  `homeowner-property-records.sql`,
+  `homeowner-property-record-cost-basis.sql`,
+  `homeowner-property-record-projects.sql`,
+  `homeowner-property-documents.sql` and
+  `job-progress-photo-shares.sql` only if a future activation is approved.
+- **Work / production tests:** Preserve existing code; do not expand now.
+  Before any later activation verify owner consent/isolation, storage,
+  cleanup/retention and deletion retries, exported shapes and real database
+  races. Database-ready cleanup flags may need to stay on while records exist;
+  do not turn them off blindly.
+- **Approval:** Separate owner decision to resume, exact schema, private
+  storage/retention and activation.
+
+## Exact conditional gate names
+
+These are configuration **names**, not instructions to enable them. Apply
+only the subset for the selected feature after evaluating the corresponding
+code, baseline readiness and approval. Preview-only flags are not production
+approvals. See the individual entries for prerequisite secrets and providers.
+
+- CRM and inquiries: `CONTRACTOR_CRM_ENABLED`,
+  `CONTRACTOR_CRM_DATABASE_READY`, `CONTRACTOR_CRM_PREVIEW_ENABLED`,
+  `CONTRACTOR_CUSTOMER_NOTES_ENABLED`,
+  `CONTRACTOR_CUSTOMER_NOTES_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_INQUIRIES_ENABLED`,
+  `CONTRACTOR_CUSTOMER_INQUIRIES_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_INQUIRIES_CONSENT_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_INQUIRIES_RATE_LIMIT_READY`,
+  `CONTRACTOR_CUSTOMER_INQUIRY_NOTIFICATIONS_ENABLED`,
+  `CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_ENABLED`,
+  `CONTRACTOR_CUSTOMER_FOLLOWUP_REMINDERS_DATABASE_READY`,
+  `CONTRACTOR_QUOTE_FOLLOWUPS_ENABLED`,
+  `CONTRACTOR_QUOTE_FOLLOWUPS_DATABASE_READY`,
+  `CONTRACTOR_QUOTE_FOLLOWUP_REMINDERS_ENABLED` and
+  `CONTRACTOR_QUOTE_FOLLOWUP_REMINDERS_DATABASE_READY`.
+- Project links: `CONTRACTOR_CUSTOMER_PROJECTS_ENABLED`,
+  `CONTRACTOR_CUSTOMER_PROJECTS_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_PROJECT_APPOINTMENTS_ENABLED`,
+  `CONTRACTOR_CUSTOMER_PROJECT_APPOINTMENTS_DATABASE_READY`,
+  `CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_ENABLED`,
+  `CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_DATABASE_READY`,
+  `CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_RATE_LIMIT_READY`,
+  `CONTRACTOR_PRIVATE_MILESTONE_CONFIRMATION_LINK_EPOCH`,
+  `CONTRACTOR_CUSTOMER_PROJECT_CHANGE_ORDERS_ENABLED`,
+  `CONTRACTOR_CUSTOMER_PROJECT_CHANGE_ORDERS_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_PROJECT_CHANGE_ORDERS_RATE_LIMIT_READY`,
+  `CONTRACTOR_CUSTOMER_PROJECT_CHANGE_ORDERS_LINK_EPOCH`,
+  `CONTRACTOR_CUSTOMER_PROJECT_COMPLETION_ENABLED`,
+  `CONTRACTOR_CUSTOMER_PROJECT_COMPLETION_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_PROJECT_COMPLETION_RATE_LIMIT_READY` and
+  `CONTRACTOR_CUSTOMER_PROJECT_COMPLETION_LINK_EPOCH`.
+- Finance and AI receipts: `CONTRACTOR_FINANCES_ENABLED`,
+  `CONTRACTOR_FINANCES_DATABASE_READY`, `CONTRACTOR_FINANCES_PREVIEW_ENABLED`,
+  `CONTRACTOR_FINANCE_QUOTES_ENABLED`,
+  `CONTRACTOR_FINANCE_QUOTES_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_PROJECT_FINANCES_ENABLED`,
+  `CONTRACTOR_CUSTOMER_PROJECT_FINANCES_DATABASE_READY`,
+  `CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED`,
+  `CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_RETENTION_READY`,
+  `CONTRACTOR_RECEIPTS_ENABLED`, `CONTRACTOR_RECEIPT_REGISTRY_DATABASE_READY`,
+  `CONTRACTOR_RECEIPT_RECONCILIATION_ENABLED`,
+  `CONTRACTOR_RECEIPT_RECONCILIATION_PREVIEW_ENABLED`,
+  `CONTRACTOR_RECEIPT_REMOVAL_ENABLED`, `CONTRACTOR_RECEIPT_AI_ENABLED`,
+  `CONTRACTOR_RECEIPT_AI_MAX_INPUT_TOKENS`,
+  `CONTRACTOR_RECEIPT_AI_RESULT_DATABASE_READY` and
+  `CONTRACTOR_RECEIPT_AI_RESULT_CLEANUP_READY`.
+- AutoPilot controls: `CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_ENABLED`,
+  `CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_DATABASE_READY`,
+  `CONTRACTOR_AUTOPILOT_CONVERSATION_PAUSES_PREVIEW_ENABLED`,
+  `CONTRACTOR_AUTOPILOT_SERVICE_AREAS_ENABLED`,
+  `CONTRACTOR_AUTOPILOT_SERVICE_AREAS_DATABASE_READY`,
+  `CONTRACTOR_AUTOPILOT_SERVICE_AREAS_PREVIEW_ENABLED`,
+  `CONTRACTOR_AUTOPILOT_MATERIAL_RATES_ENABLED` and
+  `CONTRACTOR_AUTOPILOT_MATERIAL_RATES_DATABASE_READY`; the parent AutoPilot,
+  AI spending and task-approval gates are listed in their feature entries.
+- Credit administration: `AI_CREDIT_BALANCE_ALERTS_ENABLED`,
+  `AI_CREDIT_BALANCE_ALERTS_DATABASE_READY`,
+  `AI_PREPAID_LOW_BALANCE_THRESHOLD`,
+  `CONTRACTOR_AI_CREDIT_RECONCILIATION_ENABLED`,
+  `CONTRACTOR_AI_CREDIT_RECONCILIATION_PREVIEW_ENABLED`,
+  `PROPOSED_SUBSCRIPTIONS_ENABLED` and
+  `PROPOSED_SUBSCRIPTIONS_DATABASE_READY`, in addition to the ledger, Stripe,
+  metering, trial and purchase names listed above.
+- Deferred properties: `HOMEOWNER_PROPERTIES_ENABLED`,
+  `HOMEOWNER_PROPERTIES_DATABASE_READY`, `HOMEOWNER_PROPERTY_RECORDS_ENABLED`,
+  `HOMEOWNER_PROPERTY_RECORDS_DATABASE_READY`,
+  `HOMEOWNER_PROPERTY_RECORD_COST_BASIS_ENABLED`,
+  `HOMEOWNER_PROPERTY_RECORD_COST_BASIS_DATABASE_READY`,
+  `HOMEOWNER_PROPERTY_RECORD_PROJECT_LINKS_ENABLED`,
+  `HOMEOWNER_PROPERTY_RECORD_PROJECT_LINKS_DATABASE_READY`,
+  `HOMEOWNER_PROPERTY_DOCUMENTS_ENABLED`,
+  `HOMEOWNER_PROPERTY_DOCUMENTS_DATABASE_READY`,
+  `HOMEOWNER_PROPERTY_DOCUMENT_RECONCILIATION_ENABLED`,
+  `HOMEOWNER_PROPERTY_DOCUMENT_RECONCILIATION_PREVIEW_ENABLED`,
+  `HOMEOWNER_PROPERTY_EXPORT_ENABLED`, `JOB_PROGRESS_PHOTOS_ENABLED`,
+  `JOB_PROGRESS_PHOTOS_DATABASE_READY` and
+  `JOB_PROGRESS_PHOTO_CONTRACTOR_UPLOADS_ENABLED`.
+
+## Exact schema inventory and reconciliation
+
+- [ ] Compare all 18 checked-in Prisma migration directories against the actual
+  target, including `0_init` and `20261104130000_add_seo_article_workflow`.
+  The other candidates are `20261206180000_add_contractor_credit_ledgers`,
+  `20261206190000_add_job_appointments`,
+  `20261207100000_add_credit_ledger_sources`,
+  `20261207110000_add_universal_credit_wallet`,
+  `20261207120000_split_universal_credit_allocations`,
+  `20261207130000_add_lead_credit_refund_reviews`,
+  `20261207140000_add_contractor_introductory_trials`,
+  `20261207150000_support_universal_lead_credit_refunds`,
+  `20261207160000_add_contractor_autopilot`,
+  `20261207170000_add_autopilot_settings_revision`,
+  `20261207180000_track_autopilot_usage_stats`,
+  `20261207190000_add_ai_credit_balance_alerts`,
+  `20261207200000_add_contractor_ai_task_approvals`,
+  `20261207210000_add_contractor_monthly_credit_topups`,
+  `20261207220000_add_contractor_autopilot_drafts` and
+  `20261212090000_add_voice_receptionist_admin`. Presence does not establish
+  applied or pending status in production.
+- [ ] Reconcile the 35 review-only files in
+  [`docs/proposals`](docs/proposals/) against the feature entries above.
+  These are not automatically managed migrations; determine exact
+  dependencies, overlap, upgrades and Prisma compatibility. Obtain owner
+  approval for each selected production change after tested recovery.
+- [ ] Preserve #32 AI HQ work without wholesale merge: original
+  `20261204173000_ai_hq_consent_relay` references `"Lead"` whereas the current
+  baseline maps `leads`; its original SQL failed locally. A corrected local
+  candidate is not an approved migration. Consent, replay persistence,
+  acknowledgement, audit, HQ consumer and privacy remain incomplete;
+  relay/consent flags and `AI_HQ_RELAY_SHARED_SECRET` stay inactive pending a
+  separately approved integration.
+
+## Known issues and regression queue
+
+- [ ] Diagnose authenticated `/api/quotes` 500 and manual quote authentication
+  with redacted logs and authorized sessions; anonymous 401 and mocked tests
+  are not proof of resolution. Check Clerk redirects and the deployed commit.
+- [ ] Integrate and verify restoration commit `f6295a09` as above, including
+  request-time `/api/stats` and honest error behavior. The historical local
+  build passed on that branch; no equivalent production build or integration
+  is claimed for the current development branch.
+- [ ] Standard `tsc --noEmit` previously reported generated `.next/types`
+  errors for optional `GET(request?: Request)` in contractor appointments and
+  customers. Source-only TypeScript passed for 1,272 files at the baseline.
+  Regenerate route types and run the **full** check after reconciling the
+  restoration fix; do not mask real source errors by deleting generated types.
+- [ ] `scripts/multi-contractor-isolation.test.ts` still fails its source-text
+  expectation for `prisma.conversation.upsert`; the current transaction uses
+  `tx.conversation.upsert`. Verify the behavioral isolation guarantee before
+  updating any assertion. Rechecked locally on 2026-12-12.
+- [ ] The preserved, locally modified `scripts/marketplace-test-isolation.test.ts`
+  still fails its source assertion requiring isolation in the retired
+  `/api/quotes/generate` route, which now returns 410. Review the uncommitted
+  test change and test actual isolation/410 behavior before changing it.
+  Rechecked locally on 2026-12-12; no test edit was made here.
+- [x] The older handoff's cron expected-route-list failure is no longer
+  reproduced at this baseline: `scripts/cron-authorization.test.ts` passed
+  both mocked checks on 2026-12-12. Keep it in the final regression suite;
+  this does not verify deployed scheduler behavior.
+- [ ] Run focused notification ownership regression after integration and
+  verify the fix is present in the deployed commit. Recheck authorization and
+  caching with two distinct accounts.
+- [ ] Reassess banner and Feed image commercial-use rights before publication.
+  Keep the approved homepage banner artwork/ZIP private until each source
+  photograph is cleared; use already-cleared public fallbacks meanwhile.
+- [ ] Complete final website-wide functional, usability, mobile/visual,
+  security/privacy and performance acceptance with a concise log of confirmed
+  issues, fixes and remaining blockers. Keep approved tests isolated and avoid
+  unexpected customer records, messages, costs and provider calls.
+
+## Owner decisions before activation
+
+- [ ] Approve the release candidate and rollback target after compatibility
+  and backup verification; approve each exact production migration separately.
+- [ ] Approve which existing manual features and cohorts to activate, with
+  privacy/retention, storage and distributed rate-limit readiness.
+- [ ] Approve actual CAD prices, tax, lead/AI credit separation, trial and
+  abuse/refund policies, subscriber transitions, reconciliation and billing.
+- [ ] Approve AI models, budgets, credit rates, data sharing and AutoPilot
+  review/send policy; separately approve email and other external messaging.
+- [ ] Approve editorial rights, Feed/SEO schedules, publishing and Amazon
+  account permissions; do not infer revenue from clicks.
+- [ ] Separately decide voice provider/cost/consent and iOS Apple account,
+  architecture, privacy, payment and distribution. Passport expansion stays
+  deferred unless the owner explicitly changes that decision.

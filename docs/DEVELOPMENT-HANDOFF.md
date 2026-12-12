@@ -1,5 +1,24 @@
 # QuoteXbert development handoff
 
+## Final launch preparation — 2026-12-12
+
+New major feature development is frozen. Use the
+[authoritative launch checklist](../QUOTEXBERT-LAUNCH-CHECKLIST.md) for the
+existing platform's implementation status, feature gates, configuration,
+schema candidates, unresolved regressions, owner decisions and safe release
+order. The checklist supersedes older development-priority instructions in
+this handoff; the detailed historical evidence remains below. Further
+Renovation Passport and advanced multiple-property expansion remains deferred,
+not cancelled.
+
+The checklist was prepared from development commit `5d80bf6`; it does not
+verify the current production deployment or database. No production migration,
+configuration, billing, paid service or external communication was activated.
+The separate production-restoration branch, recovery checkout and unrelated
+unstaged marketplace test modification remain preserved. The next phase is
+limited to completing, deploying, activating, testing and polishing existing
+platform functionality, with the approvals and gates in the checklist.
+
 ## iOS application foundation
 
 Continued on `development/unified-quote-assistant` from `057eb29`. The existing
