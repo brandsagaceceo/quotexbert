@@ -6,7 +6,11 @@ import {
   canWriteInspirationContent,
   isInspirationFeedEnabled,
 } from "@/lib/inspiration/feature-flags";
-import { isSafeInspirationText } from "@/lib/inspiration/safety";
+import {
+  isSafeInspirationText,
+  safeInspirationCreatorName,
+  reviewedInspirationImageWhere,
+} from "@/lib/inspiration/safety";
 
 export const dynamic = "force-dynamic";
 const MAX_COMMENTS_PER_HOUR = 5;
@@ -24,6 +28,7 @@ export async function GET(
         slug: params.slug,
         status: "published",
         publishedAt: { not: null },
+        ...reviewedInspirationImageWhere,
       },
       select: { id: true, authorId: true },
     });
@@ -79,12 +84,16 @@ export async function GET(
       ),
     );
     const visibleComments = comments
-      .filter((comment) => !hiddenUserIds.has(comment.author.id))
+      .filter(
+        (comment) =>
+          !hiddenUserIds.has(comment.author.id) &&
+          isSafeInspirationText(comment.body),
+      )
       .map((comment) => ({
         id: comment.id,
         body: comment.body,
         createdAt: comment.createdAt,
-        authorName: safeCreatorName(
+        authorName: safeInspirationCreatorName(
           comment.author.role === "contractor" &&
             comment.author.contractorProfile?.isActive
             ? comment.author.contractorProfile.companyName
@@ -109,18 +118,6 @@ export async function GET(
       { status: 500 },
     );
   }
-}
-
-function safeCreatorName(
-  companyName: string | null | undefined,
-  displayName: string | null | undefined,
-): string {
-  const candidate = companyName || displayName || "";
-  return candidate.length <= 80 && isSafeInspirationText(candidate)
-    ? candidate.trim() || "QuoteXbert member"
-    : companyName
-      ? "Verified contractor"
-      : "QuoteXbert member";
 }
 
 export async function POST(
@@ -161,6 +158,7 @@ export async function POST(
         slug: params.slug,
         status: "published",
         publishedAt: { not: null },
+        ...reviewedInspirationImageWhere,
       },
       select: { id: true, authorId: true },
     });
@@ -215,7 +213,10 @@ export async function POST(
   } catch (error) {
     if (error instanceof HomeownerCommentOnlyError)
       return NextResponse.json(
-        { error: "Commenting requires an active homeowner account without a contractor profile." },
+        {
+          error:
+            "Commenting requires an active homeowner account without a contractor profile.",
+        },
         { status: 403 },
       );
     if (error instanceof CommentLimitError)

@@ -24,20 +24,33 @@ process.env.INSPIRATION_FEED_ENABLED = "false";
 assert.equal(isInspirationFeedEnabled(), false);
 
 for (const path of [
-  "/feed", "/feed/blocked", "/feed/creators/test", "/feed/test",
-  "/admin/inspiration", "/api/admin/inspiration", "/api/admin/inspiration/posts/test/image",
-  "/api/inspiration/blocks", "/api/inspiration/portfolio-options",
-  "/api/inspiration/posts/test/image", "/api/blog/test/products",
+  "/feed",
+  "/feed/blocked",
+  "/feed/creators/test",
+  "/feed/test",
+  "/admin/inspiration",
+  "/api/admin/inspiration",
+  "/api/admin/inspiration/posts/test/image",
+  "/api/inspiration/blocks",
+  "/api/inspiration/portfolio-options",
+  "/api/inspiration/posts/test/image",
+  "/api/blog/test/products",
 ]) {
   assert.equal(isInspirationRoute(path), true, `${path} must be gated`);
 }
 for (const path of ["/", "/blog/test", "/api/blog", "/admin", "/feedback"]) {
-  assert.equal(isInspirationRoute(path), false, `${path} must remain accessible`);
+  assert.equal(
+    isInspirationRoute(path),
+    false,
+    `${path} must remain accessible`,
+  );
 }
 
 const unsafeTextCases = [
   ["email address", "Write to renovator@example.ca for details.", "email"],
   ["phone number", "Call 416-555-2182 today.", "phone"],
+  ["phone with subscriber starting in one", "Call 416/555/1234.", "phone"],
+  ["email after punctuation", "Email:person@example.invalid.", "email"],
   ["street address", "Visit 12 Oak Street for a tour.", "address"],
   ["disguised link", "See my page at example [dot] com.", "link"],
   [
@@ -83,9 +96,22 @@ assert.equal(
   isApprovedAmazonCaUrl("https://user:pass@amazon.ca/dp/B012345678"),
   false,
 );
-assert.equal(isApprovedAmazonTrackingUrl("https://www.amazon.ca/dp/B012345678?tag=sample-20"), true);
-assert.equal(isApprovedAmazonTrackingUrl("https://www.amazon.ca/dp/B012345678"), false);
-assert.equal(isApprovedAmazonTrackingUrl("https://amazon.ca.attacker.example/dp/B012345678?tag=sample-20"), false);
+assert.equal(
+  isApprovedAmazonTrackingUrl(
+    "https://www.amazon.ca/dp/B012345678?tag=sample-20",
+  ),
+  true,
+);
+assert.equal(
+  isApprovedAmazonTrackingUrl("https://www.amazon.ca/dp/B012345678"),
+  false,
+);
+assert.equal(
+  isApprovedAmazonTrackingUrl(
+    "https://amazon.ca.attacker.example/dp/B012345678?tag=sample-20",
+  ),
+  false,
+);
 
 assert.equal(
   getInspirationPostImageHref({

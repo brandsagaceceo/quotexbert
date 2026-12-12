@@ -3,6 +3,7 @@ import { authorizeCron } from "@/lib/cron-auth";
 import { prisma } from "@/lib/prisma";
 import { isInspirationScheduledPublishingEnabled } from "@/lib/inspiration/feature-flags";
 import { isEligibleScheduledPost } from "@/lib/inspiration/scheduled-publishing";
+import { reviewedInspirationImageWhere } from "@/lib/inspiration/safety";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
         moderatorId: { not: null },
         ownershipConfirmedAt: { not: null },
         publicationPermissionAt: { not: null },
-        OR: [{ imagePath: { not: null } }, { imageUrl: { not: null } }],
+        ...reviewedInspirationImageWhere,
       },
       orderBy: { scheduledFor: "asc" },
       take: 25,
@@ -35,6 +36,7 @@ export async function GET(request: Request) {
         id: true,
         title: true,
         caption: true,
+        imageAlt: true,
         updatedAt: true,
         moderatorId: true,
         clientPermissionAt: true,

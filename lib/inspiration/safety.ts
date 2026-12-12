@@ -8,9 +8,9 @@ export type ContactContentIssue =
   | "markup";
 
 const EMAIL_PATTERN =
-  /(?:^|[\s([{])[\w.!#$%&'*+/=?^_`{|}~-]+(?:\s*(?:@|\[at\]|\(at\)|\bat\b)\s*)[\w-]+(?:\s*(?:\.|\[dot\]|\(dot\)|\bdot\b)\s*[\w-]+)+(?:$|[\s)\]},!?])/i;
+  /[\w.!#$%&'*+/=?^_`{|}~-]+(?:\s*(?:@|\[at\]|\(at\)|\bat\b)\s*)[\w-]+(?:\s*(?:\.|\[dot\]|\(dot\)|\bdot\b)\s*[\w-]+)+/i;
 const PHONE_PATTERN =
-  /(?:\+?1[\s().-]*)?(?:\(?[2-9]\d{2}\)?[\s.-]*){2}[2-9]\d{3}\b/;
+  /(?:\+?1[\s()./-]*)?(?:\(?[2-9]\d{2}\)?[\s./-]*){2}\d{4}\b/;
 const LINK_PATTERN =
   /(?:https?:\/\/|www\s*\.|(?:[a-z0-9-]+\s*(?:\.|\[dot\]|\(dot\)|\bdot\b)\s*)+(?:com|ca|net|org|io|co|me|biz|info)\b)/i;
 const STREET_ADDRESS_PATTERN =
@@ -34,6 +34,7 @@ export function findContactContentIssue(
     .replace(/\s+\bdot\b\s+/gi, ".");
 
   if (/[<>]/.test(normalized) || /\]\s*\(/.test(normalized)) return "markup";
+  if (!value.includes("@") && LINK_PATTERN.test(normalized)) return "link";
   if (EMAIL_PATTERN.test(normalized)) return "email";
   if (PHONE_PATTERN.test(normalized)) return "phone";
   if (LINK_PATTERN.test(normalized)) return "link";
@@ -50,6 +51,62 @@ export function findContactContentIssue(
 
 export function isSafeInspirationText(value: string): boolean {
   return findContactContentIssue(value) === null;
+}
+
+export const INSPIRATION_IMAGE_REVIEW_MARKER = "[feed-image-review-v2]";
+
+export const reviewedInspirationImageWhere = {
+  imagePath: { not: null },
+  moderationEvents: {
+    some: {
+      action: { in: ["approve", "restore"] },
+      note: { contains: INSPIRATION_IMAGE_REVIEW_MARKER },
+    },
+  },
+};
+
+export function safeInspirationText(value: string, fallback: string): string {
+  return isSafeInspirationText(value) ? value : fallback;
+}
+
+export function safeInspirationCreatorName(
+  companyName: string | null | undefined,
+  displayName: string | null | undefined,
+): string {
+  const candidate = companyName || displayName || "";
+  return candidate.length <= 80 && isSafeInspirationText(candidate)
+    ? candidate.trim() || "QuoteXbert member"
+    : "QuoteXbert member";
+}
+
+export function isSafeInspirationProduct(product: {
+  name: string;
+  merchant: string;
+  category: string;
+  description: string;
+  trackingUrl: string;
+  destinationUrl: string;
+}): boolean {
+  return (
+    [product.name, product.category, product.description].every(
+      isSafeInspirationText,
+    ) &&
+    product.merchant === "Amazon.ca" &&
+    isApprovedAmazonTrackingUrl(product.trackingUrl) &&
+    isApprovedAmazonCaUrl(product.destinationUrl) &&
+    [product.trackingUrl, product.destinationUrl].every((value) => {
+      const url = new URL(value);
+      try {
+        return (
+          isSafeInspirationText(decodeURIComponent(url.pathname)) &&
+          Array.from(url.searchParams.values()).every(isSafeInspirationText)
+        );
+      } catch (error) {
+        if (error instanceof URIError) return false;
+        throw error;
+      }
+    })
+  );
 }
 
 export function isApprovedAmazonCaUrl(value: string): boolean {

@@ -752,16 +752,28 @@ to owner approval in addition to the per-migration rule above.
   server-side to active homeowner accounts without any contractor profile;
   switching an existing contractor account to homeowner does not bypass this.
   Contractors can read comments and continue to post eligible project images,
-  like, save and share. Existing text screening and human image review remain
-  required to prevent contact information and solicitation in posts.
+  like, save and share. Feed creator links now lead only to Feed creator pages,
+  rather than contact-bearing contractor profiles. Public Feed and metadata
+  responses screen legacy text, comments and affiliate product fields. New
+  portfolio submissions are copied into private storage before image review.
+  Approval and restoration require explicit human checks for contact details,
+  business advertising, QR codes, private information and image rights.
+  Scheduled publication and public image access require the recorded new review.
 - **Incomplete / disabled:** Feed, database readiness, scheduled publishing
   and draft automation are gated; actual deployment values need verification.
   Paid content generation and threaded replies are not implemented. Automated
-  text screening cannot guarantee detection of contact details in images/QR
-  codes; human rights, privacy and moderation review remains necessary. The
+  text screening is heuristic and cannot guarantee detection of all contact
+  details or private information; image review is manual, not automated.
+  Review legacy content and staff ongoing moderation before enabling the Feed.
+  Posts without the new review remain hidden, including previously approved
+  scheduled posts. Re-review private-image posts before restoring or publishing;
+  URL-only portfolio posts must be resubmitted as privately stored images and
+  reviewed. Do not assume cancelling and restoring a scheduled post preserves
+  its original schedule. The
   existing public contractor directory/profile pages can display contact
-  details; blocking Feed comments alone does not establish site-wide protection
-  against off-platform contact or separate-account misuse.
+  details independently; Feed-only links do not establish site-wide protection
+  against off-platform contact, independently shared public portfolio URLs or
+  separate-account misuse.
 - **Environment / database / accounts:** `INSPIRATION_FEED_ENABLED`,
   `INSPIRATION_DATABASE_READY`, `INSPIRATION_PREVIEW_WRITES_ENABLED`,
   `INSPIRATION_DRAFT_AUTOMATION_ENABLED` /
@@ -792,6 +804,9 @@ to owner approval in addition to the per-migration rule above.
   denial, reports/blocks, contact bypass, private media, rights and scheduler
   deduplication in isolated storage/DB. Review public directory/profile
   contact exposure and define any required marketplace-wide policy separately.
+  Focused local tests cover redaction, role permissions, the review gate and
+  legacy records; the PostgreSQL test uses fictional data and mocked storage.
+  Actual Blob copying, moderator review and production journeys remain untested.
 - **Approval:** Exact schema, storage, Feed exposure, editorial workflow and
   scheduled publication each require approval.
 

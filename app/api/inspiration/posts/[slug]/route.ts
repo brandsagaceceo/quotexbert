@@ -3,9 +3,11 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
 import {
-  isApprovedAmazonCaUrl,
-  isApprovedAmazonTrackingUrl,
+  isSafeInspirationProduct,
   isSafeInspirationText,
+  safeInspirationCreatorName,
+  safeInspirationText,
+  reviewedInspirationImageWhere,
 } from "@/lib/inspiration/safety";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +40,7 @@ export async function GET(
         slug: params.slug,
         status: "published",
         publishedAt: { not: null },
+        ...reviewedInspirationImageWhere,
       },
       select: {
         id: true,
@@ -179,64 +182,73 @@ export async function GET(
       post.author.contractorProfile?.isActive
         ? post.author.contractorProfile
         : null;
-    return NextResponse.json({
-      post: {
-        id: post.id,
-        slug: post.slug,
-        title: post.title,
-        caption: post.caption,
-        category: post.category,
-        contentType: post.contentType,
-        imageAlt: post.imageAlt,
-        imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image`,
-        aiGenerated: post.aiGenerated,
-        beforeAfter: post.beforeAfter,
-        relatedBlogSlug: post.relatedBlogSlug,
-        publishedAt: post.publishedAt,
-        creator: {
-          id: post.author.id,
-          name: safeCreatorName(
-            contractor?.companyName,
-            post.author.displayName,
+    return NextResponse.json(
+      {
+        post: {
+          id: post.id,
+          slug: post.slug,
+          title: safeInspirationText(post.title, "Renovation inspiration"),
+          caption: safeInspirationText(
+            post.caption,
+            "Description unavailable pending review.",
           ),
-          profileUrl: contractor?.slug
-            ? `/contractor/${encodeURIComponent(contractor.slug)}`
-            : `/feed/creators/${encodeURIComponent(post.author.id)}`,
-          verified: contractor?.verified ?? false,
-        },
-        products: post.products
-          .map(({ product }) => product)
-          .filter(
-            (product) =>
-              isApprovedAmazonTrackingUrl(product.trackingUrl) &&
-              isApprovedAmazonCaUrl(product.destinationUrl),
+          category: post.category,
+          contentType: post.contentType,
+          imageAlt: safeInspirationText(
+            post.imageAlt,
+            "Renovation inspiration",
           ),
-        likeCount: post._count.likes,
-        commentCount: post._count.comments,
-        liked: Boolean(liked),
-        saved: Boolean(saved),
-        followingCreator: Boolean(following),
-        commentPermission: !clerkUserId
-          ? "sign-in"
-          : viewer?.role === "homeowner" && viewer.isActive && !viewer.contractorProfile
-            ? "allowed"
-            : "homeowner-only",
-        comments: comments
-          .filter((comment) => !hiddenCommenterIds.has(comment.author.id))
-          .map((comment) => ({
-            id: comment.id,
-            body: comment.body,
-            createdAt: comment.createdAt,
-            authorName: safeCreatorName(
-              comment.author.role === "contractor" &&
-                comment.author.contractorProfile?.isActive
-                ? comment.author.contractorProfile.companyName
-                : null,
-              comment.author.displayName,
+          imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image`,
+          aiGenerated: post.aiGenerated,
+          beforeAfter: post.beforeAfter,
+          relatedBlogSlug: post.relatedBlogSlug,
+          publishedAt: post.publishedAt,
+          creator: {
+            id: post.author.id,
+            name: safeInspirationCreatorName(
+              contractor?.companyName,
+              post.author.displayName,
             ),
-          })),
+            profileUrl: `/feed/creators/${encodeURIComponent(post.author.id)}`,
+            verified: contractor?.verified ?? false,
+          },
+          products: post.products
+            .map(({ product }) => product)
+            .filter(isSafeInspirationProduct),
+          likeCount: post._count.likes,
+          commentCount: post._count.comments,
+          liked: Boolean(liked),
+          saved: Boolean(saved),
+          followingCreator: Boolean(following),
+          commentPermission: !clerkUserId
+            ? "sign-in"
+            : viewer?.role === "homeowner" &&
+                viewer.isActive &&
+                !viewer.contractorProfile
+              ? "allowed"
+              : "homeowner-only",
+          comments: comments
+            .filter(
+              (comment) =>
+                !hiddenCommenterIds.has(comment.author.id) &&
+                isSafeInspirationText(comment.body),
+            )
+            .map((comment) => ({
+              id: comment.id,
+              body: comment.body,
+              createdAt: comment.createdAt,
+              authorName: safeInspirationCreatorName(
+                comment.author.role === "contractor" &&
+                  comment.author.contractorProfile?.isActive
+                  ? comment.author.contractorProfile.companyName
+                  : null,
+                comment.author.displayName,
+              ),
+            })),
+        },
       },
-    }, { headers: { "Cache-Control": "private, no-store" } });
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
     console.error(
       "[INSPIRATION_POST] Failed to load detail",
@@ -247,17 +259,6 @@ export async function GET(
       { status: 500 },
     );
   }
-}
-
-function safeCreatorName(
-  companyName: string | null | undefined,
-  displayName: string | null | undefined,
-): string {
-  const candidate = companyName || displayName || "";
-  if (candidate.length > 80 || !isSafeInspirationText(candidate)) {
-    return companyName ? "Verified contractor" : "QuoteXbert member";
-  }
-  return candidate.trim() || "QuoteXbert member";
 }
 
 function safeErrorType(error: unknown): string {

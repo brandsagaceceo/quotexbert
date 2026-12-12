@@ -4,11 +4,16 @@ import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
 import {
   isApprovedAmazonCaUrl,
   isApprovedAmazonTrackingUrl,
+  reviewedInspirationImageWhere,
+  safeInspirationText,
 } from "@/lib/inspiration/safety";
 import { AMAZON_ASSOCIATE_DISCLOSURE } from "@/lib/inspiration/constants";
 import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
-import { CATALOGUE_SELECTION_ACTION, parseCatalogueSelectionMode } from "@/lib/seo/affiliate-products";
+import {
+  CATALOGUE_SELECTION_ACTION,
+  parseCatalogueSelectionMode,
+} from "@/lib/seo/affiliate-products";
 
 export const dynamic = "force-dynamic";
 
@@ -20,13 +25,20 @@ export async function GET(
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
   try {
-    const staticArticle = Object.prototype.hasOwnProperty.call(blogPostMetadata, params.slug)
+    const staticArticle = Object.prototype.hasOwnProperty.call(
+      blogPostMetadata,
+      params.slug,
+    )
       ? blogPostMetadata[params.slug]
       : null;
     const article = staticArticle
       ? null
       : await prisma.seoArticle.findFirst({
-          where: { slug: params.slug, status: "published", publishedAt: { not: null } },
+          where: {
+            slug: params.slug,
+            status: "published",
+            publishedAt: { not: null },
+          },
           select: {
             id: true,
             category: true,
@@ -35,11 +47,17 @@ export async function GET(
           },
         });
     if (!staticArticle && !article)
-      return NextResponse.json({ error: "Article not found." }, { status: 404 });
+      return NextResponse.json(
+        { error: "Article not found." },
+        { status: 404 },
+      );
     const category =
-      getRecommendationCategory(staticArticle?.category || article?.category || "") ||
+      getRecommendationCategory(
+        staticArticle?.category || article?.category || "",
+      ) ||
       getRecommendationCategory(staticArticle?.title || article?.title || "");
-    const selectedIds = article?.affiliateProducts.map((item) => item.productId) || [];
+    const selectedIds =
+      article?.affiliateProducts.map((item) => item.productId) || [];
     const selectionEvent = article
       ? await prisma.seoPublishingEvent.findFirst({
           where: {
@@ -76,24 +94,27 @@ export async function GET(
           select: productSelect,
         })
       : [];
-    const products = manualSelection ? [] : await prisma.affiliateProduct.findMany({
-      where: {
-        OR: [
-          { relatedBlogSlug: params.slug },
-          ...(category ? [{ category }] : []),
-        ],
-        ...eligibility,
-      },
-      orderBy: { name: "asc" },
-      take: 10,
-      select: productSelect,
-    });
+    const products = manualSelection
+      ? []
+      : await prisma.affiliateProduct.findMany({
+          where: {
+            OR: [
+              { relatedBlogSlug: params.slug },
+              ...(category ? [{ category }] : []),
+            ],
+            ...eligibility,
+          },
+          orderBy: { name: "asc" },
+          take: 10,
+          select: productSelect,
+        });
     const feedPost = isInspirationFeedEnabled()
       ? await prisma.inspirationPost.findFirst({
           where: {
             relatedBlogSlug: params.slug,
             status: "published",
             publishedAt: { not: null },
+            ...reviewedInspirationImageWhere,
           },
           orderBy: { publishedAt: "desc" },
           select: { slug: true, title: true },
@@ -101,13 +122,23 @@ export async function GET(
       : null;
     return NextResponse.json({
       products: [...selectedProducts, ...products]
-        .filter((product, index, list) =>
-          list.findIndex((candidate) => candidate.id === product.id) === index &&
-          isApprovedAmazonCaUrl(product.destinationUrl) &&
-          isApprovedAmazonTrackingUrl(product.trackingUrl),
+        .filter(
+          (product, index, list) =>
+            list.findIndex((candidate) => candidate.id === product.id) ===
+              index &&
+            isApprovedAmazonCaUrl(product.destinationUrl) &&
+            isApprovedAmazonTrackingUrl(product.trackingUrl),
         )
         .slice(0, 10),
-      feedPost,
+      feedPost: feedPost
+        ? {
+            ...feedPost,
+            title: safeInspirationText(
+              feedPost.title,
+              "Renovation inspiration",
+            ),
+          }
+        : null,
       disclosure: AMAZON_ASSOCIATE_DISCLOSURE,
     });
   } catch (error) {

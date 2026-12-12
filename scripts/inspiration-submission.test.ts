@@ -16,11 +16,18 @@ function mock(name: string, exports: object) {
 let role = "homeowner";
 let contractorProfileActive = true;
 let created:
-  | { contentType: string; status: string; beforeAfter: boolean }
+  | {
+      contentType: string;
+      status: string;
+      beforeAfter: boolean;
+      imagePath: string | null;
+      imageUrl: string | null;
+    }
   | undefined;
 let uploadCount = 0;
 let uploadError: Error | null = null;
 let portfolioQueryCount = 0;
+let portfolioDownloads = 0;
 mock("@/lib/server-auth", {
   resolveAuthUser: async () => ({ user: { dbUserId: "user" } }),
 });
@@ -32,6 +39,10 @@ mock("@/lib/inspiration/media", {
     return "inspiration-submissions/user/test.webp";
   },
   deleteInspirationImage: async () => {},
+  downloadPortfolioImage: async () => {
+    portfolioDownloads++;
+    return Buffer.from("fictional image");
+  },
 });
 mock("@/lib/prisma", {
   prisma: {
@@ -47,6 +58,11 @@ mock("@/lib/prisma", {
       }),
     },
     portfolioItem: {
+      findFirst: async () => ({
+        id: "portfolio",
+        imageUrl: "https://example.public.blob.vercel-storage.com/image.webp",
+        afterImages: "[]",
+      }),
       findMany: async () => {
         portfolioQueryCount++;
         return [];
@@ -64,6 +80,8 @@ mock("@/lib/prisma", {
               contentType: string;
               status: string;
               beforeAfter: boolean;
+              imagePath: string | null;
+              imageUrl: string | null;
             };
           }) => {
             created = data;
@@ -152,14 +170,31 @@ async function main() {
   contractorProfileActive = true;
   const contractor = await POST(request());
   assert.equal(contractor.status, 400);
-  const solicitation = await POST(request(1, "image/webp", "contractor", "Contact me for a quote."));
+  const solicitation = await POST(
+    request(1, "image/webp", "contractor", "Contact me for a quote."),
+  );
   assert.equal(solicitation.status, 400);
   assert.equal(uploadCount, 2);
   const projectPhoto = await POST(request(1, "image/webp", "contractor"));
   assert.equal(projectPhoto.status, 201);
-  const contractorBeforeAfter = await POST(request(1, "image/webp", "before_after"));
+  const contractorBeforeAfter = await POST(
+    request(1, "image/webp", "before_after"),
+  );
   assert.equal(contractorBeforeAfter.status, 201);
   assert.equal(created?.beforeAfter, true);
+  const portfolioRequest = request(1, "image/webp", "contractor");
+  const portfolioForm = await portfolioRequest.formData();
+  portfolioForm.set("portfolioItemId", "portfolio");
+  const portfolio = await POST(
+    new NextRequest("http://localhost/api/inspiration/posts", {
+      method: "POST",
+      body: portfolioForm,
+    }),
+  );
+  assert.equal(portfolio.status, 201);
+  assert.equal(portfolioDownloads, 1);
+  assert.equal(created?.imagePath, "inspiration-submissions/user/test.webp");
+  assert.equal(created?.imageUrl, null);
   console.log("Inspiration submission tests passed");
 }
 

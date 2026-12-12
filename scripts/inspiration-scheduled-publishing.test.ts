@@ -22,6 +22,7 @@ const valid = {
   id: "valid",
   title: "Kitchen ideas",
   caption: "Oak shelves",
+  imageAlt: "Shelves",
   updatedAt: timestamp,
   moderatorId: "admin",
   clientPermissionAt: null,
@@ -34,6 +35,8 @@ mock("@/lib/prisma", {
         queries++;
         assert.equal(where.status, "scheduled");
         assert.deepEqual(where.approvedAt, { not: null });
+        assert.deepEqual(where.imagePath, { not: null });
+        assert.ok(where.moderationEvents);
         return [
           valid,
           { ...valid, id: "unsafe", caption: "contact me" },

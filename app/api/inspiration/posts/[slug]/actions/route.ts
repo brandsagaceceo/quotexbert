@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
-import { isSafeInspirationText } from "@/lib/inspiration/safety";
+import {
+  isSafeInspirationText,
+  reviewedInspirationImageWhere,
+} from "@/lib/inspiration/safety";
 
 export const dynamic = "force-dynamic";
 const REPORT_REASONS = new Set([
@@ -47,6 +50,7 @@ export async function POST(
         slug: params.slug,
         status: "published",
         publishedAt: { not: null },
+        ...reviewedInspirationImageWhere,
       },
       select: { id: true, authorId: true },
     });

@@ -17,10 +17,13 @@ import {
 import {
   uploadInspirationImage,
   deleteInspirationImage,
+  downloadPortfolioImage,
 } from "@/lib/inspiration/media";
 import {
-  isApprovedAmazonCaUrl,
-  isApprovedAmazonTrackingUrl,
+  isSafeInspirationProduct,
+  safeInspirationCreatorName,
+  safeInspirationText,
+  reviewedInspirationImageWhere,
   isSafeInspirationText,
   normalizeInspirationSlug,
 } from "@/lib/inspiration/safety";
@@ -67,6 +70,7 @@ export async function GET(request: NextRequest) {
     const where = {
       status: "published",
       publishedAt: { not: null },
+      ...reviewedInspirationImageWhere,
       ...(category === "all" ? {} : { category }),
       ...(creatorId ? { AND: [{ authorId: creatorId }] } : {}),
       ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}),
@@ -167,11 +171,17 @@ export async function GET(request: NextRequest) {
         return {
           id: post.id,
           slug: post.slug,
-          title: post.title,
-          caption: post.caption,
+          title: safeInspirationText(post.title, "Renovation inspiration"),
+          caption: safeInspirationText(
+            post.caption,
+            "Description unavailable pending review.",
+          ),
           category: post.category,
           contentType: post.contentType,
-          imageAlt: post.imageAlt,
+          imageAlt: safeInspirationText(
+            post.imageAlt,
+            "Renovation inspiration",
+          ),
           imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image?variant=feed`,
           aiGenerated: post.aiGenerated,
           beforeAfter: post.beforeAfter,
@@ -179,22 +189,16 @@ export async function GET(request: NextRequest) {
           publishedAt: post.publishedAt,
           creator: {
             id: post.author.id,
-            name: safeCreatorName(
+            name: safeInspirationCreatorName(
               contractor?.companyName,
               post.author.displayName,
             ),
-            profileUrl: contractor?.slug
-              ? `/contractor/${encodeURIComponent(contractor.slug)}`
-              : `/feed/creators/${encodeURIComponent(post.author.id)}`,
+            profileUrl: `/feed/creators/${encodeURIComponent(post.author.id)}`,
             verified: contractor?.verified ?? false,
           },
           products: post.products
             .map(({ product }) => product)
-            .filter(
-              (product) =>
-                isApprovedAmazonTrackingUrl(product.trackingUrl) &&
-                isApprovedAmazonCaUrl(product.destinationUrl),
-            ),
+            .filter(isSafeInspirationProduct),
           likeCount: post._count.likes,
           commentCount: post._count.comments,
           liked: Boolean(userState.likes?.length),
@@ -263,7 +267,6 @@ export async function POST(request: NextRequest) {
         { status: 403 },
       );
     }
-
     const form = await request.formData();
     const title = readText(form, "title", 120);
     const caption = readText(form, "caption", 1800);
@@ -414,6 +417,11 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
+      uploadedPath = await uploadInspirationImage(
+        await downloadPortfolioImage(portfolioImageUrl),
+        user.id,
+      );
+      portfolioImageUrl = null;
     } else {
       if (!(file instanceof File)) {
         return NextResponse.json(
@@ -508,6 +516,14 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    if (error instanceof Error && error.message === "PORTFOLIO_IMAGE_INVALID") {
+      return NextResponse.json(
+        {
+          error: "The portfolio image could not be copied for private review.",
+        },
+        { status: 400 },
+      );
+    }
     if (error instanceof Error && error.message === "IMAGE_SIZE_INVALID") {
       return NextResponse.json(
         {
@@ -584,15 +600,3 @@ function safeErrorType(error: unknown): string {
 }
 
 class PostingLimitError extends Error {}
-
-function safeCreatorName(
-  companyName: string | null | undefined,
-  displayName: string | null | undefined,
-): string {
-  const candidate = companyName || displayName || "";
-  return candidate.length <= 80 && isSafeInspirationText(candidate)
-    ? candidate.trim() || "QuoteXbert member"
-    : companyName
-      ? "Verified contractor"
-      : "QuoteXbert member";
-}

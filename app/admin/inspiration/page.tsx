@@ -118,9 +118,13 @@ export default function InspirationAdminPage() {
   const [inspirationDraftDays, setInspirationDraftDays] = useState(7);
   const [amazonSettingsError, setAmazonSettingsError] = useState("");
   const [amazonSettingsLoaded, setAmazonSettingsLoaded] = useState(false);
-  const [seoArticles, setSeoArticles] = useState<SeoOverviewArticle[] | null>(null);
+  const [seoArticles, setSeoArticles] = useState<SeoOverviewArticle[] | null>(
+    null,
+  );
   const [seoOverviewError, setSeoOverviewError] = useState("");
-  const [seoProposals, setSeoProposals] = useState<SeoOverviewProposal[] | null>(null);
+  const [seoProposals, setSeoProposals] = useState<
+    SeoOverviewProposal[] | null
+  >(null);
   const [seoProposalError, setSeoProposalError] = useState("");
   const [productChecks, setProductChecks] = useState<
     Record<
@@ -138,6 +142,7 @@ export default function InspirationAdminPage() {
       {
         contactDetailsReviewed: boolean;
         qrCodesReviewed: boolean;
+        businessAdvertisementsReviewed: boolean;
         privateInformationReviewed: boolean;
         imageRightsReviewed: boolean;
       }
@@ -174,31 +179,49 @@ export default function InspirationAdminPage() {
 
   const loadProposalSummary = useCallback(async () => {
     try {
-      const response = await fetch("/api/admin/seo-articles/proposals?summary=1", { cache: "no-store" });
+      const response = await fetch(
+        "/api/admin/seo-articles/proposals?summary=1",
+        { cache: "no-store" },
+      );
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to load guide updates.");
+      if (!response.ok)
+        throw new Error(data.error || "Unable to load guide updates.");
       setSeoProposals(data.proposals);
       setSeoProposalError("");
     } catch (cause) {
       setSeoProposals(null);
-      setSeoProposalError(cause instanceof Error ? cause.message : "Unable to load guide updates.");
+      setSeoProposalError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to load guide updates.",
+      );
     }
   }, []);
 
-  useEffect(() => { void loadProposalSummary(); }, [loadProposalSummary]);
+  useEffect(() => {
+    void loadProposalSummary();
+  }, [loadProposalSummary]);
 
   useEffect(() => {
     let active = true;
     fetch("/api/admin/seo-articles", { cache: "no-store" })
       .then(async (response) => {
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Unable to load SEO articles.");
+        if (!response.ok)
+          throw new Error(data.error || "Unable to load SEO articles.");
         if (active) setSeoArticles(data.articles);
       })
       .catch((cause: unknown) => {
-        if (active) setSeoOverviewError(cause instanceof Error ? cause.message : "Unable to load SEO articles.");
+        if (active)
+          setSeoOverviewError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load SEO articles.",
+          );
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -206,7 +229,8 @@ export default function InspirationAdminPage() {
     fetch("/api/admin/inspiration/settings", { cache: "no-store" })
       .then(async (response) => {
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Unable to load Amazon settings.");
+        if (!response.ok)
+          throw new Error(data.error || "Unable to load Amazon settings.");
         if (active) {
           setAmazonTag(data.amazonCanadaTag);
           setInspirationDraftDays(data.inspirationDraftDays);
@@ -214,9 +238,16 @@ export default function InspirationAdminPage() {
         }
       })
       .catch((cause: unknown) => {
-        if (active) setAmazonSettingsError(cause instanceof Error ? cause.message : "Unable to load Amazon settings.");
+        if (active)
+          setAmazonSettingsError(
+            cause instanceof Error
+              ? cause.message
+              : "Unable to load Amazon settings.",
+          );
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   const saveAmazonSettings = async (event: FormEvent<HTMLFormElement>) => {
@@ -227,15 +258,25 @@ export default function InspirationAdminPage() {
       const response = await fetch("/api/admin/inspiration/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amazonCanadaTag: amazonTag, inspirationDraftDays }),
+        body: JSON.stringify({
+          amazonCanadaTag: amazonTag,
+          inspirationDraftDays,
+        }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to save Amazon settings.");
+      if (!response.ok)
+        throw new Error(data.error || "Unable to save Amazon settings.");
       setAmazonTag(data.amazonCanadaTag);
       setInspirationDraftDays(data.inspirationDraftDays);
-      setNotice("Content preferences saved. Products still require approval; scheduling needs separate deployment gates and a cron.");
+      setNotice(
+        "Content preferences saved. Products still require approval; scheduling needs separate deployment gates and a cron.",
+      );
     } catch (cause) {
-      setAmazonSettingsError(cause instanceof Error ? cause.message : "Unable to save Amazon settings.");
+      setAmazonSettingsError(
+        cause instanceof Error
+          ? cause.message
+          : "Unable to save Amazon settings.",
+      );
     } finally {
       setSaving(false);
     }
@@ -280,9 +321,14 @@ export default function InspirationAdminPage() {
     try {
       const photo = form.get("file");
       if (photo instanceof File && photo.size > 0) {
-        form.set("file", await optimizeBrowserPhoto(photo, {
-          width: 1600, height: 2200, maxUploadBytes: 4 * 1024 * 1024,
-        }));
+        form.set(
+          "file",
+          await optimizeBrowserPhoto(photo, {
+            width: 1600,
+            height: 2200,
+            maxUploadBytes: 4 * 1024 * 1024,
+          }),
+        );
       }
       const response = await fetch("/api/admin/inspiration/posts", {
         method: "POST",
@@ -524,7 +570,10 @@ export default function InspirationAdminPage() {
               approves it. Curated automated drafts require separate deployment
               configuration and do not create or publish images.
             </p>
-            <Link href="/admin/blog/seo" className="mt-2 inline-block text-sm font-semibold text-brand hover:underline">
+            <Link
+              href="/admin/blog/seo"
+              className="mt-2 inline-block text-sm font-semibold text-brand hover:underline"
+            >
               Manage SEO articles and schedule
             </Link>
           </div>
@@ -575,30 +624,69 @@ export default function InspirationAdminPage() {
         {queue && (
           <>
             <AmazonReportReview />
-            <ContentOverview posts={queue.posts} articles={seoArticles} bundles={queue.bundles} products={queue.products} proposals={seoProposals} proposalError={seoProposalError} error={seoOverviewError} />
+            <ContentOverview
+              posts={queue.posts}
+              articles={seoArticles}
+              bundles={queue.bundles}
+              products={queue.products}
+              proposals={seoProposals}
+              proposalError={seoProposalError}
+              error={seoOverviewError}
+            />
             <section className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
-              <h2 className="text-xl font-black text-[#260611]">Amazon Canada Associates</h2>
+              <h2 className="text-xl font-black text-[#260611]">
+                Amazon Canada Associates
+              </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Enter an ID from your approved Amazon.ca Associates account. Product links remain inactive until reviewed; verify that generated links comply with Amazon&apos;s current terms for this site.
+                Enter an ID from your approved Amazon.ca Associates account.
+                Product links remain inactive until reviewed; verify that
+                generated links comply with Amazon&apos;s current terms for this
+                site.
               </p>
-              {amazonSettingsError && <p role="alert" className="mt-3 text-sm text-red-700">{amazonSettingsError}</p>}
-              <form onSubmit={saveAmazonSettings} className="mt-4 flex flex-wrap items-end gap-3">
+              {amazonSettingsError && (
+                <p role="alert" className="mt-3 text-sm text-red-700">
+                  {amazonSettingsError}
+                </p>
+              )}
+              <form
+                onSubmit={saveAmazonSettings}
+                className="mt-4 flex flex-wrap items-end gap-3"
+              >
                 <label className="text-sm font-medium text-slate-700">
                   Canada tracking ID
-                  <input value={amazonTag} onChange={(event) => setAmazonTag(event.target.value)} maxLength={64} className={`${inputClass} mt-1`} />
+                  <input
+                    value={amazonTag}
+                    onChange={(event) => setAmazonTag(event.target.value)}
+                    maxLength={64}
+                    className={`${inputClass} mt-1`}
+                  />
                 </label>
                 <label className="text-sm font-medium text-slate-700">
                   Curated Feed drafts
-                  <select value={inspirationDraftDays} onChange={(event) => setInspirationDraftDays(Number(event.target.value))} className={`${inputClass} mt-1`}>
+                  <select
+                    value={inspirationDraftDays}
+                    onChange={(event) =>
+                      setInspirationDraftDays(Number(event.target.value))
+                    }
+                    className={`${inputClass} mt-1`}
+                  >
                     <option value={7}>Daily (existing behavior)</option>
                     <option value={3}>Monday, Wednesday, Friday</option>
                     <option value={4}>Monday, Tuesday, Thursday, Friday</option>
                     <option value={5}>Weekdays</option>
                   </select>
                 </label>
-                <button disabled={saving || !amazonSettingsLoaded} className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">Save content preferences</button>
+                <button
+                  disabled={saving || !amazonSettingsLoaded}
+                  className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+                >
+                  Save content preferences
+                </button>
               </form>
-              <p className="mt-2 text-xs text-slate-600">Weekday drafts are eligible after 14:00 UTC. This preference does not enable generation, a scheduler, or publishing.</p>
+              <p className="mt-2 text-xs text-slate-600">
+                Weekday drafts are eligible after 14:00 UTC. This preference
+                does not enable generation, a scheduler, or publishing.
+              </p>
             </section>
             <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
@@ -684,8 +772,14 @@ export default function InspirationAdminPage() {
                   />
                 </AdminField>
                 <label className="flex items-start gap-2 text-sm text-slate-700 sm:col-span-2">
-                  <input type="checkbox" name="useConfiguredTag" className="mt-1" />
-                  If no manual link is provided, prepare a link using the configured ID and a direct Amazon.ca product URL. Confirm its eligibility and format before approval.
+                  <input
+                    type="checkbox"
+                    name="useConfiguredTag"
+                    className="mt-1"
+                  />
+                  If no manual link is provided, prepare a link using the
+                  configured ID and a direct Amazon.ca product URL. Confirm its
+                  eligibility and format before approval.
                 </label>
                 <AdminField label="Related published blog slug">
                   <input
@@ -963,7 +1057,10 @@ export default function InspirationAdminPage() {
               </div>
             </section>
 
-            <section id="product-approval" className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+            <section
+              id="product-approval"
+              className="mb-8 rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7"
+            >
               <h2 className="text-xl font-black text-[#260611]">
                 Product approval queue
               </h2>
@@ -1158,7 +1255,10 @@ export default function InspirationAdminPage() {
               </div>
             </section>
 
-            <section id="content-bundles" className="rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7">
+            <section
+              id="content-bundles"
+              className="rounded-3xl border border-rose-100 bg-white p-5 shadow-sm sm:p-7"
+            >
               <h2 className="text-xl font-black text-[#260611]">
                 Curated content bundles
               </h2>
@@ -1206,8 +1306,11 @@ function BundleReviewCard({
     if (
       bundle.article?.status === "published" &&
       String(form.get("articleUpdateDraft") || "").trim() &&
-      !window.confirm("Send this guide update to Blog Studio for review? It will not be published automatically.")
-    ) return;
+      !window.confirm(
+        "Send this guide update to Blog Studio for review? It will not be published automatically.",
+      )
+    )
+      return;
     const product = bundle.product
       ? {
           name: String(form.get("productName") || ""),
@@ -1551,6 +1654,7 @@ function PostReviewCard({
               [
                 "contactDetailsReviewed",
                 "qrCodesReviewed",
+                "businessAdvertisementsReviewed",
                 "privateInformationReviewed",
                 "imageRightsReviewed",
               ] as const
@@ -1568,9 +1672,11 @@ function PostReviewCard({
                   ? "No visible phone, email or contact solicitations"
                   : field === "qrCodesReviewed"
                     ? "No QR codes or scannable off-platform links"
-                    : field === "privateInformationReviewed"
-                      ? "No addresses, job details or private homeowner information"
-                      : "Image ownership and publication rights verified"}
+                    : field === "businessAdvertisementsReviewed"
+                      ? "No business advertisements"
+                      : field === "privateInformationReviewed"
+                        ? "No addresses, job details or private homeowner information"
+                        : "Image ownership and publication rights verified"}
               </label>
             ))}
           </div>
@@ -1590,7 +1696,8 @@ function PostReviewCard({
               <p className="text-xs text-slate-500">
                 Scheduled publishing requires separate configuration and
                 approval. Until it is enabled and a scheduler is configured,
-                approved posts remain scheduled rather than publishing automatically.
+                approved posts remain scheduled rather than publishing
+                automatically.
               </p>
               <button
                 type="button"
@@ -1657,6 +1764,7 @@ function emptyPostChecks() {
   return {
     contactDetailsReviewed: false,
     qrCodesReviewed: false,
+    businessAdvertisementsReviewed: false,
     privateInformationReviewed: false,
     imageRightsReviewed: false,
   };
