@@ -5,7 +5,7 @@ import { admitVoiceStream, type StreamAdmissionConfig, type StreamAdmissionDepen
 import { verifyTwilioFormSignature } from "@/lib/voice-receptionist/twilio-adapter";
 import type { MediaBridgeAction } from "@/lib/voice-receptionist/media-bridge";
 
-interface GatewayConfig {
+export interface GatewayConfig {
   inbound: VoiceInboundConfig;
   admission: StreamAdmissionConfig;
 }

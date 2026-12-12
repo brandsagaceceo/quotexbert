@@ -2,6 +2,21 @@
 
 ## Voice gateway and inbound preview foundation
 
+The isolated inbound gateway can optionally offer a keypad-only human callback
+without opening an AI connection. A separate confirmation explicitly consents
+to retaining the incoming number and callback request; the number is bound to
+the signed call flow without putting it in the action URL. The gateway accepts
+the existing consented call-storage function as an injected dependency, and
+reports success only after that function succeeds. Existing unique call hashes
+provide duplicate protection when the real storage function is used. Admins
+can review the resulting consented records in the existing preview history;
+there is no automatic notification or callback. Simulated signed requests and
+loopback tests use fictional numbers. A preview-only factory wires the existing
+budget, call storage and realtime connector but never starts listening; it
+requires the additional unset `VOICE_RECEPTIONIST_GATEWAY_PREVIEW_ENABLED`
+flag. It is not wired to a live service, and budget reservations remain held
+pending reconciliation.
+
 Added a disconnected HTTP/WebSocket gateway factory for signed Twilio inbound
 requests, explicit keypad consent, time-limited signed stream tickets and
 one-use reservation claims before connecting a realtime socket. It bounds
@@ -21,7 +36,7 @@ charges, and unresolved reservations remain held. Verify Twilio handshake URL
 normalization, real provider compatibility and hang-up behavior, establish
 conservative spend limits and reconciliation, and test serializable claims in
 an isolated PostgreSQL database before seeking separate activation approval.
-Call storage, consented callbacks, summaries and staff notifications are not
+Live call storage, spoken callbacks, summaries and staff notifications are not
 connected; authenticated account handoff, explicit job-draft approval and
 automatic retention are also still missing. No production migration is approved.
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { handleVoiceInbound, type VoiceInboundConfig } from "../lib/voice-receptionist/inbound";
 import { verifyVoiceStreamTicket } from "../lib/voice-receptionist/stream-ticket";
+import type { VoiceCallToStore } from "../lib/voice-receptionist/call-storage";
 
 const config: VoiceInboundConfig = {
   accountSid: `AC${"1".repeat(32)}`,
@@ -21,6 +22,7 @@ const callSid = `CA${"2".repeat(32)}`;
 const reservationId = `voice-budget-${"3".repeat(64)}`;
 let currentTime = 1000000;
 let reservations = 0;
+const callbacks: VoiceCallToStore[] = [];
 const dependencies = {
   now: () => currentTime,
   reserve: async (id: string, maximum: number) => {
@@ -30,6 +32,10 @@ const dependencies = {
     return reservations === 1
       ? { reserved: true as const, reservationId }
       : { reserved: false as const, reason: "duplicate" as const };
+  },
+  storeCallback: async (call: VoiceCallToStore) => {
+    if (callbacks.some((previous) => previous.callSid === call.callSid)) throw new Error("Duplicate callback");
+    callbacks.push(call);
   },
 };
 
@@ -54,6 +60,7 @@ async function main() {
   const intro = await incoming.text();
   assert.match(intro, /voice to service providers/);
   assert.match(intro, /If you consent/);
+  assert.match(intro, /human callback without AI/);
   assert.doesNotMatch(intro, /<Connect>/);
   const action = /action="([^"]+)"/.exec(intro)?.[1];
   assert.ok(action);
@@ -63,6 +70,29 @@ async function main() {
   assert.equal(reservations, 2);
 
   currentTime += 1000;
+  const caller = "+14165550123";
+  const callbackMenu = await handleVoiceInbound("consent", signedRequest(action, { ...base, From: caller, Digits: "3" }), config, dependencies);
+  const callbackBody = await callbackMenu.text();
+  assert.match(callbackBody, /If you consent/);
+  assert.equal(callbacks.length, 0);
+  const callbackAction = /action="([^"]+)"/.exec(callbackBody)?.[1]?.replace(/&amp;/g, "&");
+  assert.ok(callbackAction);
+  assert.doesNotMatch(callbackAction, /14165550123/);
+  const callbackDeclined = await handleVoiceInbound("consent", signedRequest(callbackAction, { ...base, From: caller, Digits: "9" }), config, dependencies);
+  assert.doesNotMatch(await callbackDeclined.text(), /request was saved/);
+  const changedNumber = await handleVoiceInbound("consent", signedRequest(callbackAction, { ...base, From: "+14165550999", Digits: "1" }), config, dependencies);
+  assert.doesNotMatch(await changedNumber.text(), /request was saved/);
+  assert.equal(callbacks.length, 0);
+  const callback = await handleVoiceInbound("consent", signedRequest(callbackAction, { ...base, From: caller, Digits: "1" }), config, dependencies);
+  assert.match(await callback.text(), /request was saved for staff review/);
+  assert.equal(callbacks.length, 1);
+  assert.equal(callbacks[0]?.callbackNumber, caller);
+  assert.equal(callbacks[0]?.callbackConsent, true);
+  assert.equal(callbacks[0]?.summary, null);
+  assert.equal(callbacks[0]?.humanFollowUpRequested, true);
+  const callbackReplay = await handleVoiceInbound("consent", signedRequest(callbackAction, { ...base, From: caller, Digits: "1" }), config, dependencies);
+  assert.doesNotMatch(await callbackReplay.text(), /request was saved/);
+  assert.equal(callbacks.length, 1);
   const declined = await handleVoiceInbound("consent", signedRequest(action, { ...base, Digits: "9" }), config, dependencies);
   assert.doesNotMatch(await declined.text(), /<Connect>/);
   const accepted = await handleVoiceInbound("consent", signedRequest(action, { ...base, Digits: "2" }), config, dependencies);

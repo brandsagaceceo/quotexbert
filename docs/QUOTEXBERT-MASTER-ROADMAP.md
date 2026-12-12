@@ -31,6 +31,14 @@ bounded buffers, stream checks and interruption handling. It has only been
 tested with synthetic events, is not a callable service and does not enforce
 spending or duration. See the [handoff](./DEVELOPMENT-HANDOFF.md#telephone-audio-protocol-foundation).
 
+The unhosted gateway also supports an explicitly consented keypad callback
+request through an injected existing call-storage function, without an AI
+socket or automatic communication. An unstarted, separately gated preview
+factory wires the existing storage and budget services. Simulated tests cover
+consent, changed numbers, duplicate requests and the signed loopback route;
+database behavior, live provider behavior and staff notification remain
+unverified.
+
 The existing assistant now also includes default-off, opt-in browser speech
 input and explicitly requested read-aloud. Transcripts require manual review
 and send through the existing assistant; no telephone provider is connected.

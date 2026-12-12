@@ -53,6 +53,7 @@ async function main() {
   let upstreamConnections = 0;
   let claimed = false;
   let reservations = 0;
+  let savedCallbacks = 0;
   let simulateBackpressure = false;
   upstream.on("connection", (peer) => {
     upstreamConnections++;
@@ -85,6 +86,13 @@ async function main() {
         reservations++;
         return { reserved: true, reservationId };
       },
+      storeCallback: async (call) => {
+        assert.equal(call.callSid, `CA${"5".repeat(32)}`);
+        assert.equal(call.callbackNumber, "+14165550123");
+        assert.equal(call.callbackConsent, true);
+        assert.equal(call.summary, null);
+        savedCallbacks++;
+      },
     },
     admission: {
       now: Date.now,
@@ -108,6 +116,29 @@ async function main() {
   let replay: WebSocket | null = null;
   let overloaded: WebSocket | null = null;
   try {
+    const callbackForm = {
+      AccountSid: config.accountSid, CallSid: `CA${"5".repeat(32)}`,
+      To: config.destinationNumber, From: "+14165550123",
+    };
+    const post = (url: string, values: Record<string, string>) => {
+      const target = new URL(url);
+      return fetch(`http://127.0.0.1:${port}${target.pathname}${target.search}`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": signature(url, values) },
+        body: new URLSearchParams(values),
+      });
+    };
+    const callbackIntro = await (await post(config.inboundUrl, callbackForm)).text();
+    const callbackChoice = /action="([^"]+)"/.exec(callbackIntro)?.[1];
+    assert.ok(callbackChoice);
+    const callbackMenu = await (await post(callbackChoice, { ...callbackForm, Digits: "3" })).text();
+    const callbackAction = /action="([^"]+)"/.exec(callbackMenu)?.[1]?.replace(/&amp;/g, "&");
+    assert.ok(callbackAction);
+    assert.equal(savedCallbacks, 0);
+    const callbackResult = await (await post(callbackAction, { ...callbackForm, Digits: "2" })).text();
+    assert.match(callbackResult, /request was saved for staff review/);
+    assert.equal(savedCallbacks, 1);
+    assert.equal(upstreamConnections, 0);
     const form = { AccountSid: config.accountSid, CallSid: callSid, To: config.destinationNumber };
     const incoming = await fetch(`http://127.0.0.1:${port}/inbound`, {
       method: "POST",
@@ -126,7 +157,7 @@ async function main() {
     });
     const ticket = /name="ticket" value="([^"]+)"/.exec(await consent.text())?.[1];
     assert.ok(ticket);
-    assert.equal(reservations, 1);
+    assert.equal(reservations, 2);
     const headers = { "x-twilio-signature": signature("https://voice.example.test/media", {}) };
     const openPhone = async () => {
       const client = new WebSocket(`ws://127.0.0.1:${port}/media`, { headers });

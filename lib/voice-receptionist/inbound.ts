@@ -1,8 +1,10 @@
 import twilio from "twilio";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   createVoiceConsentChallenge, createVoiceStreamTicket, verifyVoiceConsentChallenge,
 } from "@/lib/voice-receptionist/stream-ticket";
 import { verifyTwilioFormSignature } from "@/lib/voice-receptionist/twilio-adapter";
+import type { VoiceCallToStore } from "@/lib/voice-receptionist/call-storage";
 
 export interface VoiceInboundConfig {
   accountSid: string;
@@ -25,6 +27,7 @@ export interface VoiceInboundDependencies {
     { reserved: true; reservationId: string } |
     { reserved: false; reason: "duplicate" | "budget" }
   >;
+  storeCallback?: (call: VoiceCallToStore) => Promise<unknown>;
 }
 
 function validUrl(value: string, protocol: "https:" | "wss:"): boolean {
@@ -86,6 +89,21 @@ function one(form: URLSearchParams, name: string): string | null {
   return values.length === 1 ? values[0] ?? null : null;
 }
 
+function callbackNumberHash(number: string, key: string): string {
+  return createHmac("sha256", Buffer.from(key, "hex"))
+    .update("quotexbert-voice-callback-number-v1.")
+    .update(number)
+    .digest("base64url");
+}
+
+function matchesCallbackNumber(number: string, hash: string, key: string): boolean {
+  if (!/^\+[1-9]\d{7,14}$/.test(number) || !/^[A-Za-z0-9_-]{43}$/.test(hash)) return false;
+  const supplied = Buffer.from(hash, "base64url");
+  const expected = Buffer.from(callbackNumberHash(number, key), "base64url");
+  return supplied.length === expected.length &&
+    supplied.toString("base64url") === hash && timingSafeEqual(supplied, expected);
+}
+
 function xml(response: InstanceType<typeof twilio.twiml.VoiceResponse>): Response {
   return new Response(response.toString(), {
     status: 200,
@@ -117,14 +135,18 @@ export async function handleVoiceInbound(
   const signature = request.headers.get("x-twilio-signature") || "";
   const receivedUrl = new URL(request.url);
   let challengeToken: string | null = null;
+  let callbackHash: string | null = null;
   let trustedUrl = config.inboundUrl;
   if (stage === "consent") {
     challengeToken = one(receivedUrl.searchParams, "challenge");
-    if (!challengeToken || Array.from(receivedUrl.searchParams.keys()).length !== 1) {
+    callbackHash = one(receivedUrl.searchParams, "callback");
+    const parameterCount = Array.from(receivedUrl.searchParams.keys()).length;
+    if (!challengeToken || (parameterCount !== 1 && !(parameterCount === 2 && callbackHash))) {
       return new Response("Forbidden", { status: 403 });
     }
     const url = new URL(config.consentUrl);
     url.searchParams.set("challenge", challengeToken);
+    if (callbackHash) url.searchParams.set("callback", callbackHash);
     trustedUrl = url.toString();
   } else if (Array.from(receivedUrl.searchParams.keys()).length !== 0) {
     return new Response("Forbidden", { status: 403 });
@@ -163,17 +185,57 @@ export async function handleVoiceInbound(
     });
     gather.say(config.greeting);
     gather.say(config.privacyNotice);
-    gather.say("This AI service sends your voice to service providers for processing. If you consent, press 1 for homeowner or 2 for contractor. Otherwise, hang up.");
+    gather.say("This AI service sends your voice to service providers for processing. If you consent, press 1 for homeowner or 2 for contractor.");
+    if (dependencies.storeCallback) gather.say("To request a human callback without AI, press 3.");
+    gather.say("Otherwise, hang up.");
     response.say("No consent was received. Goodbye.");
     response.hangup();
     return xml(response);
   }
 
   const digit = one(form, "Digits");
-  if (digit !== "1" && digit !== "2") return unavailable();
   const issuedAt = dependencies.now();
   const challenge = challengeToken && verifyVoiceConsentChallenge(challengeToken, config.streamTicketKey, issuedAt);
-  if (!challenge || challenge.callSid !== callSid) return unavailable();
+  if (!challengeToken || !challenge || challenge.callSid !== callSid) return unavailable();
+  if (callbackHash) {
+    const caller = one(form, "From");
+    if (!dependencies.storeCallback || !caller || !matchesCallbackNumber(caller, callbackHash, config.streamTicketKey) ||
+        (digit !== "1" && digit !== "2")) return unavailable();
+    const consentAt = new Date(issuedAt);
+    try {
+      await dependencies.storeCallback({
+        callSid, role: digit === "1" ? "homeowner" : "contractor",
+        startedAt: new Date(challenge.issuedAt), endedAt: consentAt,
+        estimatedCostUsdMicros: null,
+        recordConsent: true, recordConsentAt: consentAt,
+        summaryConsent: false, summaryConsentAt: null, summary: null,
+        callbackConsent: true, callbackConsentAt: consentAt,
+        callbackNumber: caller, callbackReason: "Requested a human callback",
+        humanFollowUpRequested: true,
+      });
+    } catch (error) {
+      console.error("[VOICE_GATEWAY] Callback request could not be saved", error instanceof Error ? error.name : "Error");
+      return unavailable();
+    }
+    const response = new twilio.twiml.VoiceResponse();
+    response.say("Your callback request was saved for staff review. We cannot promise a response time. Goodbye.");
+    response.hangup();
+    return xml(response);
+  }
+  if (digit === "3" && dependencies.storeCallback) {
+    const caller = one(form, "From");
+    if (!caller || !/^\+[1-9]\d{7,14}$/.test(caller)) return unavailable();
+    const callbackUrl = new URL(config.consentUrl);
+    callbackUrl.searchParams.set("challenge", challengeToken);
+    callbackUrl.searchParams.set("callback", callbackNumberHash(caller, config.streamTicketKey));
+    const response = new twilio.twiml.VoiceResponse();
+    const gather = response.gather({ input: ["dtmf"], numDigits: 1, method: "POST", action: callbackUrl.toString(), timeout: 10 });
+    gather.say("We will store your incoming phone number and this callback request for staff review. No call summary will be saved. If you consent, press 1 for homeowner or 2 for contractor. Otherwise, hang up.");
+    response.say("No callback consent was received. Goodbye.");
+    response.hangup();
+    return xml(response);
+  }
+  if (digit !== "1" && digit !== "2") return unavailable();
   const ticket = createVoiceStreamTicket({
     callSid,
     role: digit === "1" ? "homeowner" : "contractor",
