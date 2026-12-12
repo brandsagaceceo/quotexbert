@@ -15,6 +15,57 @@ in this session. Effective flags and production application journeys still
 require verification. Existing live billing or email must not be presumed
 disabled or changed. Preserve existing customers and services.
 
+## Final deployment preparation: 2026-12-12
+
+- Read-only Neon table inventory after the approved batches contains 59 public
+  tables including migration history. Comparing the generated Prisma model
+  names with that inventory leaves **46 model tables absent**. This compares
+  table names only, not complete columns, constraints, or every enabled query.
+  No migration, recovery branch, deployment or production setting was changed.
+- A concrete remaining dependency is absent `seo_publishing_settings` and
+  `seo_publishing_events`: Feed Amazon settings return 503 without them;
+  database-backed blog product recommendations query the missing event table.
+  Existing proposals [SEO publishing schema](docs/proposals/seo-publishing-schema.sql)
+  and [Amazon settings columns](docs/proposals/amazon-associates-settings.sql)
+  are reference material only, not an approved or rehearsed production batch.
+  Do not set `SEO_PUBLISHING_SCHEMA_READY` or enable SEO automation. Manual
+  Feed moderation uses the applied Feed tables, but full production journeys
+  and the dependent affiliate administration remain unverified.
+- Vercel shows a **private** Blob store linked to Production and Preview and
+  `BLOB_STORE_ID` configured for those environments. System environment
+  variables are enabled. Feed media uses that production store ID with a
+  Vercel OIDC token; connection metadata does not prove deployment-time OIDC
+  access, actual private upload/read/delete, or moderation image access.
+  Those require an approved, controlled end-to-end test and cleanup; do not
+  expose credentials or assume the Preview-only ID is the production ID.
+- The displayed project environment-variable list did not show Feed-enable
+  or content-automation flags, and the Shared tab showed no linked variables.
+  Actual values in the prospective deployment have not been independently
+  verified. Code requires explicit Feed flags and, separately, explicit live
+  approval flags for scheduled Feed and SEO publishing and SEO drafting.
+  Existing digest, follow-up, onboarding and relisting crons are independent
+  and can send notifications or update data; preserve their existing behavior
+  and verify it before any deployment.
+- A cache-cleared production build succeeded with 1,699 static pages, followed
+  by separate TypeScript validation. The build configuration skips its own
+  type and lint checks; lint was not run. Focused Feed privacy, homeowner-only
+  comment authorization, image review, media, scheduling, cron authorization,
+  notification ownership, messaging, homeowner jobs, job-board, quote,
+  subscription and payment authorization tests passed. These use mocks or
+  local fixtures and do not establish live service behavior. An outdated
+  messaging test harness was updated to supply middleware globals without
+  weakening its original same-origin redirect assertion.
+- **Deployment approval request is not yet safe to present.** The current
+  `live` head `b1aaa5c6` is an ancestor of development, but the currently
+  deployed rollback reference is `dpl_HZteu9fbS1kyrQMG7XKqMrp5GZq6` at
+  `bfc80bb`, not that branch head. The candidate differs from the deployed
+  code by hundreds of files. Verify enabled-path/database compatibility,
+  effective configuration, private Blob operations, authenticated customer
+  journeys and rollback before requesting approval to fast-forward `live`.
+  Feed activation requires separate approval and controlled moderation and
+  image tests. Never replay the approved SQL or mark its partial historical
+  migrations complete; plan and rehearse reconciliation separately.
+
 ## Production migration execution: 2026-12-12
 
 - The owner explicitly approved the two exact SQL hashes below and an isolated

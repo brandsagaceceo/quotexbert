@@ -344,7 +344,13 @@ test("signed-out notification links retain their same-origin destination", async
   }).outputText;
   let target = "";
   const protect = async (options: { unauthenticatedUrl: string }) => { target = options.unauthenticatedUrl; };
-  const execute = vm.runInNewContext(code, { URL, isProtectedRoute: () => true }) as (
+  const execute = vm.runInNewContext(code, {
+    URL,
+    Headers,
+    isProtectedRoute: () => true,
+    SENSITIVE_CUSTOMER_REVIEW_HEADER: "x-qx-sensitive-customer-review",
+    NextResponse: { next: () => ({ headers: new Headers() }) },
+  }) as (
     auth: { protect: typeof protect }, req: { url: string; nextUrl: URL },
   ) => Promise<void>;
   const original = new URL("https://www.quotexbert.com/messages?conversationId=conv%2F2&contractorId=contractor");
