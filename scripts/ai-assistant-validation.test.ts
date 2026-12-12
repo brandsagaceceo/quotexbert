@@ -6,7 +6,10 @@ import {
   parseAssistantChatInput,
   parseAssistantResponse,
 } from "../lib/ai-assistant";
-import { getAssistantNavigationIntent } from "../lib/ai-assistant-navigation";
+import {
+  getAssistantNavigationIntent,
+  getContractorOfficeNavigationIntent,
+} from "../lib/ai-assistant-navigation";
 import {
   getVisibleAssistantDescription,
   saveAssistantVisualizerHandoff,
@@ -151,6 +154,32 @@ assert.equal(
 );
 assert.equal(getAssistantNavigationIntent("Visualize my kitchen with white cabinets"), "visualizer");
 assert.equal(getAssistantNavigationIntent("Open the visualiser"), "visualizer");
+assert.equal(getAssistantNavigationIntent("Where can I start a photo estimate?"), "photo_estimate");
+assert.equal(getAssistantNavigationIntent("Post my renovation job"), "post_job");
+assert.equal(getAssistantNavigationIntent("Find contractors for my project"), "find_contractors");
+assert.equal(getAssistantNavigationIntent("How do I compare quotes?"), "compare_quotes");
+assert.equal(getAssistantNavigationIntent("Help me navigate this website"), "site_navigation");
+assert.equal(
+  getContractorOfficeNavigationIntent("How do I set up my contractor profile?"),
+  "profile",
+);
+assert.equal(
+  getContractorOfficeNavigationIntent("Find jobs that fit my service area"),
+  "jobs",
+);
+assert.equal(getContractorOfficeNavigationIntent("Open my quotes"), "quotes");
+assert.equal(
+  getContractorOfficeNavigationIntent("Open expenses and receipts"),
+  "finances",
+);
+assert.equal(
+  getContractorOfficeNavigationIntent("How can I understand project profitability?"),
+  "finances",
+);
+assert.equal(
+  getContractorOfficeNavigationIntent("How should I plan my project timeline?"),
+  null,
+);
 
 const handoffData = new Map<string, string>();
 const handoffStorage = {
@@ -224,6 +253,14 @@ assert.match(
 );
 assert.match(
   buildAssistantSystemPrompt("homeowner"),
+  /compare up to three quotes for the same project at \/homeowner\/quotes/i,
+);
+assert.match(
+  buildAssistantSystemPrompt("homeowner"),
+  /never invent a price or choose a contractor quote/i,
+);
+assert.match(
+  buildAssistantSystemPrompt("homeowner"),
   /never claim to inspect an account, saved project, estimate, job, customer, appointment, financial record, or quote/i,
 );
 assert.match(
@@ -233,6 +270,18 @@ assert.match(
 assert.match(
   buildAssistantSystemPrompt("contractor"),
   /manage service categories at \/profile\?tab=categories/i,
+);
+assert.match(
+  buildAssistantSystemPrompt("contractor"),
+  /Virtual Office dashboard at \/contractor\/dashboard/i,
+);
+assert.match(
+  buildAssistantSystemPrompt("contractor"),
+  /AutoPilot settings at \/contractor\/settings/i,
+);
+assert.match(
+  buildAssistantSystemPrompt("contractor"),
+  /prepaid-credit approval/i,
 );
 assert.match(
   assistantRoute,

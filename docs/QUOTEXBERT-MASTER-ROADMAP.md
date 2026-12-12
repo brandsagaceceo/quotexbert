@@ -4,6 +4,30 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Current development branch — unified assistant navigation
+
+The existing `AIAssistantPopup` and `/api/ai/assistant` remain the single
+assistant implementation. This development increment adds free, role-aware
+navigation to existing homeowner and contractor workflows and extends the
+assistant's existing API prompt with budget-planning, quote-comparison and
+contractor-finance guidance. Recognized navigation is handled locally before
+the model path; it does not spend AI credits. Model-powered contractor
+assistance retains the existing explicit prepaid-credit approval and feature
+gates. No schema, billing, production or external-communication changes are
+included.
+
+Development is on `development/unified-quote-assistant`, based on `live` at
+`b1aaa5c`. The production-restoration review branch is preserved. Further
+Renovation Passport development and advanced multiple-property expansion remain
+deferred, not cancelled. The next roadmap priority after this increment is
+Contractor Virtual Office and AI AutoPilot. Do not begin it as part of this
+change.
+
+Focused assistant navigation tests passed. TypeScript validation passed for
+the 1,223 project source files when excluding stale generated `.next/types`;
+the standard typecheck still reports unrelated optional-request signature
+errors in those generated route types, documented in the development handoff.
+
 ## Live feature increment — private project completion
 
 The private contractor project completion workflow extends the existing
@@ -118,7 +142,7 @@ contractor billing and AI work.
 | Progress photos and centralized documents | **PARTIAL / DEFAULT OFF** | Existing Saved Project photos and visualizer concepts are private; contractor receipts remain in contractor finance records. Published-job photos can be visible to contractors with marketplace access, not just the hired contractor; the job editor warns homeowners and rejects stale in-progress photo changes. Separately gated property-level private file storage prepares owner-uploaded invoices, receipts, warranties, maintenance documents and before/progress/after photos, optionally dated and linked to an owned project currently assigned to the property. A homeowner can explicitly share an individual project photo with the currently assigned contractor, using `JOB_PROGRESS_PHOTOS_ENABLED`, `JOB_PROGRESS_PHOTOS_DATABASE_READY` and the dependent [SQL proposal](./proposals/job-progress-photo-shares.sql). Both participants can see dated shared photos and download originals; the homeowner can stop sharing, but downloaded copies cannot be recalled. With the additional default-off `JOB_PROGRESS_PHOTO_CONTRACTOR_UPLOADS_ENABLED` gate and private-file reconciliation enabled, the homeowner can expressly allow the assigned contractor to add photos to the homeowner's private project files. Permission is revocable; uploads are not messages and use no AI credits. Access and permission are tied to the current job version; changes require explicit re-sharing or renewed permission. Homeowners can re-share existing photos after job completion. Moving/unlinking the project's property revokes shares and upload permission. The property list orders dated items by date; a saved-project panel filters to the project's current property. Files remain with the original property if a project moves; deleting a project clears its link without deleting the file. It uses the existing private Blob store, validates image data and PDF headers, and serves private originals as downloads; PDFs are not malware-scanned. Labels and dates are participant assertions, not verified evidence. Actual production storage verification remains outstanding. Do not equate AI concepts with completed-work photos. |
 | Appointments, quotes and messaging | **PARTIAL** | A posted homeowner Saved Project can show its existing owner-scoped job quotes, completion state and reuse the assigned-job appointment panel and messages link. Appointment availability remains gated; private contractor project appointments stay separate. Cross-party project records and a unified contractor project view remain outstanding. |
 | Renovation Passport and properties | **PARTIAL / DEFAULT OFF** | A private owner-created property organizer can label properties and link existing homeowner Saved Projects when `HOMEOWNER_PROPERTIES_ENABLED` and `HOMEOWNER_PROPERTIES_DATABASE_READY` are enabled after the [SQL proposal](./proposals/homeowner-properties.sql) is reviewed and applied. Separately gated manual renovation, maintenance and future-plan history records with optional dates, contractor names and CAD amounts require `HOMEOWNER_PROPERTY_RECORDS_ENABLED`, `HOMEOWNER_PROPERTY_RECORDS_DATABASE_READY` and the dependent [SQL proposal](./proposals/homeowner-property-records.sql). Amounts may optionally be labelled actual, estimated or unspecified behind `HOMEOWNER_PROPERTY_RECORD_COST_BASIS_ENABLED`, `HOMEOWNER_PROPERTY_RECORD_COST_BASIS_DATABASE_READY` and the additional [SQL proposal](./proposals/homeowner-property-record-cost-basis.sql). Labels and records remain owner assertions, not verified accounting. An old client changing an amount without a classification clears its label rather than guessing; edits that leave the amount unchanged preserve it. With `HOMEOWNER_PROPERTY_RECORD_PROJECT_LINKS_ENABLED`, `HOMEOWNER_PROPERTY_RECORD_PROJECT_LINKS_DATABASE_READY` and the dependent [SQL proposal](./proposals/homeowner-property-record-projects.sql), owners can explicitly link each history entry to an owned project assigned to the same property and view linked history from that project. Moving or unlinking the project removes these associations, not the underlying history. The separately gated property-file preparation requires `HOMEOWNER_PROPERTY_DOCUMENTS_ENABLED`, `HOMEOWNER_PROPERTY_DOCUMENTS_DATABASE_READY` and the dependent [SQL proposal](./proposals/homeowner-property-documents.sql). Uploads additionally require the gated storage reconciliation described below. Do not enable until private storage cost/configuration and retention are approved, real recovery/account-deletion behavior is verified, and the migration is separately approved. Documents must be removed before deleting a property; deletion of the property otherwise removes history and associations, not projects. Labels are not proof of property ownership. Verified contractor/cost history, portability and a complete permanent Passport remain to build. |
-| Unified assistant | **PARTIAL** | The existing assistant provides conditional timeline, property, manually labelled costs, private-file and shared-photo guidance. No-model homeowner shortcuts include “open my project timeline”, “open my properties”, “open my property history” and “open my renovation passport”; both roles can ask to open shared project photos. Contractors can also use “open my private project timeline” to reach private customers. Shortcuts navigate to the existing areas without spending AI credits or silently discarding an attached photo. It cannot inspect or confirm records and does not claim that the organizer is a complete Passport. |
+| Unified assistant | **PARTIAL** | The existing assistant provides role-aware model guidance and free no-model navigation. Homeowners can reach the Quick Estimator, contractor directory, job posting, quote comparison, estimates and Saved Projects; contractors can reach the Virtual Office, profile/categories, job board, quote workspace, customers, appointments, finances/receipts and AutoPilot. Navigation is handled before model use and does not spend AI credits; photo attachments are not silently discarded. The API prompt guides homeowners to use only supplied budget values and compare quotes for the same project, and clarifies that contractor financial records are manual, not complete profit or tax accounting. The assistant cannot inspect or confirm records and does not claim that the organizer is a complete Passport. |
 
 Focused mocked authorization/lifecycle and mobile UI tests for both increments,
 assistant validation and TypeScript passed locally; Prisma schema validation and client generation
@@ -1227,17 +1251,20 @@ available.
 
 | Priority | Feature | Current status and remaining work |
 | --- | --- | --- |
-| 1 | Unified renovation assistant | **PARTIAL:** Existing `AIAssistantPopup` and `/api/ai/assistant` support role-aware help, photo context, private job drafts and owned estimate, project, job, profile and quote context. This phase adds account-isolated, same-tab chat/notes/attachments/draft continuity, bounded earlier context, role-specific prompts, editable privately saved drafts, explicit contractor AI-credit confirmation and reviewed one-use text handoffs to the existing estimator and visualizer. Homeowners can explicitly attach a saved estimate or generated design to an existing owned project without replacing existing results. Guided AI remains gated. Cross-device conversation history, direct photo transfer and live acceptance testing remain outstanding. |
-| 2 | Advanced photo estimator and finished visualizer | **PARTIAL:** Existing Quick Estimator, photo uploads, `/visualizer`, generation and private Saved Project before/after concepts exist. Deeper workflow integration and advanced estimator/visualizer capabilities remain; image generation and usage limits retain existing controls. |
-| 3 | Renovation Inspiration Feed | **PARTIAL / GATED:** Existing Feed posts, images, comments, likes, saves, follows, moderation and product links are implemented. The Feed remains dependent on existing feature/database flags, approved migration and storage readiness. PR #31's daily bundle automation and its migration are not present on `live`. |
-| 4 | Amazon Associates and affiliate articles | **PARTIAL:** Existing product links, Amazon URL validation/disclosures, affiliate records, Blog and SEO review infrastructure exist. Complete approved product/article workflows and verification without automatically publishing or inventing commissions. |
-| 5 | Contractor AutoPilot and private virtual office | **PARTIAL / GATED:** Existing AutoPilot settings, conversation replies, usage controls and private drafting groundwork exist. A complete private virtual office is not established; keep automation and paid AI gates unchanged. |
-| 6 | Contractor CRM, scheduling and follow-ups | **PARTIAL:** Existing jobs, conversations, notifications, follow-up cron and gated appointments/calendar export provide a foundation. A full private contractor CRM, customer management and follow-up workflow remain to build. |
-| 7 | Receipt scanning, expenses and job profitability | **NOT IMPLEMENTED:** Stripe receipt links exist, but receipt scanning, expense records and per-job profitability are not established. Reuse existing jobs and contractor ownership; propose schema and spending controls before activation. |
-| 8 | Project management, milestones and quote comparison | **PARTIAL:** Existing Saved Projects, jobs, quotes and two-party job completion are present. Homeowners can compare up to three same-job quotes; default-off private timelines, shared milestone confirmations and assigned-job change requests are prepared. Centralized documents and private-contractor-project coverage remain outstanding. See the current classification above. |
-| 9 | Renovation Passport and multi-property accounts | **PARTIAL / DEFAULT OFF:** A proposed private property organizer associates existing homeowner Saved Projects with properties; complete renovation history, supporting documents and long-term retention remain outstanding. See the current classification above. |
-| 10 | Customer-facing voice receptionist | **NOT IMPLEMENTED:** Browser transcription for the visualizer exists, but it is not an inbound customer voice receptionist. Provider choice, consent, operating costs and approval remain open. |
-| 11 | iOS application | **PARTIAL:** The existing Capacitor configuration and iOS Xcode shell exist. An independently verified build, device behavior, release signing and App Store readiness remain unverified. |
+| 1 | Unified QuoteXbert assistant | **PARTIAL:** The existing `AIAssistantPopup` and `/api/ai/assistant` support role-aware guidance, photo context, private job drafts and owned estimate, project, job, profile and quote context. The current increment adds no-model navigation for existing homeowner and contractor workflows and extends budget, quote-comparison and finance guidance. Guided AI remains gated and contractor model calls require the existing prepaid-credit approval. Cross-device history, direct photo transfer and end-to-end acceptance remain outstanding. |
+| 2 | Contractor Virtual Office and AI AutoPilot | **PARTIAL / GATED:** Existing contractor customers, private projects, scheduling, finances, job board, settings and AutoPilot controls are the foundation. Complete only genuinely missing functionality within those systems; preserve manual free workflows and do not enable paid automation or external communications. |
+| 3 | Affordable prepaid AI credits | **PARTIAL / DEFAULT OFF:** Separate lead and AI credit ledgers, reservations, settlement and purchase groundwork exist. Complete the approved affordable prepaid AI-credit experience without merging balances, changing unapproved prices, or enabling billing/spending flags prematurely. |
+| 4 | Inspiration Feed | **PARTIAL / GATED:** Existing posts, images, comments, likes, saves, follows, moderation and product links are implemented. Keep publishing dependent on existing feature/database flags, approved migration and storage readiness; no paid generation or automatic publishing is enabled. |
+| 5 | Automatic SEO blog functionality | **PARTIAL / GATED:** Existing topics, SEO metadata, editorial review and gated publishing infrastructure exist. Complete the approved automation using existing workflows; keep schedules, paid generation and production schema changes disabled until separately approved. |
+| 6 | Amazon affiliate integration | **PARTIAL:** Existing approved product links, URL validation/disclosures, affiliate records and recommendation paths exist. Complete approved product/article coverage and dependable reporting without scraping, restricted imagery, automatic publishing or fabricated commissions. |
+| 7 | AI voice receptionist | **NOT IMPLEMENTED:** Browser transcription for the visualizer exists, but it is not an inbound customer voice receptionist. Provider, consent, operating costs and approval remain open. |
+| 8 | iOS application | **PARTIAL:** Existing Capacitor configuration and iOS shell exist. An independently verified build, device behavior, release signing and App Store readiness remain unverified. |
+
+Further Renovation Passport development and advanced multiple-property
+expansion are **DEFERRED, not cancelled**. Preserve existing code and completed
+functionality without starting further expansion. Existing project,
+milestone, completion and quote-comparison workflows remain in place; do not
+rebuild them as part of this priority sequence.
 
 ### Requested draft PR reconciliation
 
@@ -1283,11 +1310,16 @@ untouched.
   fixed-price fallback. Focused tests cover these changes; a deployed end-to-end
   assistant, estimator, visualizer and project journey still requires production
   availability and appropriate AI authorization.
-- **Previous next priority (superseded by current priority above):** advance the existing photo estimator and finished
-  visualizer. Assess the current estimator/visualizer capabilities and saved
-  project media flow, then add focused photo-to-design and estimate refinement
-  improvements using the existing services. Any new paid usage or schema change
-  remains subject to owner approval.
+- This assistant increment adds local navigation to existing homeowner
+  estimator, job posting, contractor discovery, quote comparison and saved
+  project pages, and contractor profile, jobs, quotes, customer, appointment,
+  finance, Virtual Office and AutoPilot pages. These navigation requests do not
+  call the model or request credits. Model-powered guidance continues through
+  the existing API and its current controls.
+- **Next roadmap priority after this increment:** complete genuinely missing
+  Contractor Virtual Office and AI AutoPilot functionality using existing
+  components and models. This increment stops here; no work on that next
+  feature is included.
 
 ## Marketplace transition checkpoint — 2026-12-09
 

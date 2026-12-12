@@ -1,5 +1,46 @@
 # QuoteXbert development handoff
 
+## Development continuation — unified assistant navigation
+
+This increment is on `development/unified-quote-assistant`, based on `live` at
+`b1aaa5c`. The existing `AIAssistantPopup`, `/api/ai/assistant` and assistant
+navigation helpers remain authoritative; no parallel assistant or workflow
+was created.
+
+The popup now provides free, no-model routes for homeowner estimator access,
+contractor discovery, job posting, quote comparison, estimates and Saved
+Projects, plus contractor Virtual Office, profile/categories, jobs, quotes,
+customers, appointments, finances/receipts and AutoPilot. Recognized
+navigation is handled before model requests and contractor credit
+confirmations. Requests with attached photos continue through the existing
+photo-aware path instead of being silently treated as navigation. The API's
+existing role-specific prompt now covers quote comparison, homeowner budget
+limits, Virtual Office, and the difference between manually recorded financial
+amounts and received revenue. Manual navigation does not spend AI credits;
+model-powered contractor requests retain existing prepaid-credit approval and
+feature gates.
+
+Focused validation passed:
+
+- `.\node_modules\.bin\tsx.cmd scripts\ai-assistant-validation.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\assistant-visualizer-integration.test.ts`
+- `.\node_modules\.bin\tsx.cmd scripts\contractor-office-assistant.test.ts`
+- TypeScript project validation passed for 1,223 source files when excluding
+  stale generated `.next/types`.
+
+The standard `npm.cmd run typecheck` remains blocked by pre-existing generated
+route types for optional `GET(request?: Request)` parameters in the contractor
+appointments and customers routes. Those unrelated handlers were not changed.
+No database migration, production deployment, billing activation, paid-AI
+activation or external communication was performed. The production-restoration
+review branch and existing recovery checkout remain untouched. Preserve the
+uncommitted `scripts\marketplace-test-isolation.test.ts` modification.
+
+Renovation Passport and advanced multiple-property expansion remain
+**deferred, not cancelled**. After this assistant increment, the next roadmap
+priority is Contractor Virtual Office and AI AutoPilot; stop here and do not
+begin that next feature.
+
 ## Live continuation — private project completion
 
 The private completion increment continues from the verified `live` starting
