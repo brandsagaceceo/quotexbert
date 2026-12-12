@@ -6,6 +6,12 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Current development increment — voice receptionist foundation
 
+The existing assistant now also includes default-off, opt-in browser speech
+input and explicitly requested read-aloud. Transcripts require manual review
+and send through the existing assistant; no telephone provider is connected.
+The browser preview flag has not been enabled in production. See the
+[handoff](./DEVELOPMENT-HANDOFF.md#assistant-browser-voice-preview).
+
 From `90e6945`, prepared an offline, admin-authenticated planning sandbox
 using the existing unified assistant prompt, draft parser and navigation
 classifiers. It validates fictional consented callback requests and summaries
@@ -14,7 +20,7 @@ The disconnected Twilio signature adapter has no webhook or live provider.
 No number, telephone call, paid AI, notification, production migration or
 external communication was activated.
 
-**PARTIAL / NOT LIVE:** Two-way voice, inbound calls, saved settings and call
+**PARTIAL / NOT LIVE:** Natural real-time telephone conversation, inbound calls, saved settings and call
 history, summaries/notifications, authenticated account handoffs, real
 escalation, retention/deletion controls and enforced spending/call limits remain
 unimplemented. The sandbox is not a substitute for these. Complete and verify

@@ -1,5 +1,22 @@
 # QuoteXbert development handoff
 
+## Assistant browser voice preview
+
+The existing unified assistant has optional turn-by-turn browser dictation and
+user-initiated read-aloud. The `NEXT_PUBLIC_ASSISTANT_BROWSER_VOICE_ENABLED`
+build-time flag must explicitly be `true`; it is unset by default and has not
+been enabled in production. Starting the microphone is an explicit user action
+after a notice that the browser's speech provider may process audio. Recognized
+text goes into the existing input for review, never sends automatically, and
+uses the existing authentication, credit and job-approval flow when sent.
+Replies are read only when requested. Closing the assistant, changing
+authentication sessions or unmounting stops active browser speech. This is a
+browser preview, not telephone support, continuous conversation or an always-on
+receptionist; browser support and third-party speech processing vary.
+Focused browser-mock tests covered opt-in, transcription without sending,
+read-aloud, permission errors, size limits and cleanup; source TypeScript
+validation passed. No real microphone, telephony provider or AI request was used.
+
 ## Current increment — voice receptionist offline foundation
 
 Continued from `90e6945` on `development/unified-quote-assistant`. Existing
@@ -23,7 +40,7 @@ disconnected Twilio form-signature adapter is available for future integration;
 it has no public webhook and cannot receive calls.
 
 **This is preparation, not a 24/7 receptionist.** No telephone number,
-provider, realtime media bridge, speech synthesis, model session, call
+provider, realtime media bridge, telephone speech synthesis, telephone model session, call
 processing, customer authentication, human handoff, call record, notification,
 retention/deletion workflow, persistent settings, or enforceable budget and
 duration limit has been connected. The sandbox's cost calculator is not a

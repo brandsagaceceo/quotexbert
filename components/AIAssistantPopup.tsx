@@ -8,6 +8,7 @@ import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { getAssistantNavigationIntent, getContractorOfficeNavigationIntent } from '@/lib/ai-assistant-navigation';
 import { saveAssistantEstimatorHandoff, saveAssistantVisualizerHandoff } from '@/lib/assistant-visualizer-handoff';
 import { buildAssistantHistory, buildAssistantProjectBrief, clearAssistantConversation, readAssistantConversation, saveAssistantConversation } from '@/lib/assistant-conversation';
+import AssistantVoiceControls from '@/components/AssistantVoiceControls';
 
 interface Message {
   role: 'assistant' | 'user';
@@ -1426,6 +1427,14 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
 
           {/* Input */}
           <div className="p-4 border-t-2 border-gray-100 bg-white">
+            {process.env.NEXT_PUBLIC_ASSISTANT_BROWSER_VOICE_ENABLED === 'true' && (
+              <AssistantVoiceControls
+                input={inputValue}
+                onInputChange={setInputValue}
+                latestReply={[...messages].reverse().find((message) => message.role === 'assistant')?.content || ''}
+                disabled={assistantBusy || photoUploadBusy}
+              />
+            )}
             {guidedAiEnabled && isSignedIn && userType === 'homeowner' && (
               <div className="mb-2 flex items-center justify-between text-xs text-gray-600">
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 hover:bg-gray-50">
