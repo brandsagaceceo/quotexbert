@@ -87,8 +87,11 @@ disabled or changed. Preserve existing customers and services.
   control were available. The contractor then accepted that job and the
   application opened a conversation with QA Homeowner. A fictional manual
   quote for $750 ($500 labor and $250 materials) was sent and displayed as
-  Sent on the contractor side. Homeowner delivery and acceptance remain
-  unverified. No test message has been sent.
+  Sent on the contractor side. QA Homeowner also saw the sent $750 quote in
+  the matching conversation, confirming delivery. Attempts to open its details
+  through computer control produced no visible change; a manual check is
+  needed to distinguish an application issue from a control issue. Acceptance
+  remains unverified. No test message has been sent.
 - McAfee WebAdvisor reported blocking unidentified potentially risky content
   on the subscription page; no protection was disabled or bypassed. The exact
   blocked resource and its effect on checkout have not been established.
@@ -99,7 +102,7 @@ disabled or changed. Preserve existing customers and services.
   event destination, so independently registered destinations need matching
   endpoint-specific verification configuration. Actual production endpoint
   registration and signed delivery are unverified; no payment settings changed.
-- **Still blocked:** verify homeowner quote delivery and acceptance, two-way
+- **Still blocked:** verify homeowner quote details and acceptance, two-way
   messaging and project status updates, then Feed moderation and interactions
   with the required accounts. Verify application-level storage authorization,
   effective flags, cron behavior and rollback before requesting deployment
