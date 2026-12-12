@@ -60,7 +60,7 @@ mock("@/lib/openai-client", {
   OPENAI_MODELS: { homeownerAssistant: "model" },
   getOpenAIClient: () => ({ responses: { create: async () => {
     if (failure === "provider" || failure === "release") throw new Error("Provider unavailable");
-    return { output_text: JSON.stringify({ scope: "Work", estimatedLaborHours: 1, confidence: 0.8 }), usage: { input_tokens: 100, output_tokens: 20 } };
+    return { output_text: JSON.stringify({ scope: "Work", estimatedLaborHours: 1, confidence: 0.8, materials: [] }), usage: { input_tokens: 100, output_tokens: 20 } };
   } } }),
 });
 mock("@/lib/ai-credit-meter", {

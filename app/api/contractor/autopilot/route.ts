@@ -13,7 +13,12 @@ import {
 import {
   isContractorAutoPilotDatabaseReady,
   isContractorAutoPilotEnabled,
+  isContractorMaterialRatesEnabled,
 } from "@/lib/contractor-autopilot/flags";
+import {
+  parseContractorMaterialRates,
+  type ContractorMaterialRateInput,
+} from "@/lib/contractor-autopilot/material-rates";
 import { isAutoPilotEstimateQueueEnabled } from "@/lib/contractor-autopilot/estimate-queue";
 import {
   getAiCreditMeterConfig,
@@ -194,7 +199,8 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       );
     }
-    const [settings, profile, recentRuns] = await Promise.all([
+    const materialRatesAvailable = isContractorMaterialRatesEnabled();
+    const [settings, profile, recentRuns, materialRates] = await Promise.all([
       prisma.contractorAutoPilotSettings.findUnique({
         where: { contractorId: actorResult.contractor.id },
       }),
@@ -230,6 +236,13 @@ export async function GET(request: NextRequest) {
           },
         },
       }),
+      materialRatesAvailable
+        ? prisma.contractorAutoPilotMaterialRate.findMany({
+            where: { contractorId: actorResult.contractor.id },
+            orderBy: [{ label: "asc" }, { unit: "asc" }],
+            select: { id: true, label: true, unit: true, unitPriceCents: true },
+          })
+        : Promise.resolve([]),
     ]);
     const meterConfig = getAiCreditMeterConfig(
       getAutoPilotModel(),
@@ -249,6 +262,8 @@ export async function GET(request: NextRequest) {
         : null;
     return NextResponse.json({
       enabled: isContractorAutoPilotEnabled() && meterConfig !== null,
+      materialRatesAvailable,
+      materialRates,
       creditStatus,
       consultationOffersAvailable: areJobAppointmentsEnabled(),
       estimateApprovalsAvailable: isAutoPilotEstimateQueueEnabled(),
@@ -303,7 +318,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const bodyText = await request.text();
-  if (bodyText.length > 10_000) {
+  if (bodyText.length > 20_000) {
     return NextResponse.json(
       { error: "Settings request is too large." },
       { status: 413 },
@@ -326,6 +341,28 @@ export async function PATCH(request: NextRequest) {
   });
   if ("error" in parsed) {
     return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+  const bodyRecord =
+    body && typeof body === "object" && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : null;
+  const hasMaterialRates = Boolean(
+    bodyRecord &&
+      Object.prototype.hasOwnProperty.call(bodyRecord, "materialRates"),
+  );
+  let materialRates: ContractorMaterialRateInput[] | null = null;
+  if (hasMaterialRates) {
+    if (!isContractorMaterialRatesEnabled()) {
+      return NextResponse.json(
+        { error: "Contractor material pricing is not enabled in this environment." },
+        { status: 503 },
+      );
+    }
+    const parsedRates = parseContractorMaterialRates(bodyRecord?.materialRates);
+    if ("error" in parsedRates) {
+      return NextResponse.json({ error: parsedRates.error }, { status: 400 });
+    }
+    materialRates = parsedRates.rates;
   }
   if (parsed.data.preliminaryQuoteDraftsEnabled === true && !isAutoPilotEstimateQueueEnabled()) {
     return NextResponse.json(
@@ -421,17 +458,71 @@ export async function PATCH(request: NextRequest) {
         ? { businessHours: scheduleToJson(businessHours) }
         : {}),
     };
-    const settings = await prisma.contractorAutoPilotSettings.upsert({
-      where: { contractorId: actorResult.contractor.id },
-      create: {
-        contractorId: actorResult.contractor.id,
-        ...data,
-      },
-      update: {
-        ...data,
-        settingsRevision: { increment: 1 },
-      },
-    });
+    const saveSettings = (tx: Prisma.TransactionClient) =>
+      tx.contractorAutoPilotSettings.upsert({
+        where: { contractorId: actorResult.contractor.id },
+        create: {
+          contractorId: actorResult.contractor.id,
+          ...data,
+        },
+        update: {
+          ...data,
+          settingsRevision: { increment: 1 },
+        },
+      });
+    let settings: Awaited<
+      ReturnType<typeof prisma.contractorAutoPilotSettings.upsert>
+    >;
+    const ratesToSave = materialRates;
+    if (ratesToSave) {
+      settings = await prisma.$transaction(
+        async (tx) => {
+          const existing = await tx.contractorAutoPilotMaterialRate.findMany({
+            where: { contractorId: actorResult.contractor.id },
+            select: { id: true },
+          });
+          const existingIds = new Set(existing.map((rate) => rate.id));
+          if (
+            ratesToSave.some(
+              (rate) => rate.id !== undefined && !existingIds.has(rate.id),
+            )
+          ) {
+            throw new Error("MATERIAL_RATE_OWNERSHIP_CHANGED");
+          }
+          await tx.contractorAutoPilotMaterialRate.deleteMany({
+            where: { contractorId: actorResult.contractor.id },
+          });
+          for (const rate of ratesToSave) {
+            const rateData = {
+              label: rate.label,
+              unit: rate.unit,
+              unitPriceCents: rate.unitPriceCents,
+            };
+            await tx.contractorAutoPilotMaterialRate.create({
+              data: {
+                ...(rate.id ? { id: rate.id } : {}),
+                contractorId: actorResult.contractor.id,
+                ...rateData,
+              },
+            });
+          }
+          return saveSettings(tx);
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } else {
+      settings = await prisma.contractorAutoPilotSettings.upsert({
+        where: { contractorId: actorResult.contractor.id },
+        create: {
+          contractorId: actorResult.contractor.id,
+          ...data,
+        },
+        update: {
+          ...data,
+          settingsRevision: { increment: 1 },
+        },
+      });
+    }
     return NextResponse.json({
       settings: {
         ...DEFAULT_AUTO_PILOT_SETTINGS,
@@ -441,6 +532,24 @@ export async function PATCH(request: NextRequest) {
       },
     });
   } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "MATERIAL_RATE_OWNERSHIP_CHANGED"
+    ) {
+      return NextResponse.json(
+        { error: "A material rate changed ownership; refresh and try again." },
+        { status: 409 },
+      );
+    }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      (error.code === "P2002" || error.code === "P2034")
+    ) {
+      return NextResponse.json(
+        { error: "Material rates changed while saving. Refresh and try again." },
+        { status: 409 },
+      );
+    }
     console.error("[CONTRACTOR AUTOPILOT] Failed to save settings", {
       errorType: error instanceof Error ? error.name : "UnknownError",
     });

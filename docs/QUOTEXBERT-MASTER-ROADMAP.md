@@ -4,29 +4,34 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
-## Current development branch — unified assistant navigation
+## Current development increment — Contractor Virtual Office and AI AutoPilot
 
-The existing `AIAssistantPopup` and `/api/ai/assistant` remain the single
-assistant implementation. This development increment adds free, role-aware
-navigation to existing homeowner and contractor workflows and extends the
-assistant's existing API prompt with budget-planning, quote-comparison and
-contractor-finance guidance. Recognized navigation is handled locally before
-the model path; it does not spend AI credits. Model-powered contractor
-assistance retains the existing explicit prepaid-credit approval and feature
-gates. No schema, billing, production or external-communication changes are
-included.
+Continued on `development/unified-quote-assistant` from `4d5c68f`. The existing
+CRM, customer inquiries, appointments, quotes, follow-ups, finance/receipt
+tracking, profitability tools and AutoPilot remain authoritative; this
+increment adds no parallel office or quote system. Contractors can maintain a
+private catalog of up to 50 CAD material unit prices and use it in the existing
+free preliminary calculator. A task-approved AI preliminary estimate can use
+only catalog rate IDs, stores material lines and labor/material totals in the
+existing private quote draft, and remains unsent for contractor review.
+Manual pricing and calculations do not require a subscription or AI credits.
 
-Development is on `development/unified-quote-assistant`, based on `live` at
-`b1aaa5c`. The production-restoration review branch is preserved. Further
-Renovation Passport development and advanced multiple-property expansion remain
-deferred, not cancelled. The next roadmap priority after this increment is
-Contractor Virtual Office and AI AutoPilot. Do not begin it as part of this
-change.
+The material-rate table is an unapplied proposal. Both
+`CONTRACTOR_AUTOPILOT_MATERIAL_RATES_ENABLED` and
+`CONTRACTOR_AUTOPILOT_MATERIAL_RATES_DATABASE_READY` remain off until its
+schema is reviewed and approved and the database is verified. AI estimates
+remain subject to the existing separate task-approval, prepaid-credit,
+spending and AutoPilot gates. No production migration, billing change, paid-AI
+activation or external communication was performed. Renovation Passport and
+advanced multiple-property expansion remain deferred, not cancelled. This
+feature increment is complete; no subsequent feature has been started.
 
-Focused assistant navigation tests passed. TypeScript validation passed for
-the 1,223 project source files when excluding stale generated `.next/types`;
-the standard typecheck still reports unrelated optional-request signature
-errors in those generated route types, documented in the development handoff.
+Focused material-rate policy, ownership/gate, estimate-approval, quote-draft
+and settings UI tests passed. Prisma schema validation and client generation
+passed without connecting to a database. Standard TypeScript checking reports
+only the pre-existing stale `.next/types` optional-request errors for
+contractor appointments and customers; source-only validation is recorded in
+the development handoff.
 
 ## Live feature increment — private project completion
 
@@ -230,7 +235,7 @@ The shared-photo and property-history assistant shortcuts passed focused
 no-model/no-credit and attached-photo checks; guidance does not enable these
 gated capabilities or access their records.
 
-## Contractor Virtual Office — development classification 2026-12-10
+## Contractor Virtual Office — current capability review
 
 This phase supersedes the earlier image, affiliate and content priorities;
 their remaining limitations stay recorded below. No production migration,
@@ -238,8 +243,8 @@ paid AI, unapproved billing or automatic external communication is enabled.
 
 | Requested capability | Classification | Existing foundation / remaining work |
 | --- | --- | --- |
-| AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours. An explicit Ontario city allowlist and manual handoff are prepared behind separate gates; the profile radius is not distance-verified or enforced. Retain existing credit and spending gates. |
-| Preliminary estimates, approval and takeover | **PREPARED / DEFAULT OFF** | Existing task-specific approvals and private quote drafts; per-conversation takeover and a manual preliminary subtotal calculator using saved AutoPilot rates or manually entered rates and optional charges are prepared. An opt-in AutoPilot run can queue an approval request; estimate generation and its reservation still require contractor approval. Real database concurrency and production remain unverified. |
+| AutoPilot responses, qualification, trades, service area, availability and rates | **PARTIAL / DISABLED** | Existing opt-in runner uses settings, profile, category and business hours. Labour rates are saved in existing settings; contractor-configured material prices now use a separate private, default-off catalog and the existing free preliminary calculator. An explicit Ontario city allowlist and manual handoff are prepared behind separate gates; the profile radius is not distance-verified or enforced. Retain existing credit and spending gates. |
+| Preliminary estimates, approval and takeover | **PREPARED / DEFAULT OFF** | Existing task-specific approvals create unsent private quote drafts only after the contractor explicitly approves the maximum prepaid-credit charge. Estimates now include configured material-rate lines and preserve labour/material totals in the existing quote model; only listed catalog IDs/prices are accepted, and contractors review before sharing. Per-conversation takeover remains in place. Real database concurrency and production remain unverified. |
 | Separate prepaid AI credits | **IMPLEMENTED / DISABLED** | Existing AI wallet and meter are separate from lead credits; retain existing gates and do not activate billing. |
 | Private customer records, external inquiries, notes, status and follow-ups | **PARTIAL / DEFAULT OFF** | Private manual, external and linked-project records, one-use inquiry links, editable summary notes, dated note history, status, follow-up dates, gated in-app reminders and private projects are prepared; external-provider integration and database-backed verification remain outstanding. |
 | Appointment calendar and confirmations | **PARTIAL / GATED** | One contractor calendar combines assigned marketplace jobs and private customer appointments, with monthly pagination, optional private-project links, rescheduling, manually shared customer-confirmation links, manual confirmation and calendar export. Real database concurrency checks remain outstanding. |
@@ -712,14 +717,18 @@ and edit revenue received and actual or planned expenses, delete entries and
 save a manual quoted value for estimated profit. The planning value is not a
 quote document, is not synchronized with one and is never recorded as revenue.
 When AutoPilot settings are available, a contractor can enter estimated hours
-to calculate a labor-only amount using their saved hourly rate and minimum
-callout. Optional manually entered materials, subcontractor and other selling
-charges can be added to a preliminary subtotal. Tax and markup are not added
-automatically, and these charges do not create expense entries. The value is
-not saved until explicitly reviewed and saved; planned costs must be recorded
-separately. This is not a quote document, uses no AI or credits and sends
-nothing. Focused mocked-browser and existing rate-policy checks passed;
-production is unverified.
+to calculate labour using their saved hourly rate and minimum callout.
+Contractor-configured CAD material unit prices can be multiplied by manually
+entered quantities; optional additional material, subcontractor and other
+selling charges can also be added. Tax and markup are not added automatically,
+and these customer prices do not create expense entries. The free manual
+calculation uses no AI or credits, creates no quote and sends nothing. AI
+estimates can use the same private catalog only after separate task approval and
+credit reservation; resulting drafts require contractor review. The catalog
+requires the unapplied
+[material-rate SQL proposal](./proposals/contractor-autopilot-material-rates.sql)
+and both default-off material-rate flags before it can be used. Production is
+unverified.
 Only recorded amounts contribute to actual profit. Private-project receipt
 photos use the same private upload and local suggestion workflow as job
 receipts, but remain disabled behind the existing receipt gate and additional

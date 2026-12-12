@@ -61,6 +61,7 @@ model User {
   // Relations
   contractorProfile    ContractorProfile?
   autoPilotSettings    ContractorAutoPilotSettings?
+  autoPilotMaterialRates ContractorAutoPilotMaterialRate[]
   autoPilotRuns        ContractorAutoPilotRun[] @relation("ContractorAutoPilotRuns")
   aiTaskApprovals      ContractorAiTaskApproval[] @relation("ContractorAiTaskApprovals")
   privateCustomers     ContractorCustomer[] @relation("ContractorCustomerOwner")
@@ -1136,6 +1137,21 @@ model ContractorAutoPilotSettings {
   updatedAt                       DateTime @updatedAt
 
   @@map("contractor_autopilot_settings")
+}
+
+model ContractorAutoPilotMaterialRate {
+  id              String   @id @default(cuid())
+  contractorId    String
+  contractor      User     @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  label           String   @db.VarChar(100)
+  unit            String   @db.VarChar(32)
+  unitPriceCents  Int
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([contractorId, label, unit])
+  @@index([contractorId, updatedAt])
+  @@map("contractor_autopilot_material_rates")
 }
 
 model ContractorAutoPilotConversationPause {

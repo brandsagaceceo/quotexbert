@@ -279,7 +279,7 @@ export function parseAutoPilotSettingsPatch(
     }
   }
 
-  if (Object.keys(data).length === 0) {
+  if (Object.keys(data).length === 0 && !("materialRates" in value)) {
     return { error: "No valid AutoPilot settings were provided." };
   }
   return { data };

@@ -1,6 +1,54 @@
 # QuoteXbert development handoff
 
-## Development continuation — unified assistant navigation
+## Current continuation — Contractor Virtual Office material pricing
+
+Continued on `development/unified-quote-assistant` from `4d5c68f`. The existing
+CRM, customer inquiries, appointment calendar, quote workspace, follow-ups,
+finance/receipt tracking, profitability reporting and AI AutoPilot are reused;
+no duplicate office or quote implementation was introduced.
+
+The genuine gap was saved contractor-configured material pricing. Added a
+private catalog of up to 50 CAD customer unit prices, a free local quantity
+calculator, and configured material lines in the existing task-approved
+preliminary quote workflow. The AI receives rates only in the estimate input,
+may select only known rate IDs and quantities, and the result is stored as a
+private draft with existing labour/material cost fields and `QuoteItem` lines.
+The contractor must approve the maximum prepaid-credit charge before model
+generation and review the draft before sharing. Catalog changes advance the
+existing settings revision so pending estimate requests cannot use stale
+rates. Manual configuration and calculations use no subscription or AI
+credits.
+
+Added [the material-rate SQL proposal](./proposals/contractor-autopilot-material-rates.sql);
+it is unapplied. Keep `CONTRACTOR_AUTOPILOT_MATERIAL_RATES_ENABLED` and
+`CONTRACTOR_AUTOPILOT_MATERIAL_RATES_DATABASE_READY` off until the exact schema
+is reviewed and approved, migration history/recovery are verified, and the
+target database is confirmed. Existing AutoPilot, estimate-approval, prepaid
+credit and spending gates remain independently required for AI estimates.
+No production migration, billing change, paid-AI activation or external
+communication was performed.
+
+Focused validation:
+
+- `npx.cmd tsx scripts\contractor-material-rates-policy.test.ts`
+- `npx.cmd tsx scripts\contractor-autopilot-material-rates-route.test.ts`
+- `npx.cmd tsx scripts\contractor-ai-task-approvals-policy.test.ts`
+- `npx.cmd tsx scripts\autopilot-estimate-queue.test.ts`
+- `npx.cmd tsx scripts\contractor-estimate-recovery.test.ts`
+- `npx.cmd tsx scripts\autopilot-estimate-settings-ui.test.ts`
+- `npx.cmd prisma validate` and `npx.cmd prisma generate` with a local
+  validation-only URL; no database connection or migration was used.
+
+The standard `npx.cmd tsc --noEmit --pretty false` reports only the known stale
+`.next/types` optional-request errors in contractor appointments and customers;
+the new source errors found during implementation were fixed. Source-only
+TypeScript validation passed for 1,226 project files after excluding those
+stale generated types. Preserve the unrelated
+`scripts\marketplace-test-isolation.test.ts` modification and the existing
+recovery checkout. Commit and push this increment to the development branch,
+then stop; do not start another feature.
+
+## Previous increment — unified assistant navigation
 
 This increment is on `development/unified-quote-assistant`, based on `live` at
 `b1aaa5c`. The existing `AIAssistantPopup`, `/api/ai/assistant` and assistant
@@ -37,9 +85,8 @@ review branch and existing recovery checkout remain untouched. Preserve the
 uncommitted `scripts\marketplace-test-isolation.test.ts` modification.
 
 Renovation Passport and advanced multiple-property expansion remain
-**deferred, not cancelled**. After this assistant increment, the next roadmap
-priority is Contractor Virtual Office and AI AutoPilot; stop here and do not
-begin that next feature.
+**deferred, not cancelled**. The next increment was Contractor Virtual Office
+and AI AutoPilot, now documented at the top of this handoff.
 
 ## Live continuation — private project completion
 
@@ -467,11 +514,13 @@ default-off `CONTRACTOR_CUSTOMER_PROJECT_FINANCES_ENABLED` and
 are planning numbers, not quote documents or received revenue; the screen
 separates estimated profit from profit based on recorded revenue and expenses.
 When AutoPilot settings and a saved hourly rate are available, contractors can
-manually calculate a labor-only amount from entered hours and the existing
-minimum callout. It excludes materials, taxes, markup and final scope. Applying
-it only fills the planning-value form; a separate save is required, and no AI,
-credits or customer communication are involved. Focused mocked-browser and
-rate-policy checks passed; production is unverified.
+manually calculate labour from entered hours and the existing minimum callout.
+The new contractor-owned material-rate catalog can add priced quantities to
+that free planning subtotal; additional charges, taxes and markup remain
+separate. Applying the subtotal only fills the planning-value form; a separate
+save is required, and no AI, credits or customer communication are involved.
+The material catalog is gated by its unapplied SQL proposal and separate
+database/feature flags.
 Private-project receipt photos reuse the existing private upload and local
 suggestion workflow but remain disabled behind the receipt gate and default-off
 `CONTRACTOR_CUSTOMER_PROJECT_RECEIPTS_ENABLED` and

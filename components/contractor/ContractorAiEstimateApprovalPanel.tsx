@@ -17,7 +17,16 @@ type ApprovalTask = {
     id: string;
     title: string;
     totalCost: number;
+    laborCost: number;
+    materialCost: number;
     scope: string;
+    items: Array<{
+      id: string;
+      description: string;
+      quantity: number;
+      unitPrice: number;
+      totalPrice: number;
+    }>;
   } | null;
 };
 
@@ -163,6 +172,21 @@ export default function ContractorAiEstimateApprovalPanel({
             <p className="mt-1">
               CAD ${task.quote?.totalCost.toFixed(2)} · private draft
             </p>
+            <p className="mt-1 text-slate-600">
+              Labor CAD ${task.quote?.laborCost.toFixed(2)} · materials CAD $
+              {task.quote?.materialCost.toFixed(2)}
+            </p>
+            {task.quote?.items.length ? (
+              <ul className="mt-2 space-y-1 text-slate-600">
+                {task.quote.items.map((item) => (
+                  <li key={item.id}>
+                    {item.description}: {item.quantity} × CAD $
+                    {item.unitPrice.toFixed(2)} = CAD $
+                    {item.totalPrice.toFixed(2)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <p className="mt-1 text-slate-600">{task.quote?.scope}</p>
             <p className="mt-2 text-xs text-slate-500">
               Charged {task.creditsCharged.toLocaleString()} credits. Review and

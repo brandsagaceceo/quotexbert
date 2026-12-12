@@ -29,15 +29,52 @@ assert.deepEqual(
     scope: "  Labor only  ",
     estimatedLaborHours: 4,
     confidence: 0.8,
-  }),
-  { scope: "Labor only", estimatedLaborHours: 4, confidence: 0.8 },
+    materials: [],
+  }, new Set()),
+  {
+    scope: "Labor only",
+    estimatedLaborHours: 4,
+    confidence: 0.8,
+    materials: [],
+  },
+  "labor estimates remain valid without a configured material catalog",
+);
+assert.deepEqual(
+  parseEstimateOutput(
+    {
+      scope: "Work",
+      estimatedLaborHours: 4,
+      confidence: 0.8,
+      materials: [{ rateId: "rate-1", quantity: 2.5 }],
+    },
+    new Set(["rate-1"]),
+  )?.materials,
+  [{ rateId: "rate-1", quantity: 2.5 }],
+  "only configured material rate IDs can be selected",
 );
 assert.equal(
-  parseEstimateOutput({
-    scope: "labor",
-    estimatedLaborHours: 0,
-    confidence: 1,
-  }),
+  parseEstimateOutput(
+    {
+      scope: "Work",
+      estimatedLaborHours: 4,
+      confidence: 0.8,
+      materials: [{ rateId: "unconfigured", quantity: 1 }],
+    },
+    new Set(["rate-1"]),
+  ),
+  null,
+  "an unconfigured material cannot enter an estimate",
+);
+assert.equal(
+  parseEstimateOutput(
+    {
+      scope: "labor",
+      estimatedLaborHours: 0,
+      confidence: 1,
+      materials: [],
+    },
+    new Set(),
+  ),
   null,
   "invalid estimates cannot be saved as drafts",
 );

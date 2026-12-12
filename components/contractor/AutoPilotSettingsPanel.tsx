@@ -50,6 +50,12 @@ type Activity = {
   creditsCharged: number;
   createdAt: string;
 };
+type MaterialRateDraft = {
+  id?: string;
+  label: string;
+  unit: string;
+  unitPrice: string;
+};
 type ServiceProfile = {
   companyName: string;
   trade: string;
@@ -122,6 +128,8 @@ export default function AutoPilotSettingsPanel() {
   const [minimumCallout, setMinimumCallout] = useState("");
   const [dailyLimit, setDailyLimit] = useState("");
   const [monthlyLimit, setMonthlyLimit] = useState("");
+  const [materialRates, setMaterialRates] = useState<MaterialRateDraft[]>([]);
+  const [materialRatesAvailable, setMaterialRatesAvailable] = useState(false);
   const [featureReady, setFeatureReady] = useState(false);
   const [consultationOffersAvailable, setConsultationOffersAvailable] =
     useState(false);
@@ -142,6 +150,22 @@ export default function AutoPilotSettingsPanel() {
         setSettings(data.settings as AutoPilotSettings);
         setActivity(data.recentActivity ?? []);
         setServiceProfile(data.serviceProfile ?? null);
+        setMaterialRatesAvailable(data.materialRatesAvailable === true);
+        setMaterialRates(
+          (data.materialRates ?? []).map(
+            (rate: {
+              id: string;
+              label: string;
+              unit: string;
+              unitPriceCents: number;
+            }) => ({
+              id: rate.id,
+              label: rate.label,
+              unit: rate.unit,
+              unitPrice: cadInput(rate.unitPriceCents),
+            }),
+          ),
+        );
         setFeatureReady(data.enabled === true);
         setConsultationOffersAvailable(
           data.consultationOffersAvailable === true,
@@ -191,6 +215,29 @@ export default function AutoPilotSettingsPanel() {
         minimumCalloutFeeCents: parseCad(minimumCallout),
         dailyCreditLimit: parseCreditLimit(dailyLimit),
         monthlyCreditLimit: parseCreditLimit(monthlyLimit),
+        ...(materialRatesAvailable
+          ? {
+              materialRates: materialRates.map((rate) => {
+                const unitPriceCents = parseCad(rate.unitPrice);
+                if (
+                  !rate.label.trim() ||
+                  !rate.unit.trim() ||
+                  unitPriceCents === null ||
+                  unitPriceCents > 1_000_000_000
+                ) {
+                  throw new Error(
+                    "Enter a material name, unit, and valid CAD unit price.",
+                  );
+                }
+                return {
+                  ...(rate.id ? { id: rate.id } : {}),
+                  label: rate.label.trim(),
+                  unit: rate.unit.trim(),
+                  unitPriceCents,
+                };
+              }),
+            }
+          : {}),
       };
       const response = await fetch("/api/contractor/autopilot", {
         method: "PATCH",
@@ -517,6 +564,111 @@ export default function AutoPilotSettingsPanel() {
           />
         </label>
       </div>
+
+      {materialRatesAvailable && (
+        <div className="space-y-3 rounded-lg border border-slate-200 p-4">
+          <div>
+            <h3 className="font-semibold text-slate-900">
+              Configured material prices
+            </h3>
+            <p className="mt-1 text-sm text-slate-600">
+              Save customer-facing CAD unit prices for free. They are used only
+              in manual planning or an AI estimate you explicitly approve; no
+              tax, markup, purchase or expense is added automatically.
+            </p>
+          </div>
+          {materialRates.map((rate, index) => (
+            <div
+              key={rate.id ?? `new-${index}`}
+              className="grid gap-3 sm:grid-cols-[1fr_0.7fr_0.8fr_auto]"
+            >
+              <label className="text-sm font-medium text-slate-800">
+                Material
+                <input
+                  value={rate.label}
+                  maxLength={100}
+                  onChange={(event) =>
+                    setMaterialRates((current) =>
+                      current.map((item, itemIndex) =>
+                        itemIndex === index
+                          ? { ...item, label: event.target.value }
+                          : item,
+                      ),
+                    )
+                  }
+                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2.5"
+                  placeholder="Drywall"
+                />
+              </label>
+              <label className="text-sm font-medium text-slate-800">
+                Unit
+                <input
+                  value={rate.unit}
+                  maxLength={32}
+                  onChange={(event) =>
+                    setMaterialRates((current) =>
+                      current.map((item, itemIndex) =>
+                        itemIndex === index
+                          ? { ...item, unit: event.target.value }
+                          : item,
+                      ),
+                    )
+                  }
+                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2.5"
+                  placeholder="sheet"
+                />
+              </label>
+              <label className="text-sm font-medium text-slate-800">
+                Price (CAD/unit)
+                <input
+                  inputMode="decimal"
+                  value={rate.unitPrice}
+                  onChange={(event) =>
+                    setMaterialRates((current) =>
+                      current.map((item, itemIndex) =>
+                        itemIndex === index
+                          ? { ...item, unitPrice: event.target.value }
+                          : item,
+                      ),
+                    )
+                  }
+                  className="mt-1 block w-full rounded-lg border border-slate-300 p-2.5"
+                  placeholder="0.00"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setMaterialRates((current) =>
+                    current.filter((_, itemIndex) => itemIndex !== index),
+                  )
+                }
+                className="self-end rounded-md border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-700"
+                aria-label={`Remove ${rate.label || "material"} rate`}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            disabled={materialRates.length >= 50}
+            onClick={() =>
+              setMaterialRates((current) => [
+                ...current,
+                { label: "", unit: "", unitPrice: "" },
+              ])
+            }
+            className="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
+          >
+            Add material rate
+          </button>
+          <p className="text-xs text-slate-500">
+            Up to 50 rates. Saving changes invalidates pending estimate approvals
+            so they cannot use stale prices.
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
         <button

@@ -7,6 +7,13 @@ export function isContractorAutoPilotDatabaseReady(): boolean {
   );
 }
 
+export function isContractorMaterialRatesEnabled(): boolean {
+  return (
+    process.env.CONTRACTOR_AUTOPILOT_MATERIAL_RATES_ENABLED === "true" &&
+    process.env.CONTRACTOR_AUTOPILOT_MATERIAL_RATES_DATABASE_READY === "true"
+  );
+}
+
 export function isContractorAutoPilotEnabled(): boolean {
   return (
     process.env.CONTRACTOR_AUTOPILOT_ENABLED === "true" &&
