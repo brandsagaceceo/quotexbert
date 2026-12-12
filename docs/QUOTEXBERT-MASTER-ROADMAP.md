@@ -6,12 +6,23 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Current development increment — voice receptionist foundation
 
+Added an unhosted, default-off Twilio inbound/consent and WebSocket gateway
+factory with short-lived signed tickets, one-use reservation claims, bounded
+buffers and a media-session deadline. An isolated loopback test exercises
+synthetic audio, replay rejection and backpressure. A separately gated,
+production-disabled OpenAI Realtime connector uses the existing client and
+official endpoint but is not wired to a running service. No real call or paid
+request was made. This is not a working 24/7 service or a proven hard
+telephony/spending limit. The
+[handoff](./DEVELOPMENT-HANDOFF.md#voice-gateway-and-inbound-preview-foundation)
+lists the remaining integration, privacy and approval blockers.
+
 Prepared default-off, non-production-only persistent administration for
 settings, consented call records, estimated retained-record costs and manual
 deletion. A separate preview reservation ledger reuses analytics with
 serializable transactions and duplicate protection. The migration is
 unapplied; database and concurrency behavior have only been mocked. Neither
-ledger nor settings are connected to calls; there is no live call writer,
+ledger nor settings are connected to live calls; there is no live call writer,
 automatic retention or spend enforcement. See the
 [handoff](./DEVELOPMENT-HANDOFF.md#voice-receptionist-preview-administration).
 

@@ -1,11 +1,37 @@
 # QuoteXbert development handoff
 
+## Voice gateway and inbound preview foundation
+
+Added a disconnected HTTP/WebSocket gateway factory for signed Twilio inbound
+requests, explicit keypad consent, time-limited signed stream tickets and
+one-use reservation claims before connecting a realtime socket. It bounds
+startup and socket buffers, closes the media session at its deadline and
+rejects replayed tickets. A separate OpenAI Realtime connector uses the existing
+OpenAI client and a fixed official endpoint; it requires preview database
+readiness, `VOICE_RECEPTIONIST_PREVIEW_REALTIME_ENABLED=true` and an explicitly
+configured `VOICE_RECEPTIONIST_REALTIME_MODEL`. Production is rejected.
+The connector is not wired to an application route or process, and neither
+setting was enabled. No telephone, paid AI request or external communication
+was started. Loopback and mocked tests use fictional data only.
+
+**Do not activate this gateway.** The socket deadline is not a verified
+provider-side call hang-up, particularly during consent, crashes or outages.
+The configured reservation is not a verified upper bound on all provider
+charges, and unresolved reservations remain held. Verify Twilio handshake URL
+normalization, real provider compatibility and hang-up behavior, establish
+conservative spend limits and reconciliation, and test serializable claims in
+an isolated PostgreSQL database before seeking separate activation approval.
+Call storage, consented callbacks, summaries and staff notifications are not
+connected; authenticated account handoff, explicit job-draft approval and
+automatic retention are also still missing. No production migration is approved.
+
 ## Voice receptionist preview administration
 
 The existing analytics infrastructure also holds a preview-only reservation
 ledger with serializable transactions, duplicate-call rejection, unresolved
 reservations carried across months and explicit overrun reporting. The admin
-preview shows held/remaining amounts. This is not connected to a call and
+preview shows held/remaining amounts. The reservation and one-use claim can be
+injected into the isolated gateway but are not wired to live calls and
 cannot establish a provider-cost ceiling: a future gateway must establish and
 enforce a defensible upper bound including all provider charges, and handle
 hang-up and failed settlement. Concurrent transactions have only been tested
@@ -49,8 +75,8 @@ The host must authenticate provider connections, obtain consent and reserve
 spending before opening a model socket. Focused protocol tests use synthetic
 audio only; no provider socket, call or paid request was opened.
 
-This is not yet a callable service: no webhook, WebSocket host, atomic spend
-reservation, hard hang-up, callback queue, account handoff, automatic retention
+This is not yet a callable service: the gateway factory is not deployed, and
+no verified hard hang-up, callback queue, account handoff, automatic retention
 or production activation exists. Real provider compatibility, interruption
 timing and full call behavior require isolated integration testing after
 approval. The protocol bridge alone does not enforce the call duration or

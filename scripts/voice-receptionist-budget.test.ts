@@ -14,7 +14,7 @@ interface Entry {
   id: string;
   eventName: string;
   timestamp: Date;
-  eventData: { reservedUsdMicros: number; actualUsdMicros: number | null; settledAt: string | null };
+  eventData: { reservedUsdMicros: number; actualUsdMicros: number | null; settledAt: string | null; streamClaimedAt?: string | null };
 }
 const entries: Entry[] = [];
 const tx = {
@@ -45,7 +45,7 @@ mock("@/lib/prisma", {
   },
 });
 const {
-  summarizeVoiceBudget, reserveVoiceCallBudget, settleVoiceCallBudget,
+  summarizeVoiceBudget, reserveVoiceCallBudget, settleVoiceCallBudget, claimVoiceCallBudget,
 } = require("../lib/voice-receptionist/budget") as typeof import("../lib/voice-receptionist/budget");
 
 const sample = (
@@ -91,10 +91,20 @@ async function main() {
     assert.deepEqual(await reserveVoiceCallBudget(firstSid, 1), { reserved: false, reason: "duplicate" });
     if (!first.reserved) throw new Error("Expected reservation.");
     assert.equal(first.reservationId.includes(firstSid), false);
+    await assert.rejects(claimVoiceCallBudget(first.reservationId, otherSid), /Identity/);
+    assert.equal(await claimVoiceCallBudget(first.reservationId, firstSid), true);
+    assert.equal(await claimVoiceCallBudget(first.reservationId, firstSid), false);
     assert.deepEqual(await settleVoiceCallBudget(first.reservationId, 80), { exceededReservation: true });
     await assert.rejects(settleVoiceCallBudget(first.reservationId, 1), /AlreadySettled/);
     assert.deepEqual(await reserveVoiceCallBudget(otherSid, 21), { reserved: false, reason: "budget" });
-    assert.equal((await reserveVoiceCallBudget(otherSid, 20)).reserved, true);
+    const other = await reserveVoiceCallBudget(otherSid, 20);
+    assert.equal(other.reserved, true);
+    if (!other.reserved) throw new Error("Expected second reservation.");
+    const claims = await Promise.all([
+      claimVoiceCallBudget(other.reservationId, otherSid),
+      claimVoiceCallBudget(other.reservationId, otherSid),
+    ]);
+    assert.deepEqual(claims, [true, false]);
     process.env.VERCEL_ENV = "production";
     await assert.rejects(reserveVoiceCallBudget(`CA${"3".repeat(32)}`, 1), /disabled/);
   } finally {

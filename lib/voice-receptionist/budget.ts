@@ -8,6 +8,7 @@ interface BudgetRecord {
   reservedUsdMicros: number;
   actualUsdMicros: number | null;
   settledAt: string | null;
+  streamClaimedAt: string | null;
 }
 
 interface BudgetEntry {
@@ -23,15 +24,17 @@ function nonnegativeInteger(value: unknown): value is number {
 function parseRecord(value: unknown): BudgetRecord {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("InvalidVoiceBudgetRecord");
   const record = value as Record<string, unknown>;
+  const streamClaimedAt = record.streamClaimedAt === undefined ? null : record.streamClaimedAt;
   if (
-    !nonnegativeInteger(record.reservedUsdMicros) || record.reservedUsdMicros === 0
+    !nonnegativeInteger(record.reservedUsdMicros) || record.reservedUsdMicros === 0 ||
+    !(streamClaimedAt === null || (typeof streamClaimedAt === "string" && Number.isFinite(Date.parse(streamClaimedAt))))
   ) throw new Error("InvalidVoiceBudgetRecord");
   if (record.actualUsdMicros === null && record.settledAt === null) {
-    return { reservedUsdMicros: record.reservedUsdMicros, actualUsdMicros: null, settledAt: null };
+    return { reservedUsdMicros: record.reservedUsdMicros, actualUsdMicros: null, settledAt: null, streamClaimedAt };
   }
   if (nonnegativeInteger(record.actualUsdMicros) && typeof record.settledAt === "string" &&
       Number.isFinite(Date.parse(record.settledAt))) {
-    return { reservedUsdMicros: record.reservedUsdMicros, actualUsdMicros: record.actualUsdMicros, settledAt: record.settledAt };
+    return { reservedUsdMicros: record.reservedUsdMicros, actualUsdMicros: record.actualUsdMicros, settledAt: record.settledAt, streamClaimedAt };
   }
   throw new Error("InvalidVoiceBudgetRecord");
 }
@@ -52,6 +55,10 @@ export function summarizeVoiceBudget(entries: BudgetEntry[], limit: number, now:
     }
     const settledAt = data.settledAt ? new Date(data.settledAt) : null;
     if (settledAt && (settledAt < entry.timestamp || settledAt > now)) throw new Error("InvalidVoiceBudgetTimestamp");
+    const claimedAt = data.streamClaimedAt ? new Date(data.streamClaimedAt) : null;
+    if (claimedAt && (claimedAt < entry.timestamp || claimedAt > now || (settledAt && claimedAt > settledAt))) {
+      throw new Error("InvalidVoiceBudgetTimestamp");
+    }
     if (settledAt && entry.timestamp < monthStart && settledAt < monthStart) continue;
     if (!settledAt) unresolvedCount++;
     if (data.actualUsdMicros !== null && data.actualUsdMicros > data.reservedUsdMicros) exceededCount++;
@@ -117,10 +124,29 @@ export async function reserveVoiceCallBudget(callSid: string, maximumUsdMicros: 
     await transaction.analytics.create({
       data: {
         id, eventName: EVENT,
-        eventData: { reservedUsdMicros: maximumUsdMicros, actualUsdMicros: null, settledAt: null },
+        eventData: { reservedUsdMicros: maximumUsdMicros, actualUsdMicros: null, settledAt: null, streamClaimedAt: null },
       },
     });
     return { reserved: true, reservationId: id } as const;
+  }, { isolationLevel: "Serializable" });
+}
+
+export async function claimVoiceCallBudget(id: string, callSid: string) {
+  if (!isVoiceAdminStorageAvailable()) throw new Error("Voice preview budget is disabled.");
+  if (reservationId(callSid) !== id) throw new Error("InvalidVoiceBudgetIdentity");
+  return prisma.$transaction(async (transaction) => {
+    const entry = await transaction.analytics.findUnique({
+      where: { id }, select: { eventName: true, eventData: true, timestamp: true },
+    });
+    if (!entry || entry.eventName !== EVENT) throw new Error("MissingVoiceBudgetReservation");
+    const record = parseRecord(entry.eventData);
+    if (record.settledAt !== null || record.streamClaimedAt !== null) return false;
+    const now = new Date();
+    if (entry.timestamp > now) throw new Error("InvalidVoiceBudgetTimestamp");
+    await transaction.analytics.update({
+      where: { id }, data: { eventData: { ...record, streamClaimedAt: now.toISOString() } },
+    });
+    return true;
   }, { isolationLevel: "Serializable" });
 }
 
