@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { isIsolatedPreview } from "@/lib/isolated-preview";
 
 export const OPENAI_MODELS = {
   quickEstimator: "gpt-4o",
@@ -11,6 +12,7 @@ export const OPENAI_MODELS = {
 let client: OpenAI | null | undefined;
 
 export function getOpenAIClient(): OpenAI | null {
+  if (isIsolatedPreview()) return null;
   if (client !== undefined) return client;
 
   const apiKey = process.env.OPENAI_API_KEY?.trim();
@@ -23,6 +25,7 @@ export function getOpenAIClient(): OpenAI | null {
 }
 
 export function getSeoDraftingClient(): OpenAI | null {
+  if (isIsolatedPreview()) return null;
   const apiKey = process.env.SEO_DRAFT_OPENAI_API_KEY?.trim();
   const sharedKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey || apiKey.toLowerCase().includes("demo") || apiKey === sharedKey) {

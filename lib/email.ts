@@ -3,10 +3,15 @@ import { prisma } from "@/lib/prisma";
 import { buildUnsubscribeUrl } from "@/lib/unsubscribe";
 import { isFoundingOfferEnabled } from "@/lib/founding-contractor-config";
 import { isUnlimitedTestContractor } from "@/lib/god-access";
+import { isIsolatedPreview } from "@/lib/isolated-preview";
 
-const resendClient = process.env.RESEND_API_KEY
+const resendClient = !isIsolatedPreview() && process.env.RESEND_API_KEY
   ? new Resend(process.env.RESEND_API_KEY)
   : null;
+
+if (isIsolatedPreview()) {
+  console.info("[EMAIL] Outbound email disabled in isolated Preview");
+}
 
 const fromEmail = process.env.MAIL_FROM || "Quotexbert <no-reply@quotexbert.com>";
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_BASE_URL || "https://www.quotexbert.com";

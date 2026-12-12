@@ -3,6 +3,7 @@ import { auth } from '@clerk/nextjs/server';
 import { prisma } from '@/lib/prisma';
 import { Resend } from 'resend';
 import { buildEmail } from '@/lib/email';
+import { isIsolatedPreview } from '@/lib/isolated-preview';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +23,9 @@ const BASE_URL =
 const fromEmail = process.env.MAIL_FROM || 'Quotexbert <no-reply@quotexbert.com>';
 const REPLY_TO = 'quotexbert@gmail.com';
 
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const resend = !isIsolatedPreview() && process.env.RESEND_API_KEY
+  ? new Resend(process.env.RESEND_API_KEY)
+  : null;
 
 function escHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -95,6 +98,13 @@ export async function POST(req: NextRequest) {
           required: 'confirmLive=SEND_LIVE_EMAILS',
         },
         { status: 400 }
+      );
+    }
+
+    if (mode === 'live' && isIsolatedPreview()) {
+      return NextResponse.json(
+        { error: 'Outbound email is disabled in isolated Preview' },
+        { status: 503 }
       );
     }
 

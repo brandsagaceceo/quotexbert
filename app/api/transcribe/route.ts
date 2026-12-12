@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+import { isIsolatedPreview } from "@/lib/isolated-preview";
 
 export async function POST(request: NextRequest) {
   try {
@@ -9,6 +10,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
         { status: 401 }
+      );
+    }
+
+    if (isIsolatedPreview()) {
+      return NextResponse.json(
+        { success: false, error: "AI service is disabled in isolated Preview" },
+        { status: 503 }
       );
     }
 

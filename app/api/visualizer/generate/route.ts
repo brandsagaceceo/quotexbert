@@ -7,6 +7,7 @@ import {
 } from "@/lib/upload";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { reserveGlobalAiRequest } from "@/lib/ai-usage-budget";
+import { isIsolatedPreview } from "@/lib/isolated-preview";
 
 export async function POST(req: Request) {
   let usageUserId: string | null = null;
@@ -38,6 +39,12 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { success: false, error: authResult.error },
         { status: authResult.status },
+      );
+    }
+    if (isIsolatedPreview()) {
+      return NextResponse.json(
+        { success: false, error: "AI service is disabled in isolated Preview" },
+        { status: 503 },
       );
     }
     const homeownerId = authResult.user.dbUserId;

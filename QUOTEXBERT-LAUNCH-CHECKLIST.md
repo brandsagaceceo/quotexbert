@@ -33,10 +33,20 @@ disabled or changed. Preserve existing customers and services.
   endpoints in a read-only test-mode listing. Other event destinations were
   not assessed; signed delivery and live webhook configuration remain
   unverified. No charges or customer communications were made.
-- **Still blocked:** identify and access a Clerk development instance and
-  controlled test accounts, then configure a strictly isolated Preview with
-  QA database, private Preview Blob and Stripe test credentials. Confirm
-  outbound communications and paid automation are disabled before writes.
+- On the `development/unified-quote-assistant` Preview branch only, configured
+  the existing Clerk development keys, QA database connection, Stripe sandbox
+  key, private Preview Blob store ID and manual Feed test flags. The effective
+  deployed values, isolated Blob authorization and authenticated journeys
+  still require verification. Production environment settings were not changed.
+- The Vercel project exposes its email and OpenAI keys to all environments.
+  Isolated Preview now explicitly disables outbound Resend email and OpenAI
+  clients and direct transcription/visualizer calls; Production behavior is
+  unchanged. Focused safeguards, bulk-email regression, Feed comment
+  permissions and TypeScript validation passed. Do not deploy the Preview
+  without these guards and verified branch-scoped isolation.
+- **Still blocked:** obtain controlled test accounts and verify the deployed
+  Preview's isolation and effective configuration before writes. Confirm
+  outbound communications and paid automation are disabled.
   Test homeowner and contractor journeys, Feed moderation and role
   restrictions, storage authorization, effective flags, cron behavior and
   rollback before requesting deployment approval. Preview storage success
