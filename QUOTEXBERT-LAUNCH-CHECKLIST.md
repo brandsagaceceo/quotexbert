@@ -15,6 +15,33 @@ in this session. Effective flags and production application journeys still
 require verification. Existing live billing or email must not be presumed
 disabled or changed. Preserve existing customers and services.
 
+## Isolated Preview preparation: 2026-12-12
+
+- Candidate `6b2899d5` is synchronized with the remote development branch.
+  Its existing Preview is not isolated and cannot sign in with the production
+  Clerk keys on a Preview domain; it is not evidence of authenticated testing.
+- The existing free-plan Neon QA project `frosty-cell-09946767`, branch
+  `br-shiny-smoke-bddg3yfl`, was reactivated without an upgrade. It had zero
+  users, quotes and saved projects before the website compatibility columns
+  and Feed schema were applied **only to QA**. The 12 Feed tables matched
+  production across 177 selected column, constraint and index metadata
+  entries. This comparison does not establish full application compatibility.
+- Existing private Preview Blob store `quotexbert-private-photo-test` was
+  identified for isolated tests. No application-level upload, authorized
+  retrieval, anonymous denial or cleanup has been verified yet.
+- The accessible QuoteXbert Stripe sandbox returned no registered v1 webhook
+  endpoints in a read-only test-mode listing. Other event destinations were
+  not assessed; signed delivery and live webhook configuration remain
+  unverified. No charges or customer communications were made.
+- **Still blocked:** identify and access a Clerk development instance and
+  controlled test accounts, then configure a strictly isolated Preview with
+  QA database, private Preview Blob and Stripe test credentials. Confirm
+  outbound communications and paid automation are disabled before writes.
+  Test homeowner and contractor journeys, Feed moderation and role
+  restrictions, storage authorization, effective flags, cron behavior and
+  rollback before requesting deployment approval. Preview storage success
+  alone would not prove production Blob/OIDC access.
+
 ## Deployment blocker follow-up: 2026-12-12
 
 - The existing private production-linked Blob store accepted one synthetic
