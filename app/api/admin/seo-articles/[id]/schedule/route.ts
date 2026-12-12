@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
+import { isSeoPublishingSchemaReady } from "@/lib/seo/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,8 @@ export async function PUT(
 ) {
   const admin = await resolveSeoAdmin();
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!isSeoPublishingSchemaReady())
+    return NextResponse.json({ error: "SEO scheduling is disabled until its database schema is ready." }, { status: 503 });
   const raw = await request.text();
   if (raw.length > 1000)
     return NextResponse.json(

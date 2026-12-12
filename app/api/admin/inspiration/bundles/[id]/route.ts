@@ -6,6 +6,7 @@ import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { parseSeoArticleEdits } from "@/lib/seo/article-validation";
 import { APPROVED_SEO_TOPICS } from "@/lib/seo/topics";
 import { replaceBundleSection } from "@/lib/seo/bundle-sections";
+import { areSeoContentProposalsReady } from "@/lib/seo/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -118,6 +119,8 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       bundle.article &&
       bundle.article.status === "published"
     ) {
+      if (!areSeoContentProposalsReady())
+        return NextResponse.json({ error: "Guide update proposals are disabled until their database schema is ready." }, { status: 503 });
       const topic = APPROVED_SEO_TOPICS.find(
         (item) => item.id === bundle.article?.topicId,
       );

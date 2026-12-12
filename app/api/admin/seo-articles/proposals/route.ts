@@ -8,6 +8,7 @@ import {
 } from "@/lib/seo/article-validation";
 import { APPROVED_SEO_TOPICS } from "@/lib/seo/topics";
 import { isSafeBundleSectionUpdate } from "@/lib/seo/bundle-sections";
+import { areSeoContentProposalsReady } from "@/lib/seo/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,8 @@ export async function GET(request: NextRequest) {
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!canWriteInspirationContent())
     return NextResponse.json({ error: "Guide update review is unavailable in this environment." }, { status: 403 });
+  if (!areSeoContentProposalsReady())
+    return NextResponse.json({ error: "Guide update review is disabled until its database schema is ready." }, { status: 503 });
   try {
     const summary = request.nextUrl.searchParams.get("summary") === "1";
     const proposals = await prisma.seoContentUpdateProposal.findMany({
@@ -68,6 +71,8 @@ export async function POST(request: NextRequest) {
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!canWriteInspirationContent())
     return NextResponse.json({ error: "Guide update review is unavailable in this environment." }, { status: 403 });
+  if (!areSeoContentProposalsReady())
+    return NextResponse.json({ error: "Guide update review is disabled until its database schema is ready." }, { status: 503 });
   try {
     const raw = await request.text();
     if (raw.length > 200_000) return NextResponse.json({ error: "Request is too large." }, { status: 413 });

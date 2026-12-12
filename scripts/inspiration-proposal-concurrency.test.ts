@@ -53,16 +53,25 @@ mock("@/lib/inspiration/safety", { isSafeInspirationText: () => true, isApproved
 mock("@/lib/seo/topics", { APPROVED_SEO_TOPICS: [{ id: "topic" }] });
 mock("@/lib/seo/article-validation", { parseSeoArticleEdits: (body: unknown) => body });
 const { PATCH } = require("../app/api/admin/inspiration/bundles/[id]/route") as typeof import("../app/api/admin/inspiration/bundles/[id]/route");
-const request = () => new NextRequest("http://localhost/api/admin/inspiration/bundles/bundle", {
+const request = (articleUpdateDraft = "Guide update") => new NextRequest("http://localhost/api/admin/inspiration/bundles/bundle", {
   method: "PATCH",
   body: JSON.stringify({
-    caption: "Caption", articleUpdateDraft: "Guide update", imagePrompt: "",
+    caption: "Caption", articleUpdateDraft, imagePrompt: "",
     imageAlt: "", shareTitle: "", shareDescription: "", scheduledFor: null,
   }),
 });
 
 async function main() {
   const context = { params: { id: "bundle" } };
+  delete process.env.SEO_PUBLISHING_SCHEMA_READY;
+  delete process.env.SEO_CONTENT_UPDATE_PROPOSALS_DATABASE_READY;
+  assert.equal((await PATCH(request(), context)).status, 503);
+  assert.equal(savedBundle, false);
+  assert.equal((await PATCH(request(""), context)).status, 200);
+  assert.equal(savedBundle, true);
+  savedBundle = false;
+  process.env.SEO_PUBLISHING_SCHEMA_READY = "true";
+  process.env.SEO_CONTENT_UPDATE_PROPOSALS_DATABASE_READY = "true";
   assert.equal((await PATCH(request(), context)).status, 409);
   assert.equal(savedBundle, false);
   claimCount = 1;

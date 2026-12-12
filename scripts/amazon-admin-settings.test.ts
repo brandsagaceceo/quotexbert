@@ -64,11 +64,20 @@ const create = (trackingUrl: string, useConfiguredTag: string) => products.POST(
 }));
 
 async function main() {
+  delete process.env.SEO_PUBLISHING_SCHEMA_READY;
+  delete process.env.AMAZON_ASSOCIATES_SETTINGS_DATABASE_READY;
   assert.equal((await settings.GET()).status, 403);
   assert.equal((await put("example-20")).status, 403);
   admin = true;
   assert.equal((await put("example-20")).status, 403);
   writesAllowed = true;
+  assert.equal((await settings.GET()).status, 503);
+  assert.equal((await put("example-20")).status, 503);
+  assert.equal((await create("", "on")).status, 503);
+  assert.equal((await create("https://amazon.ca/dp/B012345678?tag=manual-20", "on")).status, 201);
+  process.env.SEO_PUBLISHING_SCHEMA_READY = "true";
+  assert.equal((await settings.GET()).status, 503);
+  process.env.AMAZON_ASSOCIATES_SETTINGS_DATABASE_READY = "true";
   assert.equal((await put("bad&tag")).status, 400);
   assert.equal((await put("example-20", 2)).status, 400);
   assert.equal((await put("example-20", 3)).status, 200);

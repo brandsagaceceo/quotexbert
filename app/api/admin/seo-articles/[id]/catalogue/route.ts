@@ -5,6 +5,7 @@ import { canWriteInspirationContent, isInspirationFeedEnabled } from "@/lib/insp
 import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
 import { isApprovedAmazonCaUrl, isApprovedAmazonTrackingUrl, isSafeInspirationText } from "@/lib/inspiration/safety";
 import { CATALOGUE_SELECTION_ACTION, parseCatalogueSelectionMode } from "@/lib/seo/affiliate-products";
+import { isSeoPublishingSchemaReady } from "@/lib/seo/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ function eligible(product: Product, category: string | null, slug: string): bool
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   if (!(await resolveSeoAdmin())) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!isInspirationFeedEnabled()) return NextResponse.json({ error: "Catalogue is disabled." }, { status: 503 });
+  if (!isSeoPublishingSchemaReady()) return NextResponse.json({ error: "Article catalogue settings are disabled until their database schema is ready." }, { status: 503 });
   try {
     const article = await prisma.seoArticle.findUnique({
       where: { id: params.id },
@@ -90,6 +92,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!canWriteInspirationContent())
     return NextResponse.json({ error: "Catalogue changes require enabled content writes." }, { status: 403 });
+  if (!isSeoPublishingSchemaReady()) return NextResponse.json({ error: "Article catalogue settings are disabled until their database schema is ready." }, { status: 503 });
   const raw = await request.text();
   if (raw.length > 2000) return NextResponse.json({ error: "Request is too large." }, { status: 413 });
   let value: unknown;

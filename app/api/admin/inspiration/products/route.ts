@@ -8,6 +8,7 @@ import {
 } from "@/lib/inspiration/safety";
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
 import { buildAmazonCanadaProductLink } from "@/lib/inspiration/amazon-associates";
+import { areAmazonSettingsReady } from "@/lib/seo/feature-flags";
 
 export const dynamic = "force-dynamic";
 const ASIN_PATTERN = /^[A-Z0-9]{10}$/;
@@ -72,6 +73,8 @@ export async function POST(request: NextRequest) {
     let trackingUrl =
       typeof body.trackingUrl === "string" ? body.trackingUrl.trim() : "";
     if (!trackingUrl && body.useConfiguredTag === "on") {
+      if (!areAmazonSettingsReady())
+        return NextResponse.json({ error: "Configured Amazon settings are unavailable until their database schema is ready. Provide an approved tagged link instead." }, { status: 503 });
       const settings = await prisma.seoPublishingSettings.findUnique({
         where: { id: "default" },
         select: { amazonCanadaTag: true },

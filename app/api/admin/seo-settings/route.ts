@@ -2,12 +2,15 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { isSeoWeeklySchedule } from "@/lib/seo/publication-schedule";
+import { isSeoPublishingSchemaReady } from "@/lib/seo/feature-flags";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   if (!(await resolveSeoAdmin()))
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!isSeoPublishingSchemaReady())
+    return NextResponse.json({ error: "SEO settings are disabled until their database schema is ready." }, { status: 503 });
   try {
     const settings = await prisma.seoPublishingSettings.findUnique({
       where: { id: "default" },
@@ -38,6 +41,8 @@ export async function GET() {
 export async function PUT(request: Request) {
   const admin = await resolveSeoAdmin();
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!isSeoPublishingSchemaReady())
+    return NextResponse.json({ error: "SEO settings are disabled until their database schema is ready." }, { status: 503 });
   const raw = await request.text();
   if (raw.length > 1000)
     return NextResponse.json(

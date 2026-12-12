@@ -657,6 +657,7 @@ export default function InspirationAdminPage() {
                   <input
                     value={amazonTag}
                     onChange={(event) => setAmazonTag(event.target.value)}
+                    disabled={!amazonSettingsLoaded}
                     maxLength={64}
                     className={`${inputClass} mt-1`}
                   />
@@ -665,6 +666,7 @@ export default function InspirationAdminPage() {
                   Curated Feed drafts
                   <select
                     value={inspirationDraftDays}
+                    disabled={!amazonSettingsLoaded}
                     onChange={(event) =>
                       setInspirationDraftDays(Number(event.target.value))
                     }

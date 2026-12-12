@@ -4,12 +4,15 @@ import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
 import { isValidAmazonCanadaTag } from "@/lib/inspiration/amazon-associates";
 import { isInspirationDraftSchedule } from "@/lib/inspiration/curated-drafts";
+import { areAmazonSettingsReady } from "@/lib/seo/feature-flags";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   if (!(await resolveSeoAdmin()))
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!areAmazonSettingsReady())
+    return NextResponse.json({ error: "Amazon settings are disabled until their database schema is ready." }, { status: 503 });
   try {
     const settings = await prisma.seoPublishingSettings.findUnique({
       where: { id: "default" },
@@ -33,6 +36,8 @@ export async function PUT(request: Request) {
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!canWriteInspirationContent())
     return NextResponse.json({ error: "Content settings require an enabled, isolated environment." }, { status: 403 });
+  if (!areAmazonSettingsReady())
+    return NextResponse.json({ error: "Amazon settings are disabled until their database schema is ready." }, { status: 503 });
   const raw = await request.text();
   if (raw.length > 1000)
     return NextResponse.json({ error: "Request is too large." }, { status: 413 });

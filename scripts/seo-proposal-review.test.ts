@@ -130,6 +130,13 @@ async function main() {
   enabled = false;
   assert.equal((await POST(request("approve"))).status, 403);
   enabled = true;
+  delete process.env.SEO_PUBLISHING_SCHEMA_READY;
+  delete process.env.SEO_CONTENT_UPDATE_PROPOSALS_DATABASE_READY;
+  assert.equal((await GET(getRequest())).status, 503);
+  assert.equal((await POST(request("approve"))).status, 503);
+  process.env.SEO_PUBLISHING_SCHEMA_READY = "true";
+  assert.equal((await GET(getRequest())).status, 503);
+  process.env.SEO_CONTENT_UPDATE_PROPOSALS_DATABASE_READY = "true";
   const listed = await (await GET(getRequest())).json();
   assert.equal(listed.proposals[0].article.content, content);
   assert.equal((await GET(new NextRequest("http://localhost/api/admin/seo-articles/proposals?summary=1"))).status, 200);

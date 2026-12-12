@@ -17,6 +17,7 @@ let selectedActive = true;
 let articleCategory = "Kitchen";
 let articleTitle = "Cabinet planning";
 let expectedCategory = "kitchen-renovation";
+let expectedSlug = "dynamic-article";
 let mode: "manual" | "automatic" | null = null;
 let invalidMode = false;
 const product = {
@@ -39,7 +40,7 @@ mock("@/lib/prisma", {
           assert.deepEqual(where, { id: { in: ["selected"] }, active: true, editorialStatus: "approved", verificationStatus: "verified" });
           return selectedActive ? [{ ...product, id: "selected" }] : [];
         }
-        assert.deepEqual(where, { OR: [{ relatedBlogSlug: "dynamic-article" }, { category: expectedCategory }], active: true, editorialStatus: "approved", verificationStatus: "verified" });
+        assert.deepEqual(where, { OR: [{ relatedBlogSlug: expectedSlug }, { category: expectedCategory }], active: true, editorialStatus: "approved", verificationStatus: "verified" });
         return [product, { ...product, id: "bad", trackingUrl: "https://other.example/?tag=x" }];
       },
     },
@@ -52,11 +53,18 @@ const { GET } = require("../app/api/blog/[slug]/products/route") as {
 };
 
 async function main() {
+  delete process.env.SEO_PUBLISHING_SCHEMA_READY;
   const context = { params: { slug: "dynamic-article" } };
   published = false;
   assert.equal((await GET(new Request("http://localhost"), context)).status, 404);
   assert.equal(productQueries, 0);
   published = true;
+  assert.equal((await GET(new Request("http://localhost"), context)).status, 503);
+  assert.equal(productQueries, 0);
+  expectedSlug = "toronto-kitchen-renovation-costs-2025";
+  assert.equal((await GET(new Request("http://localhost"), { params: { slug: expectedSlug } })).status, 200);
+  expectedSlug = "dynamic-article";
+  process.env.SEO_PUBLISHING_SCHEMA_READY = "true";
   const response = await GET(new Request("http://localhost"), context);
   assert.equal(response.status, 200);
   const data = await response.json();

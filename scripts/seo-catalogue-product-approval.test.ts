@@ -12,6 +12,7 @@ function mock(name: string, exports: object) {
 let mode: "manual" | "automatic" | null = null;
 let writes = 0;
 let locks = 0;
+let updates = 0;
 const product = {
   id: "p1",
   destinationUrl: "https://www.amazon.ca/dp/B012345678",
@@ -22,7 +23,7 @@ const product = {
   active: false,
 };
 const tx = {
-  affiliateProduct: { update: async () => ({ id: "p1", name: "Product", active: true, verificationStatus: "verified", editorialStatus: "approved" }) },
+  affiliateProduct: { update: async () => { updates++; return { id: "p1", name: "Product", active: true, verificationStatus: "verified", editorialStatus: "approved" }; } },
   seoArticle: { findFirst: async () => ({ id: "article" }) },
   $queryRaw: async () => { locks++; return [{ id: "article" }]; },
   seoPublishingEvent: { findFirst: async () => mode ? { detail: JSON.stringify({ mode }) } : null },
@@ -45,6 +46,10 @@ const approve = () => PATCH(new Request("http://localhost", {
 }), { params: { id: "p1" } });
 
 async function main() {
+  delete process.env.SEO_PUBLISHING_SCHEMA_READY;
+  assert.equal((await approve()).status, 503);
+  assert.equal(updates, 0);
+  process.env.SEO_PUBLISHING_SCHEMA_READY = "true";
   assert.equal((await approve()).status, 200);
   assert.equal(writes, 1);
   mode = "manual";

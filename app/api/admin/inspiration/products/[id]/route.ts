@@ -5,8 +5,10 @@ import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
 import { isApprovedAmazonCaUrl } from "@/lib/inspiration/safety";
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
 import { CATALOGUE_SELECTION_ACTION, parseCatalogueSelectionMode } from "@/lib/seo/affiliate-products";
+import { isSeoPublishingSchemaReady } from "@/lib/seo/feature-flags";
 
 export const dynamic = "force-dynamic";
+class SeoCatalogueUnavailable extends Error {}
 
 export async function PATCH(
   request: NextRequest,
@@ -100,6 +102,14 @@ export async function PATCH(
 
     const now = new Date();
     const updated = await prisma.$transaction(async (tx) => {
+      const article = product.relatedBlogSlug
+        ? await tx.seoArticle.findFirst({
+            where: { slug: product.relatedBlogSlug },
+            select: { id: true },
+          })
+        : null;
+      if (action === "approve" && article && !isSeoPublishingSchemaReady())
+        throw new SeoCatalogueUnavailable();
       const result = await tx.affiliateProduct.update({
         where: { id: product.id },
         data:
@@ -122,12 +132,6 @@ export async function PATCH(
           lastVerifiedAt: true,
         },
       });
-      const article = product.relatedBlogSlug
-        ? await tx.seoArticle.findFirst({
-            where: { slug: product.relatedBlogSlug },
-            select: { id: true },
-          })
-        : null;
       if (action === "approve" && article) {
         await tx.$queryRaw`SELECT "id" FROM "seo_articles" WHERE "id" = ${article.id} FOR UPDATE`;
         const selectionEvent = await tx.seoPublishingEvent.findFirst({
@@ -163,6 +167,8 @@ export async function PATCH(
     });
     return NextResponse.json({ product: updated });
   } catch (error) {
+    if (error instanceof SeoCatalogueUnavailable)
+      return NextResponse.json({ error: "Article catalogue approval is disabled until its database schema is ready." }, { status: 503 });
     if (error instanceof SyntaxError)
       return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
     console.error(

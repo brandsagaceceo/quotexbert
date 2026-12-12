@@ -10,6 +10,7 @@ import { CATALOGUE_GUIDE_SLOT_PREFIX } from "@/lib/seo/affiliate-products";
 import { selectSeoCatalogueProductIds } from "@/lib/seo/catalogue-selection";
 import { normalizeSeoTitle } from "@/lib/seo/article-validation";
 import { APPROVED_SEO_TOPICS } from "@/lib/seo/topics";
+import { isSeoPublishingSchemaReady } from "@/lib/seo/feature-flags";
 
 export const dynamic = "force-dynamic";
 class CatalogueChanged extends Error {}
@@ -20,6 +21,8 @@ export async function POST(request: Request) {
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (!canWriteInspirationContent())
     return NextResponse.json({ error: "Catalogue drafting requires enabled content writes." }, { status: 403 });
+  if (!isSeoPublishingSchemaReady())
+    return NextResponse.json({ error: "Catalogue drafting is disabled until its database schema is ready." }, { status: 503 });
   const raw = await request.text();
   if (raw.length > 1000) return NextResponse.json({ error: "Request is too large." }, { status: 413 });
   let value: unknown;

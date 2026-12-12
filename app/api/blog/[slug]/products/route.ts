@@ -9,6 +9,7 @@ import {
 } from "@/lib/inspiration/safety";
 import { AMAZON_ASSOCIATE_DISCLOSURE } from "@/lib/inspiration/constants";
 import { getRecommendationCategory } from "@/lib/inspiration/recommendation-category";
+import { isSeoPublishingSchemaReady } from "@/lib/seo/feature-flags";
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
 import {
   CATALOGUE_SELECTION_ACTION,
@@ -50,6 +51,11 @@ export async function GET(
       return NextResponse.json(
         { error: "Article not found." },
         { status: 404 },
+      );
+    if (article && !isSeoPublishingSchemaReady())
+      return NextResponse.json(
+        { error: "Article product recommendations are unavailable until their database schema is ready." },
+        { status: 503 },
       );
     const category =
       getRecommendationCategory(

@@ -61,10 +61,15 @@ const put = (body: string) =>
   );
 
 async function main() {
+  delete process.env.SEO_PUBLISHING_SCHEMA_READY;
   assert.equal((await GET()).status, 403);
   assert.equal((await put('{"weeklyLimit":4}')).status, 403);
   assert.equal(stored, null);
   admin = { id: "admin" };
+  assert.equal((await GET()).status, 503);
+  assert.equal((await put('{"weeklyLimit":4,"autoPublish":true,"paused":false}')).status, 503);
+  assert.equal(events, 0);
+  process.env.SEO_PUBLISHING_SCHEMA_READY = "true";
   assert.deepEqual(await (await GET()).json(), {
     weeklyLimit: 3,
     autoPublish: false,

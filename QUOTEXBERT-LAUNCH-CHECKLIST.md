@@ -15,6 +15,54 @@ in this session. Effective flags and production application journeys still
 require verification. Existing live billing or email must not be presumed
 disabled or changed. Preserve existing customers and services.
 
+## Deployment blocker follow-up: 2026-12-12
+
+- The existing private production-linked Blob store accepted one synthetic
+  8-by-8 PNG through the authenticated Vercel dashboard. The dashboard could
+  display it, its direct URL returned 403 without authorization, and the
+  test Blob and local image were deleted. This validates dashboard access, not
+  application upload, authorized retrieval or deletion using deployment OIDC.
+  Verify those operations and moderation image access in a controlled deployed
+  environment before activating Feed.
+- Missing optional SEO and Amazon schemas now fail closed with explicit 503
+  responses rather than querying unavailable settings, event or proposal
+  tables. Amazon settings controls are disabled when settings cannot load.
+  Manual Feed submissions and bundle edits without guide proposals remain
+  independent of these settings. Static-blog recommendations and manually
+  supplied approved tagged links remain available; database-backed article
+  recommendations are unavailable until the SEO publishing schema is ready.
+  Keep `SEO_PUBLISHING_SCHEMA_READY`,
+  `AMAZON_ASSOCIATES_SETTINGS_DATABASE_READY`, and
+  `SEO_CONTENT_UPDATE_PROPOSALS_DATABASE_READY` unset or false until their
+  respective schemas and integrations have been separately verified and
+  approved; the latter two also require the first flag.
+- Read-only production metadata matched the scalar column-name sets for 17
+  core models: users, contractor profiles, leads, job applications and
+  acceptances, threads, messages, notifications, conversations and messages,
+  quotes and items, contractor subscriptions, payment methods, transactions,
+  saved projects and Stripe webhook logs. This does not establish column types,
+  constraints, all enabled query paths, or provider and data compatibility.
+  The remaining missing models and enabled-path dependencies still need
+  targeted verification; no additional schema change is authorized.
+- On the currently deployed rollback version, anonymous read-only requests
+  returned 200 for `/sign-in`, 401 for homeowner jobs, quotes, conversations
+  and subscriptions, and the expected 410 for the deprecated `/api/payments`
+  endpoint. These are not authenticated journey, Stripe, webhook or payment
+  tests. Earlier focused mocked authorization/security tests and this
+  increment's seven targeted Feed/SEO tests passed; the clean production build
+  generated 1,699 pages and separate TypeScript validation passed. Lint is
+  skipped by the build. No live charge, customer communication or migration
+  was performed.
+- **Still blocked for deployment approval:** verify candidate effective flags
+  and existing cron behavior; resolve or explicitly gate any remaining
+  enabled paths dependent on missing schema; verify authenticated job, quote,
+  messaging and subscription journeys and payment/webhook configuration
+  without charges or customer contact; verify deployed Blob/OIDC operations;
+  and validate rollback. Feed activation requires separate approval. Before
+  future Prisma migrations, reconcile the manually applied partial batches
+  through a separately reviewed and rehearsed plan; do not replay them or
+  mark partial historical migrations complete.
+
 ## Final deployment preparation: 2026-12-12
 
 - Read-only Neon table inventory after the approved batches contains 59 public
