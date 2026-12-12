@@ -10,26 +10,65 @@ feature-specific entries and verify the actual target before acting.
 **No item below authorizes a deployment, schema change, paid service,
 communications, purchase, or flag change.** Code in a branch is not evidence
 that it is deployed, enabled, compatible with production, or accepted by users.
-Later phase entries below record owner-reported independent checks. Effective
-flags and a tested recovery point still require verification. Existing live
-billing or email must not be presumed disabled or changed. Preserve existing
-customers and services.
+Later phase entries distinguish owner-reported findings from checks performed
+in this session. Effective flags and production application journeys still
+require verification. Existing live billing or email must not be presumed
+disabled or changed. Preserve existing customers and services.
 
-## Prepared launch SQL batches
+## Production migration execution: 2026-12-12
 
-The owner reports an independent comparison against commit `8ad40b0`: 47
-production tables including migration history, 104 application models, 58
+- The owner explicitly approved the two exact SQL hashes below and an isolated
+  recovery rehearsal with no additional charges. The Neon project showed the
+  Free plan, 10 included branches, 1 GB storage and 100 compute hours per
+  project, with sufficient displayed usage headroom. No plan was changed.
+- Created disposable branch `br-empty-wind-ahg5ur5r` from recovery branch
+  `br-ancient-violet-ahi94em3`. It restored the selected 862-entry schema
+  fingerprint and the original 155 users, 67 quotes, 5 projects and 2
+  migration records. Both batches committed there separately; explicit rollback
+  and deliberate-error rollback tests left no probe tables. The disposable
+  branch was subsequently deleted; the recovery branch remains. A complete
+  restore into the live endpoint and domain rollback were **not** performed.
+- Production target was Neon project `frosty-rice-23069632`, branch
+  `br-winter-rain-ahov6rvc`, database `neondb`. The compatibility batch
+  committed at approximately 17:03:53 UTC; the Feed batch committed at
+  approximately 17:05:29 UTC. Each used its own transaction with a 5-second
+  lock timeout and a 60-second per-statement timeout. Exact canonical LF
+  SHA-256 hashes were checked before execution. No other migration was run.
+- Post-checks found the three nullable columns and two validated null guards,
+  12 Feed/catalogue tables, 35 valid indexes and 23 validated foreign keys.
+  The selected 1,056-entry schema fingerprint
+  `f6fe975543fdb359a1d2dfd22def906a` matched the rehearsed branch. Counts and
+  aggregate row digests of users, quotes, saved projects, contractor and
+  visualizer subscriptions, payment methods and transactions matched before
+  and after both batches; the added compatibility fields were excluded from
+  those digests. This is not a full data or functional acceptance test.
+  Public homepage and the existing `/sign-in` page returned HTTP 200.
+- `_prisma_migrations` remains unchanged with two completed records. These
+  manually applied partial changes **must be reconciled before future Prisma
+  migrations**; do not reapply the SQL or mark partial historical migrations
+  complete. The null guards keep the private-project and AI-approval fields
+  disabled. No deployment, Feed activation, billing, paid automation or
+  external communication was performed.
+- **Not ready for deployment approval:** the full development release still
+  has many missing models and unverified enabled paths, Blob/OIDC access,
+  effective feature gates and cron behavior. The old deployment remains the
+  rollback reference, but alias rollback and authenticated customer journeys
+  have not been tested. Verify these and prepare a compatible release before
+  requesting a separate production deployment approval. Feed activation
+  remains separately gated on storage, moderation, security and owner approval.
+
+## Applied launch SQL batches
+
+Before these batches, the owner reported an independent comparison against
+commit `8ad40b0`: 47 production tables including migration history, 104 application models, 58
 missing model tables, and absent `quotes.aiTaskApprovalId`,
 `saved_projects.privateCustomerId` and
 `saved_projects.contractorQuotedValueCents`. These are supplied findings,
 not queries performed by this session; full column definitions, constraints,
 indexes, permissions and the other 58 tables still require verification.
 
-The two files below are **review proposals, not authorization to execute**.
-They are independent and may be rehearsed in either order after their stated
-baseline prerequisites. Apply each as one transaction only after a fresh
-verified recovery point, isolated production-like rehearsal, exact schema and
-lock review, migration-history planning and separate owner approval:
+The two files below record the exact SQL already approved and applied as
+described above. They are **not authorization to run them again**:
 
 1. [Manual Inspiration Feed and catalogue](docs/proposals/launch-inspiration-feed.sql):
    exact historical 12-table SQL, with indexes and foreign keys, requiring
@@ -55,7 +94,7 @@ lock review, migration-history planning and separate owner approval:
 
 The existing `20261207200000_add_contractor_ai_task_approvals` and the private
 project proposals also add these columns. **Do not run them unchanged after
-the compatibility proposal**: first prepare reviewed follow-on DDL that removes
+the compatibility batch**: first prepare reviewed follow-on DDL that removes
 the guards and adds all necessary tables, indexes, foreign keys and checks
 without re-adding the columns. Reconcile Prisma migration-history registration
 and checksums explicitly; do not mark a partially applied migration complete or
@@ -72,88 +111,118 @@ the local server stopped.
 TypeScript passed. This is not a production replica, real Blob test, acceptance
 test or proof that the remaining missing tables are safely gated.
 
-Before any approval, compare the real target catalog and feature flags, assess
-locks on populated tables, confirm backup and restore, and test old and new
+Before any further production schema change, compare the current target catalog
+and feature flags, assess locks, confirm recovery, and test old and new
 application versions. The current deployment remains the rollback reference,
-but alias rollback and database restore are unverified. If a batch must be
-reversed after accepting data, preserve Feed records, images and audit history;
+but alias rollback and a live-endpoint database restore are unverified. If a
+batch must be reversed after accepting data, preserve Feed records, images and audit history;
 do not drop populated columns/tables without a separately approved data plan.
 Keep paid AI, billing and automatic publishing off. Enabling Feed and storage
 requires separate approval and isolated integration/security tests.
 
 ## Phase 2: production access and approval plan
 
-- On 2026-12-12 the owner reported an independent Vercel verification that
-  `www.quotexbert.com` is assigned to `quotexbert-production`, deployment
-  `dpl_HZteu9fbS1kyrQMG7XKqMrp5GZq6`, commit `bfc80bb`, status READY. This
-  identifies the current recovery **reference**, but does not establish that
-  redeployment/alias rollback is available or that its database is recoverable.
-  The shared Vercel page in this session still displays the login screen, so
-  these details have not been independently rechecked in this session.
-- The owner reports independently authenticated Vercel/Neon checks identifying
-  the target as Neon project `quotexbert` (`frosty-rice-23069632`), branch
-  `production` (`br-winter-rain-ahov6rvc`), database `neondb`; the production
-  `DATABASE_URL` hostname matches its compute. The reported read-only query
-  found only completed migrations `0_init` and
-  `20261104130000_add_seo_article_workflow`, no Inspiration Feed tables and
-  no newer private-project fields on `saved_projects`. These are user-provided
-  independent results, not queries run by this session. They do not establish
-  all other table/column definitions or rule out manually applied DDL.
-- The owner reports a six-hour Neon recovery window, two older archived recovery
-  branches and no listed snapshots. None is a verified fresh recovery point or
-  successful restore. Preserve the current production deployment and existing
-  branches; obtain explicit approval before creating a recovery copy or
-  changing aliases.
-- The local and GitHub development branch both matched
-  `8ad40b01871189f8f8e1bebe6b1516259e9a99f2` at the start of this phase.
-  The unrelated marketplace test edits remain uncommitted. This session has
-  no authenticated Vercel session, Vercel CLI, production database connection
-  or Neon API credential. No production query or change was performed.
+- **2026-12-12 authenticated read-only preflight:** Vercel confirms that
+  `www.quotexbert.com` is assigned to READY deployment
+  `dpl_HZteu9fbS1kyrQMG7XKqMrp5GZq6`, commit `bfc80bb`, from `live`.
+  A rollback control is available but has not been tested. Neon confirms
+  project `frosty-rice-23069632`, production branch
+  `br-winter-rain-ahov6rvc` and database `neondb`. The owner independently
+  reported that the Vercel production database hostname matches this compute;
+  this session did not inspect the secret value.
+- Neon confirms recovery branch `quotexbert-pre-launch-recovery-20261212`
+  (`br-ancient-violet-ahi94em3`) has production as its parent. The owner
+  reported recovery LSN `0/1C87AAB0`. Read-only queries on both branches
+  returned 155 users, 67 quotes, 5 saved projects and 2 migration records;
+  862 selected table, column, constraint and index catalog entries had matching
+  fingerprint `088f4fc2e328c9c53a64b48da0b01c67`. This is not a full data
+  comparison, a verified restore, or protection for writes after the branch
+  point. The subsequent isolated recovery rehearsal is recorded above.
+- Before the approved batches, production had completed `0_init` and
+  `20261104130000_add_seo_article_workflow` only; their recorded checksums
+  match the raw checkout bytes, not LF-normalized hashes. The three
+  compatibility columns, their proposed guard constraints and Feed/catalog
+  objects were absent. `saved_projects.homeownerId` is non-null text. The
+  `users`, `portfolio_items` and `seo_articles` parent `id` columns are
+  non-null text primary keys. No public relations or indexes with the
+  proposed `inspiration_`, `affiliate_products` or
+  `affiliate_product_articles` prefixes were found. Existing unrelated
+  `affiliate_leads` and `affiliate_commissions` must be preserved. The SQL
+  editor role can create in `public`, alter the existing target tables and
+  reference the three parents. These are historical pre-execution findings;
+  use the execution results above for the current batch status.
+- The checked-out and remote development heads matched `53a0cc45` at this
+  preflight; remote `live` was `b1aaa5c6`, an ancestor of development. Neither
+  is the currently deployed commit. Do not send credentials or customer data
+  in chat. Preserve the unrelated marketplace test edits.
+- The two exact, separately approved transactions used the SQL files and
+  canonical LF hashes listed above. The compatibility batch adds
+  three nullable, null-guarded columns to existing tables; the Feed batch
+  creates 12 initially empty tables and their indexes and foreign keys.
+  Adding columns and foreign keys acquires locks on existing tables; verify
+  target objects, privileges, traffic, lock and statement timeouts immediately
+  before execution. Abort and roll back the transaction on any discrepancy.
+- **History reconciliation:** Do not run `prisma migrate deploy` or `db push`
+  against production and do not mark either historical migration as fully
+  applied. The production execution record appears above. Leave
+  `_prisma_migrations` unchanged unless a distinct
+  reconciliation plan is reviewed and approved. Prepare and rehearse future
+  canonical migrations against this intentionally partial schema, including
+  the null guards, rather than re-adding the columns or tables.
+- **Release blockers:** Verify rollback ability, real production Blob access,
+  effective production feature flags, and compatibility
+  of enabled paths with the many missing models. The release configuration
+  adds scheduled Feed/SEO endpoints and changes SEO draft cadence; verify their
+  effective gates before deployment. Existing digest and job-relisting crons
+  may also perform notifications or updates; do not assume they are disabled
+  or alter their existing production behavior without review. Deployment and
+  Feed activation require separate approval after preflight.
+- A private Vercel Blob store is listed as connected to Production and Preview.
+  Production image code uses `BLOB_STORE_ID` and Vercel OIDC; actual
+  deployment access and upload/read behavior have not been tested. The
+  displayed production environment-variable list did not show the two Feed
+  flags, but effective deployment configuration remains unverified.
 - **Remaining inspection:** access to the same verified production branch
   with schema-only read permission, or a suitably redacted catalog report, is
   needed to confirm every relevant table, column, constraint, index, migration
   checksum and pre-existing/manual DDL. Compare these with the release Prisma
   client and enabled query paths, including ungated default selections. Do not
   send passwords, tokens, connection strings or customer data in chat.
-- **Recovery:** inspect the provider's actual backup/PITR coverage and point
-  in time; verify a recoverable, encrypted backup with a successful isolated
-  restore before seeking migration approval. Check that the existing deployment
+- **Recovery:** maintain the verified recovery branch and six-hour PITR;
+  confirm recovery freshness and live restoration procedure before further
+  schema changes. Check that the existing deployment
   can be reassigned to the domain and that old code remains compatible with
   any proposed new schema. Creating a backup, restore, branch or changing an
   alias requires the owner's separate approval and any applicable cost review.
-- **Minimum changes:** the supplied findings confirm Feed tables and private
-  project fields are missing; the full release's exact migration set and the
-  smallest safe Feed batch still depend on the complete catalog and selected
-  activation scope. The dependency-ordered candidate plan follows below.
-  The 12-table #31 Feed migration is a historical candidate, not an approved
-  minimum: it includes Feed interactions, affiliate links and content bundles
-  and references `users`, `portfolio_items` and `seo_articles`. Basic Feed
-  queries also access product links and interaction counts. Reconcile its
-  definitions with current Prisma models rather than applying the historical
-  migration sequence wholesale. Manual Feed requires both
+- **Minimum changes:** the approved Feed and compatibility batches have
+  been applied; the full release's additional database requirements remain
+  unverified. The dependency-ordered analysis below is historical. The
+  12-table #31 Feed migration must not be reapplied: it includes Feed
+  interactions, affiliate links and content bundles and references `users`,
+  `portfolio_items` and `seo_articles`. Basic Feed queries also access product
+  links and interaction counts. Manual Feed requires both
   `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY`, plus verified
   private Blob storage and moderation; scheduled publishing and paid AI remain
   off. Preview writes additionally require isolated-preview write flags.
-- **Approval and release order:** (1) read-only identity/schema and backup
-  review; (2) enumerate the smallest dependency-complete DDL and configuration
-  for the selected release and manual Feed, with old/new code compatibility;
-  (3) rehearse each change and rollback on an isolated production-like copy;
-  (4) present exact SQL, costs, risks and results for separate owner approval
-  of each production schema change; (5) after release approval deploy reviewed
-  compatible code with new features off and verify the domain and rollback;
-  (6) only with separate Feed activation approval, enable the necessary flags
-  and test manual Feed with authorized accounts. Stop on incompatibility or
-  unexpected cost. No billing, paid generation or automatic publishing is
-  approved.
+- **Remaining release order:** (1) verify enabled query paths, missing-model
+  compatibility, effective feature and cron gates, and private Blob/OIDC
+  behavior without changing production; (2) prepare a release candidate and
+  rollback procedure, including handling data written since the recovery
+  point; (3) if further schema changes are necessary, rehearse and seek
+  separate owner approval for their exact SQL; (4) request separate approval
+  to deploy compatible code with new features off, then verify the domain and
+  authorized account journeys; (5) seek separate approval before enabling
+  and testing manual Feed. Stop on incompatibility or unexpected cost. No
+  billing change, paid generation or automatic publishing is approved.
 
-### Migration approval plan — draft, not executable authorization
+### Historical migration approval analysis — not executable authorization
 
 The reported migration records identify history, **not** the complete live
 schema. Offline comparison of the first two migration files with the current
 Prisma models found numerous tables and two existing-table column differences;
 this is an inventory to verify against production, not a production schema
 dump. In particular, the `bfc80bb` *source* schema already contains Feed and
-credit models, although the reported live database has no Feed tables. A
+credit models, although the pre-batch live database had no Feed tables. A
 source-to-source diff alone would therefore miss real drift. Never run the
 offline diff, `prisma migrate deploy`, `db push`, or all pending migrations
 against production as a shortcut.
@@ -205,7 +274,8 @@ against production as a shortcut.
   `/api/quotes` uses `include` without restricting scalar fields. If the
   actual column is absent, the generated client may query it and fail. This is
   a testable hypothesis for the reported HTTP 500, not a diagnosis. The owner
-  reports the column is missing; capture redacted application error evidence.
+  reported the column was missing; it now exists with a null guard. Capture
+  redacted application error evidence before attributing the reported error.
 - The checked-in exact candidate
   [`20261207200000_add_contractor_ai_task_approvals`](prisma/migrations/20261207200000_add_contractor_ai_task_approvals/migration.sql)
   creates `contractor_ai_task_approvals`, adds nullable `quotes.aiTaskApprovalId`,
@@ -785,8 +855,9 @@ to owner approval in addition to the per-migration rule above.
   `INSPIRATION_FEED_ENABLED=true` and `INSPIRATION_DATABASE_READY=true`;
   preview writes additionally require `QUOTEXBERT_PREVIEW_ISOLATED=true` and
   `INSPIRATION_PREVIEW_WRITES_ENABLED=true`. Keep these off until approved.
-  Feed tables are not created by a migration on this branch. The preserved #31
-  candidate `20261203200000_add_inspiration_feed_and_catalog` creates 12 Feed,
+  Feed tables are not created by a migration on this branch, but the approved
+  standalone Feed SQL was applied in production as documented above. The
+  preserved #31 candidate `20261203200000_add_inspiration_feed_and_catalog` creates 12 Feed,
   catalogue, article-link and bundle tables and references existing `users`,
   `portfolio_items` and `seo_articles`. Basic Feed queries also select
   catalogue links and counts, even when no products exist. The candidate's
@@ -794,9 +865,8 @@ to owner approval in addition to the per-migration rule above.
   historical sequence, but have not been established as intrinsic prerequisites
   for manual Feed; curated automation uses SEO settings separately. Their
   schema differs from current proposals: do not apply or merge them wholesale.
-  Identify the minimum exact DDL against the actual database, reconcile it with
-  the current Prisma models and migration history, and rehearse it before
-  requesting separate schema approval. Verify private Blob credentials/store,
+  Reconcile the applied standalone DDL with future Prisma migration history.
+  Verify private Blob credentials/store,
   moderation staffing and image licences; scheduled publishing and paid
   generation remain independently disabled.
 - **Work / production tests:** Test both roles, image upload/compression and
