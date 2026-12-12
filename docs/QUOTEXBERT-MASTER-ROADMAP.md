@@ -6,6 +6,12 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 ## Current development increment — voice receptionist foundation
 
+Prepared default-off, non-production-only persistent administration for
+settings, consented call records, estimated retained-record costs and manual
+deletion. Its migration is unapplied; database behavior has only been mocked.
+There is no live call writer, automatic retention or spend enforcement. See the
+[handoff](./DEVELOPMENT-HANDOFF.md#voice-receptionist-preview-administration).
+
 An unconnected protocol bridge now translates Twilio and realtime audio with
 bounded buffers, stream checks and interruption handling. It has only been
 tested with synthetic events, is not a callable service and does not enforce
@@ -25,10 +31,10 @@ The disconnected Twilio signature adapter has no webhook or live provider.
 No number, telephone call, paid AI, notification, production migration or
 external communication was activated.
 
-**PARTIAL / NOT LIVE:** Natural real-time telephone conversation, inbound calls, saved settings and call
-history, summaries/notifications, authenticated account handoffs, real
-escalation, retention/deletion controls and enforced spending/call limits remain
-unimplemented. The sandbox is not a substitute for these. Complete and verify
+**PARTIAL / NOT LIVE:** Natural real-time telephone conversation, inbound calls,
+live call history, summaries/notifications, authenticated account handoffs, real
+escalation, automatic retention and enforced spending/call limits remain
+unimplemented. The preview storage and sandbox are not substitutes. Complete and verify
 the safety and infrastructure requirements in the
 [development handoff](./DEVELOPMENT-HANDOFF.md#current-increment--voice-receptionist-offline-foundation)
 before requesting separate provider, spending, migration and activation

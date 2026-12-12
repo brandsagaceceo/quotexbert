@@ -20,6 +20,8 @@ for (const role of ["homeowner", "contractor"] as const) {
   assert.match(prompt, /unauthenticated caller/);
   assert.match(prompt, /Do not publish a job, schedule an appointment/);
   assert.match(prompt, /consent before collecting a callback number/);
+  assert.match(prompt, /override the earlier JSON-only output instruction/);
+  assert.match(prompt, /do not collect callback numbers/);
 }
 assert.equal(classifyReceptionistNavigation("homeowner", "How do I post a job?").homeownerIntent, "post_job");
 assert.equal(classifyReceptionistNavigation("contractor", "open my virtual office").contractorIntent, "office");

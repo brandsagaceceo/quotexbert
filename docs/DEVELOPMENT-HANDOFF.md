@@ -1,5 +1,31 @@
 # QuoteXbert development handoff
 
+## Voice receptionist preview administration
+
+Prepared a **not applied** migration for preview settings and consented call
+records. The admin preview can save business text, duration, illustrative
+budget and rate, and retention settings; list unexpired records with estimated
+monthly totals; and manually delete records or expired data. It cannot enable
+calls, enforce budgets or duration, send notifications, or automatically
+delete expired records. A preview-only storage helper requires separate
+timestamped record, summary and callback consents, pseudonymizes call IDs with a
+server secret, and rejects duplicate call IDs via a database unique constraint.
+No live call writes to it. Lowered retention hides records immediately and the
+manual purge includes them; cost totals exclude expired/deleted records and
+are not provider invoices or a spend ledger.
+
+The admin storage endpoints are disabled by default, unavailable in production,
+and require an administrator plus `VOICE_RECEPTIONIST_PREVIEW_DATABASE_READY`
+in preview/development. The writer also requires a private 64-hex-character
+`VOICE_RECEPTIONIST_CALL_HASH_KEY`. Neither setting was enabled or populated.
+Only use an isolated non-production database and fictional data for future
+tests. Schema validation, generated SQL inspection and mocked API/UI tests
+passed, but the migration and database operations have **not** been executed
+against PostgreSQL. Before production, obtain explicit schema approval, verify
+backup and migration history, test the exact migration and retention behavior
+in isolation, implement automatic deletion and a separate durable spend ledger,
+and complete all telephone safety requirements below.
+
 ## Telephone audio protocol foundation
 
 Added a disconnected Twilio Media Streams / OpenAI Realtime protocol bridge.
@@ -12,7 +38,7 @@ spending before opening a model socket. Focused protocol tests use synthetic
 audio only; no provider socket, call or paid request was opened.
 
 This is not yet a callable service: no webhook, WebSocket host, atomic spend
-reservation, hard hang-up, callback queue, account handoff, retention controls
+reservation, hard hang-up, callback queue, account handoff, automatic retention
 or production activation exists. Real provider compatibility, interruption
 timing and full call behavior require isolated integration testing after
 approval. The protocol bridge alone does not enforce the call duration or
@@ -49,7 +75,7 @@ Production. It classifies fictional requests
 through the existing assistant navigation, validates separately consented
 fictional callback requests and summaries, and calculates an illustrative
 maximum call cost from manually supplied USD microdollar rates and limits.
-Nothing is stored, sent, scheduled or charged, and the inputs must never be
+Nothing in the sandbox is stored, sent, scheduled or charged, and inputs must never be
 real customer data. The telephone-oriented assistant prompt wraps the existing
 unified prompt and explicitly prohibits unverified account access, job
 publishing, appointments and payments. The existing assistant parser validates
@@ -59,9 +85,9 @@ it has no public webhook and cannot receive calls.
 
 **This is preparation, not a 24/7 receptionist.** No telephone number,
 provider connection, realtime media host, telephone speech synthesis, telephone model session, call
-processing, customer authentication, human handoff, call record, notification,
-retention/deletion workflow, persistent settings, or enforceable budget and
-duration limit has been connected. The sandbox's cost calculator is not a
+processing, customer authentication, human handoff, live call record, notification,
+automatic retention, or enforceable budget and duration limit has been
+connected. The sandbox's cost calculator is not a
 budget or cost ledger. No live feature flag can enable this foundation. Before
 activation, implement and independently verify signed provider webhooks and
 stream authentication using the provider's official SDK, replay/idempotency

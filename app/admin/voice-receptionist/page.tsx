@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
+import { isVoiceAdminStorageAvailable } from "@/lib/voice-receptionist/admin-settings";
 import ReceptionistSandbox from "./sandbox";
+import ReceptionistStorageSettings from "./storage-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +22,11 @@ export default async function VoiceReceptionistPage() {
       <header>
         <h1 className="text-3xl font-bold text-slate-900">Voice receptionist preparation</h1>
         <p className="mt-2 text-slate-700">
-          Offline planning only. No telephone, audio, AI provider, call history or
-          notification service is connected. Use fictional examples only.
+          Preview only. No telephone, audio, AI provider or notification service
+          is connected. Use fictional examples only.
         </p>
       </header>
+      {isVoiceAdminStorageAvailable() && <ReceptionistStorageSettings />}
       <ReceptionistSandbox />
     </main>
   );

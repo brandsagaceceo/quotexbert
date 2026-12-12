@@ -2269,6 +2269,48 @@ model InspirationContentBundle {
   @@map("inspiration_content_bundles")
 }
 
+model VoiceReceptionistSettings {
+  id                     String   @id @default("default")
+  enabled                Boolean  @default(false)
+  businessInformation    String   @db.Text
+  greeting               String   @db.Text
+  privacyNotice          String   @db.Text
+  maxDurationSeconds     Int
+  monthlyBudgetUsdMicros Int
+  estimatedRateUsdMicros Int
+  retentionDays          Int
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@map("voice_receptionist_settings")
+}
+
+model VoiceReceptionistCall {
+  id                      String   @id @default(cuid())
+  providerCallHash        String   @unique
+  role                    String
+  startedAt               DateTime
+  endedAt                 DateTime?
+  estimatedCostUsdMicros  Int?
+  recordConsent           Boolean
+  recordConsentAt         DateTime
+  summaryConsent          Boolean  @default(false)
+  summaryConsentAt        DateTime?
+  summary                 String?  @db.Text
+  callbackConsent         Boolean  @default(false)
+  callbackConsentAt       DateTime?
+  callbackNumber          String?
+  callbackReason          String?  @db.Text
+  humanFollowUpRequested  Boolean  @default(false)
+  expiresAt               DateTime
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@index([startedAt])
+  @@index([expiresAt])
+  @@map("voice_receptionist_calls")
+}
+
 model SeoPublishingSettings {
   id              String    @id @default("default")
   autoPublish     Boolean   @default(false)
