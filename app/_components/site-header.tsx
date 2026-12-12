@@ -7,6 +7,7 @@ import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
 import { useClerk } from "@clerk/nextjs";
 import { ChevronDown } from "lucide-react";
+import { Capacitor } from "@capacitor/core";
 
 const MORE_LINKS = [
   { href: "/renovation-costs", label: "Renovation Costs" },
@@ -17,13 +18,36 @@ const MORE_LINKS = [
   { href: "/affiliates", label: "Affiliate Program" },
 ] as const;
 
+const IOS_HOMEOWNER_LINKS = [
+  { href: "/visualizer", label: "Design visualization" },
+  { href: "/contractors", label: "Find contractors" },
+  { href: "/homeowner/quotes", label: "Compare quotes" },
+  { href: "/homeowner/saved-projects", label: "Saved projects" },
+  { href: "/feed", label: "Inspiration Feed" },
+] as const;
+
+const IOS_CONTRACTOR_LINKS = [
+  { href: "/contractor/dashboard", label: "Virtual Office" },
+  { href: "/contractor/quotes", label: "Estimates and quotes" },
+  { href: "/contractor/customers", label: "Customers" },
+  { href: "/contractor/appointments", label: "Appointments" },
+  { href: "/profile?tab=accepted-jobs", label: "Expenses and project finances" },
+  { href: "/contractor/settings", label: "AutoPilot settings" },
+  { href: "/feed", label: "Inspiration Feed" },
+] as const;
+
 export default function SiteHeader() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<"more" | "account" | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<"more" | "account" | "tools" | null>(null);
+  const [isNativeIos, setIsNativeIos] = useState(false);
   const { isSignedIn, authLoading, authUser: user } = useAuth();
   const { signOut } = useClerk();
   const headerRef = useRef<HTMLElement>(null);
   const isContractor = isSignedIn && user?.role === "contractor";
+
+  useEffect(() => {
+    setIsNativeIos(Capacitor.getPlatform() === "ios");
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(e: PointerEvent) {
@@ -56,7 +80,7 @@ export default function SiteHeader() {
     }
   }, [isMobileMenuOpen]);
 
-  const toggle = (name: "more" | "account") =>
+  const toggle = (name: "more" | "account" | "tools") =>
     setOpenDropdown((prev) => (prev === name ? null : name));
   const closeMenus = () => {
     setOpenDropdown(null);
@@ -230,7 +254,7 @@ export default function SiteHeader() {
         <div
           id="mobile-navigation-menu"
           hidden={!isMobileMenuOpen}
-          className="lg:hidden border-t border-gray-100 bg-white pb-4"
+          className={`lg:hidden border-t border-gray-100 bg-white pb-4 ${isNativeIos ? "max-h-[calc(100dvh-4rem)] overflow-y-auto" : ""}`}
         >
           <nav aria-label="Mobile navigation" className="px-2 pt-2 space-y-0.5">
             <Link href="/" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
@@ -246,6 +270,27 @@ export default function SiteHeader() {
             <Link href="/contractors/join" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
               For Contractors
             </Link>
+            {isNativeIos && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => toggle("tools")}
+                  aria-expanded={openDropdown === "tools"}
+                  aria-controls="mobile-app-tools"
+                  className="w-full flex items-center justify-between py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors"
+                >
+                  {isContractor ? "Contractor tools" : "Homeowner tools"}
+                  <ChevronDown size={16} className={openDropdown === "tools" ? "rotate-180" : ""} />
+                </button>
+                <div id="mobile-app-tools" hidden={openDropdown !== "tools"} className="pl-3">
+                  {(isContractor ? IOS_CONTRACTOR_LINKS : IOS_HOMEOWNER_LINKS).map(({ href, label }) => (
+                    <Link key={href} href={href} onClick={closeMenus} className="block py-2.5 px-3 text-sm font-medium text-gray-600 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
+                      {label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
             <div>
               <button
                 type="button"

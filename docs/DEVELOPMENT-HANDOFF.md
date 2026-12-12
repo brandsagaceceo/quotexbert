@@ -9,6 +9,13 @@ backend or separate homeowner/contractor app. Existing web routes cover the
 requested product areas, but individual iOS workflows have not been verified.
 The existing shared assistant remains in the website.
 
+The existing mobile header now offers iOS-only homeowner or contractor tool
+links to the current web pages, including the Virtual Office, customers,
+appointments, project finances, quote comparison and saved projects. Existing
+feature flags and authentication still apply; navigation does not activate a
+tool, payment or AI action. These links will not reach the shell until its
+website deployment includes this increment.
+
 The iOS Capacitor 8 Swift package was synchronized with the installed app,
 push and splash plugins. Camera and photo-library usage descriptions, native
 push delegate forwarding, a bundled branded network-error screen and
@@ -79,9 +86,9 @@ approved account deletion, privacy flows, all purchase paths and App Review
 requirements before requesting any distribution approval. This Windows
 session cannot run Xcode, iOS Simulator, code signing or physical-device tests.
 
-Focused deep-link and lifecycle tests, native sync/configuration checks and
-source TypeScript validation passed. The unrelated marketplace test edit is
-preserved.
+Focused deep-link, lifecycle, role-navigation and notification ownership
+tests, native sync/configuration checks and source TypeScript validation
+passed. The unrelated marketplace test edit is preserved.
 
 ## Voice gateway and inbound preview foundation
 
