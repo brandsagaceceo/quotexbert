@@ -71,12 +71,18 @@ disabled or changed. Preserve existing customers and services.
   A neutral synthetic image was submitted for Feed review; the success
   message reported it pending review, and the Feed remained empty. This
   establishes neither authorized image retrieval nor moderation.
-- **Still blocked:** sign in as the fictional contractor and test applications,
-  quotes, messaging and Feed restrictions. Test Feed moderation,
-  application-level storage authorization, effective flags, cron behavior
-  and rollback before requesting deployment approval. Preview storage
-  success alone would not prove production Blob/OIDC access. Verify sandbox
-  webhook delivery without altering live payment settings.
+- The signed-in QA Contractor could see a redacted Handyman job in Toronto
+  on the job board, locked until a matching category subscription. The
+  contractor's Messages page loaded with no conversations and said accepting
+  a lead is required to start one. The contractor was forbidden from viewing
+  the Feed moderation queue; the unapproved post remained absent from the Feed.
+  The proposed contractor plans were explicitly marked unavailable for purchase.
+- **Still blocked:** test an authorized contractor entitlement, applications,
+  quotes and messaging, then Feed moderation and interactions with the required
+  accounts. Verify application-level storage authorization, effective flags,
+  cron behavior and rollback before requesting deployment approval. Preview
+  storage success alone would not prove production Blob/OIDC access. Verify
+  sandbox webhook delivery without altering live payment settings.
 
 ## Deployment blocker follow-up: 2026-12-12
 
