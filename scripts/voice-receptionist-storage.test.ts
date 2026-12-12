@@ -32,6 +32,10 @@ mock("@/lib/prisma", {
         return { id: "c12345678901234567890123" };
       },
     },
+    $transaction: async (fn: (value: object) => Promise<unknown>) => fn({
+      voiceReceptionistSettings: { findUnique: async () => savedSettings },
+      analytics: { findMany: async () => [] },
+    }),
   },
 });
 

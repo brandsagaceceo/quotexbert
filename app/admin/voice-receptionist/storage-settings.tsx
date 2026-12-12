@@ -38,6 +38,7 @@ export default function ReceptionistStorageSettings() {
   const [settings, setSettings] = useState(initialSettings);
   const [calls, setCalls] = useState<CallRecord[]>([]);
   const [totals, setTotals] = useState<{ amount: number | null; recorded: number; count: number } | null>(null);
+  const [budget, setBudget] = useState<{ held: number; remaining: number; unresolved: number; exceeded: number } | null>(null);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(true);
@@ -53,6 +54,7 @@ export default function ReceptionistStorageSettings() {
       setSetupRequired(true);
       setCalls([]);
       setTotals(null);
+      setBudget(null);
       setLoaded(true);
       return;
     }
@@ -74,9 +76,19 @@ export default function ReceptionistStorageSettings() {
     const count = summary._count?._all;
     if ((amount !== null && (typeof amount !== "number" || !Number.isSafeInteger(amount))) ||
         typeof recorded !== "number" || typeof count !== "number") throw new Error("Invalid cost totals.");
+    const ledger = callsBody.budget;
+    if (!ledger || typeof ledger !== "object" || Array.isArray(ledger)) throw new Error("Invalid budget totals.");
+    const { heldUsdMicros, remainingUsdMicros, unresolvedCount, exceededCount } = ledger as Record<string, unknown>;
+    if (
+      typeof heldUsdMicros !== "number" || !Number.isSafeInteger(heldUsdMicros) ||
+      typeof remainingUsdMicros !== "number" || !Number.isSafeInteger(remainingUsdMicros) ||
+      typeof unresolvedCount !== "number" || !Number.isSafeInteger(unresolvedCount) ||
+      typeof exceededCount !== "number" || !Number.isSafeInteger(exceededCount)
+    ) throw new Error("Invalid budget totals.");
     setSettings(parsed);
     setSetupRequired(false);
     setTotals({ amount, recorded, count });
+    setBudget({ held: heldUsdMicros, remaining: remainingUsdMicros, unresolved: unresolvedCount, exceeded: exceededCount });
     setCalls(callsBody.calls as CallRecord[]);
     setLoaded(true);
   }
@@ -149,6 +161,8 @@ export default function ReceptionistStorageSettings() {
       <button type="button" disabled={busy || !loaded} onClick={() => void save()} className="rounded bg-brand px-4 py-2 text-white disabled:opacity-50">Save preview settings</button>
       <h3 className="font-semibold">Recent unexpired call records</h3>
       {setupRequired && <p className="text-sm">Save preview settings before loading call history.</p>}
+      {budget && <p className="text-sm">Preview reservation ledger: ${(budget.held / 1_000_000).toFixed(6)} USD held, ${(budget.remaining / 1_000_000).toFixed(6)} remaining, {budget.unresolved} unresolved. This ledger is not connected to calls.</p>}
+      {budget && budget.exceeded > 0 && <p role="alert" className="text-red-700">{budget.exceeded} reservation(s) exceeded their estimated maximum.</p>}
       {totals && <p className="text-sm">This UTC month: {totals.amount === null ? "no cost estimates" : `$${(totals.amount / 1_000_000).toFixed(6)} USD estimated`} for {totals.recorded} of {totals.count} retained records. Deleted and expired records and provider invoices are excluded.</p>}
       {!busy && loaded && !setupRequired && !error && calls.length === 0 && <p className="text-sm">No unexpired records.</p>}
       <ul className="space-y-3">

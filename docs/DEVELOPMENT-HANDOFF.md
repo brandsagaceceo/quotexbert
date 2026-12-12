@@ -2,6 +2,17 @@
 
 ## Voice receptionist preview administration
 
+The existing analytics infrastructure also holds a preview-only reservation
+ledger with serializable transactions, duplicate-call rejection, unresolved
+reservations carried across months and explicit overrun reporting. The admin
+preview shows held/remaining amounts. This is not connected to a call and
+cannot establish a provider-cost ceiling: a future gateway must establish and
+enforce a defensible upper bound including all provider charges, and handle
+hang-up and failed settlement. Concurrent transactions have only been tested
+with mocks, not PostgreSQL. Unresolved reservations remain held until
+reconciled. The stable hash key and pseudonymous ledger records require a
+reviewed key-rotation, privacy and retention policy before activation.
+
 Prepared a **not applied** migration for preview settings and consented call
 records. The admin preview can save business text, duration, illustrative
 budget and rate, and retention settings; list unexpired records with estimated
@@ -23,7 +34,7 @@ tests. Schema validation, generated SQL inspection and mocked API/UI tests
 passed, but the migration and database operations have **not** been executed
 against PostgreSQL. Before production, obtain explicit schema approval, verify
 backup and migration history, test the exact migration and retention behavior
-in isolation, implement automatic deletion and a separate durable spend ledger,
+in isolation, implement automatic deletion and live-call spend enforcement,
 and complete all telephone safety requirements below.
 
 ## Telephone audio protocol foundation

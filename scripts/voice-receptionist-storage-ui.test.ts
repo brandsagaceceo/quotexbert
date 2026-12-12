@@ -55,7 +55,8 @@ async function main() {
         if (url.endsWith("/settings")) return new Response(JSON.stringify({ settings }), { status: 200 });
         return new Response(JSON.stringify({
           calls, totals: { _sum: { estimatedCostUsdMicros: calls.length ? 20000 : null },
-            _count: { _all: calls.length, estimatedCostUsdMicros: calls.length } }
+            _count: { _all: calls.length, estimatedCostUsdMicros: calls.length } },
+          budget: { heldUsdMicros: 30000, remainingUsdMicros: 4970000, unresolvedCount: 1, exceededCount: 1 }
         }), { status: 200 });
       };
       const modules = {};
@@ -90,6 +91,8 @@ async function main() {
     assert.match(await page.getByRole("status").innerText(), /Calls remain disabled/);
     await page.getByText("Fictional renovation", { exact: false }).waitFor();
     assert.match(await page.getByText(/This UTC month/).innerText(), /\$0\.020000 USD estimated/);
+    assert.match(await page.getByText(/Preview reservation ledger/).innerText(), /1 unresolved/);
+    assert.match(await page.getByText(/reservation.s. exceeded/).innerText(), /1/);
     const requests = await page.evaluate(() => window.__voiceRequests);
     const put = requests.find((entry) => entry.method === "PUT");
     assert.ok(put?.body);

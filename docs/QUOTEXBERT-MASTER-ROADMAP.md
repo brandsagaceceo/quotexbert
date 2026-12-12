@@ -8,8 +8,11 @@ This is the single development checklist for the existing QuoteXbert platform.
 
 Prepared default-off, non-production-only persistent administration for
 settings, consented call records, estimated retained-record costs and manual
-deletion. Its migration is unapplied; database behavior has only been mocked.
-There is no live call writer, automatic retention or spend enforcement. See the
+deletion. A separate preview reservation ledger reuses analytics with
+serializable transactions and duplicate protection. The migration is
+unapplied; database and concurrency behavior have only been mocked. Neither
+ledger nor settings are connected to calls; there is no live call writer,
+automatic retention or spend enforcement. See the
 [handoff](./DEVELOPMENT-HANDOFF.md#voice-receptionist-preview-administration).
 
 An unconnected protocol bridge now translates Twilio and realtime audio with

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { isSameOriginMutation, isVoiceAdminStorageAvailable } from "@/lib/voice-receptionist/admin-settings";
+import { getVoiceCallBudget } from "@/lib/voice-receptionist/budget";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -44,7 +45,8 @@ export async function GET() {
     });
     if (totals._sum.estimatedCostUsdMicros !== null &&
         !Number.isSafeInteger(totals._sum.estimatedCostUsdMicros)) throw new Error("VoiceCostOverflow");
-    return NextResponse.json({ calls, totals }, { headers: { "Cache-Control": "private, no-store" } });
+    const budget = await getVoiceCallBudget();
+    return NextResponse.json({ calls, totals, budget }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("[VOICE_ADMIN] Call history unavailable", error instanceof Error ? error.name : "Error");
     return NextResponse.json({ error: "Call history is unavailable. Check database readiness." }, { status: 503 });
