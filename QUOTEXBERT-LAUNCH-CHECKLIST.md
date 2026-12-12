@@ -44,9 +44,17 @@ disabled or changed. Preserve existing customers and services.
   unchanged. Focused safeguards, bulk-email regression, Feed comment
   permissions and TypeScript validation passed. Do not deploy the Preview
   without these guards and verified branch-scoped isolation.
-- **Still blocked:** obtain controlled test accounts and verify the deployed
-  Preview's isolation and effective configuration before writes. Confirm
-  outbound communications and paid automation are disabled.
+- For Preview `fb5a0a65`, the owner reported the deployment ready and the
+  fictional Clerk development accounts created. The sign-in page displays
+  Clerk Development mode. The unauthenticated database health endpoint
+  reported zero users, matching the recorded empty QA baseline and differing
+  from the previously recorded production baseline of 155; this does not
+  independently identify the connected database. The public Feed API
+  returned an empty list. No authenticated tests or test writes were made.
+- **Still blocked:** the owner must sign in to a fictional test account.
+  Verify the deployed Preview's database identity, isolation and effective
+  configuration before writes. Confirm outbound communications and paid
+  automation are disabled.
   Test homeowner and contractor journeys, Feed moderation and role
   restrictions, storage authorization, effective flags, cron behavior and
   rollback before requesting deployment approval. Preview storage success
