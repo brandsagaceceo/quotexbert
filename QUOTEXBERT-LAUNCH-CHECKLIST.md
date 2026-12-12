@@ -30,9 +30,9 @@ disabled or changed. Preserve existing customers and services.
   identified for isolated tests. No application-level upload, authorized
   retrieval, anonymous denial or cleanup has been verified yet.
 - The accessible QuoteXbert Stripe sandbox returned no registered v1 webhook
-  endpoints in a read-only test-mode listing. Other event destinations were
-  not assessed; signed delivery and live webhook configuration remain
-  unverified. No charges or customer communications were made.
+  endpoints or v2 event destinations in read-only test-mode listings. Signed
+  delivery and live webhook configuration remain unverified. No charges or
+  customer communications were made.
 - On the `development/unified-quote-assistant` Preview branch only, configured
   the existing Clerk development keys, QA database connection, Stripe sandbox
   key, private Preview Blob store ID and manual Feed test flags. The effective
