@@ -15,6 +15,72 @@ flags and a tested recovery point still require verification. Existing live
 billing or email must not be presumed disabled or changed. Preserve existing
 customers and services.
 
+## Prepared launch SQL batches
+
+The owner reports an independent comparison against commit `8ad40b0`: 47
+production tables including migration history, 104 application models, 58
+missing model tables, and absent `quotes.aiTaskApprovalId`,
+`saved_projects.privateCustomerId` and
+`saved_projects.contractorQuotedValueCents`. These are supplied findings,
+not queries performed by this session; full column definitions, constraints,
+indexes, permissions and the other 58 tables still require verification.
+
+The two files below are **review proposals, not authorization to execute**.
+They are independent and may be rehearsed in either order after their stated
+baseline prerequisites. Apply each as one transaction only after a fresh
+verified recovery point, isolated production-like rehearsal, exact schema and
+lock review, migration-history planning and separate owner approval:
+
+1. [Manual Inspiration Feed and catalogue](docs/proposals/launch-inspiration-feed.sql):
+   exact historical 12-table SQL, with indexes and foreign keys, requiring
+   compatible existing `users`, `portfolio_items` and `seo_articles` keys.
+   The normalized table, index and foreign-key DDL matches all 58 corresponding
+   statements generated offline from the current Prisma schema. The admin
+   moderation workflow needs `inspiration_content_bundles`. The 12-table
+   batch also supports existing affiliate/article management; narrower public
+   Feed-only scope has not been approved or independently proven sufficient.
+   Canonical LF SHA-256:
+   `f7e0ac14c73b44b150636810e18f29ba9719120ccec05c7284b025a9812b0c5e`.
+2. [Existing website compatibility](docs/proposals/launch-website-compatibility.sql):
+   adds only the three nullable columns listed above and CHECK constraints
+   keeping them null. It leaves `saved_projects.homeownerId` unchanged and
+   intentionally does **not** create the AI approval or private CRM tables,
+   foreign keys or private-project index. This supports ordinary scalar quote
+   and homeowner-project operations, not AI approvals, private projects or
+   other missing-model features. Those features must remain disabled and need
+   separately approved complete schema and removal/replacement of the guards.
+   The missing quote column is a plausible cause of the reported HTTP 500, but
+   production logs are needed to confirm it. Canonical LF SHA-256:
+   `365f216f25639c4d639d9215027eb2258064fa74a5f7f6076f870522d7f0c3e1`.
+
+The existing `20261207200000_add_contractor_ai_task_approvals` and the private
+project proposals also add these columns. **Do not run them unchanged after
+the compatibility proposal**: first prepare reviewed follow-on DDL that removes
+the guards and adds all necessary tables, indexes, foreign keys and checks
+without re-adding the columns. Reconcile Prisma migration-history registration
+and checksums explicitly; do not mark a partially applied migration complete or
+run the entire pending history. The compatibility guards intentionally differ
+from the final Prisma relational schema while those workflows are disabled.
+
+Both exact proposals passed a guarded disposable PostgreSQL 17 rehearsal using
+only `0_init` and `20261104130000_add_seo_article_workflow` plus fictional
+pre-existing quote/project rows. Tests exercised data preservation, null guards,
+12 Feed model column sets, declared indexes and foreign keys, representative
+Feed interactions, moderation bundles and Prisma quote/project reads and
+manual creates/updates. The identified disposable database was removed and
+the local server stopped.
+TypeScript passed. This is not a production replica, real Blob test, acceptance
+test or proof that the remaining missing tables are safely gated.
+
+Before any approval, compare the real target catalog and feature flags, assess
+locks on populated tables, confirm backup and restore, and test old and new
+application versions. The current deployment remains the rollback reference,
+but alias rollback and database restore are unverified. If a batch must be
+reversed after accepting data, preserve Feed records, images and audit history;
+do not drop populated columns/tables without a separately approved data plan.
+Keep paid AI, billing and automatic publishing off. Enabling Feed and storage
+requires separate approval and isolated integration/security tests.
+
 ## Phase 2: production access and approval plan
 
 - On 2026-12-12 the owner reported an independent Vercel verification that
@@ -96,8 +162,8 @@ against production as a shortcut.
 
 1. Verify the actual definitions and keys of `users`, `portfolio_items` and
    `seo_articles`, plus the absence of all 12 candidate tables and conflicting
-   indexes. Prepare and independently review one immutable migration from the
-   existing [Feed SQL candidate](https://github.com/brandsagaceceo/quotexbert/blob/2325576368410f017643939ff0269670a86b911f/prisma/migrations/20261203200000_add_inspiration_feed_and_catalog/migration.sql),
+   indexes. Review the prepared Feed proposal above, copied from the
+   [historical candidate](https://github.com/brandsagaceceo/quotexbert/blob/2325576368410f017643939ff0269670a86b911f/prisma/migrations/20261203200000_add_inspiration_feed_and_catalog/migration.sql),
    without merging PR #31. It creates:
    - Parents: `inspiration_posts`, `affiliate_products`.
    - Post/user interactions: `inspiration_comments`, `inspiration_post_likes`,
@@ -138,8 +204,8 @@ against production as a shortcut.
   first two migration files, but current `prisma.quote.findMany` in
   `/api/quotes` uses `include` without restricting scalar fields. If the
   actual column is absent, the generated client may query it and fail. This is
-  a testable hypothesis for the reported HTTP 500, not a diagnosis. Read-only
-  confirm the column and capture redacted database/application error evidence.
+  a testable hypothesis for the reported HTTP 500, not a diagnosis. The owner
+  reports the column is missing; capture redacted application error evidence.
 - The checked-in exact candidate
   [`20261207200000_add_contractor_ai_task_approvals`](prisma/migrations/20261207200000_add_contractor_ai_task_approvals/migration.sql)
   creates `contractor_ai_task_approvals`, adds nullable `quotes.aiTaskApprovalId`,
@@ -165,10 +231,9 @@ against production as a shortcut.
   index. These exact proposals are candidates, not checked-in Prisma
   migrations. Confirm existing rows satisfy each check and foreign key, and
   rehearse table scans and locks before approval.
-- If only gated-off default scalar reads need compatibility, adding the two
-  nullable `saved_projects` columns without enabling private projects may be a
-  smaller candidate than the whole private workflow. This is **not yet an
-  executable migration**: confirm catalog, all read/write paths, constraints,
+- The compatibility proposal above adds the two nullable `saved_projects`
+  columns with guards instead of enabling the private workflow. It remains
+  **unapproved**: confirm catalog, all read/write paths, constraints,
   no private-project writes and a migration-history strategy first. Do not
   subsequently run proposals that add the same columns unchanged. For full
   private projects, the owner/customer checks and finance dependencies above

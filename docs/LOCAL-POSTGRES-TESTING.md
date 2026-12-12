@@ -22,6 +22,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-te
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-blog
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-feed
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-job-acceptance
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-launch-migrations
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-finance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-credit-adjustments
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-pricing-audit-proposal
@@ -46,6 +47,14 @@ identifies an empty disposable database, applies only the baseline schema, and
 tests fictional acceptance rollback, retries and concurrent requests. It
 contacts neither Stripe nor Clerk. The identified database is removed and the
 cluster is stopped unless another local client is connected.
+
+`test-launch-migrations` uses the same guarded disposable-database procedure,
+applies only the two baseline migrations, inserts fictional existing records,
+and applies the two review-only launch SQL proposals atomically. It checks
+record preservation, disabled-field constraints, Feed table columns, indexes,
+foreign keys and representative Prisma operations. It does not modify the
+preserved local database or establish production compatibility, Blob access,
+release approval or migration-history registration.
 
 `migrate` applies only migrations currently in this checkout. `rehearse-feed`
 checks the three preserved PR #31 migration blob hashes, then applies their
