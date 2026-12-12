@@ -57,19 +57,22 @@ disabled or changed. Preserve existing customers and services.
   database connection without a separate test write. Deployment-specific
   runtime logs reported that outbound email was disabled in isolated Preview;
   other provider isolation and flags still require verification.
-- **Still blocked:** the signed-in account was treated as an administrator:
-  homeowner role selection was refused by the existing safeguard. No role
-  change occurred. The Clerk Development instance used by this Preview lists
-  five users, all created before this session; the signed-in account predates
-  the requested fictional accounts. Confirm the test accounts exist in this
-  instance and sign in with the non-administrator homeowner before proceeding.
-  Two Development account forms were prepared, but the owner must enter and
-  submit the required passwords; no new accounts have been created yet.
-  Verify remaining provider isolation and effective configuration.
-  Test homeowner and contractor journeys, Feed moderation and role
-  restrictions, storage authorization, effective flags, cron behavior and
-  rollback before requesting deployment approval. Preview storage success
-  alone would not prove production Blob/OIDC access.
+- The initial administrator account was not changed; its homeowner role
+  selection was refused. The owner subsequently created separate fictional
+  Clerk Development homeowner and contractor accounts. The Preview profile
+  identified the fictional homeowner, whose homeowner onboarding succeeded.
+- The homeowner saved a clearly labeled fictional project privately and saw
+  it in saved projects. Messages opened with no conversations; the Feed
+  loaded empty and its submission form opened. The homeowner's attempt to
+  view the moderation queue returned Forbidden. These checks do not verify
+  sending messages, job publication, image upload or moderation.
+- **Still blocked:** publish the isolated test job and submit the prepared
+  Feed image only with the required action-specific approvals. Test the
+  contractor, quotes, messaging and moderation journeys, application-level
+  storage authorization, effective flags, cron behavior and rollback before
+  requesting deployment approval. Preview storage success alone would not
+  prove production Blob/OIDC access. Verify sandbox webhook delivery without
+  altering live payment settings.
 
 ## Deployment blocker follow-up: 2026-12-12
 
