@@ -84,8 +84,11 @@ disabled or changed. Preserve existing customers and services.
   inserted for the fictional contractor in the isolated QA database only.
   Its seven-day access window ends `2026-12-19 22:19:32` UTC. After the
   contractor signed in, the fictional Handyman job's details and Accept Job
-  control were available. This does not establish application submission,
-  Stripe checkout, webhook delivery or production billing behavior.
+  control were available. The contractor then accepted that job and the
+  application opened a conversation with QA Homeowner. A fictional manual
+  quote for $750 ($500 labor and $250 materials) was sent and displayed as
+  Sent on the contractor side. Homeowner delivery and acceptance remain
+  unverified. No test message has been sent.
 - McAfee WebAdvisor reported blocking unidentified potentially risky content
   on the subscription page; no protection was disabled or bypassed. The exact
   blocked resource and its effect on checkout have not been established.
@@ -96,12 +99,12 @@ disabled or changed. Preserve existing customers and services.
   event destination, so independently registered destinations need matching
   endpoint-specific verification configuration. Actual production endpoint
   registration and signed delivery are unverified; no payment settings changed.
-- **Still blocked:** test an authorized contractor entitlement, applications,
-  quotes and messaging, then Feed moderation and interactions with the required
-  accounts. Verify application-level storage authorization, effective flags,
-  cron behavior and rollback before requesting deployment approval. Preview
-  storage success alone would not prove production Blob/OIDC access. Verify
-  sandbox webhook delivery without altering live payment settings.
+- **Still blocked:** verify homeowner quote delivery and acceptance, two-way
+  messaging and project status updates, then Feed moderation and interactions
+  with the required accounts. Verify application-level storage authorization,
+  effective flags, cron behavior and rollback before requesting deployment
+  approval. Preview storage success alone would not prove production Blob/OIDC
+  access. Verify sandbox webhook delivery without altering live payment settings.
 
 ## Deployment blocker follow-up: 2026-12-12
 
