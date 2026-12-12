@@ -1231,16 +1231,20 @@ disabled until these operational requirements are approved and verified.
   product links and existing activation gates. A scheduled-publication endpoint
   was selectively adapted from #31 for previously approved posts, with cron
   authentication, moderation checks, concurrency protection and audit events.
+  The existing daily curated-draft worker (14:00 UTC) and hourly approved-post
+  publisher are now registered in the project scheduler.
   It requires the Feed/database flags plus
   `INSPIRATION_SCHEDULED_PUBLISHING_ENABLED=true` and, in Production,
   `INSPIRATION_SCHEDULED_PUBLISHING_LIVE_APPROVED=true`; previews also require
-  the existing isolated-write flags. No cron was added or flag enabled.
+  the existing isolated-write flags. The scheduler registration does not enable
+  publishing; those flags remain disabled.
   A separate, disabled curated-draft cron can assemble a pending-review bundle
   from an approved product and published guide without invoking paid AI,
   creating an image or publishing a post. It avoids recent product reuse and
   uses a unique daily key. It requires `INSPIRATION_DRAFT_AUTOMATION_ENABLED`
   and, in Production, `INSPIRATION_DRAFT_AUTOMATION_LIVE_APPROVED`; preview
-  writes retain the existing isolation flags. No cron or flag was enabled.
+  writes retain the existing isolation flags. The registered daily invocation
+  remains a no-op until these flags are approved and enabled.
   Paid image/text generation remains unimplemented; human review cannot
   guarantee detection of all concealed contact details.
 - **SEO — PARTIAL / GATED:** The existing admin review page now offers an
@@ -1308,7 +1312,7 @@ available.
 | 1 | Unified QuoteXbert assistant | **PARTIAL:** The existing `AIAssistantPopup` and `/api/ai/assistant` support role-aware guidance, photo context, private job drafts and owned estimate, project, job, profile and quote context. The current increment adds no-model navigation for existing homeowner and contractor workflows and extends budget, quote-comparison and finance guidance. Guided AI remains gated and contractor model calls require the existing prepaid-credit approval. Cross-device history, direct photo transfer and end-to-end acceptance remain outstanding. |
 | 2 | Contractor Virtual Office and AI AutoPilot | **PARTIAL / GATED:** Existing contractor customers, private projects, scheduling, finances, job board, settings and AutoPilot controls are the foundation. Complete only genuinely missing functionality within those systems; preserve manual free workflows and do not enable paid automation or external communications. |
 | 3 | Affordable prepaid AI credits | **PARTIAL / DEFAULT OFF:** Separate lead and AI credit ledgers, reservations, settlement and purchase groundwork exist. Complete the approved affordable prepaid AI-credit experience without merging balances, changing unapproved prices, or enabling billing/spending flags prematurely. |
-| 4 | Inspiration Feed | **PARTIAL / GATED:** Existing posts, images, comments, likes, saves, follows, moderation and product links are implemented. Keep publishing dependent on existing feature/database flags, approved migration and storage readiness; no paid generation or automatic publishing is enabled. |
+| 4 | Inspiration Feed | **PARTIAL / GATED:** Existing posts, images, comments, likes, saves, follows, moderation and product links are implemented. Daily draft and hourly approved-publishing workers are scheduled but remain behind existing feature/database flags, approved migration and storage readiness; no paid generation or automatic publishing is enabled. |
 | 5 | Automatic SEO blog functionality | **PARTIAL / GATED:** Existing topics, SEO metadata, editorial review and gated publishing infrastructure exist. Complete the approved automation using existing workflows; keep schedules, paid generation and production schema changes disabled until separately approved. |
 | 6 | Amazon affiliate integration | **PARTIAL:** Existing approved product links, URL validation/disclosures, affiliate records and recommendation paths exist. Complete approved product/article coverage and dependable reporting without scraping, restricted imagery, automatic publishing or fabricated commissions. |
 | 7 | AI voice receptionist | **NOT IMPLEMENTED:** Browser transcription for the visualizer exists, but it is not an inbound customer voice receptionist. Provider, consent, operating costs and approval remain open. |
@@ -1922,7 +1926,7 @@ Recommendation: evaluate Terra for routine work and Astra for approved complex t
 - Batch B: Inspiration Feed implementation and release blockers.
   - Existing code: `app/feed/page.tsx`, `components/InspirationFeed.tsx`, `app/api/inspiration/posts/route.ts`, `app/api/admin/inspiration`, `lib/inspiration`, `prisma/schema.prisma`.
   - Status: PARTIAL / BLOCKED
-  - Code complete: Existing feed cards use a vertically stacked, single-image layout sized for mobile and desktop. Before-and-after composite images are preserved uncropped in feed, detail and moderation views, and the submission form clarifies the single-composite-image requirement. The report flow uses an accessible inline form with server-supported reason choices and optional details.
+  - Code complete: Existing feed cards use a vertically stacked, single-image layout sized for mobile and desktop. Before-and-after composite images are preserved uncropped in feed, detail and moderation views, and the submission form clarifies the single-composite-image requirement. The report flow uses an accessible inline form with server-supported reason choices and optional details. Daily curated-draft checks and hourly approved-post publishing are registered with the project scheduler; the existing flags remain off.
   - Deployment: Production commit `ffbf744` is Ready. Before-and-after display and submission guidance are locally validated and release-pending; the public Feed remains disabled.
   - Remaining work: Continue safe UI/privacy fixes. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
   - Existing safe UI/API: one prominent-image feed, categories, likes, saves, follows, comments, reports, blocks, submissions, moderation and image normalization.

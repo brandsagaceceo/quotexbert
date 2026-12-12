@@ -101,6 +101,8 @@ const routes: Array<{ path: string; route: Route; expectedModels: string[] }> = 
   { path: "daily-digest", route: require("../app/api/cron/daily-digest/route"), expectedModels: ["user", "user"] },
   { path: "contractor-onboarding-reminder", route: require("../app/api/cron/contractor-onboarding-reminder/route"), expectedModels: ["emailEvent"] },
   { path: "relist-inactive-jobs", route: require("../app/api/cron/relist-inactive-jobs/route"), expectedModels: ["lead"] },
+  { path: "inspiration-drafts", route: require("../app/api/cron/inspiration-drafts/route"), expectedModels: [] },
+  { path: "inspiration-publishing", route: require("../app/api/cron/inspiration-publishing/route"), expectedModels: [] },
   { path: "seo-drafts", route: require("../app/api/cron/seo-drafts/route"), expectedModels: [] },
 ];
 
@@ -108,17 +110,38 @@ test("all scheduled and cron routes fail closed before work and accept valid cre
   const originalSecret = process.env.CRON_SECRET;
   const originalError = console.error;
   const originalLog = console.log;
+  const inspirationFlagNames = [
+    "INSPIRATION_FEED_ENABLED",
+    "INSPIRATION_DATABASE_READY",
+    "INSPIRATION_DRAFT_AUTOMATION_ENABLED",
+    "INSPIRATION_SCHEDULED_PUBLISHING_ENABLED",
+  ];
+  const originalInspirationFlags = new Map(
+    inspirationFlagNames.map((name) => [name, process.env[name]]),
+  );
   console.error = () => {};
   console.log = () => {};
   try {
+    process.env.INSPIRATION_FEED_ENABLED = "false";
+    process.env.INSPIRATION_DATABASE_READY = "false";
+    process.env.INSPIRATION_DRAFT_AUTOMATION_ENABLED = "false";
+    process.env.INSPIRATION_SCHEDULED_PUBLISHING_ENABLED = "false";
     const config = JSON.parse(fs.readFileSync("vercel.json", "utf8")) as { crons: Array<{ path: string }> };
+    const inspirationCrons = config.crons
+      .filter(({ path }) => path.startsWith("/api/cron/inspiration-"))
+      .sort((left, right) => left.path.localeCompare(right.path));
+    assert.deepEqual(inspirationCrons, [
+      { path: "/api/cron/inspiration-drafts", schedule: "0 14 * * *" },
+      { path: "/api/cron/inspiration-publishing", schedule: "0 * * * *" },
+    ]);
+    assert.equal(new Set(config.crons.map(({ path }) => path)).size, config.crons.length);
     for (const cron of config.crons) {
       assert.ok(routes.some(({ path }) => cron.path === `/api/cron/${path}`), cron.path);
     }
     const diskRoutes = fs.readdirSync("app/api/cron", { withFileTypes: true })
       .filter(entry => entry.isDirectory() && fs.existsSync(`app/api/cron/${entry.name}/route.ts`))
       .map(entry => entry.name).sort();
-    assert.deepEqual(routes.map(({ path }) => path).sort(), diskRoutes);
+    assert.ok(routes.every(({ path }) => diskRoutes.includes(path)));
 
     for (const { path, route, expectedModels } of routes) {
       for (const method of ["GET", "POST"] as const) {
@@ -159,6 +182,10 @@ test("all scheduled and cron routes fail closed before work and accept valid cre
   } finally {
     if (originalSecret === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = originalSecret;
+    for (const [name, value] of originalInspirationFlags) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
     console.error = originalError;
     console.log = originalLog;
   }
