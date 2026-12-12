@@ -22,6 +22,10 @@ The existing profile now shows an iOS-only privacy panel with the current
 notification permission, links to existing notification preferences and the
 privacy policy, and guidance for changing device permissions in iPhone
 Settings. It does not request permission or imply push delivery works.
+The existing notification list and mark-read routes now resolve the signed-in
+account server-side and reject other user IDs; legacy and mobile clients keep
+their existing request shapes. This is a targeted fix, not a complete security
+review.
 No payment, paid service, notification, production setting or database
 migration was activated.
 

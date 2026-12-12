@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { resolveNotificationOwner } from '@/lib/notification-owner';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { userId } = body;
 
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID required' }, { status: 400 });
-    }
+    const owner = await resolveNotificationOwner(userId);
+    if ("error" in owner) return NextResponse.json({ error: owner.error }, { status: owner.status });
 
     // Mark all notifications as read for the user
     await prisma.notification.updateMany({
       where: {
-        userId: userId,
+        userId: owner.userId,
         read: false
       },
       data: {

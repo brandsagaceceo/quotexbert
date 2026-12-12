@@ -1,32 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { resolveNotificationOwner } from '@/lib/notification-owner';
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { notificationId, userId } = body;
 
-    if (!notificationId || !userId) {
+    const owner = await resolveNotificationOwner(userId);
+    if ("error" in owner) return NextResponse.json({ error: owner.error }, { status: owner.status });
+
+    if (typeof notificationId !== "string" || !notificationId) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    // Find the notification and verify it belongs to the user
-    const notification = await prisma.notification.findFirst({
-      where: {
-        id: notificationId,
-        userId: userId
-      }
-    });
-
-    if (!notification) {
-      return NextResponse.json({ error: 'Notification not found' }, { status: 404 });
-    }
-
-    // Mark as read
-    const updatedNotification = await prisma.notification.update({
-      where: { id: notificationId },
+    const changed = await prisma.notification.updateMany({
+      where: { id: notificationId, userId: owner.userId },
       data: { read: true }
     });
+    if (!changed.count) return NextResponse.json({ error: 'Notification not found' }, { status: 404 });
+    const updatedNotification = await prisma.notification.findFirst({
+      where: { id: notificationId, userId: owner.userId }
+    });
+    if (!updatedNotification) return NextResponse.json({ error: 'Notification not found' }, { status: 404 });
 
     return NextResponse.json({ 
       notification: updatedNotification, 
