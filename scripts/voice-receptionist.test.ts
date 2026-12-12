@@ -76,4 +76,10 @@ assert.equal(verifyTwilioFormSignature(`${url}&changed=1`, body, signature, toke
 assert.equal(verifyTwilioFormSignature(url, new URLSearchParams({ CallSid: "CA123", From: "+14165550124" }), signature, token), false);
 assert.equal(verifyTwilioFormSignature(url, body, "invalid", token), false);
 assert.equal(verifyTwilioFormSignature("http://example.test/voice", body, signature, token), false);
+const signature256 = createHmac("sha256", token).update(`${url}CallSidCA123From+14165550123`).digest("base64");
+assert.equal(verifyTwilioFormSignature(url, body, signature256, token, "HMAC_SHA256"), true);
+assert.equal(verifyTwilioFormSignature(url, body, signature256, token), false);
+const repeated = new URLSearchParams("Digits=2&Digits=1&Digits=2");
+const repeatedSignature = createHmac("sha1", token).update(`${url}Digits1Digits2`).digest("base64");
+assert.equal(verifyTwilioFormSignature(url, repeated, repeatedSignature, token), true);
 console.log("Voice receptionist offline foundation tests passed.");

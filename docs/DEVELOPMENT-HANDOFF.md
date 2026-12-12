@@ -42,7 +42,8 @@ and complete all telephone safety requirements below.
 Added a disconnected Twilio Media Streams / OpenAI Realtime protocol bridge.
 It translates simulated mu-law input and output, verifies stream identifiers,
 event order and confirmed session configuration, bounds buffering, and clears
-and truncates interrupted responses using acknowledged playback markers. It
+and truncates interrupted responses using acknowledged playback markers,
+including audio that arrives after an early interruption. It
 uses the existing receptionist prompt and configures no account-action tools.
 The host must authenticate provider connections, obtain consent and reserve
 spending before opening a model socket. Focused protocol tests use synthetic
@@ -91,8 +92,10 @@ real customer data. The telephone-oriented assistant prompt wraps the existing
 unified prompt and explicitly prohibits unverified account access, job
 publishing, appointments and payments. The existing assistant parser validates
 homeowner drafts for future review; no draft is saved or submitted. A single
-disconnected Twilio form-signature adapter is available for future integration;
-it has no public webhook and cannot receive calls.
+disconnected Twilio form-signature adapter now uses the official Twilio SDK
+for SHA-1 or SHA-256 verification; it has no public webhook and cannot receive
+calls. The SDK requires Node.js 20 or newer. Offline signature tests do not
+replace independent provider integration testing.
 
 **This is preparation, not a 24/7 receptionist.** No telephone number,
 provider connection, realtime media host, telephone speech synthesis, telephone model session, call

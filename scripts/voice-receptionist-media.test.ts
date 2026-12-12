@@ -21,7 +21,7 @@ const ready = {
 };
 const audio = Buffer.alloc(160, 127).toString("base64");
 const input = { event: "media", sequenceNumber: "2", streamSid, media: { track: "inbound", payload: audio } };
-const output = { type: "response.output_audio.delta", item_id: "item-1", content_index: 0, delta: audio };
+const output = { type: "response.output_audio.delta", response_id: "response-1", item_id: "item-1", content_index: 0, delta: audio };
 
 assert.throws(() => new ReceptionistMediaBridge({ ...options, callerConsented: false }));
 assert.throws(() => new ReceptionistMediaBridge({ ...options, callSid: "invalid" }));
@@ -41,6 +41,7 @@ assert.deepEqual(bridge.onRealtime(ready), [
 assert.deepEqual(bridge.onTwilio({ ...input, sequenceNumber: "3" }), [
   { destination: "realtime", message: { type: "input_audio_buffer.append", audio } },
 ]);
+bridge.onRealtime({ type: "response.created", response: { id: "response-1" } });
 const first = bridge.onRealtime(output);
 assert.deepEqual(first, [
   { destination: "twilio", message: { event: "media", streamSid, media: { payload: audio } } },
@@ -56,7 +57,9 @@ assert.deepEqual(bridge.onRealtime({ type: "input_audio_buffer.speech_started" }
 ]);
 assert.deepEqual(bridge.onRealtime(output), []);
 assert.deepEqual(bridge.onTwilio({ event: "mark", sequenceNumber: "5", streamSid, mark: { name: "audio-2" } }), []);
-assert.equal(bridge.onRealtime({ ...output, item_id: "item-2" }).length, 2);
+bridge.onRealtime({ type: "response.done", response: { id: "response-1", status: "cancelled" } });
+bridge.onRealtime({ type: "response.created", response: { id: "response-2" } });
+assert.equal(bridge.onRealtime({ ...output, response_id: "response-2", item_id: "item-2" }).length, 2);
 assert.deepEqual(bridge.onTwilio({ event: "stop", sequenceNumber: "6", streamSid }), [{ destination: "close", reason: "Call ended." }]);
 assert.deepEqual(bridge.onTwilio(input), []);
 
@@ -85,6 +88,7 @@ overlap.onTwilio(connected);
 overlap.onTwilio(start);
 overlap.onRealtime({ type: "session.created" });
 overlap.onRealtime(ready);
+overlap.onRealtime({ type: "response.created", response: { id: "response-1" } });
 overlap.onRealtime(output);
 assert.equal(overlap.onRealtime({ ...output, item_id: "item-2" })[0]?.destination, "close");
 const replay = new ReceptionistMediaBridge(options);
@@ -97,6 +101,7 @@ outOfOrder.onTwilio(connected);
 outOfOrder.onTwilio(start);
 outOfOrder.onRealtime({ type: "session.created" });
 outOfOrder.onRealtime(ready);
+outOfOrder.onRealtime({ type: "response.created", response: { id: "response-1" } });
 outOfOrder.onRealtime(output);
 outOfOrder.onRealtime(output);
 assert.equal(outOfOrder.onTwilio({ event: "mark", sequenceNumber: "2", streamSid, mark: { name: "audio-2" } })[0]?.destination, "close");
@@ -105,9 +110,23 @@ playback.onTwilio(connected);
 playback.onTwilio(start);
 playback.onRealtime({ type: "session.created" });
 playback.onRealtime(ready);
+playback.onRealtime({ type: "response.created", response: { id: "response-1" } });
 playback.onRealtime(output);
 playback.onRealtime({ type: "response.output_audio.done", item_id: "item-1" });
 playback.onTwilio({ event: "mark", sequenceNumber: "2", streamSid, mark: { name: "audio-1" } });
 assert.deepEqual(playback.onRealtime({ type: "input_audio_buffer.speech_started" }), []);
 assert.equal(playback.onRealtime({ type: "response.done", response: { status: "failed" } })[0]?.destination, "close");
+const earlyInterrupt = new ReceptionistMediaBridge(options);
+earlyInterrupt.onTwilio(connected);
+earlyInterrupt.onTwilio(start);
+earlyInterrupt.onRealtime({ type: "session.created" });
+earlyInterrupt.onRealtime(ready);
+earlyInterrupt.onRealtime({ type: "response.created", response: { id: "response-1" } });
+assert.deepEqual(earlyInterrupt.onRealtime({ type: "input_audio_buffer.speech_started" }), []);
+assert.deepEqual(earlyInterrupt.onRealtime(output), [{
+  destination: "realtime", message: {
+    type: "conversation.item.truncate", item_id: "item-1", content_index: 0, audio_end_ms: 0,
+  },
+}]);
+assert.deepEqual(earlyInterrupt.onRealtime(output), []);
 console.log("Voice receptionist media bridge protocol tests passed.");

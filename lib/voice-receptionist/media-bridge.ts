@@ -44,10 +44,12 @@ export class ReceptionistMediaBridge {
   private markNumber = 0;
   private currentItem: string | null = null;
   private currentItemDone = false;
+  private activeResponse: string | null = null;
   private generatedBytes = 0;
   private playedBytes = 0;
   private pendingMarks = new Map<string, number>();
   private interruptedItems = new Set<string>();
+  private interruptedResponses = new Set<string>();
 
   constructor(options: {
     callSid: string;
@@ -196,12 +198,33 @@ export class ReceptionistMediaBridge {
       return this.flushInput();
     }
     if (!this.sessionReady) return this.fail("Realtime session is not ready.");
+    if (event.type === "response.created") {
+      const response = record(event.response);
+      if (typeof response?.id !== "string" || !response.id || this.activeResponse) {
+        return this.fail("Invalid realtime response state.");
+      }
+      this.activeResponse = response.id;
+      return [];
+    }
     if (event.type === "response.output_audio.delta") {
       const bytes = audioBytes(event.delta);
       if (
         !this.started || bytes === null || typeof event.delta !== "string" ||
-        typeof event.item_id !== "string" || !event.item_id || event.content_index !== 0
+        typeof event.item_id !== "string" || !event.item_id || event.content_index !== 0 ||
+        typeof event.response_id !== "string" || !event.response_id
       ) return this.fail("Invalid outgoing audio.");
+      if (this.interruptedResponses.has(event.response_id)) {
+        if (this.interruptedItems.has(event.item_id)) return [];
+        if (this.interruptedItems.size >= 256) return this.fail("Too many interrupted responses.");
+        this.interruptedItems.add(event.item_id);
+        return [{ destination: "realtime", message: {
+          type: "conversation.item.truncate",
+          item_id: event.item_id,
+          content_index: 0,
+          audio_end_ms: 0,
+        } }];
+      }
+      if (event.response_id !== this.activeResponse) return this.fail("Unrecognized realtime response.");
       if (this.interruptedItems.has(event.item_id)) return [];
       if (this.currentItem !== event.item_id) {
         if (this.pendingMarks.size > 0) return this.fail("Overlapping playback items.");
@@ -226,10 +249,21 @@ export class ReceptionistMediaBridge {
       }
       return [];
     }
-    if (event.type === "response.done" && record(event.response)?.status === "failed") {
-      return this.fail("Realtime response failed.");
+    if (event.type === "response.done") {
+      const response = record(event.response);
+      if (response?.status === "failed") return this.fail("Realtime response failed.");
+      if (typeof response?.id !== "string" || response.id !== this.activeResponse) {
+        return this.fail("Invalid realtime response completion.");
+      }
+      this.activeResponse = null;
+      return [];
     }
-    if (event.type === "input_audio_buffer.speech_started" && this.currentItem) {
+    if (event.type === "input_audio_buffer.speech_started") {
+      if (this.activeResponse) {
+        if (this.interruptedResponses.size >= 256) return this.fail("Too many interrupted responses.");
+        this.interruptedResponses.add(this.activeResponse);
+      }
+      if (!this.currentItem) return [];
       const itemId = this.currentItem;
       if (this.interruptedItems.size >= 256) return this.fail("Too many interrupted responses.");
       this.interruptedItems.add(itemId);

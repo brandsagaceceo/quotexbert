@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import twilio from "twilio";
 
 // This adapter is not connected to a public webhook or a live call service.
 export function verifyTwilioFormSignature(
@@ -6,6 +6,7 @@ export function verifyTwilioFormSignature(
   body: URLSearchParams,
   signature: string,
   authToken: string,
+  algorithm: "HMAC_SHA1" | "HMAC_SHA256" = "HMAC_SHA1",
 ): boolean {
   if (!trustedUrl || !signature || !authToken) return false;
   let url: URL;
@@ -15,16 +16,15 @@ export function verifyTwilioFormSignature(
     return false;
   }
   if (url.protocol !== "https:" || url.username || url.password || url.hash) return false;
-  if (!/^[A-Za-z0-9+/]{27}=$/.test(signature)) return false;
+  const signaturePattern = algorithm === "HMAC_SHA256"
+    ? /^[A-Za-z0-9+/]{43}=$/
+    : /^[A-Za-z0-9+/]{27}=$/;
+  if (!signaturePattern.test(signature)) return false;
 
-  const names = Array.from(new Set(body.keys())).sort();
-  let payload = trustedUrl;
-  for (const name of names) {
-    for (const value of Array.from(new Set(body.getAll(name))).sort()) {
-      payload += name + value;
-    }
+  const params: Record<string, string | string[]> = Object.create(null);
+  for (const name of new Set(body.keys())) {
+    const values = body.getAll(name);
+    params[name] = values.length === 1 && values[0] !== undefined ? values[0] : values;
   }
-  const expected = createHmac("sha1", authToken).update(payload).digest();
-  const provided = Buffer.from(signature, "base64");
-  return provided.length === expected.length && timingSafeEqual(provided, expected);
+  return twilio.validateRequest(authToken, signature, trustedUrl, params, algorithm);
 }

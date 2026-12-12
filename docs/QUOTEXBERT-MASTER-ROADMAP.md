@@ -30,7 +30,8 @@ From `90e6945`, prepared an offline, admin-authenticated planning sandbox
 using the existing unified assistant prompt, draft parser and navigation
 classifiers. It validates fictional consented callback requests and summaries
 and computes illustrative call costs; no customer information is retained.
-The disconnected Twilio signature adapter has no webhook or live provider.
+The disconnected Twilio signature adapter uses the official SDK but has no
+webhook or live provider. The SDK requires Node.js 20 or newer.
 No number, telephone call, paid AI, notification, production migration or
 external communication was activated.
 
