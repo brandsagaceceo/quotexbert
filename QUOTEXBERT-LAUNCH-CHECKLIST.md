@@ -77,6 +77,19 @@ disabled or changed. Preserve existing customers and services.
   a lead is required to start one. The contractor was forbidden from viewing
   the Feed moderation queue; the unapproved post remained absent from the Feed.
   The proposed contractor plans were explicitly marked unavailable for purchase.
+- A read-only QA query confirmed that the fictional Handyman job is published
+  and open, and the active fictional contractor has no subscription records.
+  The Preview administrator sign-in page was opened in Clerk Development mode.
+- McAfee WebAdvisor reported blocking unidentified potentially risky content
+  on the subscription page; no protection was disabled or bypassed. The exact
+  blocked resource and its effect on checkout have not been established.
+- The existing `/api/webhooks/stripe` handler processes subscription, invoice,
+  checkout and gated credit-related events; `/api/stripe/webhook` handles
+  payment-intent outcomes for lead charge records. Both verify signatures
+  with `STRIPE_WEBHOOK_SECRET`. Stripe documents a unique signing secret per
+  event destination, so independently registered destinations need matching
+  endpoint-specific verification configuration. Actual production endpoint
+  registration and signed delivery are unverified; no payment settings changed.
 - **Still blocked:** test an authorized contractor entitlement, applications,
   quotes and messaging, then Feed moderation and interactions with the required
   accounts. Verify application-level storage authorization, effective flags,
