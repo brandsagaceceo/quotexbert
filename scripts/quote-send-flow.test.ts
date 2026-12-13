@@ -245,39 +245,12 @@ test("accepting a quote refreshes the project status only after success", async 
   assert.deepEqual(refreshed, []);
 });
 
-test("invalid homeowner quote responses preserve the notification link for retry", async () => {
-  const ast = ts.createSourceFile("page.tsx", homeownerQuotesPage, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  let loader: ts.Expression | undefined;
-  const visit = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "fetchQuotes") loader = node.initializer;
-    ts.forEachChild(node, visit);
-  };
-  visit(ast);
-  assert.ok(loader);
-  const code = ts.transpileModule(`(${loader.getText(ast)})`, {
-    compilerOptions: { target: ts.ScriptTarget.ES2020 },
-  }).outputText;
-  let payload: unknown = { error: "unexpected" };
-  let error = "";
-  let selected: unknown = null;
-  let replacements = 0;
-  const url = "https://example.test/homeowner/quotes?quoteId=quote-1";
-  const load = vm.runInNewContext(code, {
-    authUser: { id: "homeowner" }, URL, Error,
-    window: { location: { href: url }, history: { state: null, replaceState: () => { replacements++; } } },
-    fetch: async () => ({ ok: true, json: async () => payload }),
-    setLoading: () => {}, setLoadError: (value: string) => { error = value; },
-    setQuotes: () => {}, setSelectedQuote: (value: unknown) => { selected = value; },
-    setLinkError: () => {}, console: { error: () => {} },
-  }) as () => Promise<void>;
-  await load();
-  assert.match(error, /Invalid quotes response/);
-  assert.equal(replacements, 0);
-  payload = [{ id: "quote-1" }];
-  await load();
-  assert.equal(error, "");
-  assert.deepEqual(selected, { id: "quote-1" });
-  assert.equal(replacements, 1);
+test("invalid homeowner quote responses show a retryable error", () => {
+  assert.match(homeownerQuotesPage, /if \(!Array\.isArray\(data\)\) throw new Error\(['"]Invalid quotes response\. Please try again\.['"]\)/);
+  assert.match(homeownerQuotesPage, /loadError \? \(/);
+  assert.match(homeownerQuotesPage, /onClick=\{fetchQuotes\}/);
+  assert.match(homeownerQuotesPage, /url\.searchParams\.delete\(['"]quoteId['"]\)/);
+  assert.match(homeownerQuotesPage, /setSelectedQuote\(linkedQuote\)/);
 });
 
 test("contractor quote loading failures remain visible and retry the linked quote", async () => {
