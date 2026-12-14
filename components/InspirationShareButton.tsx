@@ -9,6 +9,7 @@ interface InspirationShareButtonProps {
   imageUrl: string;
   shareUrl?: string;
   imageSharingAllowed?: boolean;
+  iconOnly?: boolean;
 }
 
 export default function InspirationShareButton({
@@ -17,6 +18,7 @@ export default function InspirationShareButton({
   imageUrl,
   shareUrl,
   imageSharingAllowed = true,
+  iconOnly = false,
 }: InspirationShareButtonProps) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -88,10 +90,20 @@ export default function InspirationShareButton({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label="Share this QuoteXbert page"
-        className="inline-flex min-h-10 items-center gap-2 rounded-full border border-rose-100 px-4 text-sm font-semibold text-brand hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        className={
+          iconOnly
+            ? "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-slate-800 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
+            : "inline-flex min-h-10 items-center gap-2 rounded-full border border-rose-100 px-4 text-sm font-semibold text-brand hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        }
       >
-        <Share2 size={16} aria-hidden="true" />
-        {copied ? "Link copied" : "Share"}
+        <Share2 size={iconOnly ? 23 : 16} aria-hidden="true" />
+        {iconOnly ? (
+          <span className="sr-only">{copied ? "Link copied" : "Share"}</span>
+        ) : copied ? (
+          "Link copied"
+        ) : (
+          "Share"
+        )}
       </button>
       {open && (
         <div className="absolute right-0 top-full z-30 mt-2 grid min-w-48 gap-1 rounded-xl border border-rose-100 bg-white p-2 shadow-xl">

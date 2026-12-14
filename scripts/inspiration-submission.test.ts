@@ -153,6 +153,7 @@ async function main() {
   assert.equal(homeowner.status, 201);
   assert.equal(created?.contentType, "diy");
   assert.equal(created?.status, "pending");
+  assert.equal((await POST(request(1, "image/webp", "sponsored"))).status, 400);
 
   const beforeAfter = await POST(request(1, "image/webp", "before_after"));
   assert.equal(beforeAfter.status, 201);
@@ -168,6 +169,7 @@ async function main() {
   assert.equal(portfolioQueryCount, 0);
 
   contractorProfileActive = true;
+  assert.equal((await POST(request(1, "image/webp", "sponsored"))).status, 400);
   const contractor = await POST(request());
   assert.equal(contractor.status, 400);
   const solicitation = await POST(

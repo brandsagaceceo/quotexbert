@@ -52,11 +52,18 @@ const post = {
     { product: { ...safeProduct, id: "unsafe", description: "Contact us" } },
   ],
   _count: { likes: 1, comments: 2 },
+  comments: [
+    { id: "safe", body: "A helpful idea.", author },
+    { id: "unsafe", body: "Visit example.com", author },
+  ],
 };
 const comments = [
   { id: "safe", body: "A helpful idea.", createdAt: new Date(), author },
   { id: "unsafe", body: "Visit example.com", createdAt: new Date(), author },
 ];
+let signedIn = false;
+let listWhere: Record<string, unknown> | undefined;
+let listSelect: Record<string, unknown> | undefined;
 
 function assertReviewed(where: Record<string, unknown>) {
   assert.deepEqual(where.imagePath, { not: null });
@@ -65,16 +72,24 @@ function assertReviewed(where: Record<string, unknown>) {
 
 mock("@clerk/nextjs/server", { auth: async () => ({ userId: null }) });
 mock("@/lib/server-auth", {
-  resolveAuthUser: async () => ({
-    error: "Authentication required",
-    status: 401,
-  }),
+  resolveAuthUser: async () =>
+    signedIn
+      ? { user: { dbUserId: "viewer" } }
+      : { error: "Authentication required", status: 401 },
 });
 mock("@/lib/prisma", {
   prisma: {
     inspirationPost: {
-      findMany: async ({ where }: { where: Record<string, unknown> }) => {
+      findMany: async ({
+        where,
+        select,
+      }: {
+        where: Record<string, unknown>;
+        select: Record<string, unknown>;
+      }) => {
         assertReviewed(where);
+        listWhere = where;
+        listSelect = select;
         return [post];
       },
       findFirst: async ({ where }: { where: Record<string, unknown> }) => {
@@ -83,6 +98,10 @@ mock("@/lib/prisma", {
       },
     },
     inspirationComment: { findMany: async () => comments },
+    inspirationBlock: {
+      findMany: async () => [{ blockerId: "viewer", blockedId: "blocked" }],
+    },
+    inspirationFollow: { findMany: async () => [] },
   },
 });
 
@@ -109,6 +128,24 @@ async function main() {
   assert.equal(listPost.imageAlt, "Renovation inspiration");
   assert.equal(listPost.creator.name, "QuoteXbert member");
   assert.equal(listPost.creator.profileUrl, "/feed/creators/creator");
+  assert.deepEqual(
+    listPost.comments.map((item: { id: string }) => item.id),
+    ["safe"],
+  );
+  const anonymousSaved = await list(
+    new NextRequest("http://localhost/api/inspiration/posts?saved=1"),
+  );
+  assert.equal(anonymousSaved.status, 401);
+  signedIn = true;
+  const savedResponse = await list(
+    new NextRequest("http://localhost/api/inspiration/posts?saved=1"),
+  );
+  assert.equal(savedResponse.status, 200);
+  assert.equal(savedResponse.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(listWhere?.saves, { some: { userId: "viewer" } });
+  assert.deepEqual(listWhere?.authorId, { notIn: ["blocked"] });
+  assert.match(JSON.stringify(listSelect?.comments), /blocked/);
+  signedIn = false;
   assert.deepEqual(
     listPost.products.map((item: { id: string }) => item.id),
     ["safe"],

@@ -46,6 +46,7 @@ export async function GET(request: NextRequest) {
     const category = request.nextUrl.searchParams.get("category") || "all";
     const cursor = request.nextUrl.searchParams.get("cursor");
     const creatorId = request.nextUrl.searchParams.get("creator");
+    const savedOnly = request.nextUrl.searchParams.get("saved") === "1";
     if (
       category !== "all" &&
       !INSPIRATION_CATEGORIES.some((item) => item.id === category)
@@ -58,6 +59,12 @@ export async function GET(request: NextRequest) {
 
     const authResult = await resolveAuthUser();
     const viewerId = "error" in authResult ? null : authResult.user.dbUserId;
+    if (savedOnly && !viewerId) {
+      return NextResponse.json(
+        { error: "Sign in to see saved posts." },
+        { status: 401 },
+      );
+    }
     const blocked = viewerId
       ? await prisma.inspirationBlock.findMany({
           where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
@@ -74,6 +81,9 @@ export async function GET(request: NextRequest) {
       ...(category === "all" ? {} : { category }),
       ...(creatorId ? { AND: [{ authorId: creatorId }] } : {}),
       ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}),
+      ...(savedOnly && viewerId
+        ? { saves: { some: { userId: viewerId } } }
+        : {}),
     };
     const posts = await prisma.inspirationPost.findMany({
       where,
@@ -130,6 +140,27 @@ export async function GET(request: NextRequest) {
             },
           },
         },
+        comments: {
+          where: {
+            status: "published",
+            ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}),
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 2,
+          select: {
+            id: true,
+            body: true,
+            author: {
+              select: {
+                displayName: true,
+                role: true,
+                contractorProfile: {
+                  select: { companyName: true, isActive: true },
+                },
+              },
+            },
+          },
+        },
         _count: {
           select: {
             likes: true,
@@ -157,57 +188,73 @@ export async function GET(request: NextRequest) {
         : [];
     const followedIds = new Set(followed.map((item) => item.creatorId));
 
-    return NextResponse.json({
-      posts: items.map((post) => {
-        const contractor =
-          post.author.role === "contractor" &&
-          post.author.contractorProfile?.isActive
-            ? post.author.contractorProfile
-            : null;
-        const userState = post as typeof post & {
-          likes?: { userId: string }[];
-          saves?: { userId: string }[];
-        };
-        return {
-          id: post.id,
-          slug: post.slug,
-          title: safeInspirationText(post.title, "Renovation inspiration"),
-          caption: safeInspirationText(
-            post.caption,
-            "Description unavailable pending review.",
-          ),
-          category: post.category,
-          contentType: post.contentType,
-          imageAlt: safeInspirationText(
-            post.imageAlt,
-            "Renovation inspiration",
-          ),
-          imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image?variant=feed`,
-          aiGenerated: post.aiGenerated,
-          beforeAfter: post.beforeAfter,
-          relatedBlogSlug: post.relatedBlogSlug,
-          publishedAt: post.publishedAt,
-          creator: {
-            id: post.author.id,
-            name: safeInspirationCreatorName(
-              contractor?.companyName,
-              post.author.displayName,
+    return NextResponse.json(
+      {
+        posts: items.map((post) => {
+          const contractor =
+            post.author.role === "contractor" &&
+            post.author.contractorProfile?.isActive
+              ? post.author.contractorProfile
+              : null;
+          const userState = post as typeof post & {
+            likes?: { userId: string }[];
+            saves?: { userId: string }[];
+          };
+          return {
+            id: post.id,
+            slug: post.slug,
+            title: safeInspirationText(post.title, "Renovation inspiration"),
+            caption: safeInspirationText(
+              post.caption,
+              "Description unavailable pending review.",
             ),
-            profileUrl: `/feed/creators/${encodeURIComponent(post.author.id)}`,
-            verified: contractor?.verified ?? false,
-          },
-          products: post.products
-            .map(({ product }) => product)
-            .filter(isSafeInspirationProduct),
-          likeCount: post._count.likes,
-          commentCount: post._count.comments,
-          liked: Boolean(userState.likes?.length),
-          saved: Boolean(userState.saves?.length),
-          followingCreator: followedIds.has(post.authorId),
-        };
-      }),
-      nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
-    });
+            category: post.category,
+            contentType: post.contentType,
+            imageAlt: safeInspirationText(
+              post.imageAlt,
+              "Renovation inspiration",
+            ),
+            imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image?variant=feed`,
+            aiGenerated: post.aiGenerated,
+            beforeAfter: post.beforeAfter,
+            relatedBlogSlug: post.relatedBlogSlug,
+            publishedAt: post.publishedAt,
+            creator: {
+              id: post.author.id,
+              name: safeInspirationCreatorName(
+                contractor?.companyName,
+                post.author.displayName,
+              ),
+              profileUrl: `/feed/creators/${encodeURIComponent(post.author.id)}`,
+              verified: contractor?.verified ?? false,
+            },
+            products: post.products
+              .map(({ product }) => product)
+              .filter(isSafeInspirationProduct),
+            likeCount: post._count.likes,
+            commentCount: post._count.comments,
+            comments: post.comments
+              .filter((comment) => isSafeInspirationText(comment.body))
+              .map((comment) => ({
+                id: comment.id,
+                body: comment.body,
+                authorName: safeInspirationCreatorName(
+                  comment.author.role === "contractor" &&
+                    comment.author.contractorProfile?.isActive
+                    ? comment.author.contractorProfile.companyName
+                    : null,
+                  comment.author.displayName,
+                ),
+              })),
+            liked: Boolean(userState.likes?.length),
+            saved: Boolean(userState.saves?.length),
+            followingCreator: followedIds.has(post.authorId),
+          };
+        }),
+        nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
     console.error(
       "[INSPIRATION_FEED] Failed to load posts",

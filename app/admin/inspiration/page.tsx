@@ -890,6 +890,7 @@ export default function InspirationAdminPage() {
                     <option value="tip">Renovation tip</option>
                     <option value="ai_concept">AI design concept</option>
                     <option value="featured_product">Featured product</option>
+                    <option value="sponsored">Sponsored</option>
                     <option value="before_after">Before and after</option>
                   </select>
                 </AdminField>
@@ -1586,6 +1587,7 @@ function PostReviewCard({
                 "ai_concept",
                 "tip",
                 "featured_product",
+                "sponsored",
               ].map((item) => (
                 <option key={item} value={item}>
                   {item.replaceAll("_", " ")}

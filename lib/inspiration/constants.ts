@@ -24,6 +24,7 @@ export const INSPIRATION_CONTENT_TYPES = [
   "ai_concept",
   "tip",
   "featured_product",
+  "sponsored",
 ] as const;
 
 export const AMAZON_ASSOCIATE_DISCLOSURE =

@@ -31,31 +31,27 @@ export const metadata: Metadata = {
 
 export default function FeedPage() {
   return (
-    <main className="min-h-screen bg-neutral-50 px-4 pb-16 pt-8 sm:px-6 lg:px-8">
-      <div className="mx-auto mb-7 max-w-6xl">
-        <p className="text-sm font-black uppercase tracking-[0.18em] text-brand">
-          QuoteXbert Inspiration
-        </p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+    <main className="min-h-screen bg-[#fffafc] px-4 pb-16 pt-5 sm:px-6 sm:pt-8">
+      <div className="mx-auto mb-5 max-w-[600px]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-4xl font-black tracking-tight text-ink-900 sm:text-5xl">
-              Ideas for your next room
-            </h1>
-            <p className="mt-3 max-w-2xl text-base leading-7 text-slate-600">
-              Browse completed projects and thoughtful design ideas. Find a
-              style, learn what to consider, and take the next renovation step.
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand">
+              QuoteXbert community
             </p>
+            <h1 className="mt-1 text-2xl font-black tracking-tight text-ink-900 sm:text-3xl">
+              Renovation inspiration
+            </h1>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link
               href="/feed/blocked"
-              className="rounded-full border border-brand/20 bg-white px-4 py-3 text-sm font-bold text-brand hover:bg-brand/5"
+              className="rounded-full border border-brand/20 bg-white px-3 py-2.5 text-xs font-bold text-brand hover:bg-brand/5"
             >
               Blocked creators
             </Link>
             <Link
               href="/feed/submit"
-              className="rounded-full bg-brand px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-dark"
+              className="rounded-full bg-brand px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-dark"
             >
               Share a project
             </Link>

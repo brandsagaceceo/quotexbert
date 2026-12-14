@@ -209,6 +209,11 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
           )}
         </div>
         <div className="flex min-w-0 flex-col p-5 sm:p-8">
+          {post.contentType === "sponsored" && (
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-brand">
+              Sponsored
+            </p>
+          )}
           <Link
             href={post.creator.profileUrl}
             className="mb-4 w-fit font-bold text-slate-900 hover:text-brand"
@@ -257,7 +262,12 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
                 href={product.trackingUrl}
                 target="_blank"
                 rel="sponsored nofollow noopener"
-                onClick={() => trackEvent("affiliate_outbound_click", { product_id: product.id, surface: "inspiration_post" })}
+                onClick={() =>
+                  trackEvent("affiliate_outbound_click", {
+                    product_id: product.id,
+                    surface: "inspiration_post",
+                  })
+                }
                 className="mt-3 inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-dark"
               >
                 Shop on Amazon.ca
@@ -265,7 +275,10 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
             </section>
           ))}
           {post.products.length === 0 && recommendationCategory && (
-            <BlogProductRecommendations category={recommendationCategory} surface="inspiration_category" />
+            <BlogProductRecommendations
+              category={recommendationCategory}
+              surface="inspiration_category"
+            />
           )}
 
           <div className="mt-6 flex flex-wrap items-center gap-2 border-y border-rose-50 py-4">
@@ -389,7 +402,8 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
               </p>
             ) : (
               <p className="mt-3 text-sm text-slate-600">
-                Commenting requires an active homeowner account without a contractor profile.
+                Commenting requires an active homeowner account without a
+                contractor profile.
               </p>
             )}
             {message && (
