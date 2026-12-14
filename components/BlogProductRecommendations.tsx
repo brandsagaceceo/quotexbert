@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { trackEvent } from "@/components/GoogleAnalytics";
 import type { InspirationCategory } from "@/lib/inspiration/constants";
+import { readMarketingAdContext, recordMarketingEvent } from "@/lib/marketing/client";
 
 interface Product {
   id: string;
@@ -91,12 +92,14 @@ export default function BlogProductRecommendations(props: RecommendationProps) {
                   href={product.trackingUrl}
                   target="_blank"
                   rel="sponsored nofollow noopener"
-                  onClick={() =>
+                  onClick={() => {
                     trackEvent("affiliate_outbound_click", {
                       product_id: product.id,
                       surface,
-                    })
-                  }
+                    });
+                    const context = props.slug ? readMarketingAdContext() : null;
+                    if (context && props.slug) recordMarketingEvent("outbound_click", context.campaignId, context, { articleSlug: props.slug, productId: product.id });
+                  }}
                   className="mt-3 inline-flex rounded-full bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-dark"
                 >
                   Shop on Amazon.ca

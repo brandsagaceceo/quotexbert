@@ -3,6 +3,8 @@
 import { PhotoWithFallback } from "@/components/PhotoWithFallback";
 import InspirationShareButton from "@/components/InspirationShareButton";
 import InspirationPhotoViewer from "@/components/InspirationPhotoViewer";
+import MarketingAdCard, { useMarketingAd } from "@/components/marketing/MarketingAdCard";
+import type { MarketingAdContext } from "@/lib/marketing/client";
 import { trackEvent } from "@/components/GoogleAnalytics";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
 import { getInspirationPostImageHref } from "@/lib/inspiration/links";
@@ -14,7 +16,7 @@ import { useAuth } from "@clerk/nextjs";
 import { Bookmark, Heart, MessageCircle, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 interface FeedPost {
   id: string;
@@ -80,6 +82,8 @@ export default function InspirationFeed({
   const requestId = useRef(0);
   const loadingRef = useRef(false);
   const sentinel = useRef<HTMLDivElement>(null);
+  const adContext: MarketingAdContext = { placement: "inspiration_feed", specialty: category === "all" ? null : category };
+  const promotion = useMarketingAd(adContext);
 
   const requireSignIn = () => {
     window.location.href = `/sign-in?redirect_url=${encodeURIComponent(window.location.pathname + window.location.search)}`;
@@ -490,9 +494,9 @@ export default function InspirationFeed({
         </div>
       )}
       <div className="space-y-4 sm:space-y-6">
-        {posts.map((post) => (
+        {posts.map((post, index) => (
+          <Fragment key={post.id}>
           <article
-            key={post.id}
             className="-mx-4 overflow-hidden border-y border-rose-100 bg-white sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm"
           >
             <header className="flex items-center gap-3 px-4 py-3">
@@ -772,6 +776,9 @@ export default function InspirationFeed({
               )}
             </div>
           </article>
+          {!compact && !savedOnly && !creatorId && promotion && (index + 1) % promotion.frequency === 0 && index < posts.length - 1 &&
+            <MarketingAdCard key={`${promotion.ad.id}-${index}`} ad={promotion.ad} context={adContext} />}
+          </Fragment>
         ))}
       </div>
       {error && (

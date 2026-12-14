@@ -13,8 +13,7 @@ foundation. Signed-in applicants can request placements and budgets, and
 administrators can record outreach, follow-ups and proposed packages. Private
 creative uploads reuse the inspiration image optimization and storage pipeline;
 administrators can approve or reject images after confirming eligibility and
-rights. Approval does not publish an advertisement. The advertiser view shows
-inquiry status, not campaign metrics.
+rights. Creative approval alone does not publish an advertisement.
 
 Inquiry writes require `MARKETING_INTAKE_ENABLED`, `MARKETING_DATABASE_READY`,
 and either an isolated Preview or `MARKETING_INTAKE_LIVE_APPROVED` in production.
@@ -28,12 +27,41 @@ Before activation, verify schema and private storage in an isolated environment,
 implement and test image deletion/retention with account deletion, and obtain
 separate production migration and activation approvals.
 
-Advertising placements, campaign scheduling, advertiser campaign metrics and
-verified impression/click tracking remain unimplemented and inactive.
+An inactive campaign foundation now supports reviewed drafts, manual approval,
+separate activation and pausing, UTC start/end dates, audience and specialty
+targeting, and administrator-selected placement frequency of six to eight
+organic listings. Placements reuse the Job Board, Inspiration Feed, homepage,
+and internal product-guide pages. All promotions link to an approved published
+internal guide. Affiliate campaigns require an approved, verified, linked Amazon
+product visible in the existing guide recommendations; sponsored guides must
+begin with a visible sponsorship disclosure. Removing or rejecting the approved
+creative prevents subsequent serving. The administrator and owner dashboards
+show recorded impressions, clicks, guide visits and applicable affiliate clicks.
+An impression requires 50% visibility for one second with the page visible.
+These browser-reported measurements are not fraud-verified and must not be
+presented as independently verified traffic or performance.
+
+The proposed `20261214160000_add_marketing_campaigns` migration has not been
+applied. Campaign records additionally require
+`MARKETING_CAMPAIGNS_DATABASE_READY`; serving requires `MARKETING_ADS_ENABLED`,
+`NEXT_PUBLIC_MARKETING_ADS_ENABLED`, an isolated Preview or
+`MARKETING_ADS_LIVE_APPROVED` in production, global placement activation and a
+separately approved and activated campaign. All new flags default off.
+Scheduling only displays an explicitly activated campaign within its approved
+dates; it does not create, purchase or approve campaigns automatically.
+Leave the database-ready flags enabled when disabling intake/serving after data
+exists, so owners can still access their inquiry images and campaign reporting.
+
+Before any activation, obtain separate approval for both pending migrations and
+production settings; verify migration history and recoverability, private blob
+storage and revocation end-to-end, authenticated role/privacy and placement
+behavior, product-guide availability, appropriate content rights and disclosure,
+measurement integrity and retention, and account-deletion/image cleanup.
+The current browser reviews use isolated fictional fixtures, not real advertisers
+or a production database. Full authenticated end-to-end testing remains
+outstanding; no production settings or migrations were changed.
 Competing contractors must not receive direct-contact advertising; any future
 paid contractor promotion must route homeowners through the existing marketplace.
-Authenticated end-to-end testing remains outstanding. No production settings
-or migrations were changed.
 
 ## Final launch preparation — 2026-12-12
 

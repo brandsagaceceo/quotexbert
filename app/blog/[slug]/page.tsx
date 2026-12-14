@@ -8,6 +8,8 @@ import { PhotoWithFallback } from "@/components/PhotoWithFallback";
 import { optimizeStaticBlogImages, unsplashSourceSet } from "@/lib/blog-image-sizes";
 import SeoArticleMarkdown from "@/components/blog/SeoArticleMarkdown";
 import BlogProductRecommendations from "@/components/BlogProductRecommendations";
+import MarketingArticleVisit from "@/components/marketing/MarketingArticleVisit";
+import MarketingSinglePlacement from "@/components/marketing/MarketingSinglePlacement";
 import { 
   CalendarDaysIcon, 
   ClockIcon, 
@@ -14454,7 +14456,9 @@ export default function BlogPostPage() {
                 )}
               </div>
 
+              <MarketingArticleVisit slug={post.slug} />
               <BlogProductRecommendations slug={post.slug} />
+              <MarketingSinglePlacement placement="product_guide" excludeSlug={post.slug} />
 
               {/* Author Note / Human Guidance */}
               <div className="mt-10 p-5 bg-rose-50 border border-rose-200 rounded-lg">

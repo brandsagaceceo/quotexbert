@@ -128,6 +128,7 @@ export default function MarketingInquiryForm({
 
   return (
     <div className="mt-6">
+      {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
       {inquiries.length > 0 && (
         <section className="mb-6 rounded-xl bg-slate-50 p-4">
           <h3 className="font-bold text-slate-900">Your inquiries</h3>
@@ -153,10 +154,6 @@ export default function MarketingInquiryForm({
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-slate-500">
-            Campaign reporting is not available until campaigns and measurement
-            are implemented.
-          </p>
         </section>
       )}
       {intakeEnabled && (
@@ -279,11 +276,6 @@ export default function MarketingInquiryForm({
             I confirm this inquiry is for a business that does not compete for
             renovation contracting work.
           </label>
-          {error && (
-            <p role="alert" className="text-sm text-red-700 sm:col-span-2">
-              {error}
-            </p>
-          )}
           {saved && (
             <p role="status" className="text-sm text-green-700 sm:col-span-2">
               Your inquiry was saved for manual review.

@@ -10,9 +10,11 @@ Social and swipe job views reuse the existing filtered board and are default
 off. Browser-local contractor preferences and review-only handoff are in
 place; authenticated end-to-end testing remains. A default-off Marketing Centre
 inquiry, private creative review and manual sales-follow-up foundation is in
-place. Campaigns, placements, scheduling and verified analytics remain NOT
-STARTED and inactive. A proposed migration and private-image retention safeguards
-require separate review before activation. See the
+place. Default-off campaign drafts, manual approval/activation, scheduled
+placements and browser-measured reporting are implemented but not activated.
+Measurements are not fraud-verified. Proposed migrations, private-image
+retention, authenticated end-to-end tests, content rights and production
+activation require separate review and approval. See the
 [handoff](./DEVELOPMENT-HANDOFF.md#job-discovery-and-advertising--partial)
 for safeguards and outstanding work.
 

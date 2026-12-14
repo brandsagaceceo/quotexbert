@@ -1497,6 +1497,7 @@ model SeoArticle {
   updatedAt           DateTime @updatedAt
   affiliateProducts   AffiliateProductArticle[]
   contentBundles      InspirationContentBundle[]
+  marketingCampaigns  MarketingCampaign[]
 
   @@index([status, scheduledFor])
   @@index([topicId, status])
@@ -1998,6 +1999,7 @@ model MarketingInquiry {
   updatedAt       DateTime @updatedAt
   activities      MarketingInquiryActivity[]
   images          MarketingInquiryImage[]
+  campaigns       MarketingCampaign[]
 
   @@index([ownerId, createdAt])
   @@index([status, followUpAt])
@@ -2015,6 +2017,7 @@ model MarketingInquiryImage {
   reviewedAt DateTime?
   reviewedBy String?
   createdAt DateTime @default(now())
+  campaigns MarketingCampaign[]
 
   @@index([inquiryId, createdAt])
   @@map("marketing_inquiry_images")
@@ -2030,6 +2033,53 @@ model MarketingInquiryActivity {
 
   @@index([inquiryId, createdAt])
   @@map("marketing_inquiry_activities")
+}
+
+model MarketingCampaign {
+  id            String   @id @default(cuid())
+  inquiryId     String
+  inquiry       MarketingInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  imageId       String?
+  image         MarketingInquiryImage? @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  articleId     String
+  article       SeoArticle @relation(fields: [articleId], references: [id], onDelete: Restrict)
+  productId     String?
+  product       AffiliateProduct? @relation(fields: [productId], references: [id], onDelete: Restrict)
+  kind          String
+  title         String
+  description   String   @db.Text
+  placements    String   @db.Text
+  audience      String
+  specialty     String?
+  status        String   @default("draft")
+  enabled       Boolean  @default(false)
+  startsAt      DateTime
+  endsAt        DateTime
+  approvedAt    DateTime?
+  approvedBy    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, enabled, startsAt, endsAt])
+  @@index([inquiryId, createdAt])
+  @@map("marketing_campaigns")
+}
+
+model MarketingAdSettings {
+  id        String   @id @default("default")
+  enabled   Boolean  @default(false)
+  frequency Int      @default(7)
+  updatedAt DateTime @updatedAt
+
+  @@map("marketing_ad_settings")
+}
+
+model MarketingAdEventReceipt {
+  id        String   @id
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("marketing_ad_event_receipts")
 }
 
 // Logs all Stripe webhook events for debugging
@@ -2266,6 +2316,7 @@ model AffiliateProduct {
   feedPosts          InspirationPostProduct[]
   articles           AffiliateProductArticle[]
   contentBundles     InspirationContentBundle[]
+  marketingCampaigns MarketingCampaign[]
 
   @@index([active, editorialStatus, category])
   @@index([verificationStatus, updatedAt])

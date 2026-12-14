@@ -2,6 +2,9 @@
 
 import JobPhotoGallery from "@/components/JobPhotoGallery";
 import { useRef, useState, type TouchEvent } from "react";
+import { Fragment } from "react";
+import MarketingAdCard from "@/components/marketing/MarketingAdCard";
+import type { MarketingAd, MarketingAdContext } from "@/lib/marketing/client";
 
 export type JobBoardView = "professional" | "social" | "swipe";
 
@@ -21,13 +24,16 @@ export default function JobDiscoveryViews({
   jobs,
   mode,
   onPursue,
+  promotion,
 }: {
   jobs: DiscoveryJob[];
   mode: Exclude<JobBoardView, "professional">;
   onPursue: (id: string) => void;
+  promotion?: { ad: MarketingAd; frequency: number; context: MarketingAdContext } | null;
 }) {
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const [lastAdAt, setLastAdAt] = useState(0);
   const remaining = jobs.filter((job) => !skipped.has(job.id));
   const visible = mode === "swipe" ? remaining.slice(0, 1) : jobs;
 
@@ -68,7 +74,7 @@ export default function JobDiscoveryViews({
         </p>
         <button
           type="button"
-          onClick={() => setSkipped(new Set())}
+          onClick={() => { setSkipped(new Set()); setLastAdAt(0); }}
           className="mt-4 rounded-full bg-brand px-5 py-3 text-sm font-bold text-white"
         >
           Review skipped jobs
@@ -77,16 +83,24 @@ export default function JobDiscoveryViews({
     );
   }
 
+  if (mode === "swipe" && promotion && skipped.size > 0 &&
+      skipped.size % promotion.frequency === 0 && lastAdAt !== skipped.size) {
+    return <div className="mx-auto max-w-[600px]">
+      <MarketingAdCard key={`${promotion.ad.id}-${skipped.size}`} ad={promotion.ad} context={promotion.context} onUnavailable={() => setLastAdAt(skipped.size)} />
+      <button type="button" onClick={() => setLastAdAt(skipped.size)} className="mt-4 w-full rounded-full bg-brand px-5 py-3 font-bold text-white">Continue to jobs</button>
+    </div>;
+  }
+
   return (
     <div className="mx-auto grid w-full max-w-[600px] gap-5">
-      {visible.map((job) => {
+      {visible.map((job, index) => {
         const hasAccess = job.hasAccess === true;
         const category = job.simpleCategory || job.category;
         const location =
           job.location?.split(",")[0]?.trim() || "Area unavailable";
         return (
+          <Fragment key={job.id}>
           <article
-            key={job.id}
             id={`job-${job.id}`}
             onTouchStart={onTouchStart}
             onTouchEnd={(event) => onTouchEnd(event, job.id)}
@@ -159,6 +173,9 @@ export default function JobDiscoveryViews({
               )}
             </div>
           </article>
+          {mode === "social" && promotion && (index + 1) % promotion.frequency === 0 && index < visible.length - 1 &&
+            <MarketingAdCard key={`${promotion.ad.id}-${index}`} ad={promotion.ad} context={promotion.context} />}
+          </Fragment>
         );
       })}
     </div>

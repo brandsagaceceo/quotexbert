@@ -1,5 +1,7 @@
 import Link from "next/link";
 import MarketingInquiryForm from "@/components/marketing/MarketingInquiryForm";
+import MarketingCampaignDashboard from "@/components/marketing/MarketingCampaignDashboard";
+import { marketingCampaignRecordsAvailable } from "@/lib/marketing/campaigns";
 import {
   marketingImageUploadsEnabled,
   marketingIntakeEnabled,
@@ -97,6 +99,7 @@ export default function AdvertisePage() {
               intakeEnabled={enabled}
             />
           )}
+          {marketingCampaignRecordsAvailable() && <MarketingCampaignDashboard />}
         </section>
       </div>
     </main>

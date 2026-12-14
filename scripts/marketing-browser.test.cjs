@@ -16,6 +16,8 @@ test("marketing form saves an inquiry without publishing or sending messages", a
       'export function useAuth() { return {isSignedIn:true, authLoading:false, authUser:{id:"qa-user"}}; }',
     "@/lib/marketing/inquiries":
       "export const marketingIntakeEnabled=()=>true; export const marketingImageUploadsEnabled=()=>true; export const marketingRecordsAvailable=()=>true;",
+    "@/lib/marketing/campaigns":
+      "export const marketingCampaignRecordsAvailable=()=>false;",
     "@/lib/browser-photo-optimization":
       "export async function optimizeBrowserPhoto(file) { return file; }",
   };
@@ -25,7 +27,7 @@ test("marketing form saves an inquiry without publishing or sending messages", a
       builder.onResolve(
         {
           filter:
-            /^(next\/link|@\/lib\/hooks\/useAuth|@\/lib\/marketing\/inquiries|@\/lib\/browser-photo-optimization)$/,
+            /^(next\/link|@\/lib\/hooks\/useAuth|@\/lib\/marketing\/inquiries|@\/lib\/marketing\/campaigns|@\/lib\/browser-photo-optimization)$/,
         },
         (args) => ({ path: args.path, namespace: "fixture" }),
       );

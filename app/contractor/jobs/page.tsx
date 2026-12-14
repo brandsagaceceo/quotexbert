@@ -2,7 +2,7 @@
 // Contractor job board: browse and accept leads.
 "use client";
 
-import { useState, useEffect, useRef, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense, Fragment } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -17,6 +17,8 @@ import { UrgencyBadge } from "@/components/UrgencyBadge";
 import { formatDistanceToNow } from "date-fns";
 import { ContractorMetricsCard } from "@/components/ContractorMetricsCard";
 import JobDiscoveryViews, { type JobBoardView } from "@/components/contractor/JobDiscoveryViews";
+import MarketingAdCard, { useMarketingAd } from "@/components/marketing/MarketingAdCard";
+import type { MarketingAdContext } from "@/lib/marketing/client";
 
 interface JobFilters {
   category?: string;
@@ -57,6 +59,8 @@ function ContractorJobsContent() {
   const pendingReviewJob = useRef<string | null>(null);
   const lastHighlightedJobId = useRef<string | null>(null);
   const searchParams = useSearchParams();
+  const adContext: MarketingAdContext = { placement: "job_board", specialty: filters.category || null };
+  const promotion = useMarketingAd(adContext);
 
   useEffect(() => {
     setViewMode("professional");
@@ -983,10 +987,10 @@ function ContractorJobsContent() {
             )}
           </div>
         ) : socialModesEnabled && viewMode !== "professional" ? (
-          <JobDiscoveryViews jobs={filteredJobs} mode={viewMode} onPursue={reviewJob} />
+          <JobDiscoveryViews jobs={filteredJobs} mode={viewMode} onPursue={reviewJob} promotion={promotion ? { ...promotion, context: adContext } : null} />
         ) : (
           <div className="grid gap-6">
-            {filteredJobs.map((job) => {
+            {filteredJobs.map((job, index) => {
               const _hasAccess = canAcceptJob(user?.email, job.hasAccess === true);
               const _displayCategory = job.simpleCategory || job.category;
               // For non-subscribers, only show city-level location
@@ -994,8 +998,8 @@ function ContractorJobsContent() {
                 ? (job.location || job.zipCode)
                 : (job.location || job.zipCode || '').split(',')[0].trim() || job.zipCode || 'Location hidden';
               return (
+              <Fragment key={job.id}>
               <div 
-                key={job.id} 
                 id={`job-${job.id}`}
                 className={`w-full max-w-full min-w-0 bg-white rounded-xl p-4 md:p-6 shadow-sm border border-gray-200 transition-shadow duration-200 hover:shadow-md ${highlightedJobId === job.id ? 'ring-2 ring-brand ring-offset-2' : ''}`}
               >
@@ -1176,6 +1180,9 @@ function ContractorJobsContent() {
                   </div>
                 </div>
               </div>
+              {promotion && (index + 1) % promotion.frequency === 0 && index < filteredJobs.length - 1 &&
+                <MarketingAdCard key={`${promotion.ad.id}-${index}`} ad={promotion.ad} context={adContext} />}
+              </Fragment>
               );
             })}
           </div>

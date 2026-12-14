@@ -14,6 +14,7 @@ import { trackEstimateComplete, trackCTAClick } from "@/components/GoogleAnalyti
 import { trackSignUpModalShown, trackCreateAccountClicked } from "@/lib/tracking";
 import { useToast } from "@/components/ToastProvider";
 import { queueEstimateForSignIn, resumePendingEstimate, uploadEstimatePhotos } from "@/lib/estimate-handoff";
+import MarketingSinglePlacement from "@/components/marketing/MarketingSinglePlacement";
 
 export default function Home() {
   const [estimateResult, setEstimateResult] = useState<any>(null);
@@ -313,6 +314,7 @@ export default function Home() {
         )}
 
         <HowItWorksSection />
+        <MarketingSinglePlacement placement="homepage" />
 
         <section className="mx-auto max-w-5xl px-4 py-10 sm:py-14" aria-label="Explore QuoteXbert">
           <div className="grid gap-5 sm:grid-cols-2">
