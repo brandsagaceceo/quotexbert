@@ -2,9 +2,15 @@
 
 import { PhotoWithFallback } from "@/components/PhotoWithFallback";
 import InspirationShareButton from "@/components/InspirationShareButton";
+import InspirationPhotoViewer from "@/components/InspirationPhotoViewer";
 import { trackEvent } from "@/components/GoogleAnalytics";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
 import { getInspirationPostImageHref } from "@/lib/inspiration/links";
+import {
+  hasAssistantEstimatorHandoff,
+  saveAssistantEstimatorHandoff,
+} from "@/lib/assistant-visualizer-handoff";
+import { useAuth } from "@clerk/nextjs";
 import { Bookmark, Heart, MessageCircle, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -69,12 +75,49 @@ export default function InspirationFeed({
   const [reportReason, setReportReason] = useState("");
   const [reportDetails, setReportDetails] = useState("");
   const [submittingReport, setSubmittingReport] = useState(false);
+  const { isLoaded, isSignedIn, userId } = useAuth();
+  const router = useRouter();
   const requestId = useRef(0);
   const loadingRef = useRef(false);
   const sentinel = useRef<HTMLDivElement>(null);
 
   const requireSignIn = () => {
     window.location.href = `/sign-in?redirect_url=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+  };
+
+  const getThisLook = (post: FeedPost) => {
+    if (!isLoaded) {
+      setMessage("Your account is still loading. Please try again.");
+      return;
+    }
+    if (!isSignedIn || !userId) {
+      requireSignIn();
+      return;
+    }
+    try {
+      if (
+        hasAssistantEstimatorHandoff(sessionStorage) &&
+        !window.confirm(
+          "Another description is waiting for the estimator. Replace it with this inspiration?",
+        )
+      )
+        return;
+      const description =
+        `I'm interested in a renovation inspired by ${post.title}. ${post.caption}`.slice(
+          0,
+          1000,
+        );
+      saveAssistantEstimatorHandoff(sessionStorage, userId, description);
+      router.push("/?assistantEstimator=1#estimator-tool");
+    } catch (error) {
+      console.error(
+        "[INSPIRATION_ESTIMATOR] Unable to transfer inspiration",
+        error,
+      );
+      setMessage(
+        "Could not transfer this idea. Open the estimator and describe your project there.",
+      );
+    }
   };
 
   const load = useCallback(
@@ -608,9 +651,13 @@ export default function InspirationFeed({
                 </div>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs font-semibold text-brand">
-                <Link href="/" className="py-2 hover:underline">
-                  Get an estimate
-                </Link>
+                <button
+                  type="button"
+                  onClick={() => getThisLook(post)}
+                  className="py-2 hover:underline"
+                >
+                  Get this look
+                </button>
                 <Link href="/create-lead" className="py-2 hover:underline">
                   Post a project
                 </Link>
@@ -779,58 +826,64 @@ function FeedPhoto({ post, onLike }: { post: FeedPost; onLike: () => void }) {
   );
 
   return (
-    <Link
-      href={href}
-      className="group relative block aspect-[4/5] touch-manipulation overflow-hidden bg-[#260611]"
-      aria-label={`Open ${post.title}`}
-      onClick={(event) => {
-        if (
-          event.detail === 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey ||
-          event.button !== 0
-        )
-          return;
-        event.preventDefault();
-        if (navigationTimer.current) clearTimeout(navigationTimer.current);
-        if (event.detail >= 2) {
-          if (heartTimer.current) clearTimeout(heartTimer.current);
-          setHeartVisible(true);
-          heartTimer.current = setTimeout(() => setHeartVisible(false), 800);
-          onLike();
-        } else {
-          navigationTimer.current = setTimeout(() => router.push(href), 350);
-        }
-      }}
-    >
-      <PhotoWithFallback
-        src={post.imageUrl}
-        alt={post.imageAlt}
-        unoptimized
-        sizes="(max-width: 600px) 100vw, 600px"
-        sourceSet={`${post.imageUrl.replace("?variant=feed", "?variant=feed-small")} 1x, ${post.imageUrl} 2x`}
-        className={post.beforeAfter ? "object-contain" : "object-cover"}
-      />
-      {heartVisible && (
-        <Heart
-          aria-hidden="true"
-          fill="white"
-          className="pointer-events-none absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-lg motion-safe:animate-pulse"
+    <div className="relative">
+      <Link
+        href={href}
+        className="group relative block aspect-[4/5] touch-manipulation overflow-hidden bg-[#260611]"
+        aria-label={`Open ${post.title}`}
+        onClick={(event) => {
+          if (
+            event.detail === 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.button !== 0
+          )
+            return;
+          event.preventDefault();
+          if (navigationTimer.current) clearTimeout(navigationTimer.current);
+          if (event.detail >= 2) {
+            if (heartTimer.current) clearTimeout(heartTimer.current);
+            setHeartVisible(true);
+            heartTimer.current = setTimeout(() => setHeartVisible(false), 800);
+            onLike();
+          } else {
+            navigationTimer.current = setTimeout(() => router.push(href), 350);
+          }
+        }}
+      >
+        <PhotoWithFallback
+          src={post.imageUrl}
+          alt={post.imageAlt}
+          unoptimized
+          sizes="(max-width: 600px) 100vw, 600px"
+          sourceSet={`${post.imageUrl.replace("?variant=feed", "?variant=feed-small")} 1x, ${post.imageUrl} 2x`}
+          className={post.beforeAfter ? "object-contain" : "object-cover"}
         />
-      )}
-      {(post.aiGenerated || post.beforeAfter) && (
-        <span className="absolute left-3 top-3 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
-          {post.aiGenerated ? "AI-generated concept" : "Before & after"}
-        </span>
-      )}
-      {post.aiGenerated && post.beforeAfter && (
-        <span className="absolute bottom-3 left-3 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
-          Before &amp; after
-        </span>
-      )}
-    </Link>
+        {heartVisible && (
+          <Heart
+            aria-hidden="true"
+            fill="white"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-lg motion-safe:animate-pulse"
+          />
+        )}
+        {(post.aiGenerated || post.beforeAfter) && (
+          <span className="absolute left-3 top-3 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
+            {post.aiGenerated ? "AI-generated concept" : "Before & after"}
+          </span>
+        )}
+        {post.aiGenerated && post.beforeAfter && (
+          <span className="absolute bottom-3 left-3 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
+            Before &amp; after
+          </span>
+        )}
+      </Link>
+      <InspirationPhotoViewer
+        src={post.imageUrl.replace("?variant=feed", "")}
+        alt={post.imageAlt}
+      />
+    </div>
   );
 }
 
