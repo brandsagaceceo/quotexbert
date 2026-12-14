@@ -1,5 +1,20 @@
 # QuoteXbert development handoff
 
+## Job discovery and advertising — partial
+
+The existing contractor job board has Social Feed and Swipe views behind the
+build-time `NEXT_PUBLIC_JOB_BOARD_SOCIAL_MODES_ENABLED` flag, which defaults
+off. Preferences are per contractor and browser, not cross-device. Reviewing a
+job returns to the existing professional card; it does not unlock a lead or
+submit a quote. QA screenshots use fictional local fixtures.
+
+Advertising placements, Marketing Centre, advertiser management and campaign
+analytics are not implemented. Competing contractors must not receive
+direct-contact advertising; any future paid contractor promotion must route
+homeowners through the existing marketplace. Advertising remains inactive.
+Authenticated end-to-end testing and any necessary schema design and migration
+approval remain outstanding. No production settings or migrations were changed.
+
 ## Final launch preparation — 2026-12-12
 
 New major feature development is frozen. Use the

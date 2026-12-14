@@ -4,6 +4,15 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Job discovery and advertising — PARTIAL
+
+Social and swipe job views reuse the existing filtered board and are default
+off. Browser-local contractor preferences and review-only handoff are in
+place; authenticated end-to-end testing remains. Advertising, Marketing Centre,
+advertiser management and verified campaign analytics remain NOT STARTED and
+inactive. See the [handoff](./DEVELOPMENT-HANDOFF.md#job-discovery-and-advertising--partial)
+for safeguards and outstanding work.
+
 ## Current development increment — iOS application foundation
 
 **PARTIAL / NOT RELEASE READY.** Reused the single existing Capacitor iOS

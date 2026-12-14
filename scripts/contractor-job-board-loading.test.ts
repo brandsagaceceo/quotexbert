@@ -15,11 +15,17 @@ const source = ts.createSourceFile(
 let loader: ts.ArrowFunction | undefined;
 let listState: ts.ConditionalExpression | undefined;
 let highlightEffect: ts.ArrowFunction | undefined;
+const discoveryHandlers = new Map<string, ts.ArrowFunction>();
 function visit(node: ts.Node) {
   if (
     ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) &&
     node.name.text === "fetchJobs" && node.initializer && ts.isArrowFunction(node.initializer)
   ) loader = node.initializer;
+  if (
+    ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) &&
+    ["chooseViewMode", "reviewJob"].includes(node.name.text) &&
+    node.initializer && ts.isArrowFunction(node.initializer)
+  ) discoveryHandlers.set(node.name.text, node.initializer);
   if (ts.isConditionalExpression(node) && node.condition.getText(source) === "loading") {
     listState = node;
   }
@@ -39,6 +45,45 @@ const compile = (code: string) => ts.transpileModule(code, {
 const loaderCode = compile(`(${loader.getText(source)})`);
 const listCode = compile(`(${listState.getText(source)})`);
 
+test("nonempty filtered jobs select the gated discovery view", () => {
+  const jobs = [{ id: "job-1" }];
+  const component = () => null;
+  const review = () => {};
+  const rendered = vm.runInNewContext(listCode, {
+    loading: false, loadError: null, jobs, filteredJobs: jobs,
+    socialModesEnabled: true, viewMode: "social",
+    JobDiscoveryViews: component, reviewJob: review,
+    React: { createElement: (type: unknown, props: unknown) => ({ type, props }) },
+  });
+  assert.equal(rendered.type, component);
+  assert.equal(rendered.props.jobs, jobs);
+  assert.equal(rendered.props.onPursue, review);
+});
+
+test("discovery preferences are contractor-specific and review only opens the existing card", () => {
+  const choose = discoveryHandlers.get("chooseViewMode");
+  const review = discoveryHandlers.get("reviewJob");
+  assert.ok(choose && review);
+  const saved = new Map<string, string>();
+  const pendingReviewJob = { current: null as string | null };
+  let mode = "";
+  let expanded = "";
+  const context = {
+    user: { id: "contractor-one" },
+    setViewMode: (value: string) => { mode = value; },
+    setExpandedJob: (value: string) => { expanded = value; },
+    pendingReviewJob,
+    localStorage: { setItem: (key: string, value: string) => saved.set(key, value) },
+  };
+  vm.runInNewContext(compile(`(${choose.getText(source)})`), context)("swipe");
+  assert.equal(saved.get("quotexbert:job-board-view:contractor-one"), "swipe");
+  assert.equal(saved.has("quotexbert:job-board-view:contractor-two"), false);
+  vm.runInNewContext(compile(`(${review.getText(source)})`), context)("job-1");
+  assert.equal(mode, "professional");
+  assert.equal(expanded, "job-1");
+  assert.equal(pendingReviewJob.current, "job-1");
+});
+
 test("job notification highlighting waits until the filtered job is rendered and runs once", () => {
   assert.ok(highlightEffect);
   const effectCode = compile(`(${highlightEffect.getText(source)})`);
@@ -46,6 +91,7 @@ test("job notification highlighting waits until the filtered job is rendered and
   let visible = false;
   let scrolled = 0;
   let selected: string | null = null;
+  let mode = "social";
   const element = {
     scrollIntoView: () => { scrolled++; },
     classList: { add: () => {}, remove: () => {} },
@@ -53,6 +99,9 @@ test("job notification highlighting waits until the filtered job is rendered and
   const effect = vm.runInNewContext(effectCode, {
     searchParams: { get: () => "job-1" },
     loading: false,
+    socialModesEnabled: true,
+    get viewMode() { return mode; },
+    setViewMode: (value: string) => { mode = value; },
     lastHighlightedJobId,
     document: { getElementById: () => visible ? element : null },
     setHighlightedJobId: (id: string | null) => { selected = id; },
@@ -60,13 +109,15 @@ test("job notification highlighting waits until the filtered job is rendered and
   }) as () => void;
   effect();
   assert.equal(scrolled, 0);
+  assert.equal(mode, "professional", "deep links switch to the existing professional job card");
+  effect();
   visible = true;
   effect();
   assert.equal(scrolled, 1);
   assert.equal(selected, "job-1");
   effect();
   assert.equal(scrolled, 1);
-  assert.match(source.text, /\[loading, searchParams, filteredJobs\]/);
+  assert.match(source.text, /\[loading, searchParams, filteredJobs, socialModesEnabled, viewMode\]/);
 });
 
 test("accepted jobs dashboard link uses the existing profile view and retains active quote states", () => {
