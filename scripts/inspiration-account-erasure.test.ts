@@ -27,6 +27,7 @@ const deleted: string[] = [];
 let failPath = "inspiration-submissions/owner/two.webp";
 let queued = false;
 let lockCount = 0;
+const registered = [{ ownerId: "owner", state: "pending" }, { ownerId: "other", state: "attached" }];
 const tx = {
   $executeRaw: async () => { lockCount++; },
   user: {
@@ -46,6 +47,11 @@ const tx = {
     },
   },
   homeownerPropertyDocumentErasure: { upsert: async () => { queued = true; } },
+  inspirationImageObject: {
+    updateMany: async ({ where }: { where: { ownerId: { in: string[] } } }) => {
+      for (const object of registered) if (where.ownerId.in.includes(object.ownerId)) object.state = "deleting";
+    },
+  },
 };
 mock("@/lib/prisma", {
   prisma: {
@@ -91,6 +97,11 @@ async function main() {
   images.push({ id: "wrong-owner", postId: "post", imagePath: "inspiration-submissions/other/protected.webp" });
   await assert.rejects(deactivateDeletedAccount("clerk-owner"), /INSPIRATION_IMAGE_OWNER_MISMATCH/);
   assert.equal(images.some((image) => image.id === "wrong-owner"), true);
+  process.env.INSPIRATION_IMAGE_REGISTRY_DATABASE_READY = "true";
+  await deactivateDeletedAccount("clerk-owner");
+  assert.equal(registered[0]?.state, "deleting", "pending uploads are queued for durable retry");
+  assert.equal(registered[1]?.state, "attached", "other owners are untouched");
+  assert.equal(images.some((image) => image.id === "wrong-owner"), true, "webhook does not delete unverified blobs");
   console.log("Inspiration account erasure tests passed.");
 }
 main().catch((error: unknown) => { console.error(error); process.exitCode = 1; });

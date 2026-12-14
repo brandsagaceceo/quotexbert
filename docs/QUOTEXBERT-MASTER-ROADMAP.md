@@ -4,6 +4,32 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Release preparation — consolidated requirements
+
+The next phase is release preparation, not new feature expansion. The table
+distinguishes code present in the development branch from launch evidence.
+Older "current increment" headings below are historical checkpoints, not
+instructions to start another feature.
+Historical manual Feed and compatibility SQL were applied in production;
+Prisma migration history remains partially reconciled. Never run all pending
+migrations. Review the exact target, existing data, history, backup and rollback
+and obtain approval for each change. Existing billing, data, subscriptions and
+payments must be preserved; new paid automation and advertising charges remain
+unapproved. No row below authorizes production changes.
+
+| Area | Completed development | Outstanding testing | Database | External configuration / activation |
+| --- | --- | --- | --- | --- |
+| Instagram-style Inspiration Feed | Existing Feed has vertical posts, likes, follows, sharing, zoom, tabs and refresh; gated galleries, confirmed before/after comparison, collections and human review reuse it. Contractors cannot comment or reply. Durable gallery image reconciliation is prepared. | Authenticated upload, individual moderation, public display, homeowner comments, contractor denial, privacy/revocation, late uploads, retries, collections and mobile gestures using isolated real Blob and database. Review content rights and legacy posts. | Historical manual Feed schema was applied; gallery/collection and image-registry migrations remain unapplied and require separate review. Drain old uploaders, inventory legacy/orphan objects and rehearse backfill. | Verify private Blob/OIDC, moderation staffing, registry retention/costs, authenticated reconciliation operation and monitoring. Separately approve manual Feed and gallery exposure; scheduled publishing and paid generation stay off. |
+| Social, Swipe and Professional Job Board | Existing professional board remains; gated Social and Swipe views reuse the same jobs and existing review/unlock path. Preference is per contractor/browser. | Authenticated desktop/mobile photo navigation, entitlement/privacy boundaries, quote and unlock handoff, no automatic credit spending, two-way messaging and quote/status refresh. | Verify existing board schema and enabled paths; no separate board schema was introduced for modes. | Review flags and separately approve enabling modes; preserve current subscriptions and contact protections. |
+| Marketing Centre and native advertising | Gated inquiry, private creative review, manual campaign approval, placement and browser-measured reporting reuse existing guides/catalogue. | Authenticated inquiry, creative upload/approval/revocation, placement frequency/targeting, rights, disclosure, measurement and account-erasure tests. Metrics are not fraud-verified. | Inquiry and campaign migrations are unapplied; creative retention and account-deletion cleanup remain incomplete. | Verify private storage, approved internal guides and licensed imagery; approve schema, placements and activation separately. No ad charges; competing contractors get no direct-contact advertising. |
+| Unified QuoteXbert AI | One assistant provides free role-aware navigation and existing guided drafts; AutoPilot remains separately gated. | Verify both roles, image context, explicit credit consent, approval, takeover, settlement and no-model manual navigation. | Review only the selected assistant, task-approval and AutoPilot schema dependencies; existing compatibility null guards prohibit unapproved paths. | Verify provider/model rates, limits and credentials; separately approve paid AI and any automation. |
+| Contractor Virtual Office | Existing CRM, quotes, appointments, private projects, milestones, changes and manual finances are reused; manual paths are intended to remain free. | Authenticated end-to-end ownership, customer confirmation, quote/expense accuracy, privacy, retries and free-without-credits workflows. | Review only migrations for selected office features, their guards, dependencies and recovery. | Verify private storage and messaging controls; approve feature gates separately. No automatic external communication. |
+| AI credit purchases | Separate AI and lead balances, metering, reservations, checkout and webhook groundwork exist behind gates. | Isolated real PostgreSQL and Stripe sandbox checkout, duplicate and delayed events, settlement, refunds/disputes, cancellation, account isolation and free manual paths. | Review exact wallet, ledger and approval migrations; do not replay incompatible partial history. | Approve prices, tax, meter rates, refund policy, provider budgets and each purchase/spending gate. Existing subscriptions remain unchanged. |
+| SEO and Amazon affiliates | Existing articles, metadata, editorial approval, approved product catalogue, disclosures and outbound click events are reused. | Verify sitemap, approved guides, rights/disclosures, tagged links, analytics and editorial flow; clicks do not prove sales. | Review selected SEO settings/event and Amazon proposal SQL against actual history; do not apply unrelated proposals. | Verify Associates account, tags and authorized imagery; Creators API, paid drafts and automatic publishing stay off pending separate approval. |
+| Voice receptionist | Offline consent, preview gateway, protocol and reservation foundations exist; this is not a callable service. | Secure live lifecycle, consent, real provider compatibility, escalation, hard spend/hang-up limits, retention and controlled calls remain unverified or unfinished. | Preview administration migration is unapplied; review only if this deferred feature is pursued. | No number, provider, spending or communications approved; keep production disabled. |
+| iOS application | Existing Capacitor shell, role-aware navigation, permission descriptions and deep-link groundwork exist. | Supported shipping architecture, native authentication, account deletion, privacy, payments, push and physical-device/Xcode testing remain incomplete. | No iOS-specific foundation migration identified; separately review any future dependencies. | Apple signing, domains/APNs and App Store policy/release approval are outstanding; no distribution or paid service authorized. |
+| Existing Stripe billing reliability | Existing signed subscription/invoice webhook and legacy entitlements remain authoritative; local offline fixtures exist. | Confirm deliveries since restoration and compare Stripe subscriptions with QuoteXbert read-only; verify legacy subscription/invoice events, retries and existing checkout in a sandbox. Prior runtime logs identified `P2021` for the absent top-up table on Dec 7–8; Dec 9–10 retries returned 402, without establishing exact suspension timing. A candidate guard remains uncommitted and must be reviewed and verified before release. | Confirm actual production schema/history and top-up table readiness without applying a migration. | Read-only check the active `/api/webhooks/stripe` destination and signing configuration; no event resends, subscription edits, refunds or setting changes without approval. Successful post-restoration delivery and synchronization remain unverified. |
+
 ## Inspiration Feed social enhancements — IMPLEMENTED / GATED
 
 The existing double-tap like, animated heart, zoom viewer, For You / Following
@@ -20,12 +46,15 @@ has not been applied. `INSPIRATION_GALLERY_DATABASE_READY` and
 review the migration history, obtain separate production schema and activation
 approval and verify recovery. Test authenticated uploads, private storage,
 individual-image moderation, revocation, collection isolation and mobile
-gestures in an isolated environment. Account deletion now hides gallery posts,
-blocks late publication and attempts owner-checked removal of additional blobs;
-failed rows remain for webhook retry. This is mock-tested only and does not
-provide durable retries or cleanup of interrupted uploads. The image relation
-prevents post deletion while extra private blobs remain: implement and verify a
-durable account/post erasure and blob-cleanup workflow before gallery activation.
+gestures in an isolated environment. Gallery uploads now require the separately
+gated image registry and reconciliation; pending paths are recorded before
+upload and deletion tombstones retry on the existing authenticated storage
+reconciliation endpoint. Account deletion hides posts and queues registered
+objects. Mocked-storage and disposable PostgreSQL tests passed; actual Blob
+access and operational retries remain unverified. The image relation prevents
+post deletion while extra private blobs remain. The registry migration is
+unapplied and does not inventory already-orphaned or legacy single-photo
+objects. Complete the safeguards and approvals in the handoff before activation.
 After gallery records exist, keep its database-ready flag on until all image
 records are safely removed. No advertising charges, paid automation, or
 production migration was activated. Do not automatically apply earlier

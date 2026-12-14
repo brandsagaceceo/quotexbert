@@ -16,18 +16,36 @@ is unapplied. `INSPIRATION_GALLERY_DATABASE_READY` and
 migration and activation separately after reviewing history and recovery.
 Do not automatically apply the earlier, separately unapproved Marketing Centre
 migrations as part of this rollout.
-When the gallery schema is ready, the verified Clerk deletion webhook now
-deactivates the account and hides its gallery posts under the same lock used
-by submission and moderation. It attempts to remove matching additional blobs,
-retaining failed image rows for webhook retry and rejecting owner-path mismatches.
-These checks use mocks; retries are not durable once webhook delivery stops,
-and interrupted or late uploads are not registered for reconciliation.
-Before gallery activation, implement durable cleanup for failed and interrupted
-uploads and a complete post/account erasure and retry process; extra-image rows
-use `ON DELETE RESTRICT` so deleting a post cannot silently orphan those images.
-The primary photo and all other account data are not erased by this addition. Test authenticated
-private storage, review, revocation and collections against an isolated database
-and real private blob storage; the current tests use local fixtures and mocks.
+The new unapplied `20261214180000_add_inspiration_image_registry` migration
+depends on the gallery migration and backfills existing gallery image paths.
+Multiple-photo submissions reserve every path before upload and atomically
+attach the registry rows with the post. `user.deleted` hides the owner's Feed
+posts and marks registered objects for deletion under the submission lock.
+The existing authenticated private-storage reconciliation endpoint checks up
+to 100 due objects, preserves referenced images unless account erasure was
+queued, detaches hidden inactive posts, and retries failed, interrupted and
+late uploads. Suspension or moderation alone does not queue erasure. Pending uploads receive
+a one-hour grace period; deletion tombstones, paths and owner IDs remain
+indefinitely and are rechecked daily when the endpoint runs. Cleanup is not
+immediate or guaranteed if the endpoint is not operated. This does not erase
+unregistered legacy single-photo objects or all account data.
+
+Uploads require `INSPIRATION_IMAGE_REGISTRY_DATABASE_READY` and
+`INSPIRATION_IMAGE_RECONCILIATION_ENABLED`, plus
+`INSPIRATION_IMAGE_RECONCILIATION_PREVIEW_ENABLED` and the isolated-preview
+gate outside production. These flags default off; the existing authenticated
+`/api/cron/contractor-receipt-reconciliation` endpoint has no new schedule.
+Keep registry and gallery database-ready flags on after data exists even when
+uploads are disabled. Before applying the migration, stop and drain older
+gallery uploaders, inventory existing private objects and paths (including
+unregistered interrupted uploads), review migration history and recoverability,
+and rehearse the exact backfill. Approve a tombstone-retention, monitoring,
+retry-frequency and storage-cost policy. Independently validate authenticated
+private storage, concurrent late writes, deletion, moderation and collections
+against an isolated database and real private Blob storage. The disposable
+PostgreSQL rehearsal uses fictional data and mocked storage; no actual Blob
+deletion was tested. Obtain separate production schema and activation approval.
+Extra-image rows use `ON DELETE RESTRICT` until reconciliation detaches them.
 Keep the gallery database-ready flag on after creating gallery records until
 they are safely removed. No changes were made to production or paid automation.
 

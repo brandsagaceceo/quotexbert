@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-job-acceptance', 'test-launch-migrations', 'test-finance', 'test-credit-adjustments', 'test-pricing-audit-proposal', 'test-seo-scheduling', 'test-stripe-offline', 'test-stripe-acceptance', 'stop')]
+  [ValidateSet('init', 'start', 'migrate', 'rehearse-feed', 'rehearse-hq', 'test-budget', 'test-blog', 'test-feed', 'test-job-acceptance', 'test-launch-migrations', 'test-inspiration-lifecycle', 'test-finance', 'test-credit-adjustments', 'test-pricing-audit-proposal', 'test-seo-scheduling', 'test-stripe-offline', 'test-stripe-acceptance', 'stop')]
   [string]$Action
 )
 
@@ -242,14 +242,14 @@ try {
     Set-LocalPassword
     Assert-LocalDatabase
     Write-Output 'Isolated local test database is running on loopback.'
-  } elseif ($Action -eq 'test-job-acceptance' -or $Action -eq 'test-launch-migrations' -or $Action -eq 'test-finance' -or $Action -eq 'test-credit-adjustments' -or $Action -eq 'test-pricing-audit-proposal' -or $Action -eq 'test-seo-scheduling' -or $Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
+  } elseif ($Action -eq 'test-job-acceptance' -or $Action -eq 'test-launch-migrations' -or $Action -eq 'test-inspiration-lifecycle' -or $Action -eq 'test-finance' -or $Action -eq 'test-credit-adjustments' -or $Action -eq 'test-pricing-audit-proposal' -or $Action -eq 'test-seo-scheduling' -or $Action -eq 'test-stripe-offline' -or $Action -eq 'test-stripe-acceptance') {
     if ($Action -eq 'test-stripe-acceptance') { Assert-StripeAcceptanceConfiguration }
     & $pgCtl status -D $data *> $null
     if ($LASTEXITCODE -eq 0) { throw 'The local cluster is already running; do not interrupt another session.' }
     $financeId = [guid]::NewGuid().ToString('N')
     $jobTest = $Action -eq 'test-job-acceptance'
     $seoTest = $Action -eq 'test-seo-scheduling'
-    $launchTest = $Action -eq 'test-launch-migrations'
+    $launchTest = $Action -eq 'test-launch-migrations' -or $Action -eq 'test-inspiration-lifecycle'
     $financeDatabase = if ($jobTest) { "qx_job_$financeId" } elseif ($seoTest) { "qx_seo_$financeId" } elseif ($launchTest) { "qx_launch_$financeId" } else { "qx_finance_$financeId" }
     $guardSchema = if ($jobTest) { 'qx_job_guard' } elseif ($seoTest) { 'qx_seo_guard' } elseif ($launchTest) { 'qx_launch_guard' } else { 'qx_finance_guard' }
     $started = $false
@@ -300,6 +300,17 @@ try {
           if ($LASTEXITCODE -ne 0) { throw "Disposable launch migration failed: $file" }
         }
       }
+      if ($Action -eq 'test-inspiration-lifecycle') {
+        $gallery = Join-Path $repository 'prisma\migrations\20261214170000_add_inspiration_galleries_collections\migration.sql'
+        & $psql -X -q -w -h 127.0.0.1 -p $port -U $user -d $financeDatabase -v ON_ERROR_STOP=1 --single-transaction -f $gallery
+        if ($LASTEXITCODE -ne 0) { throw 'Disposable gallery migration failed.' }
+        $fixtures = Join-Path $repository 'scripts\inspiration-image-postgres-fixtures.sql'
+        & $psql -X -q -w -h 127.0.0.1 -p $port -U $user -d $financeDatabase -v ON_ERROR_STOP=1 --single-transaction -f $fixtures
+        if ($LASTEXITCODE -ne 0) { throw 'Disposable gallery fixtures failed.' }
+        $registry = Join-Path $repository 'prisma\migrations\20261214180000_add_inspiration_image_registry\migration.sql'
+        & $psql -X -q -w -h 127.0.0.1 -p $port -U $user -d $financeDatabase -v ON_ERROR_STOP=1 -f $registry
+        if ($LASTEXITCODE -ne 0) { throw 'Disposable image registry migration failed.' }
+      }
       $escapedPassword = [Uri]::EscapeDataString($env:PGPASSWORD)
       $env:DATABASE_URL = "postgresql://${user}:${escapedPassword}@127.0.0.1:${port}/${financeDatabase}?schema=public"
       if ($jobTest) { $env:QX_JOB_TEST_MARKER = $financeId } elseif ($seoTest) { $env:QX_SEO_TEST_MARKER = $financeId } elseif ($launchTest) { $env:QX_LAUNCH_TEST_MARKER = $financeId } else { $env:QX_FINANCE_TEST_MARKER = $financeId }
@@ -314,7 +325,7 @@ try {
           }
           Start-StripeAcceptanceServer
         } else {
-          $testScript = if ($jobTest) { 'scripts\job-acceptance-postgres.test.ts' } elseif ($seoTest) { 'scripts\seo-scheduled-publishing-postgres.test.ts' } elseif ($launchTest) { 'scripts\launch-migrations-postgres.test.ts' } elseif ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } elseif ($Action -eq 'test-credit-adjustments') { 'scripts\admin-credit-adjustments-postgres.test.ts' } elseif ($Action -eq 'test-pricing-audit-proposal') { 'scripts\lead-pricing-audit-proposal-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
+          $testScript = if ($jobTest) { 'scripts\job-acceptance-postgres.test.ts' } elseif ($seoTest) { 'scripts\seo-scheduled-publishing-postgres.test.ts' } elseif ($Action -eq 'test-inspiration-lifecycle') { 'scripts\inspiration-image-postgres.test.ts' } elseif ($launchTest) { 'scripts\launch-migrations-postgres.test.ts' } elseif ($Action -eq 'test-finance') { 'scripts\contractor-credits-postgres.test.ts' } elseif ($Action -eq 'test-credit-adjustments') { 'scripts\admin-credit-adjustments-postgres.test.ts' } elseif ($Action -eq 'test-pricing-audit-proposal') { 'scripts\lead-pricing-audit-proposal-postgres.test.ts' } else { 'scripts\stripe-webhook-postgres.test.ts' }
           & npx.cmd --no-install tsx $testScript
           if ($LASTEXITCODE -ne 0) { throw "Disposable PostgreSQL test failed: $Action" }
         }

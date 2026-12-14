@@ -29,6 +29,9 @@ let uploadCount = 0;
 let uploadError: Error | null = null;
 let failOnUpload = 0;
 let activeAtCreation = true;
+let deactivateDuringUpload = false;
+let pathSequence = 0;
+const registered = new Map<string, string>();
 const deletedPaths: string[] = [];
 let portfolioQueryCount = 0;
 let portfolioDownloads = 0;
@@ -37,11 +40,14 @@ mock("@/lib/server-auth", {
 });
 mock("@/lib/inspiration/media", {
   MAX_INSPIRATION_IMAGE_BYTES: 4 * 1024 * 1024,
-  uploadInspirationImage: async () => {
+  newInspirationImagePath: () => `inspiration-submissions/user/gallery-${++pathSequence}.webp`,
+  uploadInspirationImage: async (_buffer: Buffer, _owner: string, reservedPath?: string) => {
     if (uploadError) throw uploadError;
     uploadCount++;
+    if (reservedPath) assert.equal(registered.get(reservedPath), "pending", "register before writing to storage");
+    if (reservedPath && deactivateDuringUpload) activeAtCreation = false;
     if (uploadCount === failOnUpload) throw new Error("IMAGE_FORMAT_INVALID");
-    return "inspiration-submissions/user/test.webp";
+    return reservedPath || "inspiration-submissions/user/test.webp";
   },
   deleteInspirationImage: async (imagePath: string) => { deletedPaths.push(imagePath); },
   downloadPortfolioImage: async () => {
@@ -77,6 +83,18 @@ mock("@/lib/prisma", {
       run({
         $executeRaw: async () => {},
         user: { findUnique: async () => ({ isActive: activeAtCreation }) },
+        inspirationImageObject: {
+          createMany: async ({ data }: { data: { pathname: string; state: string }[] }) => {
+            for (const row of data) registered.set(row.pathname, row.state);
+          },
+          updateMany: async ({ where }: { where: { pathname: { in: string[] } } }) => {
+            let count = 0;
+            for (const path of where.pathname.in) {
+              if (registered.get(path) === "pending") { registered.set(path, "attached"); count++; }
+            }
+            return { count };
+          },
+        },
         inspirationPost: {
           count: async () => 0,
           create: async ({
@@ -216,6 +234,9 @@ async function main() {
   assert.equal((await POST(await extraRequest(true))).status, 400, "gallery is off by default");
   assert.equal(uploadCount, previousUploads);
   process.env.INSPIRATION_GALLERY_DATABASE_READY = "true";
+  assert.equal((await POST(await extraRequest(true))).status, 400, "gallery requires durable reconciliation");
+  process.env.INSPIRATION_IMAGE_REGISTRY_DATABASE_READY = "true";
+  process.env.INSPIRATION_IMAGE_RECONCILIATION_ENABLED = "true";
   assert.equal((await POST(await extraRequest(false))).status, 400, "paired photos require confirmation");
   assert.equal(uploadCount, previousUploads);
   assert.equal((await POST(await extraRequest(true))).status, 201);
@@ -223,10 +244,12 @@ async function main() {
   assert.equal(created?.additionalImages?.create.length, 1);
   assert.equal(created?.additionalImages?.create[0]?.position, 1);
   assert.equal(created?.status, "pending");
-  activeAtCreation = false;
+  assert.equal([...registered.values()].filter((state) => state === "attached").length, 2);
+  deactivateDuringUpload = true;
   const deletedBeforeDeactivation = deletedPaths.length;
   assert.equal((await POST(await extraRequest(true))).status, 403);
   assert.equal(deletedPaths.length, deletedBeforeDeactivation + 2, "uploads are removed when the account becomes inactive");
+  deactivateDuringUpload = false;
   activeAtCreation = true;
   const failingForm = await (await extraRequest(true)).formData();
   failingForm.append("additionalFiles", new File(["bad"], "bad.webp", { type: "image/webp" }));
@@ -234,6 +257,7 @@ async function main() {
   const failed = await POST(new NextRequest("http://localhost/api/inspiration/posts", { method: "POST", body: failingForm }));
   assert.equal(failed.status, 400);
   assert.equal(deletedPaths.length, deletedBeforeDeactivation + 4, "all previously uploaded private images are cleaned up");
+  assert.equal([...registered.values()].filter((state) => state === "pending").length, 5, "interrupted uploads remain registered");
   console.log("Inspiration submission tests passed");
 }
 

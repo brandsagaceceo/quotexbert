@@ -5,12 +5,13 @@ export async function deactivateDeletedAccount(principalId: string): Promise<voi
   const where = { OR: [{ id: principalId }, { clerkUserId: principalId }] };
   const documentsReady = process.env.HOMEOWNER_PROPERTY_DOCUMENTS_DATABASE_READY === "true";
   const galleryReady = process.env.INSPIRATION_GALLERY_DATABASE_READY === "true";
-  if (!documentsReady && !galleryReady) {
+  const registryReady = process.env.INSPIRATION_IMAGE_REGISTRY_DATABASE_READY === "true";
+  if (!documentsReady && !galleryReady && !registryReady) {
     await prisma.user.updateMany({ where, data: { isActive: false } });
     return;
   }
   const userIds = await prisma.$transaction(async (tx) => {
-    const users = galleryReady
+    const users = galleryReady || registryReady
       ? await tx.user.findMany({ where, select: { id: true }, orderBy: { id: "asc" } })
       : [];
     for (const user of users) {
@@ -26,13 +27,22 @@ export async function deactivateDeletedAccount(principalId: string): Promise<voi
     await tx.user.updateMany({ where, data: { isActive: false } });
     if (users.length) {
       await tx.inspirationPost.updateMany({
-        where: { authorId: { in: users.map((user) => user.id) }, additionalImages: { some: {} } },
+        where: {
+          authorId: { in: users.map((user) => user.id) },
+          ...(registryReady ? {} : { additionalImages: { some: {} } }),
+        },
         data: { status: "hidden", publishedAt: null, scheduledFor: null },
       });
+      if (registryReady) {
+        await tx.inspirationImageObject.updateMany({
+          where: { ownerId: { in: users.map((user) => user.id) } },
+          data: { state: "deleting", nextCheckAt: new Date() },
+        });
+      }
     }
     return users.map((user) => user.id);
   });
-  if (!galleryReady || !userIds.length) return;
+  if (!galleryReady || registryReady || !userIds.length) return;
   const images = await prisma.inspirationPostImage.findMany({
     where: { post: { authorId: { in: userIds } } },
     select: { id: true, imagePath: true, post: { select: { authorId: true } } },

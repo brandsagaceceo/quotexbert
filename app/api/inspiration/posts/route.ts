@@ -15,9 +15,11 @@ import {
   isInspirationFeedEnabled,
   areInspirationCollectionsReady,
   isInspirationGalleryReady,
+  canUploadInspirationGallery,
 } from "@/lib/inspiration/feature-flags";
 import {
   uploadInspirationImage,
+  newInspirationImagePath,
   deleteInspirationImage,
   downloadPortfolioImage,
 } from "@/lib/inspiration/media";
@@ -272,7 +274,7 @@ export async function GET(request: NextRequest) {
         }),
         nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
         collectionsAvailable: areInspirationCollectionsReady(),
-        galleryAvailable: isInspirationGalleryReady(),
+        galleryAvailable: canUploadInspirationGallery(),
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );
@@ -354,7 +356,7 @@ export async function POST(request: NextRequest) {
       form.get("clientPermissionConfirmed") === "true";
     const beforeAfter =
       form.get("beforeAfter") === "true" || contentType === "before_after";
-    if (additionalFiles.length && (!isInspirationGalleryReady() || portfolioItemId || additionalFiles.length > 4 || additionalFiles.some((item) => !(item instanceof File)))) {
+    if (additionalFiles.length && (!canUploadInspirationGallery() || portfolioItemId || additionalFiles.length > 4 || additionalFiles.some((item) => !(item instanceof File)))) {
       return NextResponse.json({ error: "Additional photos are unavailable or invalid." }, { status: 400 });
     }
     if (beforeAfter && additionalFiles.length && form.get("genuineBeforeAfterConfirmed") !== "true") {
@@ -454,6 +456,7 @@ export async function POST(request: NextRequest) {
     }
 
     let portfolioImageUrl: string | null = null;
+    let galleryPaths: string[] = [];
     if (portfolioItemId) {
       if (user.role !== "contractor" || !user.contractorProfile) {
         return NextResponse.json(
@@ -517,13 +520,28 @@ export async function POST(request: NextRequest) {
           { status: imageIssue === "too_large" ? 413 : 400 },
         );
       }
+      if (additionalFiles.length) {
+        galleryPaths = Array.from({ length: additionalFiles.length + 1 }, () => newInspirationImagePath(user.id));
+        await prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
+          const currentUser = await tx.user.findUnique({ where: { id: user.id }, select: { isActive: true } });
+          if (!currentUser?.isActive) throw new InactiveInspirationAccountError();
+          await tx.inspirationImageObject.createMany({
+            data: galleryPaths.map((pathname) => ({
+              pathname, ownerId: user.id, state: "pending",
+              nextCheckAt: new Date(Date.now() + 60 * 60 * 1000),
+            })),
+          });
+        });
+      }
       uploadedPath = await uploadInspirationImage(
         Buffer.from(await file.arrayBuffer()),
         user.id,
+        galleryPaths[0],
       );
     }
-    for (const extra of additionalFiles) {
-      if (extra instanceof File) uploadedExtras.push(await uploadInspirationImage(Buffer.from(await extra.arrayBuffer()), user.id));
+    for (const [index, extra] of additionalFiles.entries()) {
+      if (extra instanceof File) uploadedExtras.push(await uploadInspirationImage(Buffer.from(await extra.arrayBuffer()), user.id, galleryPaths[index + 1]));
     }
 
     const createdAt = new Date();
@@ -547,7 +565,7 @@ export async function POST(request: NextRequest) {
       if (recentPosts >= MAX_POSTS_PER_DAY) {
         throw new PostingLimitError();
       }
-      return tx.inspirationPost.create({
+      const created = await tx.inspirationPost.create({
         data: {
           slug,
           authorId: user.id,
@@ -571,6 +589,14 @@ export async function POST(request: NextRequest) {
         },
         select: { id: true, slug: true, status: true },
       });
+      if (galleryPaths.length) {
+        const attached = await tx.inspirationImageObject.updateMany({
+          where: { pathname: { in: galleryPaths }, ownerId: user.id, state: "pending" },
+          data: { state: "attached" },
+        });
+        if (attached.count !== galleryPaths.length) throw new Error("INSPIRATION_IMAGE_REGISTRY_CONFLICT");
+      }
+      return created;
     });
 
     return NextResponse.json(

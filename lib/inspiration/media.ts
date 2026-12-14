@@ -29,19 +29,28 @@ export async function normalizeInspirationImage(
   });
 }
 
-export async function uploadInspirationImage(
-  input: Buffer,
-  ownerId: string,
-): Promise<string> {
+export function newInspirationImagePath(ownerId: string): string {
   if (!/^[A-Za-z0-9_-]+$/.test(ownerId)) {
     throw new Error("INVALID_IMAGE_OWNER");
   }
+  return `${ROOT}/${ownerId}/${nanoid()}.webp`;
+}
 
+export async function uploadInspirationImage(
+  input: Buffer,
+  ownerId: string,
+  reservedPath?: string,
+): Promise<string> {
+  const pathname = reservedPath ?? newInspirationImagePath(ownerId);
+  if (!isInspirationImagePath(pathname) || !pathname.startsWith(`${ROOT}/${ownerId}/`)) {
+    throw new Error("INVALID_IMAGE_OWNER");
+  }
   const image = await normalizeInspirationImage(input);
-  const pathname = `${ROOT}/${ownerId}/${nanoid()}.webp`;
   await put(pathname, image, {
     access: "private",
     ...getPrivateBlobCredentials(),
+    addRandomSuffix: false,
+    allowOverwrite: false,
     contentType: "image/webp",
     cacheControlMaxAge: 60,
   });

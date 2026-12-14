@@ -9,6 +9,18 @@ export function isInspirationGalleryReady(): boolean {
   return isInspirationFeedEnabled() && process.env.INSPIRATION_GALLERY_DATABASE_READY === "true";
 }
 
+export function isInspirationImageReconciliationEnabled(): boolean {
+  return process.env.INSPIRATION_IMAGE_REGISTRY_DATABASE_READY === "true" &&
+    process.env.INSPIRATION_IMAGE_RECONCILIATION_ENABLED === "true" &&
+    (process.env.VERCEL_ENV === "production" ||
+      (process.env.QUOTEXBERT_PREVIEW_ISOLATED === "true" &&
+        process.env.INSPIRATION_IMAGE_RECONCILIATION_PREVIEW_ENABLED === "true"));
+}
+
+export function canUploadInspirationGallery(): boolean {
+  return isInspirationGalleryReady() && isInspirationImageReconciliationEnabled();
+}
+
 export function areInspirationCollectionsReady(): boolean {
   return isInspirationFeedEnabled() && process.env.INSPIRATION_COLLECTIONS_DATABASE_READY === "true";
 }

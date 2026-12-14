@@ -23,6 +23,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-te
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-feed
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-job-acceptance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-launch-migrations
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-inspiration-lifecycle
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-finance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-credit-adjustments
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-pricing-audit-proposal
@@ -55,6 +56,11 @@ record preservation, disabled-field constraints, Feed table columns, indexes,
 foreign keys and representative Prisma operations. It does not modify the
 preserved local database or establish production compatibility, Blob access,
 release approval or migration-history registration.
+
+`test-inspiration-lifecycle` applies only the baseline, launch Feed, gallery and
+image-registry SQL to a separately identified disposable database. It checks
+gallery backfill, account revocation, mocked-storage retries and a concurrent
+upload-reservation lock. It does not test real Blob storage or production.
 
 `migrate` applies only migrations currently in this checkout. `rehearse-feed`
 checks the three preserved PR #31 migration blob hashes, then applies their

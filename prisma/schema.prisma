@@ -2253,6 +2253,18 @@ model InspirationPostImage {
   @@map("inspiration_post_images")
 }
 
+model InspirationImageObject {
+  pathname    String   @id
+  ownerId     String
+  state       String   @default("pending") @db.VarChar(16)
+  nextCheckAt DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([nextCheckAt])
+  @@index([ownerId])
+  @@map("inspiration_image_objects")
+}
+
 model InspirationCollection {
   id        String                      @id @default(cuid())
   userId    String
