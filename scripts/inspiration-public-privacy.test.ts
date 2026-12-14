@@ -148,6 +148,9 @@ async function main() {
   assert.equal(savedResponse.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(listWhere?.saves, { some: { userId: "viewer" } });
   assert.deepEqual(listWhere?.authorId, { notIn: ["blocked"] });
+  process.env.INSPIRATION_COLLECTIONS_DATABASE_READY = "true";
+  assert.equal((await list(new NextRequest("http://localhost/api/inspiration/posts?saved=1&collection=private"))).status, 200);
+  assert.deepEqual(listWhere?.saves, { some: { userId: "viewer", collectionItems: { some: { collectionId: "private", userId: "viewer" } } } });
   assert.match(JSON.stringify(listSelect?.comments), /blocked/);
   const followingResponse = await list(
     new NextRequest("http://localhost/api/inspiration/posts?following=1"),
@@ -200,6 +203,19 @@ async function main() {
     /416-555-1234|person@example\.invalid|123 Main Street|example\.com|public-contact-page/,
   );
   assert.match(JSON.stringify(creator), /QuoteXbert member/);
+  process.env.INSPIRATION_GALLERY_DATABASE_READY = "true";
+  post.beforeAfter = true;
+  Object.assign(post, { additionalImages: [{ id: "after", position: 1 }] });
+  const gallery = await (await list(new NextRequest("http://localhost/api/inspiration/posts"))).json();
+  assert.equal(gallery.posts[0].images.length, 2);
+  assert.match(gallery.posts[0].images[1], /image=after/);
+  assert.equal(gallery.posts[0].comparisonAvailable, true);
+  assert.match(JSON.stringify(listSelect?.additionalImages), /reviewedAt/);
+  const detailGallery = await (await detail(new NextRequest("http://localhost/api/inspiration/posts/shelves"), params)).json();
+  assert.equal(detailGallery.post.comparisonAvailable, true);
+  Object.assign(post, { additionalImages: [{ id: "later", position: 2 }] });
+  const missingPair = await (await list(new NextRequest("http://localhost/api/inspiration/posts"))).json();
+  assert.equal(missingPair.posts[0].comparisonAvailable, false);
   console.log("Inspiration public privacy tests passed");
 }
 

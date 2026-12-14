@@ -5,6 +5,14 @@ export function isInspirationFeedEnabled(): boolean {
   );
 }
 
+export function isInspirationGalleryReady(): boolean {
+  return isInspirationFeedEnabled() && process.env.INSPIRATION_GALLERY_DATABASE_READY === "true";
+}
+
+export function areInspirationCollectionsReady(): boolean {
+  return isInspirationFeedEnabled() && process.env.INSPIRATION_COLLECTIONS_DATABASE_READY === "true";
+}
+
 export function isInspirationRoute(pathname: string): boolean {
   const isUnder = (root: string) =>
     pathname === root || pathname.startsWith(`${root}/`);

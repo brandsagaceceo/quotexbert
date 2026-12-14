@@ -14,6 +14,7 @@ function mock(name: string, exports: object) {
 }
 
 let published = true;
+let reviewed = false;
 mock("@/lib/prisma", {
   prisma: {
     inspirationPost: {
@@ -25,6 +26,15 @@ mock("@/lib/prisma", {
         assert.equal(where.status, "published");
         assert.deepEqual(where.publishedAt, { not: null });
         return published ? { imagePath: "test", imageUrl: null } : null;
+      },
+    },
+    inspirationPostImage: {
+      findFirst: async ({ where }: { where: { reviewedAt: unknown; reviewedBy: unknown; post: { slug: string; status: string } } }) => {
+        assert.deepEqual(where.reviewedAt, { not: null });
+        assert.deepEqual(where.reviewedBy, { not: null });
+        assert.equal(where.post.slug, "example");
+        assert.equal(where.post.status, "published");
+        return reviewed ? { imagePath: "additional" } : null;
       },
     },
   },
@@ -52,9 +62,16 @@ async function main() {
   const response = await GET(request, { params: { slug: "example" } });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
+  const extra = new NextRequest("http://localhost/api/inspiration/posts/example/image?image=extra");
+  assert.equal((await GET(extra, { params: { slug: "example" } })).status, 404, "gallery defaults off");
+  process.env.INSPIRATION_GALLERY_DATABASE_READY = "true";
+  assert.equal((await GET(extra, { params: { slug: "example" } })).status, 404, "unreviewed images are private");
+  reviewed = true;
+  assert.equal((await GET(extra, { params: { slug: "example" } })).status, 200);
   published = false;
   const removed = await GET(request, { params: { slug: "example" } });
   assert.equal(removed.status, 404);
+  assert.equal((await GET(extra, { params: { slug: "example" } })).status, 404, "hidden posts cannot serve additional photos");
   console.log("Inspiration image privacy tests passed");
 }
 

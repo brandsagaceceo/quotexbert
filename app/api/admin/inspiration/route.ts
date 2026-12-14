@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
-import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
+import { isInspirationFeedEnabled, isInspirationGalleryReady } from "@/lib/inspiration/feature-flags";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +27,7 @@ export async function GET() {
             category: true,
             contentType: true,
             imageAlt: true,
+            ...(isInspirationGalleryReady() ? { additionalImages: { orderBy: { position: "asc" as const }, select: { id: true, position: true } } } : {}),
             imageRightsSource: true,
             aiGenerated: true,
             beforeAfter: true,

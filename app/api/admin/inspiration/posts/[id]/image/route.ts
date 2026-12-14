@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
+import { isInspirationGalleryReady } from "@/lib/inspiration/feature-flags";
 import {
   getInspirationImage,
   normalizeInspirationImage,
@@ -10,20 +11,27 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: { id: string } },
 ) {
   if (!(await resolveSeoAdmin()))
     return new NextResponse(null, { status: 403 });
+  const imageId = request.nextUrl.searchParams.get("image");
+  if (imageId && (!isInspirationGalleryReady() || imageId.length > 100)) return new NextResponse(null, { status: 404 });
   try {
     const post = await prisma.inspirationPost.findUnique({
       where: { id: params.id },
       select: { imagePath: true, imageUrl: true },
     });
     if (!post) return new NextResponse(null, { status: 404 });
+    const additional = imageId ? await prisma.inspirationPostImage.findFirst({
+      where: { id: imageId, postId: params.id }, select: { imagePath: true },
+    }) : null;
+    if (imageId && !additional) return new NextResponse(null, { status: 404 });
+    const imagePath = additional?.imagePath ?? post.imagePath;
     let image: Buffer;
-    if (post.imagePath) {
-      const result = await getInspirationImage(post.imagePath);
+    if (imagePath) {
+      const result = await getInspirationImage(imagePath);
       if (
         !result ||
         !result.stream ||

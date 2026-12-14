@@ -38,6 +38,7 @@ interface PostRecord {
   scheduledFor: string | null;
   createdAt: string;
   previewUrl: string;
+  additionalImages?: { id: string; position: number }[];
   creatorName: string;
   products: {
     productId: string;
@@ -429,6 +430,7 @@ export default function InspirationAdminPage() {
           }
         : {}),
       imageReview: current,
+      reviewedImageIds: Array.from(document.querySelectorAll<HTMLInputElement>(`input[name="review-image-${post.id}"]:checked`)).map((input) => input.value),
     };
     if (action === "reject" || action === "hide")
       delete (body as Partial<typeof body>).imageReview;
@@ -1537,6 +1539,7 @@ function PostReviewCard({
 }) {
   return (
     <article className="grid gap-5 rounded-3xl border border-rose-100 bg-white p-4 shadow-sm md:grid-cols-[minmax(240px,0.65fr)_minmax(0,1.35fr)] sm:p-6">
+      <div>
       <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#260611]">
         <img
           src={post.previewUrl}
@@ -1547,6 +1550,12 @@ function PostReviewCard({
               : "h-full w-full object-cover"
           }
         />
+      </div>
+      {post.beforeAfter && post.additionalImages?.length ? <p className="mt-2 text-xs text-slate-600">Confirm that the first image is before and the second is after the same project.</p> : null}
+      {post.additionalImages?.map((image) => <div key={image.id} className="mt-4">
+        <img src={`${post.previewUrl}?image=${encodeURIComponent(image.id)}`} alt={`${post.imageAlt}, photo ${image.position + 1}`} className="aspect-[4/5] w-full rounded-2xl object-contain bg-[#260611]" />
+        <label className="mt-2 flex gap-2 text-sm"><input type="checkbox" name={`review-image-${post.id}`} value={image.id} /> I reviewed this image for privacy, contact details, rights and advertising.</label>
+      </div>)}
       </div>
       <div className="min-w-0">
         <p className="text-xs font-bold uppercase tracking-wide text-brand">

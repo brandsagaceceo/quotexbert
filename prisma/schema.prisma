@@ -128,6 +128,7 @@ model User {
   inspirationComments         InspirationComment[]
   inspirationLikes            InspirationPostLike[]
   inspirationSaves            InspirationPostSave[]
+  inspirationCollections      InspirationCollection[]
   inspirationFollowsGiven     InspirationFollow[]          @relation("InspirationFollowActor")
   inspirationFollowsReceived  InspirationFollow[]          @relation("InspirationFollowCreator")
   inspirationBlocksGiven      InspirationBlock[]           @relation("InspirationBlockActor")
@@ -2188,6 +2189,7 @@ model InspirationPost {
   products                InspirationPostProduct[]
   moderationEvents        InspirationModerationEvent[]
   contentBundles          InspirationContentBundle[]
+  additionalImages        InspirationPostImage[]
 
   @@index([status, publishedAt(sort: Desc), id])
   @@index([authorId, createdAt(sort: Desc)])
@@ -2231,10 +2233,50 @@ model InspirationPostSave {
   userId    String
   user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime        @default(now())
+  collectionItems InspirationCollectionItem[]
 
   @@id([postId, userId])
   @@index([userId, createdAt])
   @@map("inspiration_post_saves")
+}
+
+model InspirationPostImage {
+  id         String          @id @default(cuid())
+  postId     String
+  post       InspirationPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  position   Int
+  imagePath  String          @unique
+  reviewedAt DateTime?
+  reviewedBy String?
+
+  @@unique([postId, position])
+  @@map("inspiration_post_images")
+}
+
+model InspirationCollection {
+  id        String                      @id @default(cuid())
+  userId    String
+  user      User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime                    @default(now())
+  items     InspirationCollectionItem[]
+
+  @@unique([id, userId])
+  @@unique([userId, name])
+  @@map("inspiration_collections")
+}
+
+model InspirationCollectionItem {
+  collectionId String
+  userId       String
+  postId       String
+  createdAt    DateTime              @default(now())
+  collection   InspirationCollection @relation(fields: [collectionId, userId], references: [id, userId], onDelete: Cascade)
+  save         InspirationPostSave    @relation(fields: [postId, userId], references: [postId, userId], onDelete: Cascade)
+
+  @@id([collectionId, postId])
+  @@index([postId, userId])
+  @@map("inspiration_collection_items")
 }
 
 model InspirationFollow {

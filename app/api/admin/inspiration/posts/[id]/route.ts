@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
-import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
+import { canWriteInspirationContent, isInspirationGalleryReady } from "@/lib/inspiration/feature-flags";
 import {
   INSPIRATION_IMAGE_REVIEW_MARKER,
   isSafeInspirationText,
@@ -56,10 +56,12 @@ export async function PATCH(
         publicationPermissionAt: true,
         clientPermissionAt: true,
         contentType: true,
+        ...(isInspirationGalleryReady() ? { additionalImages: { select: { id: true } } } : {}),
       },
     });
     if (!post)
       return NextResponse.json({ error: "Post not found." }, { status: 404 });
+    const additionalImages = (post as typeof post & { additionalImages?: { id: string }[] }).additionalImages ?? [];
 
     const title = typeof body.title === "string" ? body.title.trim() : null;
     const caption =
@@ -128,6 +130,11 @@ export async function PATCH(
     }
 
     if (action === "approve" || action === "restore") {
+      if (additionalImages.length && (!Array.isArray(body.reviewedImageIds) ||
+          body.reviewedImageIds.length !== additionalImages.length ||
+          additionalImages.some((image) => !body.reviewedImageIds.includes(image.id)))) {
+        return NextResponse.json({ error: "Review and confirm every additional image before approval." }, { status: 400 });
+      }
       const checks = body.imageReview;
       if (
         checks?.contactDetailsReviewed !== true ||
@@ -318,6 +325,12 @@ export async function PATCH(
             ? "scheduled"
             : "published";
     await prisma.$transaction(async (tx) => {
+      if ((action === "approve" || action === "restore") && additionalImages.length) {
+        await tx.inspirationPostImage.updateMany({
+          where: { postId: post.id, id: { in: additionalImages.map((image) => image.id) } },
+          data: { reviewedAt: now, reviewedBy: admin.id },
+        });
+      }
       await tx.inspirationPost.update({
         where: { id: post.id },
         data: {

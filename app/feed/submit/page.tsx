@@ -23,12 +23,27 @@ export default function SubmitInspirationPage() {
   const [portfolio, setPortfolio] = useState<PortfolioOption[]>([]);
   const [portfolioItemId, setPortfolioItemId] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [extraFiles, setExtraFiles] = useState<File[]>([]);
+  const [galleryEnabled, setGalleryEnabled] = useState(false);
+  const [postType, setPostType] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const submissionLock = useRef(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/inspiration/features", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to check photo options.");
+        return response.json() as Promise<{ gallery: boolean }>;
+      })
+      .then((data) => { if (!controller.signal.aborted) setGalleryEnabled(data.gallery === true); })
+      .catch((error: unknown) => { if (!controller.signal.aborted) { console.error("[INSPIRATION] Photo options unavailable", error); setMessage("Multiple-photo uploads are unavailable. You can still submit one photo."); } });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (!file) {
@@ -77,13 +92,24 @@ export default function SubmitInspirationPage() {
           if (imageInputRef.current) imageInputRef.current.value = "";
           return;
         }
+        if (galleryEnabled && postType === "before_after" && extraFiles.length === 0) {
+          setMessage("Choose separate before and after photos, in that order.");
+          return;
+        }
+      } else if (galleryEnabled && postType === "before_after") {
+        setMessage("Upload separate before and after photos for a comparison.");
+        return;
       }
 
       const data = new FormData(formElement);
       if (portfolioItemId) data.set("portfolioItemId", portfolioItemId);
+      const maxUploadBytes = extraFiles.length ? 700 * 1024 : 4 * 1024 * 1024;
       if (file && !portfolioItemId) data.set("file", await optimizeBrowserPhoto(file, {
-        width: 1600, height: 2200, maxUploadBytes: 4 * 1024 * 1024,
+        width: 1600, height: 2200, maxUploadBytes,
       }));
+      for (const extra of extraFiles) {
+        data.append("additionalFiles", await optimizeBrowserPhoto(extra, { width: 1600, height: 2200, maxUploadBytes }));
+      }
       data.set("ownershipConfirmed", String(data.has("ownershipConfirmed")));
       data.set(
         "publicationPermissionConfirmed",
@@ -94,6 +120,7 @@ export default function SubmitInspirationPage() {
         String(data.has("clientPermissionConfirmed")),
       );
       data.set("beforeAfter", String(data.has("beforeAfter")));
+      data.set("genuineBeforeAfterConfirmed", String(data.has("genuineBeforeAfterConfirmed")));
       const response = await fetch("/api/inspiration/posts", {
         method: "POST",
         body: data,
@@ -110,7 +137,9 @@ export default function SubmitInspirationPage() {
         throw new Error(result.error || "Your post could not be submitted.");
       formElement.reset();
       setFile(null);
+      setExtraFiles([]);
       setPortfolioItemId("");
+      setPostType("");
       setNeedsSignIn(false);
       setMessage(result.message || "Your post is awaiting review.");
     } catch (error) {
@@ -214,7 +243,7 @@ export default function SubmitInspirationPage() {
               ))}
             </select>
           </Field>
-          <Field label="Describe the image for accessibility">
+          <Field label="Describe the photos for accessibility">
             <input
               name="imageAlt"
               required
@@ -231,6 +260,7 @@ export default function SubmitInspirationPage() {
               name="contentType"
               required
               className={inputClass}
+              onChange={(event) => setPostType(event.target.value)}
               defaultValue={
                 authUser?.role === "contractor" ? "contractor" : "homeowner"
               }
@@ -255,8 +285,7 @@ export default function SubmitInspirationPage() {
             </select>
           </Field>
           <p className="text-xs leading-5 text-slate-500">
-            Before-and-after posts use one composite image with both stages
-            visible; separate image uploads are not supported.
+            {galleryEnabled ? "For a before-and-after comparison, choose separate photos of the same project: before first, after second." : "Before-and-after posts use one composite image with both stages visible."}
           </p>
 
           {authUser?.role === "contractor" && portfolio.length > 0 && (
@@ -268,6 +297,7 @@ export default function SubmitInspirationPage() {
                   setPortfolioItemId(value);
                   if (value) {
                     setFile(null);
+                    setExtraFiles([]);
                     if (imageInputRef.current) imageInputRef.current.value = "";
                   }
                   setMessage("");
@@ -284,23 +314,31 @@ export default function SubmitInspirationPage() {
             </Field>
           )}
           {!portfolioItemId && (
-            <Field label="One project photo">
+            <Field label={galleryEnabled ? "Project photos" : "One project photo"}>
               <input
                 ref={imageInputRef}
                 type="file"
                 accept={INSPIRATION_IMAGE_MIME_TYPES.join(",")}
+                multiple={galleryEnabled}
                 required={!portfolioItemId}
                 onChange={(event) => {
-                  const selectedFile = event.currentTarget.files?.[0] || null;
+                  const selected = Array.from(event.currentTarget.files || []);
+                  const selectedFile = selected[0] || null;
                   setNeedsSignIn(false);
                   if (!selectedFile) {
                     setFile(null);
+                    setExtraFiles([]);
                     return;
                   }
-                  const imageIssue =
-                    getInspirationImageValidationIssue(selectedFile);
+                  if (selected.length > 5) {
+                    setFile(null); setExtraFiles([]); event.currentTarget.value = "";
+                    setMessage("Choose up to five photos.");
+                    return;
+                  }
+                  const imageIssue = selected.map(getInspirationImageValidationIssue).find(Boolean);
                   if (imageIssue) {
                     setFile(null);
+                    setExtraFiles([]);
                     event.currentTarget.value = "";
                     setMessage(
                       INSPIRATION_IMAGE_VALIDATION_MESSAGES[imageIssue],
@@ -308,12 +346,13 @@ export default function SubmitInspirationPage() {
                     return;
                   }
                   setFile(selectedFile);
+                  setExtraFiles(selected.slice(1));
                   setMessage("");
                 }}
                 className={`${inputClass} file:mr-3 file:rounded-full file:border-0 file:bg-rose-50 file:px-3 file:py-2 file:font-bold file:text-brand`}
               />
               <span className="mt-1 block text-xs text-slate-500">
-                JPEG, PNG or WebP, max 4 MB. One vertical image per post.
+                JPEG, PNG or WebP, max 4 MB each. {galleryEnabled ? "Up to five photos, in the order selected." : "One vertical image per post."}
               </span>
               {file && previewUrl && (
                 <div className="mt-3 rounded-2xl border border-rose-100 bg-[#fffafc] p-3">
@@ -333,6 +372,7 @@ export default function SubmitInspirationPage() {
                       type="button"
                       onClick={() => {
                         setFile(null);
+                        setExtraFiles([]);
                         setMessage("");
                         if (imageInputRef.current)
                           imageInputRef.current.value = "";
@@ -342,16 +382,20 @@ export default function SubmitInspirationPage() {
                       Remove image
                     </button>
                   </div>
+                  {extraFiles.length > 0 && <ol className="mt-2 list-inside list-decimal text-xs text-slate-600" start={2}>{extraFiles.map((item, index) => <li key={`${item.name}-${index}`}>{item.name}</li>)}</ol>}
                 </div>
               )}
             </Field>
           )}
 
+          {galleryEnabled && postType === "before_after" && <Consent name="genuineBeforeAfterConfirmed">
+            The first two photos show the same renovation project before and after.
+          </Consent>}
           <Consent name="ownershipConfirmed">
-            I own this image or have the right to submit it.
+            I own these images or have the right to submit them.
           </Consent>
           <Consent name="publicationPermissionConfirmed">
-            I give QuoteXbert permission to display this image publicly if the
+            I give QuoteXbert permission to display these images publicly if the
             post is approved.
           </Consent>
           {authUser?.role === "contractor" && (

@@ -1,5 +1,29 @@
 # QuoteXbert development handoff
 
+## Inspiration Feed galleries and collections
+
+Gated galleries reuse the current private image optimizer, post submission and
+manual moderation flow. Each additional image must be explicitly reviewed and is
+served only while both its review and its parent post's publication remain
+valid. Comparison is available only for a separately confirmed first/second
+before-and-after pair; old composite posts remain single-image posts. Saved
+collections organize existing per-user saves and do not expose contact details.
+Existing likes, zoom, follows, pull-to-refresh and commenting rules are retained.
+
+The proposed `20261214170000_add_inspiration_galleries_collections` migration
+is unapplied. `INSPIRATION_GALLERY_DATABASE_READY` and
+`INSPIRATION_COLLECTIONS_DATABASE_READY` default off. Approve the exact production
+migration and activation separately after reviewing history and recovery.
+Do not automatically apply the earlier, separately unapproved Marketing Centre
+migrations as part of this rollout.
+Before gallery activation, implement and test the private-blob cleanup and
+post/account erasure process; extra-image rows use `ON DELETE RESTRICT` so
+deleting a post cannot silently orphan those images. Test authenticated
+private storage, review, revocation and collections against an isolated database
+and real private blob storage; the current tests use local fixtures and mocks.
+Keep the gallery database-ready flag on after creating gallery records until
+they are safely removed. No changes were made to production or paid automation.
+
 ## Job discovery and advertising — partial
 
 The existing contractor job board has Social Feed and Swipe views behind the

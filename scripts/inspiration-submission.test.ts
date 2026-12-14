@@ -22,10 +22,13 @@ let created:
       beforeAfter: boolean;
       imagePath: string | null;
       imageUrl: string | null;
+      additionalImages?: { create: { imagePath: string; position: number }[] };
     }
   | undefined;
 let uploadCount = 0;
 let uploadError: Error | null = null;
+let failOnUpload = 0;
+const deletedPaths: string[] = [];
 let portfolioQueryCount = 0;
 let portfolioDownloads = 0;
 mock("@/lib/server-auth", {
@@ -36,9 +39,10 @@ mock("@/lib/inspiration/media", {
   uploadInspirationImage: async () => {
     if (uploadError) throw uploadError;
     uploadCount++;
+    if (uploadCount === failOnUpload) throw new Error("IMAGE_FORMAT_INVALID");
     return "inspiration-submissions/user/test.webp";
   },
-  deleteInspirationImage: async () => {},
+  deleteInspirationImage: async (imagePath: string) => { deletedPaths.push(imagePath); },
   downloadPortfolioImage: async () => {
     portfolioDownloads++;
     return Buffer.from("fictional image");
@@ -82,6 +86,7 @@ mock("@/lib/prisma", {
               beforeAfter: boolean;
               imagePath: string | null;
               imageUrl: string | null;
+              additionalImages?: { create: { imagePath: string; position: number }[] };
             };
           }) => {
             created = data;
@@ -197,6 +202,31 @@ async function main() {
   assert.equal(portfolioDownloads, 1);
   assert.equal(created?.imagePath, "inspiration-submissions/user/test.webp");
   assert.equal(created?.imageUrl, null);
+
+  role = "homeowner";
+  const extraRequest = async (confirm: boolean) => {
+    const form = await request(1, "image/webp", "before_after").formData();
+    form.append("additionalFiles", new File(["after"], "after.webp", { type: "image/webp" }));
+    form.set("genuineBeforeAfterConfirmed", String(confirm));
+    return new NextRequest("http://localhost/api/inspiration/posts", { method: "POST", body: form });
+  };
+  const previousUploads = uploadCount;
+  assert.equal((await POST(await extraRequest(true))).status, 400, "gallery is off by default");
+  assert.equal(uploadCount, previousUploads);
+  process.env.INSPIRATION_GALLERY_DATABASE_READY = "true";
+  assert.equal((await POST(await extraRequest(false))).status, 400, "paired photos require confirmation");
+  assert.equal(uploadCount, previousUploads);
+  assert.equal((await POST(await extraRequest(true))).status, 201);
+  assert.equal(uploadCount, previousUploads + 2);
+  assert.equal(created?.additionalImages?.create.length, 1);
+  assert.equal(created?.additionalImages?.create[0]?.position, 1);
+  assert.equal(created?.status, "pending");
+  const failingForm = await (await extraRequest(true)).formData();
+  failingForm.append("additionalFiles", new File(["bad"], "bad.webp", { type: "image/webp" }));
+  failOnUpload = uploadCount + 3;
+  const failed = await POST(new NextRequest("http://localhost/api/inspiration/posts", { method: "POST", body: failingForm }));
+  assert.equal(failed.status, 400);
+  assert.equal(deletedPaths.length, 2, "all previously uploaded private images are cleaned up");
   console.log("Inspiration submission tests passed");
 }
 

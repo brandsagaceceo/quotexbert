@@ -3,6 +3,7 @@
 import { PhotoWithFallback } from "@/components/PhotoWithFallback";
 import InspirationShareButton from "@/components/InspirationShareButton";
 import InspirationPhotoViewer from "@/components/InspirationPhotoViewer";
+import InspirationPhotoCarousel from "@/components/InspirationPhotoCarousel";
 import MarketingAdCard, { useMarketingAd } from "@/components/marketing/MarketingAdCard";
 import type { MarketingAdContext } from "@/lib/marketing/client";
 import { trackEvent } from "@/components/GoogleAnalytics";
@@ -27,8 +28,10 @@ interface FeedPost {
   contentType: string;
   imageAlt: string;
   imageUrl: string;
+  images?: string[];
   aiGenerated: boolean;
   beforeAfter: boolean;
+  comparisonAvailable?: boolean;
   relatedBlogSlug: string | null;
   publishedAt: string;
   creator: { id: string; name: string; profileUrl: string; verified: boolean };
@@ -66,6 +69,11 @@ export default function InspirationFeed({
   const [category, setCategory] = useState("all");
   const [savedOnly, setSavedOnly] = useState(false);
   const [followingOnly, setFollowingOnly] = useState(false);
+  const [collectionId, setCollectionId] = useState("");
+  const [collections, setCollections] = useState<{ id: string; name: string; _count: { items: number } }[]>([]);
+  const [collectionsAvailable, setCollectionsAvailable] = useState(false);
+  const [collectionName, setCollectionName] = useState("");
+  const [collectionBusy, setCollectionBusy] = useState(false);
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -80,6 +88,7 @@ export default function InspirationFeed({
   const { isLoaded, isSignedIn, userId } = useAuth();
   const router = useRouter();
   const requestId = useRef(0);
+  const collectionRequestId = useRef(0);
   const loadingRef = useRef(false);
   const sentinel = useRef<HTMLDivElement>(null);
   const adContext: MarketingAdContext = { placement: "inspiration_feed", specialty: category === "all" ? null : category };
@@ -136,6 +145,7 @@ export default function InspirationFeed({
         if (nextCursor) params.set("cursor", nextCursor);
         if (creatorId) params.set("creator", creatorId);
         if (savedOnly) params.set("saved", "1");
+        if (savedOnly && collectionId) params.set("collection", collectionId);
         if (followingOnly) params.set("following", "1");
         const response = await fetch(`/api/inspiration/posts?${params}`, {
           cache: "no-store",
@@ -169,8 +179,52 @@ export default function InspirationFeed({
         }
       }
     },
-    [category, creatorId, savedOnly, followingOnly],
+    [category, creatorId, savedOnly, followingOnly, collectionId, userId],
   );
+
+  useEffect(() => { setCollectionId(""); }, [userId]);
+
+  const loadCollections = useCallback(async () => {
+    const request = ++collectionRequestId.current;
+    const response = await fetch("/api/inspiration/collections", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Unable to load collections.");
+    if (request === collectionRequestId.current) {
+      setCollectionsAvailable(data.available === true);
+      setCollections(Array.isArray(data.collections) ? data.collections : []);
+    }
+  }, []);
+
+  useEffect(() => {
+    setCollections([]);
+    setCollectionsAvailable(false);
+    collectionRequestId.current++;
+    if (!savedOnly || !isSignedIn) return;
+    void loadCollections().catch((cause: unknown) => {
+      console.error("[INSPIRATION_COLLECTIONS] Unable to load collections", cause);
+      setMessage("Unable to load your collections.");
+    });
+    return () => { collectionRequestId.current++; };
+  }, [savedOnly, isSignedIn, userId, loadCollections]);
+
+  const updateCollection = async (body: { action: "create" | "delete" | "add" | "remove"; collectionId?: string; name?: string; slug?: string }) => {
+    setCollectionBusy(true);
+    try {
+      const response = await fetch("/api/inspiration/collections", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      const data = await response.json();
+      if (response.status === 401) { requireSignIn(); return; }
+      if (!response.ok) throw new Error(data.error || "Unable to update collection.");
+      if (body.action === "create") setCollectionName("");
+      if (body.action === "delete") setCollectionId("");
+      await loadCollections();
+      if (body.action === "remove" && body.collectionId === collectionId) void load(undefined, true);
+      setMessage(body.action === "add" ? "Saved to collection." : "Collection updated.");
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : "Unable to update collection.");
+    } finally { setCollectionBusy(false); }
+  };
 
   useEffect(() => {
     setPosts([]);
@@ -457,6 +511,22 @@ export default function InspirationFeed({
           {message}
         </p>
       )}
+      {savedOnly && collectionsAvailable && (
+        <section className="mb-4 rounded-xl border border-rose-100 bg-white p-4" aria-label="Saved collections">
+          <label className="block text-sm font-bold text-slate-800">
+            Saved collections
+            <select className="mt-1 w-full rounded-lg border border-rose-200 p-2" value={collectionId} onChange={(event) => setCollectionId(event.target.value)}>
+              <option value="">All saved posts</option>
+              {collections.map((item) => <option key={item.id} value={item.id}>{item.name} ({item._count.items})</option>)}
+            </select>
+          </label>
+          <form className="mt-3 flex gap-2" onSubmit={(event) => { event.preventDefault(); void updateCollection({ action: "create", name: collectionName }); }}>
+            <input aria-label="New collection name" className="min-w-0 flex-1 rounded-lg border border-rose-200 px-3 py-2 text-sm" maxLength={80} required value={collectionName} onChange={(event) => setCollectionName(event.target.value)} placeholder="New collection" />
+            <button disabled={collectionBusy} className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Create</button>
+          </form>
+          {collectionId && <button type="button" disabled={collectionBusy} onClick={() => { if (window.confirm("Delete this collection? Your saved posts will remain saved.")) void updateCollection({ action: "delete", collectionId }); }} className="mt-3 text-sm font-semibold text-brand underline disabled:opacity-50">Delete collection</button>}
+        </section>
+      )}
       {loading && (
         <p role="status" className="py-12 text-center text-slate-600">
           Loading renovation inspiration…
@@ -471,14 +541,14 @@ export default function InspirationFeed({
           />
           <h2 className="text-xl font-bold text-slate-900">
             {savedOnly
-              ? "No saved posts yet"
+              ? collectionId ? "No posts in this collection" : "No saved posts yet"
               : followingOnly
                 ? "No posts from followed creators yet"
                 : "Your next idea starts here"}
           </h2>
           <p className="mt-2 text-slate-600">
             {savedOnly
-              ? "Save ideas to find them here later."
+              ? collectionId ? "Add ideas from all saved posts." : "Save ideas to find them here later."
               : followingOnly
                 ? "Follow creators to see their approved posts here."
                 : "Approved renovation inspiration will appear here. Share a finished project while the community grows."}
@@ -539,13 +609,13 @@ export default function InspirationFeed({
                 {post.followingCreator ? "Following" : "Follow"}
               </button>
             </header>
-            <FeedPhoto
-              post={post}
-              onLike={() => {
-                if (!post.liked) void action(post, "like", true);
-              }}
+            <InspirationPhotoCarousel images={post.images?.length ? post.images : [post.imageUrl]} alt={post.imageAlt} beforeAfter={post.comparisonAvailable === true}
+              renderPhoto={(src, photoIndex) => <FeedPhoto post={{ ...post, imageUrl: src, imageAlt: photoIndex ? `${post.imageAlt}, photo ${photoIndex + 1}` : post.imageAlt }} onLike={() => { if (!post.liked) void action(post, "like", true); }} />}
             />
             <div className="px-3 pb-4 sm:px-4">
+              {savedOnly && collectionsAvailable && collections.length > 0 && (
+                <CollectionPostControls post={post} collections={collections} collectionId={collectionId} busy={collectionBusy} update={updateCollection} />
+              )}
               <div className="flex items-center pt-1">
                 <button
                   type="button"
@@ -817,6 +887,24 @@ export default function InspirationFeed({
   );
 }
 
+function CollectionPostControls({ post, collections, collectionId, busy, update }: {
+  post: FeedPost;
+  collections: { id: string; name: string }[];
+  collectionId: string;
+  busy: boolean;
+  update: (body: { action: "add" | "remove"; collectionId: string; slug: string }) => Promise<void>;
+}) {
+  const [target, setTarget] = useState("");
+  return <div className="flex flex-wrap items-center gap-2 pt-3">
+    <select aria-label={`Choose a collection for ${post.title}`} className="min-w-0 flex-1 rounded-lg border border-rose-200 p-2 text-sm" value={target} onChange={(event) => setTarget(event.target.value)}>
+      <option value="">Choose collection</option>
+      {collections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </select>
+    <button type="button" disabled={!target || busy} onClick={() => void update({ action: "add", collectionId: target, slug: post.slug })} className="text-sm font-bold text-brand disabled:opacity-50">Add</button>
+    {collectionId && <button type="button" disabled={busy} onClick={() => void update({ action: "remove", collectionId, slug: post.slug })} className="text-sm font-bold text-brand disabled:opacity-50">Remove from collection</button>}
+  </div>;
+}
+
 function FeedPhoto({ post, onLike }: { post: FeedPost; onLike: () => void }) {
   const router = useRouter();
   const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -887,11 +975,19 @@ function FeedPhoto({ post, onLike }: { post: FeedPost; onLike: () => void }) {
         )}
       </Link>
       <InspirationPhotoViewer
-        src={post.imageUrl.replace("?variant=feed", "")}
+        src={fullImageUrl(post.imageUrl)}
         alt={post.imageAlt}
       />
     </div>
   );
+}
+
+function fullImageUrl(value: string) {
+  const [path, query] = value.split("?");
+  const params = new URLSearchParams(query);
+  params.delete("variant");
+  const remaining = params.toString();
+  return `${path}${remaining ? `?${remaining}` : ""}`;
 }
 
 function CategoryButton({

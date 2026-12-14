@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bookmark, Heart, MessageCircle, Send, Sparkles } from "lucide-react";
 import InspirationShareButton from "@/components/InspirationShareButton";
+import InspirationPhotoCarousel from "@/components/InspirationPhotoCarousel";
+import InspirationPhotoViewer from "@/components/InspirationPhotoViewer";
 import { trackEvent } from "@/components/GoogleAnalytics";
 import BlogProductRecommendations from "@/components/BlogProductRecommendations";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
@@ -18,8 +20,10 @@ interface PostDetail {
   contentType: string;
   imageAlt: string;
   imageUrl: string;
+  images?: string[];
   aiGenerated: boolean;
   beforeAfter: boolean;
+  comparisonAvailable?: boolean;
   relatedBlogSlug: string | null;
   publishedAt: string;
   creator: { id: string; name: string; profileUrl: string; verified: boolean };
@@ -187,10 +191,11 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
   return (
     <article className="mx-auto max-w-6xl overflow-hidden rounded-[1.7rem] border border-rose-100 bg-white shadow-sm">
       <div className="grid md:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
-        <div className="relative aspect-[4/5] max-h-[85vh] min-h-[360px] bg-[#260611] md:aspect-auto">
+        <div className="relative bg-[#260611]">
+          <InspirationPhotoCarousel images={post.images?.length ? post.images : [post.imageUrl]} alt={post.imageAlt} beforeAfter={post.comparisonAvailable === true} renderPhoto={(src, index) => <div className="relative aspect-[4/5] max-h-[85vh] min-h-[360px]">
           <PhotoWithFallback
-            src={post.imageUrl}
-            alt={post.imageAlt}
+            src={src}
+            alt={index ? `${post.imageAlt}, photo ${index + 1}` : post.imageAlt}
             unoptimized
             priority
             sizes="(max-width: 768px) 100vw, 58vw"
@@ -207,6 +212,8 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
               AI-generated concept
             </span>
           )}
+          <InspirationPhotoViewer src={src} alt={post.imageAlt} />
+          </div>} />
         </div>
         <div className="flex min-w-0 flex-col p-5 sm:p-8">
           {post.contentType === "sponsored" && (

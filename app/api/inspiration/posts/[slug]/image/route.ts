@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
+import { isInspirationFeedEnabled, isInspirationGalleryReady } from "@/lib/inspiration/feature-flags";
 import { reviewedInspirationImageWhere } from "@/lib/inspiration/safety";
 import {
   getInspirationImage,
@@ -17,6 +17,8 @@ export async function GET(
   if (!isInspirationFeedEnabled())
     return new NextResponse(null, { status: 404 });
   const requestedVariant = request.nextUrl.searchParams.get("variant");
+  const imageId = request.nextUrl.searchParams.get("image");
+  if (imageId && (!isInspirationGalleryReady() || imageId.length > 100)) return new NextResponse(null, { status: 404 });
   const variant =
     requestedVariant === "feed" || requestedVariant === "feed-small"
       ? requestedVariant
@@ -32,10 +34,16 @@ export async function GET(
       select: { imagePath: true, imageUrl: true },
     });
     if (!post) return new NextResponse(null, { status: 404 });
+    const additional = imageId ? await prisma.inspirationPostImage.findFirst({
+      where: { id: imageId, post: { slug: params.slug, status: "published", publishedAt: { not: null }, ...reviewedInspirationImageWhere }, reviewedAt: { not: null }, reviewedBy: { not: null } },
+      select: { imagePath: true },
+    }) : null;
+    if (imageId && !additional) return new NextResponse(null, { status: 404 });
 
     let image: Buffer;
-    if (post.imagePath) {
-      const result = await getInspirationImage(post.imagePath);
+    const imagePath = additional?.imagePath ?? post.imagePath;
+    if (imagePath) {
+      const result = await getInspirationImage(imagePath);
       if (
         !result ||
         !result.stream ||

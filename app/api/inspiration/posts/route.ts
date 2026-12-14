@@ -13,6 +13,8 @@ import {
 import {
   canWriteInspirationContent,
   isInspirationFeedEnabled,
+  areInspirationCollectionsReady,
+  isInspirationGalleryReady,
 } from "@/lib/inspiration/feature-flags";
 import {
   uploadInspirationImage,
@@ -48,6 +50,10 @@ export async function GET(request: NextRequest) {
     const creatorId = request.nextUrl.searchParams.get("creator");
     const savedOnly = request.nextUrl.searchParams.get("saved") === "1";
     const followingOnly = request.nextUrl.searchParams.get("following") === "1";
+    const collectionId = request.nextUrl.searchParams.get("collection");
+    if (collectionId && (!areInspirationCollectionsReady() || !savedOnly || collectionId.length > 100)) {
+      return NextResponse.json({ error: "Collection is unavailable." }, { status: 400 });
+    }
     if (
       category !== "all" &&
       !INSPIRATION_CATEGORIES.some((item) => item.id === category)
@@ -90,7 +96,7 @@ export async function GET(request: NextRequest) {
           }
         : {}),
       ...(savedOnly && viewerId
-        ? { saves: { some: { userId: viewerId } } }
+        ? { saves: { some: { userId: viewerId, ...(collectionId ? { collectionItems: { some: { collectionId, userId: viewerId } } } : {}) } } }
         : {}),
     };
     const posts = await prisma.inspirationPost.findMany({
@@ -106,6 +112,7 @@ export async function GET(request: NextRequest) {
         category: true,
         contentType: true,
         imageAlt: true,
+        ...(isInspirationGalleryReady() ? { additionalImages: { where: { reviewedAt: { not: null }, reviewedBy: { not: null } }, orderBy: { position: "asc" as const }, select: { id: true, position: true } } } : {}),
         aiGenerated: true,
         beforeAfter: true,
         relatedBlogSlug: true,
@@ -207,7 +214,9 @@ export async function GET(request: NextRequest) {
           const userState = post as typeof post & {
             likes?: { userId: string }[];
             saves?: { userId: string }[];
+            additionalImages?: { id: string; position: number }[];
           };
+          const imageUrl = `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image?variant=feed`;
           return {
             id: post.id,
             slug: post.slug,
@@ -222,9 +231,11 @@ export async function GET(request: NextRequest) {
               post.imageAlt,
               "Renovation inspiration",
             ),
-            imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image?variant=feed`,
+            imageUrl,
+            images: [imageUrl, ...(userState.additionalImages ?? []).map((image) => `${imageUrl}&image=${encodeURIComponent(image.id)}`)],
             aiGenerated: post.aiGenerated,
             beforeAfter: post.beforeAfter,
+            comparisonAvailable: post.beforeAfter && userState.additionalImages?.[0]?.position === 1,
             relatedBlogSlug: post.relatedBlogSlug,
             publishedAt: post.publishedAt,
             creator: {
@@ -260,6 +271,8 @@ export async function GET(request: NextRequest) {
           };
         }),
         nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
+        collectionsAvailable: areInspirationCollectionsReady(),
+        galleryAvailable: isInspirationGalleryReady(),
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );
@@ -300,6 +313,7 @@ export async function POST(request: NextRequest) {
   }
 
   let uploadedPath: string | null = null;
+  const uploadedExtras: string[] = [];
   try {
     const user = await prisma.user.findUnique({
       where: { id: authResult.user.dbUserId },
@@ -332,6 +346,7 @@ export async function POST(request: NextRequest) {
       (user.role === "contractor" ? "contractor" : "homeowner");
     const portfolioItemId = readText(form, "portfolioItemId", 80);
     const file = form.get("file");
+    const additionalFiles = form.getAll("additionalFiles");
     const ownershipConfirmed = form.get("ownershipConfirmed") === "true";
     const publicationPermissionConfirmed =
       form.get("publicationPermissionConfirmed") === "true";
@@ -339,6 +354,17 @@ export async function POST(request: NextRequest) {
       form.get("clientPermissionConfirmed") === "true";
     const beforeAfter =
       form.get("beforeAfter") === "true" || contentType === "before_after";
+    if (additionalFiles.length && (!isInspirationGalleryReady() || portfolioItemId || additionalFiles.length > 4 || additionalFiles.some((item) => !(item instanceof File)))) {
+      return NextResponse.json({ error: "Additional photos are unavailable or invalid." }, { status: 400 });
+    }
+    if (beforeAfter && additionalFiles.length && form.get("genuineBeforeAfterConfirmed") !== "true") {
+      return NextResponse.json({ error: "Confirm the first two photos show the same project before and after renovation." }, { status: 400 });
+    }
+    for (const extra of additionalFiles) {
+      if (!(extra instanceof File)) return NextResponse.json({ error: "Invalid additional photo." }, { status: 400 });
+      const issue = getInspirationImageValidationIssue(extra);
+      if (issue) return NextResponse.json({ error: INSPIRATION_IMAGE_VALIDATION_MESSAGES[issue] }, { status: issue === "too_large" ? 413 : 400 });
+    }
 
     if (
       !title ||
@@ -496,6 +522,9 @@ export async function POST(request: NextRequest) {
         user.id,
       );
     }
+    for (const extra of additionalFiles) {
+      if (extra instanceof File) uploadedExtras.push(await uploadInspirationImage(Buffer.from(await extra.arrayBuffer()), user.id));
+    }
 
     const createdAt = new Date();
     const slugBase =
@@ -534,6 +563,7 @@ export async function POST(request: NextRequest) {
           publicationPermissionAt: createdAt,
           clientPermissionAt: user.role === "contractor" ? createdAt : null,
           status: "pending",
+          ...(uploadedExtras.length ? { additionalImages: { create: uploadedExtras.map((imagePath, index) => ({ imagePath, position: index + 1 })) } } : {}),
         },
         select: { id: true, slug: true, status: true },
       });
@@ -548,6 +578,9 @@ export async function POST(request: NextRequest) {
       { status: 201 },
     );
   } catch (error) {
+    for (const imagePath of uploadedExtras) {
+      await deleteInspirationImage(imagePath).catch((cleanupError) => console.error("[INSPIRATION_POST] Upload cleanup failed", safeErrorType(cleanupError)));
+    }
     if (uploadedPath) {
       await deleteInspirationImage(uploadedPath).catch((cleanupError) => {
         console.error(

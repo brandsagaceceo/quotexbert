@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
+import { isInspirationFeedEnabled, isInspirationGalleryReady } from "@/lib/inspiration/feature-flags";
 import {
   isSafeInspirationProduct,
   isSafeInspirationText,
@@ -50,6 +50,7 @@ export async function GET(
         category: true,
         contentType: true,
         imageAlt: true,
+        ...(isInspirationGalleryReady() ? { additionalImages: { where: { reviewedAt: { not: null }, reviewedBy: { not: null } }, orderBy: { position: "asc" as const }, select: { id: true, position: true } } } : {}),
         aiGenerated: true,
         beforeAfter: true,
         relatedBlogSlug: true,
@@ -182,6 +183,8 @@ export async function GET(
       post.author.contractorProfile?.isActive
         ? post.author.contractorProfile
         : null;
+    const extraImages = (post as typeof post & { additionalImages?: { id: string; position: number }[] }).additionalImages ?? [];
+    const imageUrl = `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image`;
     return NextResponse.json(
       {
         post: {
@@ -198,9 +201,11 @@ export async function GET(
             post.imageAlt,
             "Renovation inspiration",
           ),
-          imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image`,
+          imageUrl,
+          images: [imageUrl, ...extraImages.map((image) => `${imageUrl}?image=${encodeURIComponent(image.id)}`)],
           aiGenerated: post.aiGenerated,
           beforeAfter: post.beforeAfter,
+          comparisonAvailable: post.beforeAfter && extraImages[0]?.position === 1,
           relatedBlogSlug: post.relatedBlogSlug,
           publishedAt: post.publishedAt,
           creator: {

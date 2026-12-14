@@ -4,6 +4,30 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Inspiration Feed social enhancements — IMPLEMENTED / GATED
+
+The existing double-tap like, animated heart, zoom viewer, For You / Following
+filters and pull-to-refresh remain in use. Posts can additionally use up to five
+privately stored, individually reviewed images with carousel navigation, counters
+and dots. Explicitly confirmed before/after pairs offer a comparison slider;
+legacy single composite images remain unchanged. Named collections organize
+existing saved posts and are private to the account. Contractors still cannot
+comment or reply.
+
+The proposed `20261214170000_add_inspiration_galleries_collections` migration
+has not been applied. `INSPIRATION_GALLERY_DATABASE_READY` and
+`INSPIRATION_COLLECTIONS_DATABASE_READY` default off. Before enabling either,
+review the migration history, obtain separate production schema and activation
+approval and verify recovery. Test authenticated uploads, private storage,
+individual-image moderation, revocation, collection isolation and mobile
+gestures in an isolated environment. The image relation deliberately prevents
+post deletion while extra private blobs remain: implement and verify an
+account/post erasure and blob-cleanup workflow before gallery activation.
+After gallery records exist, keep its database-ready flag on until all image
+records are safely removed. No advertising charges, paid automation, or
+production migration was activated. Do not automatically apply earlier
+unapproved Marketing Centre migrations when preparing this migration.
+
 ## Job discovery and advertising — PARTIAL
 
 Social and swipe job views reuse the existing filtered board and are default
