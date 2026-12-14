@@ -124,6 +124,7 @@ model User {
   savedProjects       SavedProject[] @relation("HomeownerSavedProjects")
   renovationProperties HomeownerProperty[]
   inspirationPosts            InspirationPost[]            @relation("InspirationAuthor")
+  marketingInquiries          MarketingInquiry[]
   inspirationComments         InspirationComment[]
   inspirationLikes            InspirationPostLike[]
   inspirationSaves            InspirationPostSave[]
@@ -1974,6 +1975,61 @@ model AffiliateLead {
   @@index([refCode])
   @@index([createdAt])
   @@map("affiliate_leads")
+}
+
+model MarketingInquiry {
+  id              String   @id @default(cuid())
+  ownerId         String
+  owner           User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  requestKey      String   @unique
+  companyName     String
+  contactName     String
+  contactEmail    String
+  businessCategory String
+  serviceArea     String
+  audience        String
+  placements      String   @db.Text
+  budget          String
+  details         String   @db.Text
+  status          String   @default("submitted")
+  followUpAt      DateTime?
+  proposedPackage String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  activities      MarketingInquiryActivity[]
+  images          MarketingInquiryImage[]
+
+  @@index([ownerId, createdAt])
+  @@index([status, followUpAt])
+  @@map("marketing_inquiries")
+}
+
+model MarketingInquiryImage {
+  id        String   @id @default(cuid())
+  inquiryId String
+  inquiry   MarketingInquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  imagePath String   @unique
+  kind      String
+  permissionConfirmedAt DateTime @default(now())
+  reviewStatus String @default("pending")
+  reviewedAt DateTime?
+  reviewedBy String?
+  createdAt DateTime @default(now())
+
+  @@index([inquiryId, createdAt])
+  @@map("marketing_inquiry_images")
+}
+
+model MarketingInquiryActivity {
+  id        String   @id @default(cuid())
+  inquiryId String
+  inquiry   MarketingInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  adminId   String
+  note      String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([inquiryId, createdAt])
+  @@map("marketing_inquiry_activities")
 }
 
 // Logs all Stripe webhook events for debugging

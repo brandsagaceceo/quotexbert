@@ -64,6 +64,13 @@ export default function AdminDashboard() {
       color: "from-brand-dark to-brand"
     },
     {
+      title: "Marketing Inquiries",
+      description: "Review advertiser inquiries and record manual follow-ups",
+      href: "/admin/marketing",
+      icon: BriefcaseIcon,
+      color: "from-brand-dark to-brand"
+    },
+    {
       title: "Lead Pricing",
       description: "Configure lead pricing and categories",
       href: "/admin/lead-pricing",

@@ -57,6 +57,7 @@ export default function SiteFooter() {
               <li><Link href="/blog" className="text-ink-600 hover:text-brand transition-colors">Blog</Link></li>
               <li><Link href="/affiliates" className="text-ink-600 hover:text-brand transition-colors">Affiliate Program</Link></li>
               <li><Link href="/contact" className="text-ink-600 hover:text-brand transition-colors">Contact Us</Link></li>
+              <li><Link href="/advertise" className="text-ink-600 hover:text-brand transition-colors">Advertise with QuoteXbert</Link></li>
               <li>
                 <a href="tel:9052429460" className="text-ink-600 hover:text-brand transition-colors flex items-center gap-1">
                   <span>📞</span><span>905-242-9460</span>

@@ -8,12 +8,32 @@ off. Preferences are per contractor and browser, not cross-device. Reviewing a
 job returns to the existing professional card; it does not unlock a lead or
 submit a quote. QA screenshots use fictional local fixtures.
 
-Advertising placements, Marketing Centre, advertiser management and campaign
-analytics are not implemented. Competing contractors must not receive
-direct-contact advertising; any future paid contractor promotion must route
-homeowners through the existing marketplace. Advertising remains inactive.
-Authenticated end-to-end testing and any necessary schema design and migration
-approval remain outstanding. No production settings or migrations were changed.
+The Marketing Centre now provides an inquiry and manual sales-follow-up
+foundation. Signed-in applicants can request placements and budgets, and
+administrators can record outreach, follow-ups and proposed packages. Private
+creative uploads reuse the inspiration image optimization and storage pipeline;
+administrators can approve or reject images after confirming eligibility and
+rights. Approval does not publish an advertisement. The advertiser view shows
+inquiry status, not campaign metrics.
+
+Inquiry writes require `MARKETING_INTAKE_ENABLED`, `MARKETING_DATABASE_READY`,
+and either an isolated Preview or `MARKETING_INTAKE_LIVE_APPROVED` in production.
+Image upload and review additionally require `MARKETING_IMAGE_UPLOADS_ENABLED`.
+All are off by default. The proposed
+`20261214150000_add_marketing_inquiries` migration has not been applied.
+After data exists, leave `MARKETING_DATABASE_READY` on while disabling intake
+or uploads so owners can still view inquiries and remove private images. Image
+records prevent cascading inquiry deletion until the images are removed.
+Before activation, verify schema and private storage in an isolated environment,
+implement and test image deletion/retention with account deletion, and obtain
+separate production migration and activation approvals.
+
+Advertising placements, campaign scheduling, advertiser campaign metrics and
+verified impression/click tracking remain unimplemented and inactive.
+Competing contractors must not receive direct-contact advertising; any future
+paid contractor promotion must route homeowners through the existing marketplace.
+Authenticated end-to-end testing remains outstanding. No production settings
+or migrations were changed.
 
 ## Final launch preparation — 2026-12-12
 
