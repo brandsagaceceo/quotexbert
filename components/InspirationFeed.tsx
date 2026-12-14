@@ -7,6 +7,7 @@ import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
 import { getInspirationPostImageHref } from "@/lib/inspiration/links";
 import { Bookmark, Heart, MessageCircle, Sparkles } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface FeedPost {
@@ -56,10 +57,12 @@ export default function InspirationFeed({
 }) {
   const [category, setCategory] = useState("all");
   const [savedOnly, setSavedOnly] = useState(false);
+  const [followingOnly, setFollowingOnly] = useState(false);
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [pullDistance, setPullDistance] = useState(0);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [reportingPostId, setReportingPostId] = useState<string | null>(null);
@@ -86,12 +89,13 @@ export default function InspirationFeed({
         if (nextCursor) params.set("cursor", nextCursor);
         if (creatorId) params.set("creator", creatorId);
         if (savedOnly) params.set("saved", "1");
+        if (followingOnly) params.set("following", "1");
         const response = await fetch(`/api/inspiration/posts?${params}`, {
           cache: "no-store",
         });
         const data = await response.json();
         if (id !== requestId.current) return;
-        if (response.status === 401 && savedOnly) {
+        if (response.status === 401 && (savedOnly || followingOnly)) {
           requireSignIn();
           return;
         }
@@ -118,7 +122,7 @@ export default function InspirationFeed({
         }
       }
     },
-    [category, creatorId, savedOnly],
+    [category, creatorId, savedOnly, followingOnly],
   );
 
   useEffect(() => {
@@ -129,6 +133,68 @@ export default function InspirationFeed({
       requestId.current++;
     };
   }, [load]);
+
+  useEffect(() => {
+    if (compact || creatorId) return;
+    let start: { x: number; y: number } | null = null;
+    let distance = 0;
+    const root = document.documentElement;
+    const previousOverscroll = root.style.overscrollBehaviorY;
+    root.style.overscrollBehaviorY = "contain";
+    const onStart = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      start =
+        window.scrollY <= 0 && event.touches.length === 1 && touch
+          ? { x: touch.clientX, y: touch.clientY }
+          : null;
+      distance = 0;
+    };
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (
+        !start ||
+        !touch ||
+        event.touches.length !== 1 ||
+        window.scrollY > 0
+      ) {
+        start = null;
+        distance = 0;
+        setPullDistance(0);
+        return;
+      }
+      const deltaY = touch.clientY - start.y;
+      if (Math.abs(touch.clientX - start.x) > Math.abs(deltaY)) {
+        start = null;
+        setPullDistance(0);
+        return;
+      }
+      distance = Math.max(0, Math.min(deltaY, 110));
+      setPullDistance(distance);
+    };
+    const onEnd = () => {
+      if (start && distance >= 85 && !loading && !loadingMore)
+        void load(undefined, true);
+      start = null;
+      distance = 0;
+      setPullDistance(0);
+    };
+    const onCancel = () => {
+      start = null;
+      distance = 0;
+      setPullDistance(0);
+    };
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    window.addEventListener("touchcancel", onCancel, { passive: true });
+    return () => {
+      root.style.overscrollBehaviorY = previousOverscroll;
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onCancel);
+    };
+  }, [compact, creatorId, load, loading, loadingMore]);
 
   useEffect(() => {
     if (
@@ -172,7 +238,18 @@ export default function InspirationFeed({
         current
           .filter(
             (item) =>
-              !(savedOnly && name === "save" && !active && item.id === post.id),
+              !(
+                savedOnly &&
+                name === "save" &&
+                !active &&
+                item.id === post.id
+              ) &&
+              !(
+                followingOnly &&
+                name === "follow" &&
+                !active &&
+                item.creator.id === post.creator.id
+              ),
           )
           .map((item) => {
             if (name === "follow" && item.creator.id === post.creator.id)
@@ -267,6 +344,11 @@ export default function InspirationFeed({
 
   return (
     <div className="mx-auto w-full max-w-[600px]">
+      {pullDistance > 0 && (
+        <p role="status" className="py-2 text-center text-xs text-slate-600">
+          {pullDistance >= 85 ? "Release to refresh" : "Pull to refresh"}
+        </p>
+      )}
       {!creatorId && !compact && (
         <div className="sticky top-[64px] z-20 -mx-4 mb-4 overflow-x-auto border-b border-rose-100 bg-[#fffafc]/95 px-4 py-3 backdrop-blur sm:top-[70px] sm:mx-0 sm:rounded-xl sm:border">
           <div
@@ -275,18 +357,30 @@ export default function InspirationFeed({
             aria-label="Filter inspiration posts"
           >
             <CategoryButton
-              active={category === "all" && !savedOnly}
+              active={category === "all" && !savedOnly && !followingOnly}
               onClick={() => {
                 setSavedOnly(false);
+                setFollowingOnly(false);
                 setCategory("all");
               }}
             >
               For you
             </CategoryButton>
             <CategoryButton
+              active={followingOnly}
+              onClick={() => {
+                setSavedOnly(false);
+                setCategory("all");
+                setFollowingOnly(true);
+              }}
+            >
+              Following
+            </CategoryButton>
+            <CategoryButton
               active={savedOnly}
               onClick={() => {
                 setCategory("all");
+                setFollowingOnly(false);
                 setSavedOnly(true);
               }}
             >
@@ -295,9 +389,10 @@ export default function InspirationFeed({
             {INSPIRATION_CATEGORIES.map((item) => (
               <CategoryButton
                 key={item.id}
-                active={category === item.id && !savedOnly}
+                active={category === item.id && !savedOnly && !followingOnly}
                 onClick={() => {
                   setSavedOnly(false);
+                  setFollowingOnly(false);
                   setCategory(item.id);
                 }}
               >
@@ -328,14 +423,20 @@ export default function InspirationFeed({
             aria-hidden="true"
           />
           <h2 className="text-xl font-bold text-slate-900">
-            {savedOnly ? "No saved posts yet" : "Your next idea starts here"}
+            {savedOnly
+              ? "No saved posts yet"
+              : followingOnly
+                ? "No posts from followed creators yet"
+                : "Your next idea starts here"}
           </h2>
           <p className="mt-2 text-slate-600">
             {savedOnly
               ? "Save ideas to find them here later."
-              : "Approved renovation inspiration will appear here. Share a finished project while the community grows."}
+              : followingOnly
+                ? "Follow creators to see their approved posts here."
+                : "Approved renovation inspiration will appear here. Share a finished project while the community grows."}
           </p>
-          {!savedOnly && (
+          {!savedOnly && !followingOnly && (
             <Link
               href="/feed/submit"
               className="mt-5 inline-flex rounded-full bg-brand px-5 py-3 font-bold text-white"
@@ -391,30 +492,12 @@ export default function InspirationFeed({
                 {post.followingCreator ? "Following" : "Follow"}
               </button>
             </header>
-            <Link
-              href={getInspirationPostImageHref(post)}
-              className="group relative block aspect-[4/5] overflow-hidden bg-[#260611]"
-              aria-label={`Open ${post.title}`}
-            >
-              <PhotoWithFallback
-                src={post.imageUrl}
-                alt={post.imageAlt}
-                unoptimized
-                sizes="(max-width: 600px) 100vw, 600px"
-                sourceSet={`${post.imageUrl.replace("?variant=feed", "?variant=feed-small")} 1x, ${post.imageUrl} 2x`}
-                className={post.beforeAfter ? "object-contain" : "object-cover"}
-              />
-              {(post.aiGenerated || post.beforeAfter) && (
-                <span className="absolute left-3 top-3 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
-                  {post.aiGenerated ? "AI-generated concept" : "Before & after"}
-                </span>
-              )}
-              {post.aiGenerated && post.beforeAfter && (
-                <span className="absolute bottom-3 left-3 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
-                  Before &amp; after
-                </span>
-              )}
-            </Link>
+            <FeedPhoto
+              post={post}
+              onLike={() => {
+                if (!post.liked) void action(post, "like", true);
+              }}
+            />
             <div className="px-3 pb-4 sm:px-4">
               <div className="flex items-center pt-1">
                 <button
@@ -520,7 +603,7 @@ export default function InspirationFeed({
                     }
                     className="mt-2 inline-block font-bold text-brand"
                   >
-                    Shop on Amazon.ca
+                    Shop this look on Amazon.ca
                   </a>
                 </div>
               )}
@@ -677,6 +760,77 @@ export default function InspirationFeed({
         </div>
       )}
     </div>
+  );
+}
+
+function FeedPhoto({ post, onLike }: { post: FeedPost; onLike: () => void }) {
+  const router = useRouter();
+  const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const heartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [heartVisible, setHeartVisible] = useState(false);
+  const href = getInspirationPostImageHref(post);
+
+  useEffect(
+    () => () => {
+      if (navigationTimer.current) clearTimeout(navigationTimer.current);
+      if (heartTimer.current) clearTimeout(heartTimer.current);
+    },
+    [],
+  );
+
+  return (
+    <Link
+      href={href}
+      className="group relative block aspect-[4/5] touch-manipulation overflow-hidden bg-[#260611]"
+      aria-label={`Open ${post.title}`}
+      onClick={(event) => {
+        if (
+          event.detail === 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          event.button !== 0
+        )
+          return;
+        event.preventDefault();
+        if (navigationTimer.current) clearTimeout(navigationTimer.current);
+        if (event.detail >= 2) {
+          if (heartTimer.current) clearTimeout(heartTimer.current);
+          setHeartVisible(true);
+          heartTimer.current = setTimeout(() => setHeartVisible(false), 800);
+          onLike();
+        } else {
+          navigationTimer.current = setTimeout(() => router.push(href), 350);
+        }
+      }}
+    >
+      <PhotoWithFallback
+        src={post.imageUrl}
+        alt={post.imageAlt}
+        unoptimized
+        sizes="(max-width: 600px) 100vw, 600px"
+        sourceSet={`${post.imageUrl.replace("?variant=feed", "?variant=feed-small")} 1x, ${post.imageUrl} 2x`}
+        className={post.beforeAfter ? "object-contain" : "object-cover"}
+      />
+      {heartVisible && (
+        <Heart
+          aria-hidden="true"
+          fill="white"
+          className="pointer-events-none absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-lg motion-safe:animate-pulse"
+        />
+      )}
+      {(post.aiGenerated || post.beforeAfter) && (
+        <span className="absolute left-3 top-3 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
+          {post.aiGenerated ? "AI-generated concept" : "Before & after"}
+        </span>
+      )}
+      {post.aiGenerated && post.beforeAfter && (
+        <span className="absolute bottom-3 left-3 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
+          Before &amp; after
+        </span>
+      )}
+    </Link>
   );
 }
 

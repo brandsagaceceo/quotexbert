@@ -47,6 +47,7 @@ export async function GET(request: NextRequest) {
     const cursor = request.nextUrl.searchParams.get("cursor");
     const creatorId = request.nextUrl.searchParams.get("creator");
     const savedOnly = request.nextUrl.searchParams.get("saved") === "1";
+    const followingOnly = request.nextUrl.searchParams.get("following") === "1";
     if (
       category !== "all" &&
       !INSPIRATION_CATEGORIES.some((item) => item.id === category)
@@ -59,9 +60,9 @@ export async function GET(request: NextRequest) {
 
     const authResult = await resolveAuthUser();
     const viewerId = "error" in authResult ? null : authResult.user.dbUserId;
-    if (savedOnly && !viewerId) {
+    if ((savedOnly || followingOnly) && !viewerId) {
       return NextResponse.json(
-        { error: "Sign in to see saved posts." },
+        { error: "Sign in to see saved posts or followed creators." },
         { status: 401 },
       );
     }
@@ -81,6 +82,13 @@ export async function GET(request: NextRequest) {
       ...(category === "all" ? {} : { category }),
       ...(creatorId ? { AND: [{ authorId: creatorId }] } : {}),
       ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}),
+      ...(followingOnly && viewerId
+        ? {
+            author: {
+              inspirationFollowsReceived: { some: { followerId: viewerId } },
+            },
+          }
+        : {}),
       ...(savedOnly && viewerId
         ? { saves: { some: { userId: viewerId } } }
         : {}),

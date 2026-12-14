@@ -136,6 +136,10 @@ async function main() {
     new NextRequest("http://localhost/api/inspiration/posts?saved=1"),
   );
   assert.equal(anonymousSaved.status, 401);
+  const anonymousFollowing = await list(
+    new NextRequest("http://localhost/api/inspiration/posts?following=1"),
+  );
+  assert.equal(anonymousFollowing.status, 401);
   signedIn = true;
   const savedResponse = await list(
     new NextRequest("http://localhost/api/inspiration/posts?saved=1"),
@@ -145,6 +149,14 @@ async function main() {
   assert.deepEqual(listWhere?.saves, { some: { userId: "viewer" } });
   assert.deepEqual(listWhere?.authorId, { notIn: ["blocked"] });
   assert.match(JSON.stringify(listSelect?.comments), /blocked/);
+  const followingResponse = await list(
+    new NextRequest("http://localhost/api/inspiration/posts?following=1"),
+  );
+  assert.equal(followingResponse.status, 200);
+  assert.deepEqual(listWhere?.author, {
+    inspirationFollowsReceived: { some: { followerId: "viewer" } },
+  });
+  assert.deepEqual(listWhere?.authorId, { notIn: ["blocked"] });
   signedIn = false;
   assert.deepEqual(
     listPost.products.map((item: { id: string }) => item.id),
