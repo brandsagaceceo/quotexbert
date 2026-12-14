@@ -325,6 +325,11 @@ export async function PATCH(
             ? "scheduled"
             : "published";
     await prisma.$transaction(async (tx) => {
+      if (isInspirationGalleryReady() && (action === "approve" || action === "restore")) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${post.authorId}))`;
+        const author = await tx.user.findUnique({ where: { id: post.authorId }, select: { isActive: true } });
+        if (!author?.isActive) throw new InactiveInspirationAuthorError();
+      }
       if ((action === "approve" || action === "restore") && additionalImages.length) {
         await tx.inspirationPostImage.updateMany({
           where: { postId: post.id, id: { in: additionalImages.map((image) => image.id) } },
@@ -400,6 +405,8 @@ export async function PATCH(
   } catch (error) {
     if (error instanceof SyntaxError)
       return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
+    if (error instanceof InactiveInspirationAuthorError)
+      return NextResponse.json({ error: "Posts from an inactive account cannot be published." }, { status: 409 });
     console.error("[INSPIRATION_MODERATION] Failed", safeErrorType(error));
     return NextResponse.json(
       { error: "Unable to update this inspiration post." },
@@ -407,6 +414,8 @@ export async function PATCH(
     );
   }
 }
+
+class InactiveInspirationAuthorError extends Error {}
 
 function safeErrorType(error: unknown): string {
   return error instanceof Error &&

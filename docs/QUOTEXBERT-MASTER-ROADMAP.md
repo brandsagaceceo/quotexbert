@@ -20,9 +20,12 @@ has not been applied. `INSPIRATION_GALLERY_DATABASE_READY` and
 review the migration history, obtain separate production schema and activation
 approval and verify recovery. Test authenticated uploads, private storage,
 individual-image moderation, revocation, collection isolation and mobile
-gestures in an isolated environment. The image relation deliberately prevents
-post deletion while extra private blobs remain: implement and verify an
-account/post erasure and blob-cleanup workflow before gallery activation.
+gestures in an isolated environment. Account deletion now hides gallery posts,
+blocks late publication and attempts owner-checked removal of additional blobs;
+failed rows remain for webhook retry. This is mock-tested only and does not
+provide durable retries or cleanup of interrupted uploads. The image relation
+prevents post deletion while extra private blobs remain: implement and verify a
+durable account/post erasure and blob-cleanup workflow before gallery activation.
 After gallery records exist, keep its database-ready flag on until all image
 records are safely removed. No advertising charges, paid automation, or
 production migration was activated. Do not automatically apply earlier

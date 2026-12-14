@@ -12,6 +12,7 @@ function mock(name: string, exports: object) {
 }
 let marked: string[] = [];
 let status = "pending";
+let activeAtModeration = true;
 mock("@/lib/seo/admin-auth", { resolveSeoAdmin: async () => ({ id: "admin" }) });
 mock("@/lib/prisma", {
   prisma: {
@@ -25,6 +26,8 @@ mock("@/lib/prisma", {
     user: { findUnique: async () => ({ role: "homeowner" }) },
     inspirationPostProduct: { findMany: async () => [] },
     $transaction: async (run: (tx: object) => Promise<void>) => run({
+      $executeRaw: async () => {},
+      user: { findUnique: async () => ({ isActive: activeAtModeration }) },
       inspirationPostImage: { updateMany: async ({ where, data }: { where: { id: { in: string[] } }; data: { reviewedBy: string } }) => {
         assert.equal(data.reviewedBy, "admin"); marked = where.id.in;
       } },
@@ -46,6 +49,11 @@ async function main() {
   assert.equal((await PATCH(request(["extra-a"]), { params: { id: "post" } })).status, 400);
   assert.equal(status, "pending");
   assert.deepEqual(marked, []);
+  activeAtModeration = false;
+  assert.equal((await PATCH(request(["extra-a", "extra-b"]), { params: { id: "post" } })).status, 409);
+  assert.equal(status, "pending");
+  assert.deepEqual(marked, []);
+  activeAtModeration = true;
   assert.equal((await PATCH(request(["extra-a", "extra-b"]), { params: { id: "post" } })).status, 200);
   assert.equal(status, "published");
   assert.deepEqual(marked, ["extra-a", "extra-b"]);

@@ -532,6 +532,10 @@ export async function POST(request: NextRequest) {
     const slug = `${slugBase}-${nanoid(8).toLowerCase()}`;
     const post = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`;
+      if (isInspirationGalleryReady()) {
+        const currentUser = await tx.user.findUnique({ where: { id: user.id }, select: { isActive: true } });
+        if (!currentUser?.isActive) throw new InactiveInspirationAccountError();
+      }
       const recentPosts = await tx.inspirationPost.count({
         where: {
           authorId: user.id,
@@ -594,6 +598,9 @@ export async function POST(request: NextRequest) {
         { error: "You can submit up to three posts per day." },
         { status: 429 },
       );
+    }
+    if (error instanceof InactiveInspirationAccountError) {
+      return NextResponse.json({ error: "An active account is required to submit inspiration." }, { status: 403 });
     }
     if (error instanceof Error && error.message === "IMAGE_FORMAT_INVALID") {
       return NextResponse.json(
@@ -688,3 +695,4 @@ function safeErrorType(error: unknown): string {
 }
 
 class PostingLimitError extends Error {}
+class InactiveInspirationAccountError extends Error {}

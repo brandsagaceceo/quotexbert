@@ -16,9 +16,16 @@ is unapplied. `INSPIRATION_GALLERY_DATABASE_READY` and
 migration and activation separately after reviewing history and recovery.
 Do not automatically apply the earlier, separately unapproved Marketing Centre
 migrations as part of this rollout.
-Before gallery activation, implement and test the private-blob cleanup and
-post/account erasure process; extra-image rows use `ON DELETE RESTRICT` so
-deleting a post cannot silently orphan those images. Test authenticated
+When the gallery schema is ready, the verified Clerk deletion webhook now
+deactivates the account and hides its gallery posts under the same lock used
+by submission and moderation. It attempts to remove matching additional blobs,
+retaining failed image rows for webhook retry and rejecting owner-path mismatches.
+These checks use mocks; retries are not durable once webhook delivery stops,
+and interrupted or late uploads are not registered for reconciliation.
+Before gallery activation, implement durable cleanup for failed and interrupted
+uploads and a complete post/account erasure and retry process; extra-image rows
+use `ON DELETE RESTRICT` so deleting a post cannot silently orphan those images.
+The primary photo and all other account data are not erased by this addition. Test authenticated
 private storage, review, revocation and collections against an isolated database
 and real private blob storage; the current tests use local fixtures and mocks.
 Keep the gallery database-ready flag on after creating gallery records until

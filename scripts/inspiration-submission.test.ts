@@ -28,6 +28,7 @@ let created:
 let uploadCount = 0;
 let uploadError: Error | null = null;
 let failOnUpload = 0;
+let activeAtCreation = true;
 const deletedPaths: string[] = [];
 let portfolioQueryCount = 0;
 let portfolioDownloads = 0;
@@ -75,6 +76,7 @@ mock("@/lib/prisma", {
     $transaction: async (run: (tx: object) => Promise<unknown>) =>
       run({
         $executeRaw: async () => {},
+        user: { findUnique: async () => ({ isActive: activeAtCreation }) },
         inspirationPost: {
           count: async () => 0,
           create: async ({
@@ -221,12 +223,17 @@ async function main() {
   assert.equal(created?.additionalImages?.create.length, 1);
   assert.equal(created?.additionalImages?.create[0]?.position, 1);
   assert.equal(created?.status, "pending");
+  activeAtCreation = false;
+  const deletedBeforeDeactivation = deletedPaths.length;
+  assert.equal((await POST(await extraRequest(true))).status, 403);
+  assert.equal(deletedPaths.length, deletedBeforeDeactivation + 2, "uploads are removed when the account becomes inactive");
+  activeAtCreation = true;
   const failingForm = await (await extraRequest(true)).formData();
   failingForm.append("additionalFiles", new File(["bad"], "bad.webp", { type: "image/webp" }));
   failOnUpload = uploadCount + 3;
   const failed = await POST(new NextRequest("http://localhost/api/inspiration/posts", { method: "POST", body: failingForm }));
   assert.equal(failed.status, 400);
-  assert.equal(deletedPaths.length, 2, "all previously uploaded private images are cleaned up");
+  assert.equal(deletedPaths.length, deletedBeforeDeactivation + 4, "all previously uploaded private images are cleaned up");
   console.log("Inspiration submission tests passed");
 }
 
