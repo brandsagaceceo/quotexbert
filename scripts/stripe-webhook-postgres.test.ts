@@ -41,6 +41,7 @@ async function main() {
     "UNIVERSAL_CREDITS_DATABASE_READY",
     "SUBSCRIPTION_CREDIT_GRANTS_ENABLED",
     "SUBSCRIPTION_CREDIT_GRANTS_DATABASE_READY",
+    "CONTRACTOR_MONTHLY_CREDIT_TOPUPS_DATABASE_READY",
   ]) {
     process.env[flag] = "true";
   }
@@ -133,11 +134,13 @@ async function main() {
   };
   Object.defineProperty(stripe.subscriptions, "retrieve", {
     value: async (id: string) => {
+      subscriptionLookups++;
       const fixture = subscriptionFixtures[id];
       if (!fixture) throw new Error("UNKNOWN_OFFLINE_SUBSCRIPTION");
       return fixture;
     },
   });
+  let subscriptionLookups = 0;
 
   async function send(
     type: string,
@@ -165,6 +168,507 @@ async function main() {
         body,
       }),
     );
+  }
+
+  const legacySubscriptionId = "sub_offline_legacy";
+  subscriptionFixtures[legacySubscriptionId] = {
+    id: legacySubscriptionId,
+    customer: customerId,
+    metadata: {},
+  };
+  const topUpSubscription = subscriptionFixtures[topUpSubscriptionId];
+  assert.ok(topUpSubscription);
+  await prisma.user.update({
+    where: { id: contractorId },
+    data: { stripeSubscriptionId: legacySubscriptionId },
+  });
+  delete process.env.CONTRACTOR_MONTHLY_CREDIT_TOPUPS_DATABASE_READY;
+  delete process.env.SUBSCRIPTION_CREDIT_GRANTS_ENABLED;
+  await prisma.$executeRaw`ALTER TABLE "contractor_monthly_credit_topups" RENAME TO "contractor_monthly_credit_topups_unavailable"`;
+  try {
+    const legacySubscription = {
+      ...subscriptionFixtures[legacySubscriptionId],
+      status: "active",
+      current_period_start: 1790000000,
+      current_period_end: 1791000000,
+      cancel_at_period_end: false,
+    };
+    assert.equal(
+      (
+        await send(
+          "customer.subscription.updated",
+          legacySubscription,
+          "evt_legacy_update_no_topup_db",
+        )
+      ).status,
+      200,
+    );
+    assert.equal(
+      (await prisma.user.findUniqueOrThrow({ where: { id: contractorId } }))
+        .subscriptionStatus,
+      "active",
+    );
+    assert.equal(
+      (
+        await send(
+          "customer.subscription.deleted",
+          legacySubscription,
+          "evt_legacy_delete_no_topup_db",
+        )
+      ).status,
+      200,
+    );
+    for (const type of [
+      "invoice.payment_succeeded",
+      "invoice.payment_failed",
+    ]) {
+      assert.equal(
+        (
+          await send(
+            type,
+            {
+              id: `in_${type}`,
+              customer: customerId,
+              subscription: legacySubscriptionId,
+              amount_paid: 2500,
+              amount_due: 2500,
+            },
+            `evt_${type}_no_topup_db`,
+          )
+        ).status,
+        200,
+      );
+    }
+    assert.equal(subscriptionLookups, 0);
+
+    await prisma.contractorSubscription.create({
+      data: {
+        contractorId,
+        category: "plumbing",
+        status: "past_due",
+        stripeSubscriptionId: legacySubscriptionId,
+        stripeCustomerId: customerId,
+      },
+    });
+    await prisma.$executeRaw`ALTER TABLE "users" ADD CONSTRAINT qx_test_subscription_failure CHECK ("subscriptionStatus" IS DISTINCT FROM 'active') NOT VALID`;
+    try {
+      assert.equal(
+        (
+          await send(
+            "customer.subscription.updated",
+            legacySubscription,
+            "evt_subscription_db_failure",
+          )
+        ).status,
+        500,
+      );
+      assert.equal(
+        (
+          await prisma.stripeWebhookLog.findUniqueOrThrow({
+            where: { eventId: "evt_subscription_db_failure" },
+          })
+        ).processed,
+        false,
+      );
+      assert.equal(
+        (
+          await prisma.contractorSubscription.findFirstOrThrow({
+            where: { stripeSubscriptionId: legacySubscriptionId },
+          })
+        ).status,
+        "past_due",
+      );
+    } finally {
+      await prisma.$executeRaw`ALTER TABLE "users" DROP CONSTRAINT qx_test_subscription_failure`;
+    }
+    assert.equal(
+      (
+        await send(
+          "customer.subscription.updated",
+          legacySubscription,
+          "evt_subscription_db_failure",
+        )
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await prisma.stripeWebhookLog.findUniqueOrThrow({
+          where: { eventId: "evt_subscription_db_failure" },
+        })
+      ).processed,
+      true,
+    );
+
+    const itemPeriodSubscription = {
+      ...legacySubscription,
+      current_period_start: undefined,
+      current_period_end: undefined,
+      items: {
+        data: [
+          { current_period_start: 1790000100, current_period_end: 1791000100 },
+        ],
+      },
+    };
+    assert.equal(
+      (
+        await send(
+          "customer.subscription.updated",
+          itemPeriodSubscription,
+          "evt_subscription_item_period",
+        )
+      ).status,
+      200,
+    );
+    assert.equal(
+      (
+        await prisma.contractorSubscription.findFirstOrThrow({
+          where: { stripeSubscriptionId: legacySubscriptionId },
+        })
+      ).currentPeriodEnd?.getTime(),
+      1791000100 * 1000,
+    );
+    assert.equal(
+      (
+        await prisma.user.findUniqueOrThrow({ where: { id: contractorId } })
+      ).subscriptionCurrentPeriodEnd?.getTime(),
+      1791000100 * 1000,
+    );
+
+    const newSubscription = {
+      ...itemPeriodSubscription,
+      id: "sub_offline_created",
+      customer: "cus_other_offline_fixture",
+      metadata: { contractorId: otherId, category: "electrical" },
+    };
+    await prisma.$executeRaw`ALTER TABLE "notifications" ADD CONSTRAINT qx_test_creation_failure CHECK (type <> 'SUBSCRIPTION_CREATED') NOT VALID`;
+    try {
+      assert.equal(
+        (
+          await send(
+            "customer.subscription.created",
+            newSubscription,
+            "evt_subscription_create_failure",
+          )
+        ).status,
+        500,
+      );
+      assert.equal(
+        (
+          await prisma.stripeWebhookLog.findUniqueOrThrow({
+            where: { eventId: "evt_subscription_create_failure" },
+          })
+        ).processed,
+        false,
+      );
+      assert.equal(
+        await prisma.contractorSubscription.count({
+          where: { stripeSubscriptionId: newSubscription.id },
+        }),
+        0,
+      );
+    } finally {
+      await prisma.$executeRaw`ALTER TABLE "notifications" DROP CONSTRAINT qx_test_creation_failure`;
+    }
+    assert.equal(
+      (
+        await send(
+          "customer.subscription.created",
+          newSubscription,
+          "evt_subscription_create_failure",
+        )
+      ).status,
+      200,
+    );
+    await prisma.$executeRaw`ALTER TABLE "contractor_subscriptions" ADD CONSTRAINT qx_test_deletion_failure CHECK (status <> 'canceled') NOT VALID`;
+    try {
+      assert.equal(
+        (
+          await send(
+            "customer.subscription.deleted",
+            newSubscription,
+            "evt_subscription_delete_failure",
+          )
+        ).status,
+        500,
+      );
+      assert.equal(
+        (
+          await prisma.stripeWebhookLog.findUniqueOrThrow({
+            where: { eventId: "evt_subscription_delete_failure" },
+          })
+        ).processed,
+        false,
+      );
+    } finally {
+      await prisma.$executeRaw`ALTER TABLE "contractor_subscriptions" DROP CONSTRAINT qx_test_deletion_failure`;
+    }
+    assert.equal(
+      (
+        await send(
+          "customer.subscription.deleted",
+          newSubscription,
+          "evt_subscription_delete_failure",
+        )
+      ).status,
+      200,
+    );
+
+    await prisma.contractorSubscription.updateMany({
+      where: { stripeSubscriptionId: legacySubscriptionId },
+      data: { status: "past_due", leadsThisMonth: 7 },
+    });
+    const legacyInvoice = {
+      id: "in_legacy_atomic",
+      customer: customerId,
+      subscription: legacySubscriptionId,
+      amount_paid: 2500,
+      amount_due: 2500,
+      period_start: 1790000000,
+      period_end: 1791000000,
+    };
+    await prisma.$executeRaw`ALTER TABLE "contractor_subscriptions" ADD CONSTRAINT qx_test_invoice_failure CHECK (status <> 'active') NOT VALID`;
+    try {
+      assert.equal(
+        (
+          await send(
+            "invoice.payment_succeeded",
+            legacyInvoice,
+            "evt_invoice_db_failure",
+          )
+        ).status,
+        500,
+      );
+      assert.equal(
+        await prisma.transaction.count({
+          where: { stripeInvoiceId: legacyInvoice.id },
+        }),
+        0,
+      );
+      assert.equal(
+        (
+          await prisma.stripeWebhookLog.findUniqueOrThrow({
+            where: { eventId: "evt_invoice_db_failure" },
+          })
+        ).processed,
+        false,
+      );
+    } finally {
+      await prisma.$executeRaw`ALTER TABLE "contractor_subscriptions" DROP CONSTRAINT qx_test_invoice_failure`;
+    }
+    assert.equal(
+      (
+        await send(
+          "invoice.payment_succeeded",
+          legacyInvoice,
+          "evt_invoice_db_failure",
+        )
+      ).status,
+      200,
+    );
+    await prisma.contractorSubscription.updateMany({
+      where: { stripeSubscriptionId: legacySubscriptionId },
+      data: { leadsThisMonth: 7 },
+    });
+    const duplicateStatuses = await Promise.all([
+      send(
+        "invoice.payment_succeeded",
+        legacyInvoice,
+        "evt_invoice_db_failure",
+      ),
+      send("invoice.payment_succeeded", legacyInvoice, "evt_invoice_duplicate"),
+      send(
+        "invoice.payment_failed",
+        legacyInvoice,
+        "evt_invoice_stale_failure",
+      ),
+    ]);
+    assert.deepEqual(
+      duplicateStatuses.map((response) => response.status),
+      [200, 200, 200],
+    );
+    assert.equal(
+      await prisma.transaction.count({
+        where: { stripeInvoiceId: legacyInvoice.id },
+      }),
+      1,
+    );
+    const renewed = await prisma.contractorSubscription.findFirstOrThrow({
+      where: { stripeSubscriptionId: legacySubscriptionId },
+    });
+    assert.equal(renewed.leadsThisMonth, 7);
+    assert.equal(renewed.status, "active");
+
+    const concurrentInvoice = { ...legacyInvoice, id: "in_legacy_concurrent" };
+    const concurrentStatuses = await Promise.all([
+      send(
+        "invoice.payment_succeeded",
+        concurrentInvoice,
+        "evt_concurrent_invoice_1",
+      ),
+      send(
+        "invoice.payment_succeeded",
+        concurrentInvoice,
+        "evt_concurrent_invoice_1",
+      ),
+      send(
+        "invoice.payment_succeeded",
+        concurrentInvoice,
+        "evt_concurrent_invoice_2",
+      ),
+    ]);
+    assert.deepEqual(
+      concurrentStatuses.map((response) => response.status),
+      [200, 200, 200],
+    );
+    assert.equal(
+      await prisma.transaction.count({
+        where: { stripeInvoiceId: concurrentInvoice.id },
+      }),
+      1,
+    );
+
+    const markFailureInvoice = {
+      ...legacyInvoice,
+      id: "in_legacy_mark_failure",
+    };
+    await prisma.$executeRaw`ALTER TABLE "stripe_webhook_logs" ADD CONSTRAINT qx_test_mark_failure CHECK ("eventId" <> 'evt_mark_failure' OR processed = false) NOT VALID`;
+    try {
+      assert.equal(
+        (
+          await send(
+            "invoice.payment_succeeded",
+            markFailureInvoice,
+            "evt_mark_failure",
+          )
+        ).status,
+        500,
+      );
+      assert.equal(
+        await prisma.transaction.count({
+          where: { stripeInvoiceId: markFailureInvoice.id },
+        }),
+        1,
+      );
+    } finally {
+      await prisma.$executeRaw`ALTER TABLE "stripe_webhook_logs" DROP CONSTRAINT qx_test_mark_failure`;
+    }
+    assert.equal(
+      (
+        await send(
+          "invoice.payment_succeeded",
+          markFailureInvoice,
+          "evt_mark_failure",
+        )
+      ).status,
+      200,
+    );
+    assert.equal(
+      await prisma.transaction.count({
+        where: { stripeInvoiceId: markFailureInvoice.id },
+      }),
+      1,
+    );
+
+    const failedInvoice = { ...legacyInvoice, id: "in_legacy_failed" };
+    await prisma.$executeRaw`ALTER TABLE "contractor_subscriptions" ADD CONSTRAINT qx_test_failed_invoice_failure CHECK (status <> 'past_due') NOT VALID`;
+    try {
+      assert.equal(
+        (
+          await send(
+            "invoice.payment_failed",
+            failedInvoice,
+            "evt_failed_invoice_db_failure",
+          )
+        ).status,
+        500,
+      );
+      assert.equal(
+        await prisma.transaction.count({
+          where: { stripeInvoiceId: failedInvoice.id },
+        }),
+        0,
+      );
+      assert.equal(
+        (
+          await prisma.stripeWebhookLog.findUniqueOrThrow({
+            where: { eventId: "evt_failed_invoice_db_failure" },
+          })
+        ).processed,
+        false,
+      );
+    } finally {
+      await prisma.$executeRaw`ALTER TABLE "contractor_subscriptions" DROP CONSTRAINT qx_test_failed_invoice_failure`;
+    }
+    const failedStatuses = await Promise.all([
+      send(
+        "invoice.payment_failed",
+        failedInvoice,
+        "evt_failed_invoice_db_failure",
+      ),
+      send(
+        "invoice.payment_failed",
+        failedInvoice,
+        "evt_failed_invoice_duplicate",
+      ),
+    ]);
+    assert.deepEqual(
+      failedStatuses.map((response) => response.status),
+      [200, 200],
+    );
+    assert.equal(
+      await prisma.transaction.count({
+        where: { stripeInvoiceId: failedInvoice.id },
+      }),
+      1,
+    );
+    assert.equal(
+      (
+        await prisma.contractorSubscription.findFirstOrThrow({
+          where: { stripeSubscriptionId: legacySubscriptionId },
+        })
+      ).status,
+      "past_due",
+    );
+
+    assert.equal(
+      (
+        await send(
+          "customer.subscription.updated",
+          topUpSubscription,
+          "evt_topup_update_no_db",
+        )
+      ).status,
+      500,
+    );
+    assert.equal(
+      (
+        await send(
+          "customer.subscription.deleted",
+          topUpSubscription,
+          "evt_topup_delete_no_db",
+        )
+      ).status,
+      500,
+    );
+    assert.equal(
+      (
+        await send(
+          "invoice.payment_succeeded",
+          {
+            id: "in_topup_no_db",
+            customer: customerId,
+            subscription: topUpSubscriptionId,
+          },
+          "evt_topup_invoice_no_db",
+        )
+      ).status,
+      500,
+    );
+  } finally {
+    await prisma.$executeRaw`ALTER TABLE "contractor_monthly_credit_topups_unavailable" RENAME TO "contractor_monthly_credit_topups"`;
+    process.env.CONTRACTOR_MONTHLY_CREDIT_TOPUPS_DATABASE_READY = "true";
+    process.env.SUBSCRIPTION_CREDIT_GRANTS_ENABLED = "true";
   }
 
   const purchase = {
@@ -266,6 +770,24 @@ async function main() {
     500,
   );
   assert.equal(await prisma.universalCreditWallet.count(), 0);
+  const simultaneousPurchases = await Promise.all([
+    send(
+      "checkout.session.async_payment_succeeded",
+      purchase,
+      "evt_async_paid",
+    ),
+    send(
+      "checkout.session.async_payment_succeeded",
+      purchase,
+      "evt_async_paid",
+    ),
+  ]);
+  assert.ok(simultaneousPurchases.some((response) => response.status === 200));
+  assert.ok(
+    simultaneousPurchases.every((response) =>
+      [200, 500].includes(response.status),
+    ),
+  );
   assert.equal(
     (
       await send(
@@ -328,8 +850,13 @@ async function main() {
     period_end: 1800000000,
   };
   assert.equal(
-    (await send("invoice.payment_succeeded", invoice, "evt_plan_before_activation"))
-      .status,
+    (
+      await send(
+        "invoice.payment_succeeded",
+        invoice,
+        "evt_plan_before_activation",
+      )
+    ).status,
     500,
   );
   assert.equal(

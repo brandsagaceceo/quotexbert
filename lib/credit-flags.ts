@@ -133,8 +133,12 @@ export function isStripeCreditReversalReviewEnabled(): boolean {
 export function isContractorMonthlyCreditTopUpsEnabled(): boolean {
   return (
     process.env.CONTRACTOR_MONTHLY_CREDIT_TOPUPS_ENABLED === "true" &&
-    process.env.CONTRACTOR_MONTHLY_CREDIT_TOPUPS_DATABASE_READY === "true" &&
+    isContractorMonthlyCreditTopUpsDatabaseReady() &&
     process.env.CONTRACTOR_MONTHLY_CREDIT_TOPUPS_TAX_READY === "true" &&
     isUniversalCreditPurchasesEnabled()
   );
+}
+
+export function isContractorMonthlyCreditTopUpsDatabaseReady(): boolean {
+  return process.env.CONTRACTOR_MONTHLY_CREDIT_TOPUPS_DATABASE_READY === "true";
 }

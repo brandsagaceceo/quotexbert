@@ -9,6 +9,7 @@ import {
 } from "@/lib/contractor-credits";
 import {
   isContractorTrialsEnabled,
+  isContractorMonthlyCreditTopUpsDatabaseReady,
   isSubscriptionCreditGrantsEnabled,
   isStripeCreditReversalReviewEnabled,
 } from "@/lib/credit-flags";
@@ -54,22 +55,25 @@ export async function POST(request: NextRequest) {
 
     if (rejectsLiveStripeAcceptanceEvent(event.livemode)) {
       console.error("Live-mode Stripe event rejected by acceptance-test guard");
-      return NextResponse.json({ error: "Test-mode events only" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Test-mode events only" },
+        { status: 400 },
+      );
     }
 
-    // Log webhook event for admin dashboard (using raw SQL to avoid schema sync issues)
-    try {
-      await prisma.$executeRaw`
-        INSERT INTO stripe_webhook_logs (id, type, "eventId", processed, "createdAt")
-        VALUES (gen_random_uuid()::text, ${event.type}, ${event.id}, false, NOW())
-        ON CONFLICT ("eventId") DO NOTHING
-      `;
-    } catch (logError) {
-      console.error("Failed to log webhook event:", logError);
-      // Continue processing even if logging fails
-    }
+    await prisma.$executeRaw`
+      INSERT INTO stripe_webhook_logs (id, type, "eventId", processed, "createdAt")
+      VALUES (gen_random_uuid()::text, ${event.type}, ${event.id}, false, NOW())
+      ON CONFLICT ("eventId") DO NOTHING
+    `;
 
-    // Handle the event
+    const log = await prisma.stripeWebhookLog.findUniqueOrThrow({
+      where: { eventId: event.id },
+      select: { type: true, processed: true },
+    });
+    if (log.type !== event.type) throw new Error("STRIPE_EVENT_TYPE_MISMATCH");
+    if (log.processed) return NextResponse.json({ received: true });
+
     switch (event.type) {
       case "charge.refunded":
       case "charge.failed":
@@ -160,16 +164,10 @@ export async function POST(request: NextRequest) {
         console.log(`Unhandled event type: ${event.type}`);
     }
 
-    // Mark webhook as processed
-    try {
-      await prisma.$executeRaw`
-        UPDATE stripe_webhook_logs
-        SET processed = true
-        WHERE "eventId" = ${event.id}
-      `;
-    } catch (updateError) {
-      console.error("Failed to mark webhook as processed:", updateError);
-    }
+    await prisma.stripeWebhookLog.update({
+      where: { eventId: event.id },
+      data: { processed: true, error: null },
+    });
 
     return NextResponse.json({ received: true });
   } catch (error) {
@@ -183,7 +181,7 @@ export async function POST(request: NextRequest) {
         await prisma.$executeRaw`
           UPDATE stripe_webhook_logs
           SET error = ${(error as Error).message || "Unknown error"}
-          WHERE "eventId" = ${eventWithId.id}
+          WHERE "eventId" = ${eventWithId.id} AND processed = false
         `;
       } catch (logError) {
         console.error("Failed to log webhook error:", logError);
@@ -571,6 +569,15 @@ function getStripeSubscriptionPeriodEnd(subscription: any): Date | null {
     : null;
 }
 
+function getStripeSubscriptionPeriodStart(subscription: any): Date | null {
+  const timestamp =
+    subscription?.current_period_start ??
+    subscription?.items?.data?.[0]?.current_period_start;
+  return typeof timestamp === "number" && Number.isSafeInteger(timestamp)
+    ? new Date(timestamp * 1000)
+    : null;
+}
+
 function isValidTopUpSubscription(
   subscription: any,
   topUp: {
@@ -776,6 +783,37 @@ async function resolveMonthlyCreditTopUpForInvoice(invoice: any) {
   const subscriptionId = getInvoiceSubscriptionId(invoice);
   const customerId = getStripeId(invoice.customer);
   if (!subscriptionId || !customerId) return null;
+
+  if (!isContractorMonthlyCreditTopUpsDatabaseReady()) {
+    const metadata =
+      invoice.parent?.subscription_details?.metadata ??
+      invoice.subscription_details?.metadata;
+    if (metadata?.qxbMonthlyCreditTopUp === "true") {
+      throw new Error("MONTHLY_TOP_UP_DATABASE_NOT_READY");
+    }
+    const legacySubscription = await prisma.contractorSubscription.findFirst({
+      where: {
+        stripeSubscriptionId: subscriptionId,
+        stripeCustomerId: customerId,
+      },
+      select: { id: true },
+    });
+    const legacyUser = legacySubscription
+      ? null
+      : await prisma.user.findFirst({
+          where: {
+            stripeSubscriptionId: subscriptionId,
+            stripeCustomerId: customerId,
+          },
+          select: { id: true },
+        });
+    if (legacySubscription || legacyUser) return null;
+    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+    if (subscription.metadata?.qxbMonthlyCreditTopUp === "true") {
+      throw new Error("MONTHLY_TOP_UP_DATABASE_NOT_READY");
+    }
+    return null;
+  }
 
   let topUp = await prisma.contractorMonthlyCreditTopUp.findUnique({
     where: { stripeSubscriptionId: subscriptionId },
@@ -990,6 +1028,7 @@ async function handleMonthlyCreditTopUpInvoiceFailed(invoice: any) {
 }
 
 async function updateMonthlyCreditTopUpSubscription(subscription: any) {
+  if (!shouldHandleMonthlyCreditTopUpSubscription(subscription)) return;
   const periodEnd = getStripeSubscriptionPeriodEnd(subscription);
   await prisma.contractorMonthlyCreditTopUp.updateMany({
     where: {
@@ -1004,6 +1043,16 @@ async function updateMonthlyCreditTopUpSubscription(subscription: any) {
       billingPeriodEnd: periodEnd,
     },
   });
+}
+
+function shouldHandleMonthlyCreditTopUpSubscription(
+  subscription: any,
+): boolean {
+  if (isContractorMonthlyCreditTopUpsDatabaseReady()) return true;
+  if (subscription.metadata?.qxbMonthlyCreditTopUp === "true") {
+    throw new Error("MONTHLY_TOP_UP_DATABASE_NOT_READY");
+  }
+  return false;
 }
 
 // Handle checkout session completed (new tier-based subscriptions)
@@ -1055,13 +1104,8 @@ async function handleCheckoutSessionCompleted(session: any) {
         const subscriptionDetails = await stripe.subscriptions.retrieve(
           session.subscription as string,
         );
-        if (
-          subscriptionDetails &&
-          "current_period_end" in subscriptionDetails
-        ) {
-          currentPeriodEnd = new Date(
-            (subscriptionDetails.current_period_end as number) * 1000,
-          );
+        currentPeriodEnd = getStripeSubscriptionPeriodEnd(subscriptionDetails);
+        if (currentPeriodEnd) {
           console.log(
             `[STRIPE WEBHOOK] Retrieved subscription period end: ${currentPeriodEnd}`,
           );
@@ -1161,6 +1205,7 @@ async function handleCheckoutSessionCompleted(session: any) {
           "[STRIPE WEBHOOK] Error activating categories:",
           catError,
         );
+        throw catError;
       }
     } else if (selectedCategoriesRaw) {
       console.warn(
@@ -1230,6 +1275,7 @@ async function handleCheckoutSessionCompleted(session: any) {
       "[STRIPE WEBHOOK] Error handling checkout session completed:",
       error,
     );
+    throw error;
   }
 }
 
@@ -1249,6 +1295,12 @@ async function handleSubscriptionCreated(subscription: any) {
       return;
     }
 
+    const periodStart = getStripeSubscriptionPeriodStart(subscription);
+    const periodEnd = getStripeSubscriptionPeriodEnd(subscription);
+    if (!periodStart || !periodEnd) {
+      throw new Error("STRIPE_SUBSCRIPTION_BILLING_PERIOD_MISSING");
+    }
+
     // Check if subscription record already exists
     const existingSubscription = await prisma.contractorSubscription.findFirst({
       where: { stripeSubscriptionId: subscription.id },
@@ -1260,11 +1312,9 @@ async function handleSubscriptionCreated(subscription: any) {
         where: { id: existingSubscription.id },
         data: {
           status: subscription.status,
-          currentPeriodStart: new Date(
-            subscription.current_period_start * 1000,
-          ),
-          currentPeriodEnd: new Date(subscription.current_period_end * 1000),
-          nextBillingDate: new Date(subscription.current_period_end * 1000),
+          currentPeriodStart: periodStart,
+          currentPeriodEnd: periodEnd,
+          nextBillingDate: periodEnd,
         },
       });
     } else {
@@ -1292,72 +1342,77 @@ async function handleSubscriptionCreated(subscription: any) {
       const trialEnd = null;
       const isTrialing = false;
 
-      await prisma.contractorSubscription.create({
-        data: {
-          contractorId,
-          category,
-          status: subscription.status,
-          monthlyPrice: categoryInfo.price,
-          stripeSubscriptionId: subscription.id,
-          stripeCustomerId: subscription.customer,
-          currentPeriodStart: new Date(
-            subscription.current_period_start * 1000,
-          ),
-          currentPeriodEnd: new Date(subscription.current_period_end * 1000),
-          nextBillingDate: new Date(subscription.current_period_end * 1000),
-          trialStart: null,
-          trialEnd: trialEnd,
-          canClaimLeads: subscription.status === "active",
-          canViewLeads: true,
-        },
-      });
-
-      // Create notification
-      await prisma.notification.create({
-        data: {
-          userId: contractorId,
-          type: "SUBSCRIPTION_CREATED",
-          title: "Subscription Activated!",
-          message: `Your subscription for ${categoryInfo.name} is now active. You can start claiming leads!`,
-          read: false,
-        },
+      await prisma.$transaction(async (tx) => {
+        await tx.contractorSubscription.create({
+          data: {
+            contractorId,
+            category,
+            status: subscription.status,
+            monthlyPrice: categoryInfo.price,
+            stripeSubscriptionId: subscription.id,
+            stripeCustomerId: subscription.customer,
+            currentPeriodStart: periodStart,
+            currentPeriodEnd: periodEnd,
+            nextBillingDate: periodEnd,
+            trialStart: null,
+            trialEnd: trialEnd,
+            canClaimLeads: subscription.status === "active",
+            canViewLeads: true,
+          },
+        });
+        await tx.notification.create({
+          data: {
+            userId: contractorId,
+            type: "SUBSCRIPTION_CREATED",
+            title: "Subscription Activated!",
+            message: `Your subscription for ${categoryInfo.name} is now active. You can start claiming leads!`,
+            read: false,
+          },
+        });
       });
     }
   } catch (error) {
     console.error("Error handling subscription created:", error);
+    throw error;
   }
 }
 
 // Handle subscription updated
 async function handleSubscriptionUpdated(subscription: any) {
   await updateMonthlyCreditTopUpSubscription(subscription);
+  if (subscription.metadata?.qxbMonthlyCreditTopUp === "true") return;
   try {
     console.log("[STRIPE WEBHOOK] Subscription updated:", subscription.id);
+    const periodStart = getStripeSubscriptionPeriodStart(subscription);
+    const periodEnd = getStripeSubscriptionPeriodEnd(subscription);
+    if (!periodStart || !periodEnd) {
+      throw new Error("STRIPE_SUBSCRIPTION_BILLING_PERIOD_MISSING");
+    }
 
     // Update both ContractorSubscription and User tables
     // First update the legacy ContractorSubscription table if exists
-    await prisma.contractorSubscription.updateMany({
-      where: { stripeSubscriptionId: subscription.id },
-      data: {
-        status: subscription.status,
-        currentPeriodStart: new Date(subscription.current_period_start * 1000),
-        currentPeriodEnd: new Date(subscription.current_period_end * 1000),
-        nextBillingDate: new Date(subscription.current_period_end * 1000),
-        cancelAtPeriodEnd: subscription.cancel_at_period_end,
-        canceledAt: subscription.canceled_at
-          ? new Date(subscription.canceled_at * 1000)
-          : null,
-      },
-    });
-    // Update the User table with tier-based subscription info
-    await prisma.user.updateMany({
-      where: { stripeSubscriptionId: subscription.id },
-      data: {
-        subscriptionStatus: subscription.status,
-        subscriptionCurrentPeriodEnd: new Date(
-          subscription.current_period_end * 1000,
-        ),
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.contractorSubscription.updateMany({
+        where: { stripeSubscriptionId: subscription.id },
+        data: {
+          status: subscription.status,
+          currentPeriodStart: periodStart,
+          currentPeriodEnd: periodEnd,
+          nextBillingDate: periodEnd,
+          cancelAtPeriodEnd: subscription.cancel_at_period_end,
+          canceledAt: subscription.canceled_at
+            ? new Date(subscription.canceled_at * 1000)
+            : null,
+        },
+      });
+      // Update the User table with tier-based subscription info
+      await tx.user.updateMany({
+        where: { stripeSubscriptionId: subscription.id },
+        data: {
+          subscriptionStatus: subscription.status,
+          subscriptionCurrentPeriodEnd: periodEnd,
+        },
+      });
     });
 
     console.log(
@@ -1368,20 +1423,23 @@ async function handleSubscriptionUpdated(subscription: any) {
       "[STRIPE WEBHOOK] Error handling subscription updated:",
       error,
     );
+    throw error;
   }
 }
 
 // Handle subscription deleted
 async function handleSubscriptionDeleted(subscription: any) {
-  const topUps = await prisma.contractorMonthlyCreditTopUp.findMany({
-    where: { stripeSubscriptionId: subscription.id },
-    select: {
-      id: true,
-      contractorId: true,
-      status: true,
-      contractor: { select: { notifyMessageInApp: true } },
-    },
-  });
+  const topUps = shouldHandleMonthlyCreditTopUpSubscription(subscription)
+    ? await prisma.contractorMonthlyCreditTopUp.findMany({
+        where: { stripeSubscriptionId: subscription.id },
+        select: {
+          id: true,
+          contractorId: true,
+          status: true,
+          contractor: { select: { notifyMessageInApp: true } },
+        },
+      })
+    : [];
   const activeTopUps = topUps.filter(
     (topUp) =>
       topUp.status !== "canceled" && topUp.status !== "checkout_failed",
@@ -1472,6 +1530,7 @@ async function handleSubscriptionDeleted(subscription: any) {
     }
   } catch (error) {
     console.error("Error handling subscription deleted:", error);
+    throw error;
   }
 }
 
@@ -1495,35 +1554,52 @@ async function handleInvoicePaymentSucceeded(invoice: any) {
       });
 
       if (subscription) {
-        await prisma.transaction.create({
-          data: {
-            subscriptionId: subscription.id,
-            userId: subscription.contractorId,
-            type: "subscription_payment",
-            amount: invoice.amount_paid / 100, // Convert from cents
-            status: "completed",
-            description: `Monthly subscription payment for ${subscription.category}`,
-            category: subscription.category,
-            stripeInvoiceId: invoice.id,
-            stripeTransactionId: invoice.payment_intent,
-            periodStart: new Date(invoice.period_start * 1000),
-            periodEnd: new Date(invoice.period_end * 1000),
-          },
-        });
+        if (typeof invoice.id !== "string" || !invoice.id) {
+          throw new Error("STRIPE_INVOICE_ID_REQUIRED");
+        }
+        const renewed = await prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`stripe-ledger:${invoice.id}`}, 0))`;
+          const existing = await tx.transaction.findFirst({
+            where: {
+              stripeInvoiceId: invoice.id,
+              type: "subscription_payment",
+              status: "completed",
+            },
+            select: { id: true },
+          });
+          if (existing) return false;
+          await tx.transaction.create({
+            data: {
+              subscriptionId: subscription.id,
+              userId: subscription.contractorId,
+              type: "subscription_payment",
+              amount: invoice.amount_paid / 100, // Convert from cents
+              status: "completed",
+              description: `Monthly subscription payment for ${subscription.category}`,
+              category: subscription.category,
+              stripeInvoiceId: invoice.id,
+              stripeTransactionId: invoice.payment_intent,
+              periodStart: new Date(invoice.period_start * 1000),
+              periodEnd: new Date(invoice.period_end * 1000),
+            },
+          });
 
-        // Reset monthly lead count for the new billing period
-        await prisma.contractorSubscription.updateMany({
-          where: { stripeSubscriptionId: subscriptionId },
-          data: {
-            leadsThisMonth: 0,
-            status: "active",
-            canClaimLeads: true,
-            canViewLeads: true,
-            currentPeriodStart: new Date(invoice.period_start * 1000),
-            currentPeriodEnd: new Date(invoice.period_end * 1000),
-            nextBillingDate: new Date(invoice.period_end * 1000),
-          },
+          // Reset monthly lead count for the new billing period
+          await tx.contractorSubscription.updateMany({
+            where: { stripeSubscriptionId: subscriptionId },
+            data: {
+              leadsThisMonth: 0,
+              status: "active",
+              canClaimLeads: true,
+              canViewLeads: true,
+              currentPeriodStart: new Date(invoice.period_start * 1000),
+              currentPeriodEnd: new Date(invoice.period_end * 1000),
+              nextBillingDate: new Date(invoice.period_end * 1000),
+            },
+          });
+          return true;
         });
+        if (!renewed) return;
         console.log(
           `[STRIPE WEBHOOK] Renewed ${entitlementRows.length} entitlement rows for subscription ${subscriptionId}`,
         );
@@ -1612,6 +1688,7 @@ async function handleInvoicePaymentSucceeded(invoice: any) {
     }
   } catch (error) {
     console.error("Error handling invoice payment succeeded:", error);
+    throw error;
   }
 }
 
@@ -1675,7 +1752,9 @@ async function grantProposedPlanCreditsForPaidInvoice(invoice: any) {
       new Set(linkedCustomerIds).size !== 1 ||
       !linkedCustomerIds.includes(customerId)
     ) {
-      throw new Error("PROPOSED_SUBSCRIPTION_INVOICE_OWNER_OR_ACTIVATION_INVALID");
+      throw new Error(
+        "PROPOSED_SUBSCRIPTION_INVOICE_OWNER_OR_ACTIVATION_INVALID",
+      );
     }
     await grantPaidSubscriptionCredits(grant);
     await prisma.contractorIntroductoryTrial.updateMany({
@@ -1706,27 +1785,44 @@ async function handleInvoicePaymentFailed(invoice: any) {
       });
 
       if (subscription) {
-        await prisma.transaction.create({
-          data: {
-            subscriptionId: subscription.id,
-            userId: subscription.contractorId,
-            type: "subscription_payment",
-            amount: invoice.amount_due / 100, // Convert from cents
-            status: "failed",
-            description: `Failed payment for ${subscription.category} subscription`,
-            category: subscription.category,
-            stripeInvoiceId: invoice.id,
-          },
-        });
+        if (typeof invoice.id !== "string" || !invoice.id) {
+          throw new Error("STRIPE_INVOICE_ID_REQUIRED");
+        }
+        const failed = await prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`stripe-ledger:${invoice.id}`}, 0))`;
+          const existing = await tx.transaction.findFirst({
+            where: {
+              stripeInvoiceId: invoice.id,
+              type: "subscription_payment",
+              status: { in: ["failed", "completed"] },
+            },
+            select: { id: true },
+          });
+          if (existing) return false;
+          await tx.transaction.create({
+            data: {
+              subscriptionId: subscription.id,
+              userId: subscription.contractorId,
+              type: "subscription_payment",
+              amount: invoice.amount_due / 100, // Convert from cents
+              status: "failed",
+              description: `Failed payment for ${subscription.category} subscription`,
+              category: subscription.category,
+              stripeInvoiceId: invoice.id,
+            },
+          });
 
-        // Update subscription status to past_due
-        await prisma.contractorSubscription.updateMany({
-          where: { stripeSubscriptionId: subscriptionId },
-          data: {
-            status: "past_due",
-            canClaimLeads: false, // Restrict access until payment is resolved
-          },
+          // Update subscription status to past_due
+          await tx.contractorSubscription.updateMany({
+            where: { stripeSubscriptionId: subscriptionId },
+            data: {
+              status: "past_due",
+              canClaimLeads: false, // Restrict access until payment is resolved
+            },
+          });
+          return true;
         });
+        if (!failed) return;
         console.log(
           `[STRIPE WEBHOOK] Marked ${entitlementRows.length} entitlement rows past_due for subscription ${subscriptionId}`,
         );
@@ -1753,6 +1849,7 @@ async function handleInvoicePaymentFailed(invoice: any) {
     }
   } catch (error) {
     console.error("Error handling invoice payment failed:", error);
+    throw error;
   }
 }
 

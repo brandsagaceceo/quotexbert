@@ -1,5 +1,40 @@
 # QuoteXbert development handoff
 
+## Stripe webhook reliability and release preparation
+
+The existing webhook propagates subscription and invoice database failures
+instead of acknowledging them, records completion only after successful
+handling, and accepts retries. Invoice payment records and entitlement changes
+are atomic and serialized by invoice ID; completed payments are not duplicated
+or reset on repeated delivery, and stale failures do not override a recorded
+payment. Subscription creation and updates use atomic database operations.
+The existing credit-ledger idempotency remains authoritative. Legacy
+subscriptions do not require the unfinished top-up table; known subscriptions
+avoid a Stripe lookup for that check, while unknown cases are verified or fail.
+Both legacy top-level and current item-level subscription billing periods are
+supported. No schema migration, billing activation or real Stripe action was
+performed.
+
+Focused mocked checks, marketplace isolation, TypeScript, and offline signed
+webhook tests in an identity-guarded disposable PostgreSQL database passed.
+Tests simulated database failures, retries, concurrent duplicate deliveries,
+missing top-up tables and failed completion logging. The disposable database
+was removed and its local server stopped. The unrelated marketplace test
+changes remain uncommitted.
+
+Release remains blocked on authenticated manual Feed moderation, publishing,
+commenting and contractor-denial checks, plus authenticated Social/Swipe and
+Professional Job Board privacy, quote/unlock, messaging and status-refresh
+checks. Verify the correct Preview, private storage and selected flags. Gallery
+and image-registry migrations are unapplied; review exact dependencies,
+backups and recovery before requesting separate approval. Keep Marketing
+Centre ads, paid AI/credit features, advertising charges and automation off.
+Read-only verification of the live Stripe endpoint, deliveries since restoration
+and Stripe/database subscription synchronization is outstanding. Previously
+acknowledged failures require separate investigation; do not resend events or
+edit subscriptions without approval. Production deployment and each migration
+remain subject to owner approval.
+
 ## Inspiration Feed galleries and collections
 
 Gated galleries reuse the current private image optimizer, post submission and

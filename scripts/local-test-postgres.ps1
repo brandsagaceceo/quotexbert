@@ -271,7 +271,7 @@ try {
       $actual = Invoke-Pg $financeDatabase "SELECT identity FROM $guardSchema.identity"
       if ($actual -ne $financeId) { throw 'Disposable database identity mismatch.' }
       $identified = $true
-      $migrations = if ($seoTest) { @('20261104130000_add_seo_article_workflow') } elseif ($launchTest) { @('0_init', '20261104130000_add_seo_article_workflow') } else { @('0_init') }
+      $migrations = @(if ($seoTest) { '20261104130000_add_seo_article_workflow' } elseif ($launchTest) { '0_init'; '20261104130000_add_seo_article_workflow' } else { '0_init' })
       if (-not $jobTest -and -not $seoTest -and -not $launchTest) { $migrations += @(
         '20261206180000_add_contractor_credit_ledgers',
         '20261207100000_add_credit_ledger_sources',
