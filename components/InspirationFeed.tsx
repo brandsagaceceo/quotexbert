@@ -216,9 +216,15 @@ export default function InspirationFeed({
     }
     return () => {
       document.removeEventListener("click", saveBeforeNavigation, true);
+      const currentScrollY = window.scrollY;
       sessionStorage.setItem(
         FEED_SCROLL_STORAGE_KEY,
-        String(scrollPositionBeforeNavigation.current ?? window.scrollY),
+        String(
+          scrollPositionBeforeNavigation.current !== null &&
+            currentScrollY === 0
+            ? scrollPositionBeforeNavigation.current
+            : currentScrollY,
+        ),
       );
       scrollPositionBeforeNavigation.current = null;
     };
