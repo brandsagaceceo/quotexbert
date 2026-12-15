@@ -53,6 +53,7 @@ const REPORT_REASONS = [
   { value: "copyright", label: "Copyright concern" },
   { value: "other", label: "Something else" },
 ] as const;
+const FEED_SCROLL_STORAGE_KEY = "qx-inspiration-feed-scroll";
 
 export default function InspirationFeed({
   creatorId,
@@ -82,9 +83,18 @@ export default function InspirationFeed({
   const requestId = useRef(0);
   const loadingRef = useRef(false);
   const restoreScrollY = useRef<number | null>(null);
+  const scrollPositionBeforeNavigation = useRef<number | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
+  const saveFeedScrollPosition = useCallback(() => {
+    if (compact || creatorId) return;
+    const position = window.scrollY;
+    scrollPositionBeforeNavigation.current = position;
+    sessionStorage.setItem(FEED_SCROLL_STORAGE_KEY, String(position));
+  }, [compact, creatorId]);
+
   const requireSignIn = () => {
+    saveFeedScrollPosition();
     window.location.href = `/sign-in?redirect_url=${encodeURIComponent(window.location.pathname + window.location.search)}`;
   };
 
@@ -111,6 +121,7 @@ export default function InspirationFeed({
           1000,
         );
       saveAssistantEstimatorHandoff(sessionStorage, userId, description);
+      saveFeedScrollPosition();
       router.push("/?assistantEstimator=1#estimator-tool");
     } catch (error) {
       console.error(
@@ -174,14 +185,44 @@ export default function InspirationFeed({
 
   useEffect(() => {
     if (compact || creatorId) return;
-    const savedPosition = Number(sessionStorage.getItem("qx-inspiration-feed-scroll"));
+    const saveBeforeNavigation = (event: MouseEvent) => {
+      if (
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const link = target.closest("a[href]");
+      if (!(link instanceof HTMLAnchorElement) || link.target === "_blank") return;
+      const destination = new URL(link.href, window.location.href);
+      if (
+        destination.origin !== window.location.origin ||
+        (destination.pathname === window.location.pathname &&
+          destination.search === window.location.search)
+      )
+        return;
+      saveFeedScrollPosition();
+    };
+    document.addEventListener("click", saveBeforeNavigation, true);
+    const savedPosition = Number(
+      sessionStorage.getItem(FEED_SCROLL_STORAGE_KEY),
+    );
     if (Number.isFinite(savedPosition) && savedPosition > 0) {
       restoreScrollY.current = savedPosition;
     }
     return () => {
-      sessionStorage.setItem("qx-inspiration-feed-scroll", String(window.scrollY));
+      document.removeEventListener("click", saveBeforeNavigation, true);
+      sessionStorage.setItem(
+        FEED_SCROLL_STORAGE_KEY,
+        String(scrollPositionBeforeNavigation.current ?? window.scrollY),
+      );
+      scrollPositionBeforeNavigation.current = null;
     };
-  }, [compact, creatorId]);
+  }, [compact, creatorId, saveFeedScrollPosition]);
 
   useEffect(() => {
     const openSaved = () => {
@@ -213,7 +254,7 @@ export default function InspirationFeed({
       return;
     }
     restoreScrollY.current = null;
-    sessionStorage.removeItem("qx-inspiration-feed-scroll");
+    sessionStorage.removeItem(FEED_SCROLL_STORAGE_KEY);
     requestAnimationFrame(() => window.scrollTo({ top: target, behavior: "auto" }));
   }, [compact, creatorId, cursor, load, loading, loadingMore, posts.length]);
 

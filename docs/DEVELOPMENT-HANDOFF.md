@@ -1,5 +1,43 @@
 # QuoteXbert development handoff
 
+## Current Production release — 2026-12-15
+
+- Production is served by merged commit `899f904a1348768b8d729e819eab3327437e10b1`
+  (Vercel deployment `5x1w78Ns6T5EpCmEUev6dLoCfQdB`, Ready, assigned to
+  `www.quotexbert.com`). The approved gates are on:
+  `INSPIRATION_FEED_ENABLED=true`, `INSPIRATION_DATABASE_READY=true`, and
+  `NEXT_PUBLIC_JOB_BOARD_SOCIAL_MODES_ENABLED=true`. No migration, billing,
+  subscription, balance, or customer-data changes were made for this release.
+- The base Feed schema was already verified against the actual Production
+  database. Do not repeat that investigation or apply another base Feed
+  migration.
+- Desktop checks passed for the Feed route, settings, category/search UI,
+  Following empty state, and dark-theme preference persistence/appearance.
+  At a 390px mobile viewport there was no horizontal overflow; the authenticated
+  Feed displayed one five-link navigation, and Home restored the normal
+  contractor navigation. Scroll restoration failed after leaving at Y=600 and
+  returning from Home; a narrow fix is prepared in the current branch and
+  awaits release verification. No approved posts were available, so likes,
+  saves, double-tap, sharing, and image interactions were not tested.
+- The approved-product endpoint returned HTTP 200 with the Amazon disclosure
+  and zero approved products for the kitchen, bathroom, basement, deck, living
+  room, and before/after categories. The six licensed-stock candidates in
+  `content/inspiration-launch-candidates.json` remain unsubmitted; owner visual
+  approval and administrator moderation approval are required before
+  publication. No AI or affiliate products were used.
+- The active browser showed an authenticated contractor navigation, but the
+  account was not identified as a designated test account. No contractor lead
+  data or private messages were opened. Social, Swipe, Professional,
+  contractor anti-solicitation, and moderation workflows remain unverified
+  until an authorized test account and clearly identified test records are
+  available.
+- Keep billing and unapproved paid features disabled. Still-unapproved pricing
+  decisions: credit-to-CAD conversion; credit-pack sizes/prices; category
+  unlock costs and dollar equivalents; subscription lead entitlements, limits,
+  and renewal rules. For a critical regression, promote the prior Production
+  deployment from `bfc80bb` and set all three gates to false; no SQL rollback
+  is required.
+
 ## Live continuation — private project completion
 
 The private completion increment continues from the verified `live` starting
@@ -677,9 +715,9 @@ Scheduling, expense and profitability features remain unfinished.
   the template; the overlap heuristic is not an originality or fact check.
   Creation needs an existing SEO settings row and verified catalogue matches.
   Mock checks passed; the database lock and production flow remain unverified.
-- Latest public-site availability check at 17:02 UTC returned HTTP 402 and
-  Vercel `DEPLOYMENT_DISABLED`. Do not claim production verification; resolve
-  hosting separately without enabling unapproved charges.
+- The earlier 17:02 UTC HTTP 402 / Vercel `DEPLOYMENT_DISABLED` result is
+  historical and superseded by the verified 2026-12-15 Production deployment
+  above. Do not treat it as the current site status.
 - Prepared deterministic selection of up to three verified, approved,
   category-matched catalogue products for future SEO drafts using the
   existing article/product relation. Blog Studio displays associated products
@@ -805,9 +843,9 @@ their test cluster stopped; no production migration was run.
 | Area | Built and locally checked | Enabled or production verified |
 | --- | --- | --- |
 | Images | Browser and Sharp server compression for profile, portfolio and Feed display uploads, with a practical 500 KiB target; portfolio upload fixed; loading/failure states on Feed, portfolio and blog images. Lead/evidence originals and logos are preserved. | Production size, quality, browser and storage behavior not verified. Other photo inputs, blog uploads, dedicated thumbnails and broader responsive work remain incomplete. |
-| Inspiration Feed | Existing posts, likes, saves, comments, sharing, categories, moderation and approved product links; new gated approved-post publishing and unpaid curated pending-review drafts. | No new flags or crons were enabled or registered. Production Feed, schema and storage readiness are unverified. Text screening cannot replace human image, QR and rights review. Paid generation remains unimplemented. |
+| Inspiration Feed | Existing posts, likes, saves, comments, sharing, categories, moderation and approved product links; new gated approved-post publishing and unpaid curated pending-review drafts. | Production Feed is live under the three approved release gates; its base schema was verified before release. It currently has no approved posts. Six licensed-stock candidates remain unsubmitted for owner visual and administrator moderation approval. Likes/saves and media actions are untested live without posts; text screening cannot replace human image, QR and rights review. Paid generation remains unimplemented. |
 | SEO blogs | Existing GTA/Durham topics, internal links and sitemap; preferences for three, four or five weekday slots, defaulting to Monday/Wednesday/Friday at 14:00 UTC; explicit per-article authorization and gated publication. | No new publishing flag or scheduler was enabled. Paid draft generation remains hard-disabled. The proposed settings/event table SQL is not a production migration; review actual history and definitions, verify backup and obtain approval before any production DDL. Images and live editorial flow remain incomplete. |
-| Amazon Associates | Existing approved catalogue, disclosures and Feed/blog links; category-based visualizer recommendations; optional outbound click events via existing analytics. Clicks are not sales or commissions. | Production tag, analytics and product permissions are unverified. Enter an approved Amazon.ca Associates URL with its `tag` in the admin product field **Approved Associates tracking URL** for each product. Approved imagery, buying-guide coverage and reliable reporting remain incomplete; do not scrape or rehost restricted imagery. |
+| Amazon Associates | Existing approved catalogue, disclosures and Feed/blog links; category-based visualizer recommendations; optional outbound click events via existing analytics. Clicks are not sales or commissions. | Live Feed lookup returned HTTP 200 with disclosure but zero approved products in the six starter categories. Do not add affiliate links to those posts unless approved products become available. Production tag, analytics and broader product permissions remain unverified; do not scrape or rehost restricted imagery. |
 | Renovation assistant | Existing popup supports homeowner and contractor context, private editable job drafts, explicit confirmations, reviewed text handoffs and attaching owned results to existing projects. | Guided AI and spending retain existing gates. Cross-device conversation history, direct photo handoff and live end-to-end testing remain outstanding. |
 | Revenue centre | Admin read-only subscriber review, readiness overview, hypothetical acquisition planning and gated, audited credit controls; separate lead and AI ledgers retained. | Financial configuration and actual Stripe state are unverified. Pricing writes are deliberately locked; approved prices, persistent configuration, reconciliation and activation decisions remain outstanding. No billing or customer subscriptions were changed. |
 
@@ -817,9 +855,8 @@ and [SEO schema proposal](./proposals/seo-publishing-schema.sql).
 
 ### Outstanding bugs and production blockers
 
-- On December 9 Eastern time the public site still returned HTTP 402 with
-  `DEPLOYMENT_DISABLED`. A historical successful deployment does not establish
-  that any of today's commits are deployed or that production is available.
+- The December 9 HTTP 402 / `DEPLOYMENT_DISABLED` response is historical; the
+  current Production deployment and public Feed were verified on 2026-12-15.
 - The historical `GET /api/quotes` HTTP 500 and manual quote-draft
   authentication failure remain unresolved. Fresh redacted runtime logs and
   real-session verification are needed after hosting is restored. The complete
@@ -840,8 +877,9 @@ and [SEO schema proposal](./proposals/seo-publishing-schema.sql).
 ### Remaining development checklist, in priority order
 
 1. Finish the current image optimization scope, preserving evidence originals.
-2. Complete Inspiration Feed functionality and rights-reviewed content
-   preparation while retaining moderation and existing gates.
+2. Obtain visual and moderation approval for the six prepared Feed candidates;
+   complete live post-action and contractor restriction tests with an
+   authorized test account and clearly identified test records.
 3. Finish controlled SEO article generation, images and editorial workflows;
    keep paid generation disabled until explicitly approved.
 4. Complete approved Amazon product imagery, buying-guide and recommendation
@@ -986,35 +1024,35 @@ the current state after later changes.
   without orange gradients. Preserve the existing approved logo component,
   assets, proportions, and optical alignment.
 
-## Verified Production and tests
+## Verified Production release and tests
 
-The verified Production branch head is `8bff225` (`fix: harden Inspiration
-Feed submissions`). Its Vercel Production deployment is Ready and assigned to
-`www.quotexbert.com`. The public homepage loads; `/feed` and
-`/api/inspiration/posts` return 404 while the Feed flags are unset. The earlier
-branding release `c725199` was checked for QX icons, social cards, desktop and
-mobile header, and carousel.
+PR #33 was merged to `live` as commit
+`899f904a1348768b8d729e819eab3327437e10b1`; Vercel deployment
+`5x1w78Ns6T5EpCmEUev6dLoCfQdB` is Ready and assigned to
+`www.quotexbert.com`. The three approved Feed and Job Board flags are enabled.
+The base Production Feed schema was verified before release. No Production
+migration was applied for this QA.
 
-The Feed implementation remains disabled in Production.
+Release validation passed: TypeScript, focused route tests, the isolated
+database-backed Feed test, and both PR Preview builds. Live homepage and Feed
+routes load. The public Feed currently has zero approved posts, so post
+interactions and image behavior could not be exercised. The browser check
+verified settings and dark preference persistence, search/category state,
+Following empty state, mobile Feed navigation, and return to normal site
+navigation. It also reproduced a scroll-position reset when returning from
+Home; the focused fix is prepared but not yet production-verified.
+Search/category UI had no content to filter.
 
-After that release, the homepage and signed-in homeowner saved-project and job
-APIs, contractor jobs API, and admin SEO API returned 200. Anonymous admin SEO
-and cron requests returned 403 and 401; Feed pages and APIs returned 404.
-These are read-only endpoint checks, not complete workflow acceptance tests.
+The approved-product endpoint returned HTTP 200 with the Amazon disclosure and
+no approved product matches in the six starter categories. The prepared
+licensed-stock candidates remain unsubmitted and require owner visual approval
+and administrator moderation approval. Do not publish, submit test content, or
+access contractor lead data until the designated test account and test records
+are confirmed.
 
-The approved homepage, homeowner identity and private-photo fixes, saved-project
-handoff and Blog review UI are already released. A private estimate-to-project
-handoff was verified earlier; do not publish a test job. The 26 historical
-TypeScript diagnostics were resolved in `b11614b9a3015015765b46ee3059e12b579c09d6`.
-The latest `npm.cmd run typecheck` passed with zero diagnostics. The local
-production build passed but logged the known missing local `DATABASE_URL`
-prerender warning.
-
-`75af112` fixed a real Feed submission/comment failure: Prisma `$queryRaw`
-could not deserialize PostgreSQL advisory lock's `void` return. Both paths use
-`$executeRaw` instead. Focused homeowner, authorization, Feed, Blog, Stripe,
-private-photo and HQ-signature tests passed. See the [master task list and
-release plan](./FEATURE-RELEASE-READINESS.md) for precise coverage and gaps.
+Earlier Feed-focused validation remains documented above. See the [master task
+list and release plan](./FEATURE-RELEASE-READINESS.md) for broader coverage and
+gaps.
 
 ## Isolated marketplace verification
 
@@ -1069,33 +1107,19 @@ provider or cloud database was used.
 
 ## Blockers and exact next steps
 
-1. **Production database:** Vercel confirms that `quotexbert-production` has a
-   Production-scoped `DATABASE_URL`; its value must remain private. The exact
-   Neon project/branch targeted by that connection has not been matched. A
-   read-only inspection of the Neon `quotexbert` project's `production` branch
-   found `_prisma_migrations` entries `0_init` and
-   `20261104130000_add_seo_article_workflow`, with no Feed tables, but it has not
-   been established that this is the database connected to Vercel Production.
-   Neon reports a six-hour history-retention window; a usable recovery point
-   for the actual Production database has not been verified. Do not infer
-   Production schema state from this unlinked branch or local tests. Match the
-   connection to its exact Neon project/branch and verify schema and recovery
-   read-only; obtain approval for the exact SQL and recovery point before any
-   migration.
-2. **Feed:** `live` already contains the Feed pages, single-image component,
-   post/comment/action APIs, admin review UI, private Blob image handling,
-   contractor-portfolio reuse, post permissions, likes, saves, reporting,
-   blocking, contact-content checks and focused tests. PR #31 remains open
-   against `main` and diverges substantially; its three candidate migrations
-   are not on `live`. Do not merge it wholesale. Blob-related environment
-   variable names were present, but Production store association and write
-   access were not verified. Both `INSPIRATION_FEED_ENABLED` and
-   `INSPIRATION_DATABASE_READY` are absent, so Feed routes remain disabled.
-   The Production database and its tables are unverified, and no real upload
-   was created in Production. Human review of image contact details, QR codes,
-   private information and image rights remains mandatory. Keep both flags
-   unset until database/recovery approval, isolated real-storage verification,
-   moderation staffing and separate activation approval.
+1. **Production database:** The actual Production Vercel/Neon connection and
+   the base Feed schema were verified before release. Do not repeat the basic
+   Feed schema investigation or apply another base migration. Any future
+   schema change still requires explicit approval of exact SQL and a verified
+   recovery point.
+2. **Feed:** The Production Feed is enabled under the approved flags and the
+   public route loads. No approved posts are published; six licensed-stock
+   candidates remain unsubmitted pending owner visual and administrator
+   moderation approval. Human review of image contact details, QR codes,
+   private information and image rights remains mandatory. Live like/save/media
+   actions and contractor posting restrictions remain unverified until there
+   are approved posts and a designated test account; do not submit test content
+   or inspect customer leads.
 3. **Blog:** The existing scheduler is Monday/Wednesday/Friday at 14:00 UTC,
    but paid drafting is hard-disabled and automatic public publishing remains
    off. Verify a supported model, structured outputs, token limits, actual
