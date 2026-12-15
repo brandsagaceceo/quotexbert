@@ -48,6 +48,48 @@ export async function uploadInspirationImage(
   return pathname;
 }
 
+export async function downloadPortfolioImage(value: string): Promise<Buffer> {
+  const url = new URL(value);
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port ||
+    !url.hostname.endsWith(".public.blob.vercel-storage.com")
+  ) {
+    throw new Error("PORTFOLIO_IMAGE_INVALID");
+  }
+  const response = await fetch(url, {
+    redirect: "error",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (
+    !response.ok ||
+    !response.headers.get("content-type")?.startsWith("image/") ||
+    Number(response.headers.get("content-length") || "0") >
+      MAX_INSPIRATION_IMAGE_BYTES ||
+    !response.body
+  ) {
+    throw new Error("PORTFOLIO_IMAGE_INVALID");
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value: chunk } = await reader.read();
+      if (done) break;
+      length += chunk.byteLength;
+      if (length > MAX_INSPIRATION_IMAGE_BYTES)
+        throw new Error("IMAGE_SIZE_INVALID");
+      chunks.push(chunk);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks);
+}
+
 export async function getInspirationImage(pathname: string) {
   if (!isInspirationImagePath(pathname)) {
     throw new Error("INVALID_INSPIRATION_IMAGE_PATH");

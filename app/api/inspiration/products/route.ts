@@ -5,10 +5,7 @@ import {
   AMAZON_ASSOCIATE_DISCLOSURE,
 } from "@/lib/inspiration/constants";
 import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
-import {
-  isApprovedAmazonCaUrl,
-  isApprovedAmazonTrackingUrl,
-} from "@/lib/inspiration/safety";
+import { isSafeInspirationProduct } from "@/lib/inspiration/safety";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +44,7 @@ export async function GET(request: Request) {
     });
     return NextResponse.json(
       {
-        products: products.filter(
-          (product) =>
-            isApprovedAmazonCaUrl(product.destinationUrl) &&
-            isApprovedAmazonTrackingUrl(product.trackingUrl),
-        ),
+        products: products.filter(isSafeInspirationProduct),
         feedPost: null,
         disclosure: AMAZON_ASSOCIATE_DISCLOSURE,
       },

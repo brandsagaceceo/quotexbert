@@ -17,10 +17,13 @@ import {
 import {
   uploadInspirationImage,
   deleteInspirationImage,
+  downloadPortfolioImage,
 } from "@/lib/inspiration/media";
 import {
-  isApprovedAmazonCaUrl,
-  isApprovedAmazonTrackingUrl,
+  isSafeInspirationProduct,
+  safeInspirationCreatorName,
+  safeInspirationText,
+  reviewedInspirationImageWhere,
   isSafeInspirationText,
   normalizeInspirationSlug,
 } from "@/lib/inspiration/safety";
@@ -41,8 +44,11 @@ export async function GET(request: NextRequest) {
 
   try {
     const category = request.nextUrl.searchParams.get("category") || "all";
+    const search = request.nextUrl.searchParams.get("q")?.trim() || "";
     const cursor = request.nextUrl.searchParams.get("cursor");
     const creatorId = request.nextUrl.searchParams.get("creator");
+    const savedOnly = request.nextUrl.searchParams.get("saved") === "1";
+    const followingOnly = request.nextUrl.searchParams.get("following") === "1";
     if (
       category !== "all" &&
       !INSPIRATION_CATEGORIES.some((item) => item.id === category)
@@ -52,9 +58,21 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       );
     }
+    if (search.length > 80) {
+      return NextResponse.json(
+        { error: "Search must be 80 characters or fewer." },
+        { status: 400 },
+      );
+    }
 
     const authResult = await resolveAuthUser();
     const viewerId = "error" in authResult ? null : authResult.user.dbUserId;
+    if ((savedOnly || followingOnly) && !viewerId) {
+      return NextResponse.json(
+        { error: "Sign in to see saved posts or followed creators." },
+        { status: 401 },
+      );
+    }
     const blocked = viewerId
       ? await prisma.inspirationBlock.findMany({
           where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
@@ -67,9 +85,37 @@ export async function GET(request: NextRequest) {
     const where = {
       status: "published",
       publishedAt: { not: null },
+      ...reviewedInspirationImageWhere,
       ...(category === "all" ? {} : { category }),
-      ...(creatorId ? { AND: [{ authorId: creatorId }] } : {}),
+      ...(creatorId || search
+        ? {
+            AND: [
+              ...(creatorId ? [{ authorId: creatorId }] : []),
+              ...(search
+                ? [
+                    {
+                      OR: [
+                        { title: { contains: search, mode: "insensitive" as const } },
+                        { caption: { contains: search, mode: "insensitive" as const } },
+                        { imageAlt: { contains: search, mode: "insensitive" as const } },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          }
+        : {}),
       ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}),
+      ...(followingOnly && viewerId
+        ? {
+            author: {
+              inspirationFollowsReceived: { some: { followerId: viewerId } },
+            },
+          }
+        : {}),
+      ...(savedOnly && viewerId
+        ? { saves: { some: { userId: viewerId } } }
+        : {}),
     };
     const posts = await prisma.inspirationPost.findMany({
       where,
@@ -126,6 +172,27 @@ export async function GET(request: NextRequest) {
             },
           },
         },
+        comments: {
+          where: {
+            status: "published",
+            ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}),
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 2,
+          select: {
+            id: true,
+            body: true,
+            author: {
+              select: {
+                displayName: true,
+                role: true,
+                contractorProfile: {
+                  select: { companyName: true, isActive: true },
+                },
+              },
+            },
+          },
+        },
         _count: {
           select: {
             likes: true,
@@ -153,57 +220,73 @@ export async function GET(request: NextRequest) {
         : [];
     const followedIds = new Set(followed.map((item) => item.creatorId));
 
-    return NextResponse.json({
-      posts: items.map((post) => {
-        const contractor =
-          post.author.role === "contractor" &&
-          post.author.contractorProfile?.isActive
-            ? post.author.contractorProfile
-            : null;
-        const userState = post as typeof post & {
-          likes?: { userId: string }[];
-          saves?: { userId: string }[];
-        };
-        return {
-          id: post.id,
-          slug: post.slug,
-          title: post.title,
-          caption: post.caption,
-          category: post.category,
-          contentType: post.contentType,
-          imageAlt: post.imageAlt,
-          imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image?variant=feed`,
-          aiGenerated: post.aiGenerated,
-          beforeAfter: post.beforeAfter,
-          relatedBlogSlug: post.relatedBlogSlug,
-          publishedAt: post.publishedAt,
-          creator: {
-            id: post.author.id,
-            name: safeCreatorName(
-              contractor?.companyName,
-              post.author.displayName,
+    return NextResponse.json(
+      {
+        posts: items.map((post) => {
+          const contractor =
+            post.author.role === "contractor" &&
+            post.author.contractorProfile?.isActive
+              ? post.author.contractorProfile
+              : null;
+          const userState = post as typeof post & {
+            likes?: { userId: string }[];
+            saves?: { userId: string }[];
+          };
+          return {
+            id: post.id,
+            slug: post.slug,
+            title: safeInspirationText(post.title, "Renovation inspiration"),
+            caption: safeInspirationText(
+              post.caption,
+              "Description unavailable pending review.",
             ),
-            profileUrl: contractor?.slug
-              ? `/contractor/${encodeURIComponent(contractor.slug)}`
-              : `/feed/creators/${encodeURIComponent(post.author.id)}`,
-            verified: contractor?.verified ?? false,
-          },
-          products: post.products
-            .map(({ product }) => product)
-            .filter(
-              (product) =>
-                isApprovedAmazonTrackingUrl(product.trackingUrl) &&
-                isApprovedAmazonCaUrl(product.destinationUrl),
+            category: post.category,
+            contentType: post.contentType,
+            imageAlt: safeInspirationText(
+              post.imageAlt,
+              "Renovation inspiration",
             ),
-          likeCount: post._count.likes,
-          commentCount: post._count.comments,
-          liked: Boolean(userState.likes?.length),
-          saved: Boolean(userState.saves?.length),
-          followingCreator: followedIds.has(post.authorId),
-        };
-      }),
-      nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
-    });
+            imageUrl: `/api/inspiration/posts/${encodeURIComponent(post.slug)}/image?variant=feed`,
+            aiGenerated: post.aiGenerated,
+            beforeAfter: post.beforeAfter,
+            relatedBlogSlug: post.relatedBlogSlug,
+            publishedAt: post.publishedAt,
+            creator: {
+              id: post.author.id,
+              name: safeInspirationCreatorName(
+                contractor?.companyName,
+                post.author.displayName,
+              ),
+              profileUrl: `/feed/creators/${encodeURIComponent(post.author.id)}`,
+              verified: contractor?.verified ?? false,
+            },
+            products: post.products
+              .map(({ product }) => product)
+              .filter(isSafeInspirationProduct),
+            likeCount: post._count.likes,
+            commentCount: post._count.comments,
+            comments: post.comments
+              .filter((comment) => isSafeInspirationText(comment.body))
+              .map((comment) => ({
+                id: comment.id,
+                body: comment.body,
+                authorName: safeInspirationCreatorName(
+                  comment.author.role === "contractor" &&
+                    comment.author.contractorProfile?.isActive
+                    ? comment.author.contractorProfile.companyName
+                    : null,
+                  comment.author.displayName,
+                ),
+              })),
+            liked: Boolean(userState.likes?.length),
+            saved: Boolean(userState.saves?.length),
+            followingCreator: followedIds.has(post.authorId),
+          };
+        }),
+        nextCursor: hasMore ? (items[items.length - 1]?.id ?? null) : null,
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
     console.error(
       "[INSPIRATION_FEED] Failed to load posts",
@@ -263,7 +346,6 @@ export async function POST(request: NextRequest) {
         { status: 403 },
       );
     }
-
     const form = await request.formData();
     const title = readText(form, "title", 120);
     const caption = readText(form, "caption", 1800);
@@ -414,6 +496,11 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
+      uploadedPath = await uploadInspirationImage(
+        await downloadPortfolioImage(portfolioImageUrl),
+        user.id,
+      );
+      portfolioImageUrl = null;
     } else {
       if (!(file instanceof File)) {
         return NextResponse.json(
@@ -508,6 +595,14 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    if (error instanceof Error && error.message === "PORTFOLIO_IMAGE_INVALID") {
+      return NextResponse.json(
+        {
+          error: "The portfolio image could not be copied for private review.",
+        },
+        { status: 400 },
+      );
+    }
     if (error instanceof Error && error.message === "IMAGE_SIZE_INVALID") {
       return NextResponse.json(
         {
@@ -584,15 +679,3 @@ function safeErrorType(error: unknown): string {
 }
 
 class PostingLimitError extends Error {}
-
-function safeCreatorName(
-  companyName: string | null | undefined,
-  displayName: string | null | undefined,
-): string {
-  const candidate = companyName || displayName || "";
-  return candidate.length <= 80 && isSafeInspirationText(candidate)
-    ? candidate.trim() || "QuoteXbert member"
-    : companyName
-      ? "Verified contractor"
-      : "QuoteXbert member";
-}

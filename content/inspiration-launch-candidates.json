@@ -1,0 +1,105 @@
+{
+  "publisher": "QuoteXbert Inspiration",
+  "submissionState": "prepared_offline_not_submitted",
+  "moderationRequired": true,
+  "affiliateProducts": [],
+  "affiliateDisclosure": null,
+  "posts": [
+    {
+      "slug": "modern-kitchen-renovation-inspiration",
+      "title": "A Brighter, More Modern Kitchen",
+      "category": "kitchen-renovation",
+      "contentType": "tip",
+      "caption": "A bright kitchen can feel both streamlined and welcoming: pair clean cabinetry with generous prep space, layered lighting and a few warm accents. Curated licensed stock inspiration; this is not a QuoteXbert customer project or endorsement.",
+      "imageUrl": "/homepage/finished-kitchen.webp",
+      "imageAlt": "Bright kitchen with white cabinetry, a large island, gray tile backsplash and dining area.",
+      "aiGenerated": false,
+      "beforeAfter": false,
+      "photoCredit": {
+        "photographer": "Mark McCammon",
+        "source": "https://www.pexels.com/photo/kitchen-and-dining-area-1080721/",
+        "license": "https://www.pexels.com/license/"
+      }
+    },
+    {
+      "slug": "luxury-bathroom-renovation-inspiration",
+      "title": "A Spa-Like Bathroom Retreat",
+      "category": "bathroom-renovation",
+      "contentType": "tip",
+      "caption": "Warm neutrals, a freestanding tub, layered lighting and a glass shower create a calm, spa-inspired bathroom. Curated licensed stock inspiration; this is not a QuoteXbert customer project or endorsement.",
+      "imageUrl": "/inspiration/bathroom.webp",
+      "imageAlt": "Bright luxury bathroom with a freestanding bath, wood vanity, chandelier and glass shower.",
+      "aiGenerated": false,
+      "beforeAfter": false,
+      "photoCredit": {
+        "photographer": "Алан Албегов",
+        "source": "https://www.pexels.com/photo/interior-design-of-luxury-bathroom-20771827/",
+        "license": "https://www.pexels.com/license/"
+      }
+    },
+    {
+      "slug": "finished-basement-inspiration",
+      "title": "A Finished Basement for Everyday Living",
+      "category": "basement-renovation",
+      "contentType": "tip",
+      "caption": "A finished lower level can become a comfortable lounge with flexible seating, durable flooring and room for movie nights or family gatherings. Curated licensed stock inspiration; this is not a QuoteXbert customer project or endorsement.",
+      "imageUrl": "/inspiration/basement.webp",
+      "imageAlt": "Finished basement lounge with sectional seating, wood-look flooring and a media wall.",
+      "aiGenerated": false,
+      "beforeAfter": false,
+      "photoCredit": {
+        "photographer": "Curtis Adams",
+        "source": "https://www.pexels.com/photo/cozy-basement-room-with-modern-decor-and-couch-36777934/",
+        "license": "https://www.pexels.com/license/"
+      }
+    },
+    {
+      "slug": "backyard-deck-inspiration",
+      "title": "A Backyard Deck for Relaxed Evenings",
+      "category": "decks-fences",
+      "contentType": "tip",
+      "caption": "A timber deck can connect outdoor seating with the garden and create a welcoming place to unwind. This licensed stock image is curated inspiration, not a QuoteXbert renovation or before-and-after claim.",
+      "imageUrl": "/inspiration/deck.webp",
+      "imageAlt": "Wooden backyard deck with lounge chairs, garden and a swimming pool.",
+      "aiGenerated": false,
+      "beforeAfter": false,
+      "photoCredit": {
+        "photographer": "Engin Akyurt",
+        "source": "https://www.pexels.com/photo/swimming-pool-surrounded-with-wooden-deck-4177666/",
+        "license": "https://www.pexels.com/license/"
+      }
+    },
+    {
+      "slug": "modern-living-room-inspiration",
+      "title": "A Calm, Modern Living Room",
+      "category": "living-room",
+      "contentType": "tip",
+      "caption": "A neutral palette, comfortable seating and warm wood details make this open-plan living space feel bright and welcoming. Curated licensed stock inspiration; this is not a QuoteXbert customer project or endorsement.",
+      "imageUrl": "/homepage/finished-living-room.webp",
+      "imageAlt": "Modern open-plan living room with neutral seating, warm wood details and a staircase.",
+      "aiGenerated": false,
+      "beforeAfter": false,
+      "photoCredit": {
+        "photographer": "Viaceslav Kat",
+        "source": "https://www.pexels.com/photo/interior-design-of-a-house-1571460/",
+        "license": "https://www.pexels.com/license/"
+      }
+    },
+    {
+      "slug": "renovated-house-facade-before-after",
+      "title": "Before & After: A House Facade Restored",
+      "category": "before-after",
+      "contentType": "before_after",
+      "caption": "One licensed Pexels image shows weathered wood siding beside a restored finish. This is an illustrative stock photo, not a QuoteXbert customer project or renovation result.",
+      "imageUrl": "/inspiration/before-after.webp",
+      "imageAlt": "A wooden house facade shown in two states: weathered siding on the left and a restored exterior on the right.",
+      "aiGenerated": false,
+      "beforeAfter": true,
+      "photoCredit": {
+        "photographer": "Neriman Özaydın",
+        "source": "https://www.pexels.com/photo/wooden-house-renovated-only-in-half-16690918/",
+        "license": "https://www.pexels.com/license/"
+      }
+    }
+  ]
+}

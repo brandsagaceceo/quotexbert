@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
+import { reviewedInspirationImageWhere } from "@/lib/inspiration/safety";
 import {
   getInspirationImage,
   normalizeInspirationImage,
@@ -16,15 +17,17 @@ export async function GET(
   if (!isInspirationFeedEnabled())
     return new NextResponse(null, { status: 404 });
   const requestedVariant = request.nextUrl.searchParams.get("variant");
-  const variant = requestedVariant === "feed" || requestedVariant === "feed-small"
-    ? requestedVariant
-    : "full";
+  const variant =
+    requestedVariant === "feed" || requestedVariant === "feed-small"
+      ? requestedVariant
+      : "full";
   try {
     const post = await prisma.inspirationPost.findFirst({
       where: {
         slug: params.slug,
         status: "published",
         publishedAt: { not: null },
+        ...reviewedInspirationImageWhere,
       },
       select: { imagePath: true, imageUrl: true },
     });
@@ -41,28 +44,10 @@ export async function GET(
       ) {
         return new NextResponse(null, { status: 404 });
       }
-      image = await normalizeInspirationImage(await readLimited(result.stream), variant);
-    } else if (post.imageUrl && isAllowedPortfolioImageUrl(post.imageUrl)) {
-      const response = await fetch(post.imageUrl, {
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
-      });
-      const contentType = response.headers
-        .get("content-type")
-        ?.split(";")[0]
-        ?.trim();
-      const length = Number(response.headers.get("content-length") || "0");
-      const body = response.body;
-      if (
-        !response.ok ||
-        !contentType?.startsWith("image/") ||
-        length > 4 * 1024 * 1024 ||
-        !body
-      ) {
-        return new NextResponse(null, { status: 404 });
-      }
-      const source = await readLimited(body);
-      image = await normalizeInspirationImage(source, variant);
+      image = await normalizeInspirationImage(
+        await readLimited(result.stream),
+        variant,
+      );
     } else {
       return new NextResponse(null, { status: 404 });
     }
@@ -101,20 +86,6 @@ export async function GET(
       safeErrorType(error),
     );
     return new NextResponse(null, { status: 404 });
-  }
-}
-
-function isAllowedPortfolioImageUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return (
-      url.protocol === "https:" &&
-      !url.username &&
-      !url.password &&
-      url.hostname.endsWith(".public.blob.vercel-storage.com")
-    );
-  } catch {
-    return false;
   }
 }
 

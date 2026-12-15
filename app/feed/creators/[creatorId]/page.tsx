@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import InspirationFeed from "@/components/InspirationFeed";
 import { prisma } from "@/lib/prisma";
+import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
+import {
+  reviewedInspirationImageWhere,
+  safeInspirationCreatorName,
+} from "@/lib/inspiration/safety";
 
 interface CreatorPageProps {
   params: { creatorId: string };
@@ -9,23 +14,39 @@ interface CreatorPageProps {
 export async function generateMetadata({
   params,
 }: CreatorPageProps): Promise<Metadata> {
-  const creator = await prisma.user
-    .findUnique({
-      where: { id: params.creatorId },
-      select: {
-        displayName: true,
-        role: true,
-        contractorProfile: { select: { companyName: true, isActive: true } },
-      },
-    })
-    .catch(() => null);
-  const name =
+  const post = isInspirationFeedEnabled()
+    ? await prisma.inspirationPost
+        .findFirst({
+          where: {
+            authorId: params.creatorId,
+            status: "published",
+            publishedAt: { not: null },
+            ...reviewedInspirationImageWhere,
+          },
+          select: {
+            author: {
+              select: {
+                displayName: true,
+                role: true,
+                contractorProfile: {
+                  select: { companyName: true, isActive: true },
+                },
+              },
+            },
+          },
+        })
+        .catch(() => null)
+    : null;
+  const creator = post?.author;
+  const name = safeInspirationCreatorName(
     creator?.role === "contractor" && creator.contractorProfile?.isActive
       ? creator.contractorProfile.companyName
-      : creator?.displayName || "QuoteXbert member";
+      : null,
+    creator?.displayName,
+  );
   return {
-    title: `${safeName(name)}'s renovation inspiration`,
-    description: `Explore public renovation inspiration shared by ${safeName(name)} on QuoteXbert.`,
+    title: `${name}'s renovation inspiration`,
+    description: `Explore public renovation inspiration shared by ${name} on QuoteXbert.`,
     robots: { index: false, follow: true },
   };
 }
@@ -44,10 +65,4 @@ export default function CreatorInspirationPage({ params }: CreatorPageProps) {
       <InspirationFeed creatorId={params.creatorId} />
     </main>
   );
-}
-
-function safeName(value: string) {
-  return value.length <= 80 && !/[@+]|\d{7,}|https?:\/\/|www\./i.test(value)
-    ? value
-    : "QuoteXbert member";
 }

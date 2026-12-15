@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import Logo from "@/components/Logo";
@@ -18,6 +19,7 @@ const MORE_LINKS = [
 ] as const;
 
 export default function SiteHeader() {
+  const pathname = usePathname();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<"more" | "account" | null>(null);
   const { isSignedIn, authLoading, authUser: user } = useAuth();
@@ -62,6 +64,8 @@ export default function SiteHeader() {
     setOpenDropdown(null);
     setIsMobileMenuOpen(false);
   };
+
+  if (pathname === "/feed" || pathname.startsWith("/feed/")) return null;
 
   return (
     <header

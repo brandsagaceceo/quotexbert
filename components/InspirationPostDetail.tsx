@@ -37,6 +37,7 @@ interface PostDetail {
   liked: boolean;
   saved: boolean;
   followingCreator: boolean;
+  commentPermission: "sign-in" | "allowed" | "homeowner-only";
   comments: {
     id: string;
     body: string;
@@ -208,6 +209,11 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
           )}
         </div>
         <div className="flex min-w-0 flex-col p-5 sm:p-8">
+          {post.contentType === "sponsored" && (
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-brand">
+              Sponsored
+            </p>
+          )}
           <Link
             href={post.creator.profileUrl}
             className="mb-4 w-fit font-bold text-slate-900 hover:text-brand"
@@ -256,7 +262,12 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
                 href={product.trackingUrl}
                 target="_blank"
                 rel="sponsored nofollow noopener"
-                onClick={() => trackEvent("affiliate_outbound_click", { product_id: product.id, surface: "inspiration_post" })}
+                onClick={() =>
+                  trackEvent("affiliate_outbound_click", {
+                    product_id: product.id,
+                    surface: "inspiration_post",
+                  })
+                }
                 className="mt-3 inline-flex rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-dark"
               >
                 Shop on Amazon.ca
@@ -264,7 +275,10 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
             </section>
           ))}
           {post.products.length === 0 && recommendationCategory && (
-            <BlogProductRecommendations category={recommendationCategory} surface="inspiration_category" />
+            <BlogProductRecommendations
+              category={recommendationCategory}
+              surface="inspiration_category"
+            />
           )}
 
           <div className="mt-6 flex flex-wrap items-center gap-2 border-y border-rose-50 py-4">
@@ -353,28 +367,45 @@ export default function InspirationPostDetail({ slug }: { slug: string }) {
 
           <section id="comments" className="mt-8">
             <h2 className="text-lg font-bold text-[#260611]">Comments</h2>
-            <form onSubmit={submitComment} className="mt-3 flex gap-2">
-              <label className="sr-only" htmlFor="inspiration-comment">
-                Add a comment
-              </label>
-              <input
-                id="inspiration-comment"
-                value={comment}
-                onChange={(event) => setComment(event.target.value)}
-                maxLength={1000}
-                placeholder="Share a helpful idea (no contact details or links)"
-                className="min-h-11 min-w-0 flex-1 rounded-xl border border-rose-100 px-4 text-sm outline-none focus:border-brand"
-              />
-              <button
-                type="submit"
-                disabled={submitting || !comment.trim()}
-                aria-label="Post comment"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-50"
-              >
-                <Send size={16} aria-hidden="true" />
-                Post
-              </button>
-            </form>
+            {post.commentPermission === "allowed" ? (
+              <form onSubmit={submitComment} className="mt-3 flex gap-2">
+                <label className="sr-only" htmlFor="inspiration-comment">
+                  Add a comment
+                </label>
+                <input
+                  id="inspiration-comment"
+                  value={comment}
+                  onChange={(event) => setComment(event.target.value)}
+                  maxLength={1000}
+                  placeholder="Share a helpful idea (no contact details or links)"
+                  className="min-h-11 min-w-0 flex-1 rounded-xl border border-rose-100 px-4 text-sm outline-none focus:border-brand"
+                />
+                <button
+                  type="submit"
+                  disabled={submitting || !comment.trim()}
+                  aria-label="Post comment"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  <Send size={16} aria-hidden="true" />
+                  Post
+                </button>
+              </form>
+            ) : post.commentPermission === "sign-in" ? (
+              <p className="mt-3 text-sm text-slate-600">
+                <Link
+                  href={`/sign-in?redirect_url=${encodeURIComponent(`/feed/${slug}#comments`)}`}
+                  className="font-bold text-brand hover:underline"
+                >
+                  Sign in
+                </Link>{" "}
+                with a homeowner account to comment.
+              </p>
+            ) : (
+              <p className="mt-3 text-sm text-slate-600">
+                Commenting requires an active homeowner account without a
+                contractor profile.
+              </p>
+            )}
             {message && (
               <p role="status" className="mt-2 text-sm text-brand">
                 {message}

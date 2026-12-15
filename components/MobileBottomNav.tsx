@@ -22,6 +22,7 @@ export default function MobileBottomNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { isSignedIn, authUser } = useAuth();
+  const isFeedPage = pathname === "/feed" || pathname.startsWith("/feed/");
   const [showPostChoice, setShowPostChoice] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
@@ -41,7 +42,7 @@ export default function MobileBottomNav() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!isMobile || !isSignedIn || !authUser?.id) return;
+    if (!isMobile || isFeedPage || !isSignedIn || !authUser?.id) return;
 
     const fetchUnread = () => {
       fetch(`/api/notifications?userId=${authUser.id}`)
@@ -64,10 +65,10 @@ export default function MobileBottomNav() {
       stopPolling();
       window.removeEventListener('notifications:allRead', handleAllRead);
     };
-  }, [isMobile, isSignedIn, authUser?.id]);
+  }, [isFeedPage, isMobile, isSignedIn, authUser?.id]);
 
   useEffect(() => {
-    if (!isMobile || !isSignedIn || !authUser?.id) return;
+    if (!isMobile || isFeedPage || !isSignedIn || !authUser?.id) return;
     const fetchMessageUnread = () => {
       fetch(`/api/threads?userId=${authUser.id}`)
         .then((r) => r.json())
@@ -91,10 +92,48 @@ export default function MobileBottomNav() {
       stopPolling();
       window.removeEventListener('messages:read', handleMessagesRead);
     };
-  }, [isMobile, isSignedIn, authUser?.id]);
+  }, [isFeedPage, isMobile, isSignedIn, authUser?.id]);
 
   if (!isSignedIn || !authUser) {
     return null;
+  }
+
+  if (isFeedPage) {
+    const profileHref = "/profile";
+    const feedItems = [
+      { href: "/", label: "Home", icon: Home, active: false },
+      { href: "/feed", label: "Feed", icon: Sparkles, active: pathname.startsWith("/feed") && pathname !== "/feed/submit" },
+      { href: "/feed/submit", label: "Create Post", icon: Plus, active: pathname === "/feed/submit" },
+      { href: "/messages", label: "Messages", icon: MessageCircle, active: pathname === "/messages" },
+      { href: profileHref, label: "Profile", icon: User, active: pathname === profileHref },
+    ];
+
+    return (
+      <nav
+        aria-label="Feed navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 border-t border-gray-100 bg-white shadow-[0_-1px_6px_rgba(0,0,0,0.06)]"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)", "--bottom-nav-height": "44px" } as React.CSSProperties}
+      >
+        <div className="grid h-11 grid-cols-5">
+          {feedItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={item.active ? "page" : undefined}
+                className={`flex h-full flex-col items-center justify-center transition-colors ${
+                  item.active ? "text-brand" : "text-gray-500 hover:text-brand"
+                }`}
+              >
+                <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                <span className="mt-0.5 text-[9px] font-medium leading-tight">{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    );
   }
 
   if (authUser.role === "contractor") {
