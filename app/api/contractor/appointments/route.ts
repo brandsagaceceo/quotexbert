@@ -35,7 +35,7 @@ function afterCursor(kind: CalendarCursor["kind"], cursor: CalendarCursor | null
   return { OR: [{ startsAt: { gt: cursor.at } }, ...sameTime] };
 }
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   if (!areJobAppointmentsEnabled()) {
     return NextResponse.json({ error: "Appointment scheduling is unavailable." }, { status: 503 });
   }

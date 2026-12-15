@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
-import { isSafeInspirationText } from "@/lib/inspiration/safety";
+import { safeInspirationCreatorName } from "@/lib/inspiration/safety";
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +34,12 @@ export async function GET() {
     return NextResponse.json({
       blocks: blocks.map((block) => ({
         creatorId: block.blockedId,
-        name: safeName(
+        name: safeInspirationCreatorName(
           block.blocked.role === "contractor" &&
             block.blocked.contractorProfile?.isActive
             ? block.blocked.contractorProfile.companyName
-            : block.blocked.displayName || "QuoteXbert member",
+            : null,
+          block.blocked.displayName,
         ),
         createdAt: block.createdAt,
       })),
@@ -52,12 +53,6 @@ export async function GET() {
       { error: "Unable to load blocked creators." },
       { status: 500 },
     );
-  }
-
-  function safeName(value: string) {
-    return value.length <= 80 && isSafeInspirationText(value)
-      ? value
-      : "QuoteXbert member";
   }
 }
 

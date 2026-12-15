@@ -16,6 +16,7 @@ import LoadingState from "@/components/ui/LoadingState";
 import { UrgencyBadge } from "@/components/UrgencyBadge";
 import { formatDistanceToNow } from "date-fns";
 import { ContractorMetricsCard } from "@/components/ContractorMetricsCard";
+import JobDiscoveryViews, { type JobBoardView } from "@/components/contractor/JobDiscoveryViews";
 
 interface JobFilters {
   category?: string;
@@ -28,6 +29,7 @@ interface JobFilters {
 }
 
 function ContractorJobsContent() {
+  const socialModesEnabled = process.env.NEXT_PUBLIC_JOB_BOARD_SOCIAL_MODES_ENABLED === "true";
   const [jobs, setJobs] = useState<any[]>([]);
   const [filteredJobs, setFilteredJobs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,8 +53,47 @@ function ContractorJobsContent() {
 
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
   const [highlightedJobId, setHighlightedJobId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<JobBoardView>("professional");
+  const pendingReviewJob = useRef<string | null>(null);
   const lastHighlightedJobId = useRef<string | null>(null);
   const searchParams = useSearchParams();
+
+  useEffect(() => {
+    setViewMode("professional");
+    if (!socialModesEnabled || !user?.id || searchParams.get("highlight")) return;
+    try {
+      const saved = localStorage.getItem(`quotexbert:job-board-view:${user.id}`);
+      if (saved === "social" || saved === "swipe" || saved === "professional") setViewMode(saved);
+    } catch (error) {
+      console.error("[JOB_BOARD] Could not restore the view preference", error);
+    }
+  }, [socialModesEnabled, user?.id, searchParams]);
+
+  useEffect(() => {
+    if (viewMode !== "professional" || !pendingReviewJob.current) return;
+    const element = document.getElementById(`job-${pendingReviewJob.current}`);
+    if (element) {
+      pendingReviewJob.current = null;
+      element.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [viewMode, filteredJobs]);
+
+  const chooseViewMode = (mode: JobBoardView) => {
+    setViewMode(mode);
+    if (!user?.id) return;
+    try {
+      localStorage.setItem(`quotexbert:job-board-view:${user.id}`, mode);
+    } catch (error) {
+      console.error("[JOB_BOARD] Could not save the view preference", error);
+      toast.warning("Your view choice could not be saved in this browser.", { title: "Preference not saved" });
+    }
+  };
+
+  const reviewJob = (id: string) => {
+    pendingReviewJob.current = id;
+    setExpandedJob(id);
+    setViewMode("professional");
+  };
 
   // Read highlight param and scroll+highlight after jobs load
   useEffect(() => {
@@ -62,6 +103,10 @@ function ContractorJobsContent() {
       return;
     }
     if (loading || lastHighlightedJobId.current === highlightId) return;
+    if (socialModesEnabled && viewMode !== "professional") {
+      setViewMode("professional");
+      return;
+    }
     const el = document.getElementById(`job-${highlightId}`);
     if (el) {
       lastHighlightedJobId.current = highlightId;
@@ -73,7 +118,7 @@ function ContractorJobsContent() {
         setHighlightedJobId(null);
       }, 4000);
     }
-  }, [loading, searchParams, filteredJobs]);
+  }, [loading, searchParams, filteredJobs, socialModesEnabled, viewMode]);
 
   useEffect(() => {
     fetchJobs();
@@ -387,6 +432,10 @@ function ContractorJobsContent() {
         action: {
           label: 'View Job',
           onClick: () => {
+            if (socialModesEnabled && viewMode !== "professional") {
+              reviewJob(job.id);
+              return;
+            }
             const element = document.getElementById(`job-${job.id}`);
             element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             element?.classList.add('ring-4', 'ring-green-500');
@@ -629,6 +678,11 @@ function ContractorJobsContent() {
                 </div>
                 <button
                   onClick={() => {
+                    if (socialModesEnabled && viewMode !== "professional") {
+                      reviewJob(newJobAlert.id);
+                      setNewJobAlert(null);
+                      return;
+                    }
                     const element = document.getElementById(`job-${newJobAlert.id}`);
                     element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     setNewJobAlert(null);
@@ -857,6 +911,26 @@ function ContractorJobsContent() {
           )}
         </div>
 
+        {socialModesEnabled && (
+          <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Job board view">
+            {([
+              ["social", "Social Feed"],
+              ["swipe", "Swipe Mode"],
+              ["professional", "Professional Mode"],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={viewMode === value}
+                onClick={() => chooseViewMode(value)}
+                className={`min-h-11 rounded-full px-4 text-sm font-bold ${viewMode === value ? "bg-brand text-white" : "border border-rose-100 bg-white text-slate-700 hover:bg-rose-50"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {loading ? (
           <LoadingState
             title="Loading available jobs"
@@ -908,6 +982,8 @@ function ContractorJobsContent() {
               </>
             )}
           </div>
+        ) : socialModesEnabled && viewMode !== "professional" ? (
+          <JobDiscoveryViews jobs={filteredJobs} mode={viewMode} onPursue={reviewJob} />
         ) : (
           <div className="grid gap-6">
             {filteredJobs.map((job) => {

@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
-import { isSafeInspirationText } from "@/lib/inspiration/safety";
+import {
+  INSPIRATION_IMAGE_REVIEW_MARKER,
+  isSafeInspirationText,
+} from "@/lib/inspiration/safety";
 import { blogPostMetadata } from "@/app/blog/blog-metadata";
 import { INSPIRATION_CONTENT_TYPES } from "@/lib/inspiration/constants";
 
@@ -46,6 +49,9 @@ export async function PATCH(
         authorId: true,
         imagePath: true,
         imageUrl: true,
+        title: true,
+        caption: true,
+        imageAlt: true,
         ownershipConfirmedAt: true,
         publicationPermissionAt: true,
         clientPermissionAt: true,
@@ -126,13 +132,14 @@ export async function PATCH(
       if (
         checks?.contactDetailsReviewed !== true ||
         checks?.qrCodesReviewed !== true ||
+        checks?.businessAdvertisementsReviewed !== true ||
         checks?.privateInformationReviewed !== true ||
         checks?.imageRightsReviewed !== true
       ) {
         return NextResponse.json(
           {
             error:
-              "Review visible contact details, QR codes, private information and image rights before approval.",
+              "Review contact details, business advertisements, QR codes, private information and image rights before approval.",
           },
           { status: 400 },
         );
@@ -140,14 +147,27 @@ export async function PATCH(
       if (
         !post.ownershipConfirmedAt ||
         !post.publicationPermissionAt ||
-        (!post.imagePath && !post.imageUrl)
+        !post.imagePath
       ) {
         return NextResponse.json(
           {
             error:
-              "Image ownership, publication permission and image storage must be confirmed.",
+              "Image ownership, publication permission and private image storage must be confirmed. Resubmit older portfolio images for review.",
           },
           { status: 409 },
+        );
+      }
+      if (
+        !isSafeInspirationText(title ?? post.title) ||
+        !isSafeInspirationText(caption ?? post.caption) ||
+        !isSafeInspirationText(post.imageAlt)
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Remove contact or private information from post text before approval; resubmit if the image description is unsafe.",
+          },
+          { status: 400 },
         );
       }
       const author = await prisma.user.findUnique({
@@ -347,7 +367,7 @@ export async function PATCH(
           note: [
             typeof body.note === "string" ? body.note.trim().slice(0, 800) : "",
             action === "approve" || action === "restore"
-              ? "Image review confirmed: contact details, QR codes, private information and rights."
+              ? `${INSPIRATION_IMAGE_REVIEW_MARKER} Image review confirmed: no contact details, business advertisements, QR codes or private information; rights verified.`
               : "",
           ]
             .filter(Boolean)

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildAssistantHistory, buildAssistantProjectBrief, clearAssistantConversation, readAssistantConversation, saveAssistantConversation } from "../lib/assistant-conversation";
-import { saveAssistantEstimatorHandoff, takeAssistantEstimatorHandoff, takeAssistantVisualizerHandoff } from "../lib/assistant-visualizer-handoff";
+import { hasAssistantEstimatorHandoff, saveAssistantEstimatorHandoff, takeAssistantEstimatorHandoff, takeAssistantVisualizerHandoff } from "../lib/assistant-visualizer-handoff";
 
 function storage() {
   const data = new Map<string, string>();
@@ -47,10 +47,13 @@ test("retains bounded project context and recent messages for the existing assis
 
 test("estimator handoff is one-use, account-bound and independent of the visualizer", () => {
   const session = storage();
+  assert.equal(hasAssistantEstimatorHandoff(session), false);
   saveAssistantEstimatorHandoff(session, "owner-1", "Kitchen scope", 1000);
+  assert.equal(hasAssistantEstimatorHandoff(session), true);
   assert.deepEqual(takeAssistantVisualizerHandoff(session, "owner-1", 1001), { status: "missing" });
   assert.deepEqual(takeAssistantEstimatorHandoff(session, "owner-2", 1001), { status: "wrong_account" });
   assert.deepEqual(takeAssistantEstimatorHandoff(session, "owner-1", 1001), { status: "missing" });
+  assert.equal(hasAssistantEstimatorHandoff(session), false);
   saveAssistantEstimatorHandoff(session, "owner-1", "Kitchen scope", 1000);
   assert.deepEqual(takeAssistantEstimatorHandoff(session, "owner-1", 1001), { status: "ready", description: "Kitchen scope" });
 });

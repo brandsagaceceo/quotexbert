@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   try {
     const actor = await getCrmContractor();
     if ("response" in actor) return actor.response;

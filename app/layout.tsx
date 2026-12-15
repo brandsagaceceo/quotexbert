@@ -12,6 +12,7 @@ import { headers } from "next/headers";
 import "./globals.css";
 import "../styles/branding.css";
 import "../styles/mobile.css";
+import "../styles/inspiration-feed.css";
 import ReferralTracker from "@/components/ReferralTracker";
 
 export const dynamic = 'force-dynamic';

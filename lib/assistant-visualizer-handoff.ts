@@ -34,6 +34,10 @@ export function saveAssistantEstimatorHandoff(
   saveHandoff(storage, ESTIMATOR_HANDOFF_KEY, ownerId, description, now);
 }
 
+export function hasAssistantEstimatorHandoff(storage: HandoffStorage): boolean {
+  return storage.getItem(ESTIMATOR_HANDOFF_KEY) !== null;
+}
+
 function saveHandoff(storage: HandoffStorage, key: string, ownerId: string, description: string, now: number): void {
   const text = description.trim();
   if (!ownerId || !text || text.length > 1000) {

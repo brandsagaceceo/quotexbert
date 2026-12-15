@@ -4,6 +4,10 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
 import InspirationPostDetail from "@/components/InspirationPostDetail";
+import {
+  reviewedInspirationImageWhere,
+  safeInspirationText,
+} from "@/lib/inspiration/safety";
 
 interface FeedPostPageProps {
   params: { slug: string };
@@ -21,6 +25,7 @@ export async function generateMetadata({
         slug: params.slug,
         status: "published",
         publishedAt: { not: null },
+        ...reviewedInspirationImageWhere,
       },
       select: {
         slug: true,
@@ -31,25 +36,33 @@ export async function generateMetadata({
       },
     });
     if (!post) return { title: "Renovation Inspiration | QuoteXbert" };
-    const description = post.caption.slice(0, 180);
+    const description = safeInspirationText(
+      post.caption,
+      "Renovation inspiration on QuoteXbert.",
+    ).slice(0, 180);
+    const title = safeInspirationText(post.title, "Renovation inspiration");
+    const imageAlt = safeInspirationText(
+      post.imageAlt,
+      "Renovation inspiration",
+    );
     const url = `${baseUrl.replace(/\/+$/, "")}/feed/${encodeURIComponent(post.slug)}`;
     const image = `${baseUrl.replace(/\/+$/, "")}/api/inspiration/posts/${encodeURIComponent(post.slug)}/image`;
     return {
-      title: post.title,
+      title,
       description,
       alternates: { canonical: url },
       openGraph: {
         type: "article",
-        title: post.title,
+        title,
         description,
         url,
         siteName: "QuoteXbert",
         locale: "en_CA",
-        images: [{ url: image, width: 1200, height: 1500, alt: post.imageAlt }],
+        images: [{ url: image, width: 1200, height: 1500, alt: imageAlt }],
       },
       twitter: {
         card: "summary_large_image",
-        title: post.title,
+        title,
         description,
         images: [image],
       },
@@ -80,6 +93,7 @@ export default async function InspirationPostPage({
         slug: params.slug,
         status: "published",
         publishedAt: { not: null },
+        ...reviewedInspirationImageWhere,
       },
       select: { id: true },
     })

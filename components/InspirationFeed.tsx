@@ -1,13 +1,20 @@
 "use client";
 
 import { PhotoWithFallback } from "@/components/PhotoWithFallback";
-import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Bookmark, Heart, MessageCircle, Sparkles } from "lucide-react";
+import InspirationShareButton from "@/components/InspirationShareButton";
+import InspirationPhotoViewer from "@/components/InspirationPhotoViewer";
+import { trackEvent } from "@/components/GoogleAnalytics";
 import { INSPIRATION_CATEGORIES } from "@/lib/inspiration/constants";
 import { getInspirationPostImageHref } from "@/lib/inspiration/links";
-import InspirationShareButton from "@/components/InspirationShareButton";
-import { trackEvent } from "@/components/GoogleAnalytics";
+import {
+  hasAssistantEstimatorHandoff,
+  saveAssistantEstimatorHandoff,
+} from "@/lib/assistant-visualizer-handoff";
+import { useAuth } from "@clerk/nextjs";
+import { Bookmark, Heart, MessageCircle, Search, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface FeedPost {
   id: string;
@@ -33,14 +40,10 @@ interface FeedPost {
   }[];
   likeCount: number;
   commentCount: number;
+  comments: { id: string; body: string; authorName: string }[];
   liked: boolean;
   saved: boolean;
   followingCreator: boolean;
-}
-
-interface InspirationFeedProps {
-  creatorId?: string;
-  compact?: boolean;
 }
 
 const REPORT_REASONS = [
@@ -54,45 +57,103 @@ const REPORT_REASONS = [
 export default function InspirationFeed({
   creatorId,
   compact = false,
-}: InspirationFeedProps) {
+}: {
+  creatorId?: string;
+  compact?: boolean;
+}) {
   const [category, setCategory] = useState("all");
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [followingOnly, setFollowingOnly] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const [search, setSearch] = useState("");
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [pullDistance, setPullDistance] = useState(0);
   const [error, setError] = useState("");
-  const [hasMore, setHasMore] = useState(false);
   const [message, setMessage] = useState("");
   const [reportingPostId, setReportingPostId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState("");
   const [reportDetails, setReportDetails] = useState("");
   const [submittingReport, setSubmittingReport] = useState(false);
+  const { isLoaded, isSignedIn, userId } = useAuth();
+  const router = useRouter();
   const requestId = useRef(0);
+  const loadingRef = useRef(false);
+  const restoreScrollY = useRef<number | null>(null);
+  const sentinel = useRef<HTMLDivElement>(null);
+
+  const requireSignIn = () => {
+    window.location.href = `/sign-in?redirect_url=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+  };
+
+  const getThisLook = (post: FeedPost) => {
+    if (!isLoaded) {
+      setMessage("Your account is still loading. Please try again.");
+      return;
+    }
+    if (!isSignedIn || !userId) {
+      requireSignIn();
+      return;
+    }
+    try {
+      if (
+        hasAssistantEstimatorHandoff(sessionStorage) &&
+        !window.confirm(
+          "Another description is waiting for the estimator. Replace it with this inspiration?",
+        )
+      )
+        return;
+      const description =
+        `I'm interested in a renovation inspired by ${post.title}. ${post.caption}`.slice(
+          0,
+          1000,
+        );
+      saveAssistantEstimatorHandoff(sessionStorage, userId, description);
+      router.push("/?assistantEstimator=1#estimator-tool");
+    } catch (error) {
+      console.error(
+        "[INSPIRATION_ESTIMATOR] Unable to transfer inspiration",
+        error,
+      );
+      setMessage(
+        "Could not transfer this idea. Open the estimator and describe your project there.",
+      );
+    }
+  };
 
   const load = useCallback(
     async (nextCursor?: string, replace = false) => {
+      if (!replace && loadingRef.current) return;
       const id = ++requestId.current;
+      loadingRef.current = true;
       replace ? setLoading(true) : setLoadingMore(true);
       setError("");
       try {
         const params = new URLSearchParams({ category });
+        if (search) params.set("q", search);
         if (nextCursor) params.set("cursor", nextCursor);
         if (creatorId) params.set("creator", creatorId);
+        if (savedOnly) params.set("saved", "1");
+        if (followingOnly) params.set("following", "1");
         const response = await fetch(`/api/inspiration/posts?${params}`, {
           cache: "no-store",
         });
         const data = await response.json();
+        if (id !== requestId.current) return;
+        if (response.status === 401 && (savedOnly || followingOnly)) {
+          requireSignIn();
+          return;
+        }
         if (!response.ok)
           throw new Error(data.error || "The inspiration feed is unavailable.");
-        if (id !== requestId.current) return;
-        const nextPosts = Array.isArray(data.posts)
-          ? (data.posts as FeedPost[])
-          : [];
+        if (!Array.isArray(data.posts))
+          throw new Error("The inspiration feed returned an invalid response.");
         setPosts((current) =>
-          replace ? nextPosts : [...current, ...nextPosts],
+          replace ? data.posts : [...current, ...data.posts],
         );
         setCursor(typeof data.nextCursor === "string" ? data.nextCursor : null);
-        setHasMore(Boolean(data.nextCursor));
       } catch (cause) {
         if (id === requestId.current)
           setError(
@@ -102,31 +163,141 @@ export default function InspirationFeed({
           );
       } finally {
         if (id === requestId.current) {
+          loadingRef.current = false;
           setLoading(false);
           setLoadingMore(false);
         }
       }
     },
-    [category, creatorId],
+    [category, creatorId, savedOnly, followingOnly, search],
   );
 
+  useEffect(() => {
+    if (compact || creatorId) return;
+    const savedPosition = Number(sessionStorage.getItem("qx-inspiration-feed-scroll"));
+    if (Number.isFinite(savedPosition) && savedPosition > 0) {
+      restoreScrollY.current = savedPosition;
+    }
+    return () => {
+      sessionStorage.setItem("qx-inspiration-feed-scroll", String(window.scrollY));
+    };
+  }, [compact, creatorId]);
+
+  useEffect(() => {
+    const openSaved = () => {
+      setCategory("all");
+      setFollowingOnly(false);
+      setSavedOnly(true);
+    };
+    window.addEventListener("inspiration:open-saved", openSaved);
+    return () => window.removeEventListener("inspiration:open-saved", openSaved);
+  }, []);
   useEffect(() => {
     setPosts([]);
     setCursor(null);
     void load(undefined, true);
+    return () => {
+      requestId.current++;
+    };
   }, [load]);
 
-  const updatePost = (postId: string, update: Partial<FeedPost>) => {
-    setPosts((current) =>
-      current.map((post) =>
-        post.id === postId ? { ...post, ...update } : post,
-      ),
-    );
-  };
+  useEffect(() => {
+    if (compact || creatorId) return;
+    if (loading || loadingMore || restoreScrollY.current === null) return;
+    const target = restoreScrollY.current;
+    if (
+      cursor &&
+      document.documentElement.scrollHeight < target + window.innerHeight
+    ) {
+      void load(cursor);
+      return;
+    }
+    restoreScrollY.current = null;
+    sessionStorage.removeItem("qx-inspiration-feed-scroll");
+    requestAnimationFrame(() => window.scrollTo({ top: target, behavior: "auto" }));
+  }, [compact, creatorId, cursor, load, loading, loadingMore, posts.length]);
 
-  const requireSignIn = () => {
-    window.location.href = `/sign-in?redirect_url=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-  };
+  useEffect(() => {
+    if (compact || creatorId) return;
+    let start: { x: number; y: number } | null = null;
+    let distance = 0;
+    const root = document.documentElement;
+    const previousOverscroll = root.style.overscrollBehaviorY;
+    root.style.overscrollBehaviorY = "contain";
+    const onStart = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      start =
+        window.scrollY <= 0 && event.touches.length === 1 && touch
+          ? { x: touch.clientX, y: touch.clientY }
+          : null;
+      distance = 0;
+    };
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      if (
+        !start ||
+        !touch ||
+        event.touches.length !== 1 ||
+        window.scrollY > 0
+      ) {
+        start = null;
+        distance = 0;
+        setPullDistance(0);
+        return;
+      }
+      const deltaY = touch.clientY - start.y;
+      if (Math.abs(touch.clientX - start.x) > Math.abs(deltaY)) {
+        start = null;
+        setPullDistance(0);
+        return;
+      }
+      distance = Math.max(0, Math.min(deltaY, 110));
+      setPullDistance(distance);
+    };
+    const onEnd = () => {
+      if (start && distance >= 85 && !loading && !loadingMore)
+        void load(undefined, true);
+      start = null;
+      distance = 0;
+      setPullDistance(0);
+    };
+    const onCancel = () => {
+      start = null;
+      distance = 0;
+      setPullDistance(0);
+    };
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    window.addEventListener("touchcancel", onCancel, { passive: true });
+    return () => {
+      root.style.overscrollBehaviorY = previousOverscroll;
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onCancel);
+    };
+  }, [compact, creatorId, load, loading, loadingMore]);
+
+  useEffect(() => {
+    if (
+      !cursor ||
+      loading ||
+      loadingMore ||
+      error ||
+      !sentinel.current ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void load(cursor);
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [cursor, loading, loadingMore, error, load]);
 
   const action = async (
     post: FeedPost,
@@ -146,13 +317,37 @@ export default function InspirationFeed({
       if (response.status === 401) return requireSignIn();
       if (!response.ok)
         throw new Error(data.error || "This action is unavailable.");
-      if (name === "like")
-        updatePost(post.id, {
-          liked: active,
-          likeCount: Number(data.count) || 0,
-        });
-      if (name === "save") updatePost(post.id, { saved: active });
-      if (name === "follow") updatePost(post.id, { followingCreator: active });
+      setPosts((current) =>
+        current
+          .filter(
+            (item) =>
+              !(
+                savedOnly &&
+                name === "save" &&
+                !active &&
+                item.id === post.id
+              ) &&
+              !(
+                followingOnly &&
+                name === "follow" &&
+                !active &&
+                item.creator.id === post.creator.id
+              ),
+          )
+          .map((item) => {
+            if (name === "follow" && item.creator.id === post.creator.id)
+              return { ...item, followingCreator: active };
+            if (item.id !== post.id) return item;
+            if (name === "like")
+              return {
+                ...item,
+                liked: active,
+                likeCount: Number(data.count) || 0,
+              };
+            if (name === "save") return { ...item, saved: active };
+            return item;
+          }),
+      );
     } catch (cause) {
       setMessage(
         cause instanceof Error ? cause.message : "This action is unavailable.",
@@ -231,25 +426,88 @@ export default function InspirationFeed({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="mx-auto w-full max-w-[600px]">
+      {pullDistance > 0 && (
+        <p role="status" className="py-2 text-center text-xs text-slate-600">
+          {pullDistance >= 85 ? "Release to refresh" : "Pull to refresh"}
+        </p>
+      )}
       {!creatorId && !compact && (
-        <div className="sticky top-[64px] z-20 -mx-4 mb-6 overflow-x-auto bg-[#fffafc]/95 px-4 py-3 backdrop-blur sm:top-[70px] sm:mx-0 sm:rounded-2xl">
+        <form
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setCategory("all");
+            setSavedOnly(false);
+            setFollowingOnly(false);
+            setSearch(searchText.trim().slice(0, 80));
+          }}
+          className="mb-3 flex items-center gap-2 rounded-full border border-rose-100 bg-white px-4 py-1"
+        >
+          <Search size={18} className="shrink-0 text-slate-500" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search inspiration posts"
+            maxLength={80}
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            placeholder="Search rooms, styles and ideas"
+            className="min-h-10 min-w-0 flex-1 bg-transparent text-sm outline-none"
+          />
+          <button
+            type="submit"
+            className="min-h-10 px-2 text-sm font-bold text-brand"
+          >
+            Search
+          </button>
+        </form>
+      )}
+      {!creatorId && !compact && (
+        <div className="sticky top-0 z-20 -mx-4 mb-4 overflow-x-auto border-b border-rose-100 bg-[#fffafc]/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
           <div
             className="flex min-w-max gap-2"
             role="group"
             aria-label="Filter inspiration posts"
           >
             <CategoryButton
-              active={category === "all"}
-              onClick={() => setCategory("all")}
+              active={category === "all" && !savedOnly && !followingOnly}
+              onClick={() => {
+                setSavedOnly(false);
+                setFollowingOnly(false);
+                setCategory("all");
+              }}
             >
               For you
+            </CategoryButton>
+            <CategoryButton
+              active={followingOnly}
+              onClick={() => {
+                setSavedOnly(false);
+                setCategory("all");
+                setFollowingOnly(true);
+              }}
+            >
+              Following
+            </CategoryButton>
+            <CategoryButton
+              active={savedOnly}
+              onClick={() => {
+                setCategory("all");
+                setFollowingOnly(false);
+                setSavedOnly(true);
+              }}
+            >
+              Saved
             </CategoryButton>
             {INSPIRATION_CATEGORIES.map((item) => (
               <CategoryButton
                 key={item.id}
-                active={category === item.id}
-                onClick={() => setCategory(item.id)}
+                active={category === item.id && !savedOnly && !followingOnly}
+                onClick={() => {
+                  setSavedOnly(false);
+                  setFollowingOnly(false);
+                  setCategory(item.id);
+                }}
               >
                 {item.label}
               </CategoryButton>
@@ -257,7 +515,6 @@ export default function InspirationFeed({
           </div>
         </div>
       )}
-
       {message && (
         <p
           role="status"
@@ -266,340 +523,440 @@ export default function InspirationFeed({
           {message}
         </p>
       )}
-      {error && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-rose-200 bg-white p-6 text-center"
-        >
-          <p className="font-semibold text-slate-900">{error}</p>
-          <button
-            type="button"
-            onClick={() => void load(undefined, true)}
-            className="mt-3 rounded-full bg-brand px-5 py-2 text-sm font-bold text-white"
-          >
-            Try again
-          </button>
-        </div>
-      )}
-      {!error && loading && (
+      {loading && (
         <p role="status" className="py-12 text-center text-slate-600">
           Loading renovation inspiration…
         </p>
       )}
-      {!loading && !error && posts.length === 0 && (
-        <div className="rounded-3xl border border-rose-100 bg-white px-6 py-14 text-center shadow-sm">
+      {!loading && posts.length === 0 && !error && (
+        <div className="rounded-2xl border border-rose-100 bg-white px-6 py-14 text-center">
           <Sparkles
             className="mx-auto mb-4 text-brand"
             size={32}
             aria-hidden="true"
           />
           <h2 className="text-xl font-bold text-slate-900">
-            Your next idea starts here
+            {savedOnly
+              ? "No saved posts yet"
+              : followingOnly
+                ? "No posts from followed creators yet"
+                : search
+                  ? "No matching inspiration"
+                  : "Your next idea starts here"}
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-slate-600">
-            Approved renovation inspiration will appear here. Share a finished
-            project or browse the guides while the community grows.
+          <p className="mt-2 text-slate-600">
+            {savedOnly
+              ? "Save ideas to find them here later."
+              : followingOnly
+                ? "Follow creators to see their approved posts here."
+                : search
+                  ? "Try another search or choose a different category."
+                  : "Approved renovation inspiration will appear here. Share a finished project while the community grows."}
           </p>
-          <Link
-            href="/feed/submit"
-            className="mt-5 inline-flex rounded-full bg-brand px-5 py-3 font-bold text-white hover:bg-brand-dark"
-          >
-            Share a project
-          </Link>
+          {!savedOnly && !followingOnly && (
+            <Link
+              href="/feed/submit"
+              className="mt-5 inline-flex rounded-full bg-brand px-5 py-3 font-bold text-white"
+            >
+              Share a project
+            </Link>
+          )}
         </div>
       )}
-
-      <div className="space-y-7">
+      <div className="space-y-4 sm:space-y-6">
         {posts.map((post) => (
           <article
             key={post.id}
-            className="mx-auto max-w-2xl overflow-hidden rounded-[1.7rem] border border-rose-100 bg-white shadow-sm sm:shadow-md"
+            className="-mx-4 overflow-hidden border-y border-rose-100 bg-white sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm"
           >
-            <Link
-              href={getInspirationPostImageHref(post)}
-              className="group relative block aspect-[4/5] overflow-hidden bg-[#260611]"
-              aria-label={
-                post.contentType === "featured_product" && post.relatedBlogSlug
-                  ? `Read the guide for ${post.title}`
-                  : `Open ${post.title}`
-              }
-            >
-              <PhotoWithFallback
-                src={post.imageUrl}
-                alt={post.imageAlt}
-                unoptimized
-                sizes="(max-width: 672px) 100vw, 672px"
-                sourceSet={`${post.imageUrl.replace("?variant=feed", "?variant=feed-small")} 1x, ${post.imageUrl} 2x`}
-                className={
-                  post.beforeAfter
-                    ? "object-contain"
-                    : "object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                }
-              />
-              <span className="absolute left-4 top-4 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
-                {post.aiGenerated
-                  ? "AI concept"
-                  : post.beforeAfter
-                    ? "Before & after"
+            <header className="flex items-center gap-3 px-4 py-3">
+              <Link
+                href={post.creator.profileUrl}
+                aria-label={`${post.creator.name}'s profile`}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f7e7ed] text-sm font-bold text-brand"
+              >
+                {post.creator.name.trim().charAt(0).toUpperCase() || "Q"}
+              </Link>
+              <div className="min-w-0 flex-1">
+                <Link
+                  href={post.creator.profileUrl}
+                  className="block truncate text-sm font-bold text-slate-900 hover:text-brand"
+                >
+                  {post.creator.name}{" "}
+                  {post.creator.verified && (
+                    <span
+                      className="text-brand"
+                      aria-label="Verified contractor"
+                    >
+                      ✓
+                    </span>
+                  )}
+                </Link>
+                <span className="text-xs text-slate-500">
+                  {post.contentType === "sponsored"
+                    ? "Sponsored"
                     : categoryLabel(post.category)}
-              </span>
-            </Link>
-            <div className="flex min-w-0 flex-col p-5 sm:p-7">
-                <div className="mb-5 flex items-center justify-between gap-3">
-                  <Link
-                    href={post.creator.profileUrl}
-                    className="min-w-0 truncate font-bold text-slate-900 hover:text-brand"
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  void action(post, "follow", !post.followingCreator)
+                }
+                aria-pressed={post.followingCreator}
+                className="min-h-11 px-2 text-sm font-bold text-brand hover:text-brand-dark"
+              >
+                {post.followingCreator ? "Following" : "Follow"}
+              </button>
+            </header>
+            <FeedPhoto
+              post={post}
+              onLike={() => {
+                if (!post.liked) void action(post, "like", true);
+              }}
+            />
+            <div className="px-3 pb-4 sm:px-4">
+              <div className="flex items-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => void action(post, "like", !post.liked)}
+                  aria-label={post.liked ? "Unlike post" : "Like post"}
+                  aria-pressed={post.liked}
+                  className={`flex h-11 w-11 items-center justify-center rounded-full hover:bg-rose-50 ${post.liked ? "text-brand" : "text-slate-800"}`}
+                >
+                  <Heart
+                    size={24}
+                    fill={post.liked ? "currentColor" : "none"}
+                    aria-hidden="true"
+                  />
+                </button>
+                <Link
+                  href={`/feed/${encodeURIComponent(post.slug)}#comments`}
+                  aria-label={`View ${post.commentCount} comments`}
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-slate-800 hover:bg-rose-50"
+                >
+                  <MessageCircle size={24} aria-hidden="true" />
+                </Link>
+                <InspirationShareButton
+                  title={post.title}
+                  description={post.caption}
+                  imageUrl={post.imageUrl}
+                  shareUrl={`/feed/${encodeURIComponent(post.slug)}`}
+                  iconOnly
+                />
+                <button
+                  type="button"
+                  onClick={() => void action(post, "save", !post.saved)}
+                  aria-label={post.saved ? "Remove saved post" : "Save post"}
+                  aria-pressed={post.saved}
+                  className={`ml-auto flex h-11 w-11 items-center justify-center rounded-full hover:bg-rose-50 ${post.saved ? "text-brand" : "text-slate-800"}`}
+                >
+                  <Bookmark
+                    size={24}
+                    fill={post.saved ? "currentColor" : "none"}
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+              <p className="px-1 text-sm font-bold text-slate-900">
+                {post.likeCount} {post.likeCount === 1 ? "like" : "likes"}
+              </p>
+              <p className="mt-2 whitespace-pre-line px-1 text-sm leading-6 text-slate-800">
+                <Link href={post.creator.profileUrl} className="mr-2 font-bold">
+                  {post.creator.name}
+                </Link>
+                <Link
+                  href={`/feed/${encodeURIComponent(post.slug)}`}
+                  className="font-semibold"
+                >
+                  {post.title}
+                </Link>{" "}
+                {post.caption}
+              </p>
+              {post.comments.map((comment) => (
+                <p
+                  key={comment.id}
+                  className="mt-1 px-1 text-sm leading-6 text-slate-700"
+                >
+                  <span className="mr-2 font-bold">{comment.authorName}</span>
+                  {comment.body}
+                </p>
+              ))}
+              <Link
+                href={`/feed/${encodeURIComponent(post.slug)}#comments`}
+                className="mt-2 block px-1 text-sm text-slate-500 hover:text-brand"
+              >
+                {post.commentCount
+                  ? `View all ${post.commentCount} comments`
+                  : "View comments"}
+              </Link>
+              <time
+                dateTime={post.publishedAt}
+                className="mt-2 block px-1 text-xs uppercase tracking-wide text-slate-500"
+              >
+                {formatDate(post.publishedAt)}
+              </time>
+              {post.products[0] && (
+                <div className="mt-3 rounded-xl bg-[#fff8fb] p-3 text-sm">
+                  <p className="font-bold text-brand">
+                    Featured product · affiliate link
+                  </p>
+                  <p className="mt-1 font-semibold">{post.products[0].name}</p>
+                  <p className="mt-1 text-slate-600">
+                    {post.products[0].description}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    As an Amazon Associate I earn from qualifying purchases.
+                  </p>
+                  <a
+                    href={post.products[0].trackingUrl}
+                    target="_blank"
+                    rel="sponsored nofollow noopener"
+                    onClick={() =>
+                      trackEvent("affiliate_outbound_click", {
+                        product_id: post.products[0]?.id,
+                        surface: "feed",
+                      })
+                    }
+                    className="mt-2 inline-block font-bold text-brand"
                   >
-                    {post.creator.name}
-                    {post.creator.verified ? (
-                      <span
-                        className="ml-1 text-brand"
-                        aria-label="Verified contractor"
-                      >
-                        ✓
-                      </span>
-                    ) : null}
+                    Shop this look on Amazon.ca
+                  </a>
+                </div>
+              )}
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs font-semibold text-brand">
+                <button
+                  type="button"
+                  onClick={() => getThisLook(post)}
+                  className="py-2 hover:underline"
+                >
+                  Get an estimate for this look
+                </button>
+                <Link href="/create-lead" className="py-2 hover:underline">
+                  Post a project
+                </Link>
+                <Link href="/visualizer" className="py-2 hover:underline">
+                  Try this style
+                </Link>
+                {post.relatedBlogSlug && (
+                  <Link
+                    href={`/blog/${encodeURIComponent(post.relatedBlogSlug)}`}
+                    className="py-2 hover:underline"
+                  >
+                    Read the guide
                   </Link>
-                  <div className="flex shrink-0 items-center gap-1">
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMessage("");
+                    setReportingPostId(
+                      reportingPostId === post.id ? null : post.id,
+                    );
+                    setReportReason("");
+                    setReportDetails("");
+                  }}
+                  aria-expanded={reportingPostId === post.id}
+                  aria-controls={
+                    reportingPostId === post.id
+                      ? `report-form-${post.id}`
+                      : undefined
+                  }
+                  disabled={submittingReport}
+                  className="ml-auto py-2 text-slate-500 hover:text-brand"
+                >
+                  {reportingPostId === post.id ? "Cancel report" : "Report"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void blockCreator(post)}
+                  className="py-2 text-slate-500 hover:text-brand"
+                >
+                  Block
+                </button>
+              </div>
+              {reportingPostId === post.id && (
+                <form
+                  id={`report-form-${post.id}`}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void report(post);
+                  }}
+                  className="mt-3 rounded-xl border border-rose-100 bg-[#fff8fb] p-4"
+                >
+                  <h3 className="font-bold text-slate-900">Report this post</h3>
+                  <label
+                    htmlFor={`report-reason-${post.id}`}
+                    className="mt-3 block text-sm font-semibold"
+                  >
+                    Reason
+                  </label>
+                  <select
+                    id={`report-reason-${post.id}`}
+                    required
+                    value={reportReason}
+                    onChange={(event) => setReportReason(event.target.value)}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-rose-200 bg-white px-3 text-sm"
+                  >
+                    <option value="" disabled>
+                      Choose a reason
+                    </option>
+                    {REPORT_REASONS.map((reason) => (
+                      <option key={reason.value} value={reason.value}>
+                        {reason.label}
+                      </option>
+                    ))}
+                  </select>
+                  <label
+                    htmlFor={`report-details-${post.id}`}
+                    className="mt-3 block text-sm font-semibold"
+                  >
+                    Additional details (optional)
+                  </label>
+                  <textarea
+                    id={`report-details-${post.id}`}
+                    value={reportDetails}
+                    onChange={(event) => setReportDetails(event.target.value)}
+                    maxLength={1000}
+                    rows={3}
+                    className="mt-1 w-full rounded-xl border border-rose-200 bg-white p-3 text-sm"
+                  />
+                  <div className="mt-3 flex justify-end gap-2">
                     <button
                       type="button"
-                      aria-expanded={reportingPostId === post.id}
-                      aria-controls={
-                        reportingPostId === post.id
-                          ? `report-form-${post.id}`
-                          : undefined
-                      }
                       disabled={submittingReport}
                       onClick={() => {
-                        setMessage("");
-                        if (reportingPostId === post.id) {
-                          setReportingPostId(null);
-                          setReportReason("");
-                          setReportDetails("");
-                        } else {
-                          setReportingPostId(post.id);
-                          setReportReason("");
-                          setReportDetails("");
-                        }
+                        setReportingPostId(null);
+                        setReportReason("");
+                        setReportDetails("");
                       }}
-                      className="rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-brand"
+                      className="min-h-11 rounded-full border border-rose-200 px-4 text-sm font-semibold"
                     >
-                      {reportingPostId === post.id ? "Cancel report" : "Report"}
+                      Cancel
                     </button>
                     <button
-                      type="button"
-                      onClick={() => void blockCreator(post)}
-                      className="rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-brand"
+                      type="submit"
+                      disabled={!reportReason || submittingReport}
+                      className="min-h-11 rounded-full bg-brand px-4 text-sm font-bold text-white disabled:opacity-60"
                     >
-                      Block
+                      {submittingReport ? "Sending…" : "Submit report"}
                     </button>
                   </div>
-                </div>
-                {reportingPostId === post.id && (
-                  <form
-                    id={`report-form-${post.id}`}
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void report(post);
-                    }}
-                    className="mb-5 rounded-2xl border border-rose-100 bg-[#fff8fb] p-4"
-                  >
-                    <h3 className="font-bold text-slate-900">
-                      Report this post
-                    </h3>
-                    <label
-                      htmlFor={`report-reason-${post.id}`}
-                      className="mt-3 block text-sm font-semibold text-slate-700"
-                    >
-                      Reason
-                    </label>
-                    <select
-                      id={`report-reason-${post.id}`}
-                      required
-                      value={reportReason}
-                      onChange={(event) => setReportReason(event.target.value)}
-                      className="mt-1 min-h-11 w-full rounded-xl border border-rose-200 bg-white px-3 text-sm text-slate-900"
-                    >
-                      <option value="" disabled>
-                        Choose a reason
-                      </option>
-                      {REPORT_REASONS.map((reason) => (
-                        <option key={reason.value} value={reason.value}>
-                          {reason.label}
-                        </option>
-                      ))}
-                    </select>
-                    <label
-                      htmlFor={`report-details-${post.id}`}
-                      className="mt-3 block text-sm font-semibold text-slate-700"
-                    >
-                      Additional details (optional)
-                    </label>
-                    <textarea
-                      id={`report-details-${post.id}`}
-                      value={reportDetails}
-                      onChange={(event) => setReportDetails(event.target.value)}
-                      maxLength={1000}
-                      rows={3}
-                      className="mt-1 w-full resize-y rounded-xl border border-rose-200 bg-white p-3 text-sm text-slate-900"
-                    />
-                    <div className="mt-3 flex flex-wrap justify-end gap-2">
-                      <button
-                        type="button"
-                        disabled={submittingReport}
-                        onClick={() => {
-                          setReportingPostId(null);
-                          setReportReason("");
-                          setReportDetails("");
-                        }}
-                        className="min-h-11 rounded-full border border-rose-200 px-4 text-sm font-semibold text-slate-700 disabled:opacity-60"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={!reportReason || submittingReport}
-                        className="min-h-11 rounded-full bg-brand px-4 text-sm font-bold text-white disabled:opacity-60"
-                      >
-                        {submittingReport ? "Sending…" : "Submit report"}
-                      </button>
-                    </div>
-                  </form>
-                )}
-                <h2 className="text-2xl font-black leading-tight text-[#260611] sm:text-3xl">
-                  <Link
-                    href={`/feed/${encodeURIComponent(post.slug)}`}
-                    className="hover:text-brand"
-                  >
-                    {post.title}
-                  </Link>
-                </h2>
-                <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600 sm:text-base">
-                  {post.caption}
-                </p>
-
-                {post.products.length > 0 && (
-                  <div className="mt-5 rounded-2xl bg-[#fff8fb] p-4">
-                    <p className="text-xs font-bold uppercase tracking-wide text-brand">
-                      Featured product
-                    </p>
-                    <p className="mt-1 font-bold text-slate-900">
-                      {post.products[0]?.name}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {post.products[0]?.description}
-                    </p>
-                    <p className="mt-2 text-xs text-slate-500">
-                      As an Amazon Associate I earn from qualifying purchases.
-                    </p>
-                    <a
-                      href={post.products[0]?.trackingUrl}
-                      target="_blank"
-                      rel="sponsored nofollow noopener"
-                      onClick={() => trackEvent("affiliate_outbound_click", { product_id: post.products[0]?.id, surface: "feed" })}
-                      className="mt-3 inline-flex rounded-full bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-dark"
-                    >
-                      Shop on Amazon.ca
-                    </a>
-                  </div>
-                )}
-
-                <div className="mt-auto pt-6">
-                  <div className="flex flex-wrap items-center gap-2 border-t border-rose-50 pt-4">
-                    <button
-                      type="button"
-                      onClick={() => void action(post, "like", !post.liked)}
-                      aria-pressed={post.liked}
-                      className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold ${post.liked ? "bg-rose-50 text-brand" : "text-slate-600 hover:bg-rose-50"}`}
-                    >
-                      <Heart
-                        size={18}
-                        fill={post.liked ? "currentColor" : "none"}
-                        aria-hidden="true"
-                      />{" "}
-                      {post.likeCount}
-                    </button>
-                    <Link
-                      href={`/feed/${encodeURIComponent(post.slug)}#comments`}
-                      className="inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold text-slate-600 hover:bg-rose-50"
-                    >
-                      <MessageCircle size={18} aria-hidden="true" />{" "}
-                      {post.commentCount}
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => void action(post, "save", !post.saved)}
-                      aria-pressed={post.saved}
-                      className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold ${post.saved ? "bg-rose-50 text-brand" : "text-slate-600 hover:bg-rose-50"}`}
-                    >
-                      <Bookmark
-                        size={18}
-                        fill={post.saved ? "currentColor" : "none"}
-                        aria-hidden="true"
-                      />{" "}
-                      {post.saved ? "Saved" : "Save"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void action(post, "follow", !post.followingCreator)
-                      }
-                      className="min-h-10 rounded-full px-3 text-sm font-semibold text-slate-600 hover:bg-rose-50"
-                    >
-                      {post.followingCreator ? "Following" : "Follow"}
-                    </button>
-                    <InspirationShareButton
-                      title={post.title}
-                      description={post.caption}
-                      imageUrl={post.imageUrl}
-                      shareUrl={`/feed/${encodeURIComponent(post.slug)}`}
-                    />
-                  </div>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {post.relatedBlogSlug && (
-                      <Link
-                        href={`/blog/${encodeURIComponent(post.relatedBlogSlug)}`}
-                        className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
-                      >
-                        Read the guide
-                      </Link>
-                    )}
-                    <Link
-                      href="/"
-                      className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
-                    >
-                      Get an estimate
-                    </Link>
-                    <Link
-                      href="/visualizer"
-                      className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
-                    >
-                      Try this style
-                    </Link>
-                    <Link
-                      href="/create-lead"
-                      className="rounded-full border border-rose-100 px-4 py-2 text-sm font-bold text-brand hover:bg-rose-50"
-                    >
-                      Post a project
-                    </Link>
-                  </div>
-                </div>
-              </div>
+                </form>
+              )}
+            </div>
           </article>
         ))}
       </div>
-      {hasMore && (
-        <div className="py-8 text-center">
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 rounded-xl border border-rose-200 bg-white p-4 text-center"
+        >
+          <p className="text-sm font-semibold">{error}</p>
+          <button
+            type="button"
+            onClick={() =>
+              void load(
+                posts.length && cursor ? cursor : undefined,
+                !posts.length,
+              )
+            }
+            className="mt-2 font-bold text-brand"
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {cursor && !error && (
+        <div ref={sentinel} className="py-8 text-center">
           <button
             type="button"
             disabled={loadingMore}
-            onClick={() => cursor && void load(cursor)}
-            className="rounded-full bg-brand px-6 py-3 font-bold text-white disabled:opacity-60"
+            onClick={() => void load(cursor)}
+            className="rounded-full border border-rose-200 bg-white px-6 py-3 text-sm font-bold text-brand disabled:opacity-60"
           >
             {loadingMore ? "Loading…" : "Load more inspiration"}
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+function FeedPhoto({ post, onLike }: { post: FeedPost; onLike: () => void }) {
+  const router = useRouter();
+  const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const heartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [heartVisible, setHeartVisible] = useState(false);
+  const href = getInspirationPostImageHref(post);
+
+  useEffect(
+    () => () => {
+      if (navigationTimer.current) clearTimeout(navigationTimer.current);
+      if (heartTimer.current) clearTimeout(heartTimer.current);
+    },
+    [],
+  );
+
+  return (
+    <div className="relative">
+      <Link
+        href={href}
+        className="group relative block aspect-[4/5] touch-manipulation overflow-hidden bg-[#260611]"
+        aria-label={`Open ${post.title}`}
+        onClick={(event) => {
+          if (
+            event.detail === 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.button !== 0
+          )
+            return;
+          event.preventDefault();
+          if (navigationTimer.current) clearTimeout(navigationTimer.current);
+          if (event.detail >= 2) {
+            if (heartTimer.current) clearTimeout(heartTimer.current);
+            setHeartVisible(true);
+            heartTimer.current = setTimeout(() => setHeartVisible(false), 800);
+            onLike();
+          } else {
+            navigationTimer.current = setTimeout(() => router.push(href), 350);
+          }
+        }}
+      >
+        <PhotoWithFallback
+          src={post.imageUrl}
+          alt={post.imageAlt}
+          unoptimized
+          sizes="(max-width: 600px) 100vw, 600px"
+          sourceSet={`${post.imageUrl.replace("?variant=feed", "?variant=feed-small")} 1x, ${post.imageUrl} 2x`}
+          className={post.beforeAfter ? "object-contain" : "object-cover"}
+        />
+        {heartVisible && (
+          <Heart
+            aria-hidden="true"
+            fill="white"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-lg motion-safe:animate-pulse"
+          />
+        )}
+        {(post.aiGenerated || post.beforeAfter) && (
+          <span className="absolute left-3 top-3 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
+            {post.aiGenerated ? "AI-generated concept" : "Before & after"}
+          </span>
+        )}
+        {post.aiGenerated && post.beforeAfter && (
+          <span className="absolute bottom-3 left-3 rounded-full bg-[#260611]/85 px-3 py-1.5 text-xs font-bold text-white">
+            Before &amp; after
+          </span>
+        )}
+      </Link>
+      <InspirationPhotoViewer
+        src={post.imageUrl.replace("?variant=feed", "")}
+        alt={post.imageAlt}
+      />
     </div>
   );
 }
@@ -618,7 +975,7 @@ function CategoryButton({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`min-h-10 rounded-full px-4 text-sm font-semibold transition-colors ${active ? "bg-brand text-white" : "border border-rose-100 bg-white text-slate-700 hover:bg-rose-50 hover:text-brand"}`}
+      className={`min-h-10 rounded-full px-4 text-sm font-semibold ${active ? "bg-brand text-white" : "border border-rose-100 bg-white text-slate-700 hover:bg-rose-50"}`}
     >
       {children}
     </button>
@@ -630,4 +987,15 @@ function categoryLabel(value: string) {
     INSPIRATION_CATEGORIES.find((category) => category.id === value)?.label ||
     "Renovation inspiration"
   );
+}
+
+function formatDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleDateString("en-CA", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
 }
