@@ -1,0 +1,68 @@
+html[data-inspiration-theme="dark"] main[data-inspiration-feed-root] {
+  color-scheme: dark;
+  background-color: #160a10;
+  color: #f9edf2;
+}
+
+html[data-inspiration-theme="dark"] main[data-inspiration-feed-root]
+  :is(
+    [class~="bg-white"],
+    [class~="bg-[#fffafc]"],
+    [class~="bg-[#fff8fb]"],
+    [class~="bg-rose-50"],
+    [class~="bg-[#f7e7ed]"]
+  ) {
+  background-color: #24131b !important;
+}
+
+html[data-inspiration-theme="dark"] main[data-inspiration-feed-root]
+  [class~="bg-[#fffafc]/95"] {
+  background-color: rgb(36 19 27 / 95%) !important;
+}
+
+html[data-inspiration-theme="dark"] main[data-inspiration-feed-root]
+  :is(
+    [class~="text-slate-900"],
+    [class~="text-slate-800"],
+    [class~="text-slate-700"],
+    [class~="text-[#260611]"],
+    [class~="text-ink-900"]
+  ) {
+  color: #f9edf2 !important;
+}
+
+html[data-inspiration-theme="dark"] main[data-inspiration-feed-root]
+  :is([class~="text-slate-600"], [class~="text-slate-500"]) {
+  color: #d3bec8 !important;
+}
+
+html[data-inspiration-theme="dark"] main[data-inspiration-feed-root]
+  :is([class~="text-brand"], [class~="hover:text-brand"]) {
+  color: #f0b5c8 !important;
+}
+
+html[data-inspiration-theme="dark"] main[data-inspiration-feed-root]
+  :is(
+    [class*="border-rose-"],
+    [class*="border-brand/"],
+    [class*="divide-rose-"]
+  ) {
+  border-color: #543342 !important;
+}
+
+html[data-inspiration-theme="dark"] main[data-inspiration-feed-root]
+  :is(input, select, textarea) {
+  border-color: #543342;
+  background-color: #1c0d14;
+  color: #f9edf2;
+}
+
+html[data-inspiration-theme="dark"] nav[aria-label="Feed navigation"] {
+  border-color: #543342 !important;
+  background-color: #24131b !important;
+}
+
+html[data-inspiration-theme="dark"] nav[aria-label="Feed navigation"]
+  :is([class~="text-gray-500"], [class~="hover:text-brand"]) {
+  color: #d3bec8 !important;
+}

@@ -33,6 +33,11 @@ those production facts.
 
 ## Inspiration Feed
 
+- The development workspace now adds a compact settings menu, remembered light/
+  dark/system theme, searchable posts, and Feed-specific controls in the existing
+  mobile navigation. These are code-only changes with no new schema migration;
+  they are not in the Production `live` branch and do not enable either Feed
+  feature flag.
 - The existing `live` implementation already includes the single-image Feed,
   post/detail/creator/blocked pages, homeowner and contractor submissions,
   private Vercel Blob uploads, Sharp WebP normalization, portfolio-photo reuse,

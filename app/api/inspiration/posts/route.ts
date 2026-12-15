@@ -48,6 +48,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const category = request.nextUrl.searchParams.get("category") || "all";
+    const search = request.nextUrl.searchParams.get("q")?.trim() || "";
     const cursor = request.nextUrl.searchParams.get("cursor");
     const creatorId = request.nextUrl.searchParams.get("creator");
     const savedOnly = request.nextUrl.searchParams.get("saved") === "1";
@@ -62,6 +63,12 @@ export async function GET(request: NextRequest) {
     ) {
       return NextResponse.json(
         { error: "Unknown feed category." },
+        { status: 400 },
+      );
+    }
+    if (search.length > 80) {
+      return NextResponse.json(
+        { error: "Search must be 80 characters or fewer." },
         { status: 400 },
       );
     }
@@ -88,7 +95,24 @@ export async function GET(request: NextRequest) {
       publishedAt: { not: null },
       ...reviewedInspirationImageWhere,
       ...(category === "all" ? {} : { category }),
-      ...(creatorId ? { AND: [{ authorId: creatorId }] } : {}),
+      ...(creatorId || search
+        ? {
+            AND: [
+              ...(creatorId ? [{ authorId: creatorId }] : []),
+              ...(search
+                ? [
+                    {
+                      OR: [
+                        { title: { contains: search, mode: "insensitive" as const } },
+                        { caption: { contains: search, mode: "insensitive" as const } },
+                        { imageAlt: { contains: search, mode: "insensitive" as const } },
+                      ],
+                    },
+                  ]
+                : []),
+            ],
+          }
+        : {}),
       ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}),
       ...(followingOnly && viewerId
         ? {

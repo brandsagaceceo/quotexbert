@@ -14,7 +14,7 @@ import {
   saveAssistantEstimatorHandoff,
 } from "@/lib/assistant-visualizer-handoff";
 import { useAuth } from "@clerk/nextjs";
-import { Bookmark, Heart, MessageCircle, Sparkles } from "lucide-react";
+import { Bookmark, Heart, MessageCircle, Search, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
@@ -69,6 +69,8 @@ export default function InspirationFeed({
   const [category, setCategory] = useState("all");
   const [savedOnly, setSavedOnly] = useState(false);
   const [followingOnly, setFollowingOnly] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const [search, setSearch] = useState("");
   const [collectionId, setCollectionId] = useState("");
   const [collections, setCollections] = useState<{ id: string; name: string; _count: { items: number } }[]>([]);
   const [collectionsAvailable, setCollectionsAvailable] = useState(false);
@@ -90,6 +92,7 @@ export default function InspirationFeed({
   const requestId = useRef(0);
   const collectionRequestId = useRef(0);
   const loadingRef = useRef(false);
+  const restoreScrollY = useRef<number | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const adContext: MarketingAdContext = { placement: "inspiration_feed", specialty: category === "all" ? null : category };
   const promotion = useMarketingAd(adContext);
@@ -142,6 +145,7 @@ export default function InspirationFeed({
       setError("");
       try {
         const params = new URLSearchParams({ category });
+        if (search) params.set("q", search);
         if (nextCursor) params.set("cursor", nextCursor);
         if (creatorId) params.set("creator", creatorId);
         if (savedOnly) params.set("saved", "1");
@@ -179,10 +183,31 @@ export default function InspirationFeed({
         }
       }
     },
-    [category, creatorId, savedOnly, followingOnly, collectionId, userId],
+    [category, creatorId, savedOnly, followingOnly, collectionId, search, userId],
   );
 
   useEffect(() => { setCollectionId(""); }, [userId]);
+
+  useEffect(() => {
+    if (compact || creatorId) return;
+    const savedPosition = Number(sessionStorage.getItem("qx-inspiration-feed-scroll"));
+    if (Number.isFinite(savedPosition) && savedPosition > 0) {
+      restoreScrollY.current = savedPosition;
+    }
+    return () => {
+      sessionStorage.setItem("qx-inspiration-feed-scroll", String(window.scrollY));
+    };
+  }, [compact, creatorId]);
+
+  useEffect(() => {
+    const openSaved = () => {
+      setCategory("all");
+      setFollowingOnly(false);
+      setSavedOnly(true);
+    };
+    window.addEventListener("inspiration:open-saved", openSaved);
+    return () => window.removeEventListener("inspiration:open-saved", openSaved);
+  }, []);
 
   const loadCollections = useCallback(async () => {
     const request = ++collectionRequestId.current;
@@ -234,6 +259,22 @@ export default function InspirationFeed({
       requestId.current++;
     };
   }, [load]);
+
+  useEffect(() => {
+    if (compact || creatorId) return;
+    if (loading || loadingMore || restoreScrollY.current === null) return;
+    const target = restoreScrollY.current;
+    if (
+      cursor &&
+      document.documentElement.scrollHeight < target + window.innerHeight
+    ) {
+      void load(cursor);
+      return;
+    }
+    restoreScrollY.current = null;
+    sessionStorage.removeItem("qx-inspiration-feed-scroll");
+    requestAnimationFrame(() => window.scrollTo({ top: target, behavior: "auto" }));
+  }, [compact, creatorId, cursor, load, loading, loadingMore, posts.length]);
 
   useEffect(() => {
     if (compact || creatorId) return;
@@ -451,7 +492,37 @@ export default function InspirationFeed({
         </p>
       )}
       {!creatorId && !compact && (
-        <div className="sticky top-[64px] z-20 -mx-4 mb-4 overflow-x-auto border-b border-rose-100 bg-[#fffafc]/95 px-4 py-3 backdrop-blur sm:top-[70px] sm:mx-0 sm:rounded-xl sm:border">
+        <form
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setCategory("all");
+            setSavedOnly(false);
+            setFollowingOnly(false);
+            setSearch(searchText.trim().slice(0, 80));
+          }}
+          className="mb-3 flex items-center gap-2 rounded-full border border-rose-100 bg-white px-4 py-1"
+        >
+          <Search size={18} className="shrink-0 text-slate-500" aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search inspiration posts"
+            maxLength={80}
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            placeholder="Search rooms, styles and ideas"
+            className="min-h-10 min-w-0 flex-1 bg-transparent text-sm outline-none"
+          />
+          <button
+            type="submit"
+            className="min-h-10 px-2 text-sm font-bold text-brand"
+          >
+            Search
+          </button>
+        </form>
+      )}
+      {!creatorId && !compact && (
+        <div className="sticky top-0 z-20 -mx-4 mb-4 overflow-x-auto border-b border-rose-100 bg-[#fffafc]/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border">
           <div
             className="flex min-w-max gap-2"
             role="group"
@@ -544,14 +615,18 @@ export default function InspirationFeed({
               ? collectionId ? "No posts in this collection" : "No saved posts yet"
               : followingOnly
                 ? "No posts from followed creators yet"
-                : "Your next idea starts here"}
+                : search
+                  ? "No matching inspiration"
+                  : "Your next idea starts here"}
           </h2>
           <p className="mt-2 text-slate-600">
             {savedOnly
               ? collectionId ? "Add ideas from all saved posts." : "Save ideas to find them here later."
               : followingOnly
                 ? "Follow creators to see their approved posts here."
-                : "Approved renovation inspiration will appear here. Share a finished project while the community grows."}
+                : search
+                  ? "Try another search or choose a different category."
+                  : "Approved renovation inspiration will appear here. Share a finished project while the community grows."}
           </p>
           {!savedOnly && !followingOnly && (
             <Link
@@ -688,7 +763,7 @@ export default function InspirationFeed({
               >
                 {post.commentCount
                   ? `View all ${post.commentCount} comments`
-                  : "View or add a comment"}
+                  : "View comments"}
               </Link>
               <time
                 dateTime={post.publishedAt}
@@ -730,7 +805,7 @@ export default function InspirationFeed({
                   onClick={() => getThisLook(post)}
                   className="py-2 hover:underline"
                 >
-                  Get this look
+                  Get an estimate for this look
                 </button>
                 <Link href="/create-lead" className="py-2 hover:underline">
                   Post a project

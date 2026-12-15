@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import InspirationFeed from "@/components/InspirationFeed";
+import FeedHeaderSettings from "@/components/FeedHeaderSettings";
 
 export const metadata: Metadata = {
   title: "Renovation Inspiration Feed",
@@ -31,29 +32,27 @@ export const metadata: Metadata = {
 
 export default function FeedPage() {
   return (
-    <main className="min-h-screen bg-[#fffafc] px-4 pb-16 pt-5 sm:px-6 sm:pt-8">
+    <main
+      data-inspiration-feed-root
+      className="min-h-screen bg-[#fffafc] px-4 pb-16 pt-5 sm:px-6 sm:pt-8"
+    >
       <div className="mx-auto mb-5 max-w-[600px]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand">
-              QuoteXbert community
+              QuoteXbert Inspiration
             </p>
             <h1 className="mt-1 text-2xl font-black tracking-tight text-ink-900 sm:text-3xl">
-              Renovation inspiration
+              Inspiration
             </h1>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link
-              href="/feed/blocked"
-              className="rounded-full border border-brand/20 bg-white px-3 py-2.5 text-xs font-bold text-brand hover:bg-brand/5"
-            >
-              Blocked creators
-            </Link>
+            <FeedHeaderSettings />
             <Link
               href="/feed/submit"
               className="rounded-full bg-brand px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-dark"
             >
-              Share a project
+              Create post
             </Link>
           </div>
         </div>

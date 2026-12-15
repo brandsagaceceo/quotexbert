@@ -10,15 +10,15 @@ export type ContactContentIssue =
 const EMAIL_PATTERN =
   /[\w.!#$%&'*+/=?^_`{|}~-]+(?:\s*(?:@|\[at\]|\(at\)|\bat\b)\s*)[\w-]+(?:\s*(?:\.|\[dot\]|\(dot\)|\bdot\b)\s*[\w-]+)+/i;
 const PHONE_PATTERN =
-  /(?:\+?1[\s()./-]*)?(?:\(?[2-9]\d{2}\)?[\s./-]*){2}\d{4}\b/;
+  /(?<!\d)(?:\+|00)?(?:\d[\s()./-]*){9,14}\d(?!\d)/;
 const LINK_PATTERN =
-  /(?:https?:\/\/|www\s*\.|(?:[a-z0-9-]+\s*(?:\.|\[dot\]|\(dot\)|\bdot\b)\s*)+(?:com|ca|net|org|io|co|me|biz|info)\b)/i;
+  /(?:https?:\/\/|www\s*\.\s*|\b(?:[a-z0-9-]+\.)+[a-z]{2,63}\b|\b[a-z0-9-]+\s+\.\s+[a-z]{2,63}\b)/i;
 const STREET_ADDRESS_PATTERN =
   /\b\d{1,6}\s+[\p{L}\d.'-]+(?:\s+[\p{L}\d.'-]+){0,4}\s+(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|court|ct|crescent|cr|boulevard|blvd|way|place|pl)\b/iu;
 const CANADIAN_POSTAL_CODE_PATTERN =
   /\b[abceghj-nprstvxy]\d[abceghj-nprstv-z]\s?\d[abceghj-nprstv-z]\d\b/i;
 const CONTACT_REQUEST_PATTERN =
-  /\b(?:call|text|message|dm|email|whatsapp|reach|contact|find)\s+(?:me|us|my|our|them|the owner|the homeowner)\b|\b(?:send|share)\s+(?:me|us)\s+(?:your|their)?\s*(?:number|phone|email|address|contact)\b|\b(?:contact|reach)\s+(?:me|us)\s+(?:at|through|via)\b|\blink\s+in\s+(?:my|our)\s+bio\b/i;
+  /\b(?:call|text|message|dm|email|whatsapp|reach|contact|find|hire|book)\s+(?:me|us|my|our|them|the owner|the homeowner)\b|\b(?:call|text|message|dm|email|whatsapp|reach|contact|hire|book)\s+(?:(?:the|this|that|a)\s+)?(?:contractor|business|company)\s+directly\b|\b(?:send|share)\s+(?:me|us)\s+(?:your|their)?\s*(?:number|phone|email|address|contact)\b|\b(?:contact|reach)\s+(?:me|us)\s+(?:at|through|via)\b|\blink\s+in\s+(?:my|our)\s+bio\b/i;
 const SOCIAL_HANDLE_PATTERN =
   /(?:^|\s)@[a-z0-9_.-]{2,}\b|\b(?:instagram|facebook|tiktok|snapchat|telegram|whatsapp)\s*(?:handle|username|me|us)\b/i;
 
