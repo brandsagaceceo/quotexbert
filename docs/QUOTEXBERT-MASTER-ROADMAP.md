@@ -4,6 +4,44 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
+## Live release status — Feed and Job Board (2026-12-15)
+
+- Production is served by merged commit `899f904a1348768b8d729e819eab3327437e10b1`
+  (Vercel deployment `5x1w78Ns6T5EpCmEUev6dLoCfQdB`, Ready, assigned to
+  `www.quotexbert.com`). The approved gates are on:
+  `INSPIRATION_FEED_ENABLED=true`, `INSPIRATION_DATABASE_READY=true`, and
+  `NEXT_PUBLIC_JOB_BOARD_SOCIAL_MODES_ENABLED=true`. No migration, billing,
+  subscription, balance, or customer-data changes were made for this release.
+- Live checks: homepage and `/feed` load; Feed settings, category/search UI,
+  Following empty state, persisted dark preference, and the dark Feed palette
+  were checked. At a mobile viewport, the Feed shows one five-link navigation;
+  Home returns to the normal contractor navigation. No horizontal overflow was
+  observed. A scroll-restoration check found that leaving at Y=600 and
+  returning reset to the top; a focused fix is prepared in the current branch
+  and awaits release verification. The base Feed schema was already verified
+  against Production; do not repeat that investigation or apply another base
+  Feed migration.
+- The public Feed currently has no approved posts. Six licensed-stock
+  candidates are prepared but remain unsubmitted in
+  `content/inspiration-launch-candidates.json`; owner visual approval and
+  administrator moderation approval are still required. With no posts, live
+  likes, saves, double-tap, share, and image interactions were not exercised.
+- No designated test contractor account and clearly identified test jobs were
+  available for this run. Do not inspect live customer leads or submit test
+  content; authenticated Social, Swipe, Professional, contractor moderation,
+  and anti-solicitation workflows remain unverified.
+- The live approved-product endpoint returned HTTP 200 with zero approved
+  products for the six candidate categories (kitchen, bathroom, basement,
+  deck, living room, and before/after); the Amazon disclosure was present.
+  Publish these candidates without affiliate links unless approved products
+  become available.
+- Keep unapproved pricing and paid services disabled. Remaining pricing
+  decisions are the credit-to-CAD rate, credit-pack sizes/prices, category
+  unlock costs and dollar equivalents, and subscription lead entitlements,
+  limits, and renewal rules. If a critical release issue appears, promote the
+  prior Production deployment from `bfc80bb` and set all three gates to false;
+  no SQL rollback is required.
+
 ## Live feature increment — private project completion
 
 The private contractor project completion workflow extends the existing
@@ -1206,14 +1244,16 @@ disabled until these operational requirements are approved and verified.
   `tag`, for each product; the Production account/tag is unverified. Product
   imagery, buying-guide coverage, full recommendation coverage and dependable
   reporting remain outstanding. No scraping, restricted image rehosting or
-  fabricated product data was added.
-- **Release:** Feature flags, billing, paid generation and Production schema
-  were not changed. On 2026-12-10 the public site returned HTTP 402 with Vercel
-  `DEPLOYMENT_DISABLED`; the latest GitHub-reported successful Production
-  deployment is historical, not proof the current site is available.
-  Deployment and live acceptance remain unverified; verify hosting recovery,
-  migration history, Amazon permissions, analytics configuration and all
-  existing gates before rollout.
+  fabricated product data was added. On 2026-12-15, live Feed lookups for the
+  six starter categories returned no approved products; the Amazon disclosure
+  was present.
+- **Release:** The 2026-12-10 HTTP 402 / `DEPLOYMENT_DISABLED` result is
+  historical and superseded by the verified 2026-12-15 Production deployment
+  `5x1w78Ns6T5EpCmEUev6dLoCfQdB` at `www.quotexbert.com`. Feed and Job Board
+  gates are enabled as approved. Do not rerun the completed base Feed schema
+  investigation or apply a migration for it. Live social-mode and contractor
+  workflow acceptance remains blocked on a designated test account and
+  clearly identified test jobs. Billing and unapproved prices remain disabled.
 
 ## Feature-development priorities — 2026-12-09
 
@@ -1229,8 +1269,8 @@ available.
 | --- | --- | --- |
 | 1 | Unified renovation assistant | **PARTIAL:** Existing `AIAssistantPopup` and `/api/ai/assistant` support role-aware help, photo context, private job drafts and owned estimate, project, job, profile and quote context. This phase adds account-isolated, same-tab chat/notes/attachments/draft continuity, bounded earlier context, role-specific prompts, editable privately saved drafts, explicit contractor AI-credit confirmation and reviewed one-use text handoffs to the existing estimator and visualizer. Homeowners can explicitly attach a saved estimate or generated design to an existing owned project without replacing existing results. Guided AI remains gated. Cross-device conversation history, direct photo transfer and live acceptance testing remain outstanding. |
 | 2 | Advanced photo estimator and finished visualizer | **PARTIAL:** Existing Quick Estimator, photo uploads, `/visualizer`, generation and private Saved Project before/after concepts exist. Deeper workflow integration and advanced estimator/visualizer capabilities remain; image generation and usage limits retain existing controls. |
-| 3 | Renovation Inspiration Feed | **PARTIAL / GATED:** Existing Feed posts, images, comments, likes, saves, follows, moderation and product links are implemented. The Feed remains dependent on existing feature/database flags, approved migration and storage readiness. PR #31's daily bundle automation and its migration are not present on `live`. |
-| 4 | Amazon Associates and affiliate articles | **PARTIAL:** Existing product links, Amazon URL validation/disclosures, affiliate records, Blog and SEO review infrastructure exist. Complete approved product/article workflows and verification without automatically publishing or inventing commissions. |
+| 3 | Renovation Inspiration Feed | **LIVE / ACCEPTANCE PARTIAL:** Production commit `899f904a` has the Feed and Job Board social-mode gates enabled; the page and settings load. The public Feed has no approved posts. Owner visual review and admin moderation are pending; live post actions and contractor restrictions need clearly identified test data/accounts. PR #31's daily bundle automation and migration are not part of this release. |
+| 4 | Amazon Associates and affiliate articles | **PARTIAL / NO APPROVED FEED MATCHES:** The approved-product endpoint returned HTTP 200 and the disclosure, but no approved products for the six starter categories. Keep starter posts free of affiliate links until approved catalogue items are available. Blog/SEO affiliate workflows remain separate and gated. |
 | 5 | Contractor AutoPilot and private virtual office | **PARTIAL / GATED:** Existing AutoPilot settings, conversation replies, usage controls and private drafting groundwork exist. A complete private virtual office is not established; keep automation and paid AI gates unchanged. |
 | 6 | Contractor CRM, scheduling and follow-ups | **PARTIAL:** Existing jobs, conversations, notifications, follow-up cron and gated appointments/calendar export provide a foundation. A full private contractor CRM, customer management and follow-up workflow remain to build. |
 | 7 | Receipt scanning, expenses and job profitability | **NOT IMPLEMENTED:** Stripe receipt links exist, but receipt scanning, expense records and per-job profitability are not established. Reuse existing jobs and contractor ownership; propose schema and spending controls before activation. |
@@ -1833,14 +1873,14 @@ Recommendation: evaluate Terra for routine work and Astra for approved complex t
 
 ## Remaining Batches
 
-- Batch B: Inspiration Feed implementation and release blockers.
+- Batch B: Inspiration Feed release, content approval, and authenticated acceptance.
   - Existing code: `app/feed/page.tsx`, `components/InspirationFeed.tsx`, `app/api/inspiration/posts/route.ts`, `app/api/admin/inspiration`, `lib/inspiration`, `prisma/schema.prisma`.
-  - Status: PARTIAL / BLOCKED
-  - Code complete: Existing feed cards use a vertically stacked, single-image layout sized for mobile and desktop. Before-and-after composite images are preserved uncropped in feed, detail and moderation views, and the submission form clarifies the single-composite-image requirement. The report flow uses an accessible inline form with server-supported reason choices and optional details.
-  - Deployment: Production commit `ffbf744` is Ready. Before-and-after display and submission guidance are locally validated and release-pending; the public Feed remains disabled.
-  - Remaining work: Continue safe UI/privacy fixes. Production migration, recovery point and Blob association are unverified, so database activation and public enablement remain blocked.
-  - Existing safe UI/API: one prominent-image feed, categories, likes, saves, follows, comments, reports, blocks, submissions, moderation and image normalization.
-  - Release blockers: approved exact migration, actual Production database/recovery verification, isolated real Blob verification, and owner approval to enable both `INSPIRATION_FEED_ENABLED` and `INSPIRATION_DATABASE_READY`.
+  - Status: LIVE / MODERATION AND AUTHENTICATED QA OPEN
+  - Deployment: Production commit `899f904a` is assigned to `www.quotexbert.com`; the Feed and Job Board social-mode flags are enabled. The base Feed schema was verified before release; no additional base migration is needed.
+  - Live checks: Single-photo Feed, categories/search UI, settings, dark-theme persistence, and mobile Feed navigation/exit were checked. Mobile Feed scroll restoration failed when returning from Home; a narrow fix is prepared and awaits release verification. The public Feed is empty; post interactions cannot be exercised without approved posts.
+  - Prepared content: Six licensed-stock drafts are in `content/inspiration-launch-candidates.json`, remain unsubmitted, and require owner visual approval plus administrator moderation approval. No AI-generated assets or affiliate links were added.
+  - Remaining work: Run live likes/saves/sharing and contractor submission/moderation checks with approved content and a designated test account. Social, Swipe, and Professional Job Board modes require an authorized test contractor and clearly identified test jobs. The six queried affiliate categories currently have no approved catalogue matches.
+  - Keep advanced galleries gated pending their separate migration approval; keep unapproved credit pricing and paid services disabled.
 - Batch C: Unified AI assistant and existing Saved Projects.
   - Existing code: `components/AIAssistantPopup.tsx`, `app/api/ai/assistant/route.ts`, `lib/ai-assistant.ts`, `app/homeowner/saved-projects`, `app/homeowner/estimates`, `app/ai-quote`.
   - Status: PARTIAL
