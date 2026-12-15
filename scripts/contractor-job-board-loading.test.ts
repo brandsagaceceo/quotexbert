@@ -52,6 +52,7 @@ test("nonempty filtered jobs select the gated discovery view", () => {
   const rendered = vm.runInNewContext(listCode, {
     loading: false, loadError: null, jobs, filteredJobs: jobs,
     socialModesEnabled: true, viewMode: "social",
+    promotion: null, adContext: {},
     JobDiscoveryViews: component, reviewJob: review,
     React: { createElement: (type: unknown, props: unknown) => ({ type, props }) },
   });
