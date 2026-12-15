@@ -42,11 +42,16 @@ function render(authUser: { email: string } | null, authLoading: boolean) {
   return { html: renderToStaticMarkup(React.createElement(Component)), redirects };
 }
 
-test("admin navigation appears after authentication and points to real SEO review", () => {
+test("admin navigation exposes existing production management pages after authentication", () => {
   assert.match(render(null, true).html, /Checking your account/);
   const result = render({ email: "admin@example.invalid" }, false);
   assert.match(result.html, /href="\/admin\/blog\/seo"/);
-  assert.match(result.html, /Blog AI Studio/);
+  assert.match(result.html, /SEO &amp; Blog Studio/);
+  assert.match(result.html, /href="\/admin\/inspiration"/);
+  assert.match(result.html, /Inspiration Feed Moderation/);
+  assert.match(result.html, /href="\/admin\/affiliates"/);
+  assert.match(result.html, /Affiliate Products/);
+  assert.match(result.html, /href="\/admin\/diagnostics"/);
   assert.match(result.html, /href="\/admin\/revenue"/);
   assert.match(result.html, /Revenue Management Centre/);
   assert.doesNotMatch(result.html, /12,450|New kitchen renovation lead posted/);
@@ -55,7 +60,7 @@ test("admin navigation appears after authentication and points to real SEO revie
 
 test("non-admin users are redirected without seeing admin navigation", () => {
   const result = render({ email: "other@example.invalid" }, false);
-  assert.doesNotMatch(result.html, /Blog AI Studio/);
+  assert.doesNotMatch(result.html, /SEO &amp; Blog Studio/);
   assert.deepEqual(result.redirects, ["/"]);
 });
 
