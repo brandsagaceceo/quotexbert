@@ -50,11 +50,25 @@ export default function AdminDashboard() {
       color: "from-green-500 to-green-600"
     },
     {
-      title: "Blog AI Studio",
-      description: "Review, edit and publish approved blog drafts",
+      title: "SEO & Blog Studio",
+      description: "Review articles, scheduling preferences and AI drafting controls",
       href: "/admin/blog/seo",
       icon: Cog6ToothIcon,
       color: "from-brand-dark to-brand"
+    },
+    {
+      title: "Inspiration Feed Moderation",
+      description: "Review posts, image rights, reports and publishing approvals",
+      href: "/admin/inspiration",
+      icon: EyeIcon,
+      color: "from-brand-dark to-brand"
+    },
+    {
+      title: "Affiliate Products",
+      description: "Review product candidates and the approved affiliate catalogue",
+      href: "/admin/affiliates",
+      icon: CurrencyDollarIcon,
+      color: "from-amber-500 to-amber-600"
     },
     {
       title: "Lead Pricing",
@@ -83,6 +97,13 @@ export default function AdminDashboard() {
       href: "/admin/monitoring",
       icon: EyeIcon,
       color: "from-red-500 to-red-600"
+    },
+    {
+      title: "Website Diagnostics",
+      description: "Review current application health and diagnostic checks",
+      href: "/admin/diagnostics",
+      icon: ChartBarIcon,
+      color: "from-slate-600 to-slate-700"
     }
   ];
 

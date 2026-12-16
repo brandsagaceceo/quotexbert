@@ -16,6 +16,8 @@ interface Journey {
   description: string;
   action: string;
   href: string;
+  secondaryAction?: string;
+  secondaryHref?: string;
   photo: StaticImageData;
   alt: string;
   photographer: string;
@@ -83,6 +85,8 @@ const journeys: Journey[] = [
     description: "Explore renovation styles and ideas for your next project.",
     action: "Browse renovation ideas",
     href: "/visualizer-library",
+    secondaryAction: "Explore the Inspiration Feed",
+    secondaryHref: "/feed",
     photo: finishedLivingRoom,
     alt: "A completed contemporary living room with a curved sofa, warm wood stairs and detailed lighting.",
     photographer: "Viaceslav Kat",
@@ -279,6 +283,15 @@ export default function HomepageJourneyCarousel() {
                 <Link href={journey.href} tabIndex={current ? 0 : -1} className={actionClass}>
                   {journey.action}<ArrowRight size={18} className="shrink-0" aria-hidden="true" />
                 </Link>
+                {journey.secondaryAction && journey.secondaryHref && (
+                  <Link
+                    href={journey.secondaryHref}
+                    tabIndex={current ? 0 : -1}
+                    className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full border border-white/70 px-5 py-2.5 text-center text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                  >
+                    {journey.secondaryAction}
+                  </Link>
+                )}
               </div>
             </div>
           );

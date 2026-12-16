@@ -88,6 +88,12 @@ export default function SiteHeader() {
               AI Estimate
             </Link>
             <Link
+              href="/feed"
+              className="text-gray-700 hover:text-brand px-3 py-2 text-sm font-semibold rounded-lg hover:bg-brand/5 transition-colors"
+            >
+              Inspiration Feed
+            </Link>
+            <Link
               href={isContractor ? "/contractor/jobs" : "/create-lead"}
               className="bg-brand hover:bg-brand-dark text-white px-3.5 py-2 rounded-lg text-sm font-bold transition-colors"
             >
@@ -239,6 +245,9 @@ export default function SiteHeader() {
           <nav aria-label="Mobile navigation" className="px-2 pt-2 space-y-0.5">
             <Link href="/" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
               AI Estimate
+            </Link>
+            <Link href="/feed" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
+              Inspiration Feed
             </Link>
             <Link
               href={isContractor ? "/contractor/jobs" : "/create-lead"}
