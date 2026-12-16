@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   findContactContentIssue,
+  isOfficialInspirationPublisher,
   inspirationPublisherName,
   isApprovedAmazonCaUrl,
   isApprovedAmazonTrackingUrl,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/inspiration/feature-flags";
 
 process.env.INSPIRATION_FEED_ENABLED = "true";
+process.env.ADMIN_EMAILS = "editor@quotexbert.com, publisher@quotexbert.com";
 delete process.env.INSPIRATION_DATABASE_READY;
 process.env.VERCEL_ENV = "production";
 assert.equal(isInspirationFeedEnabled(), false);
@@ -102,6 +104,24 @@ assert.equal(
   inspirationPublisherName("admin", null, "Brand"),
   "QuoteXbert Inspiration",
   "admin-curated posts should use the official editorial publisher name",
+);
+assert.equal(
+  inspirationPublisherName(
+    "contractor",
+    "Concret Joe",
+    "Joe",
+    " EDITOR@QuoteXbert.com ",
+  ),
+  "QuoteXbert Inspiration",
+  "configured administrator accounts should use the official publisher identity",
+);
+assert.equal(
+  isOfficialInspirationPublisher("contractor", "publisher@quotexbert.com"),
+  true,
+);
+assert.equal(
+  isOfficialInspirationPublisher("contractor", "customer@example.ca"),
+  false,
 );
 assert.equal(
   inspirationPublisherName("contractor", "Oak & Beam Renovations", "Sam"),

@@ -20,6 +20,7 @@ import {
   downloadPortfolioImage,
 } from "@/lib/inspiration/media";
 import {
+  isOfficialInspirationPublisher,
   inspirationPublisherName,
   isSafeInspirationProduct,
   safeInspirationCreatorName,
@@ -96,9 +97,24 @@ export async function GET(request: NextRequest) {
                 ? [
                     {
                       OR: [
-                        { title: { contains: search, mode: "insensitive" as const } },
-                        { caption: { contains: search, mode: "insensitive" as const } },
-                        { imageAlt: { contains: search, mode: "insensitive" as const } },
+                        {
+                          title: {
+                            contains: search,
+                            mode: "insensitive" as const,
+                          },
+                        },
+                        {
+                          caption: {
+                            contains: search,
+                            mode: "insensitive" as const,
+                          },
+                        },
+                        {
+                          imageAlt: {
+                            contains: search,
+                            mode: "insensitive" as const,
+                          },
+                        },
                       ],
                     },
                   ]
@@ -141,6 +157,7 @@ export async function GET(request: NextRequest) {
             id: true,
             displayName: true,
             role: true,
+            email: true,
             contractorProfile: {
               select: {
                 companyName: true,
@@ -258,9 +275,15 @@ export async function GET(request: NextRequest) {
                 post.author.role,
                 contractor?.companyName,
                 post.author.displayName,
+                post.author.email,
               ),
               profileUrl: `/feed/creators/${encodeURIComponent(post.author.id)}`,
-              verified: contractor?.verified ?? false,
+              verified: isOfficialInspirationPublisher(
+                post.author.role,
+                post.author.email,
+              )
+                ? false
+                : (contractor?.verified ?? false),
             },
             products: post.products
               .map(({ product }) => product)

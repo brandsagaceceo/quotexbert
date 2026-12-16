@@ -1,12 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-
-const ADMIN_EMAILS = (
-  process.env.ADMIN_EMAILS || "brandsagaceo@gmail.com,quotexbert@gmail.com"
-)
-  .split(",")
-  .map((email) => email.trim().toLowerCase())
-  .filter(Boolean);
+import { isConfiguredAdminEmail } from "@/lib/seo/admin-emails";
 
 export async function resolveSeoAdmin() {
   const { userId: clerkUserId } = await auth();
@@ -18,7 +12,7 @@ export async function resolveSeoAdmin() {
     },
     select: { id: true, email: true },
   });
-  if (!user || !ADMIN_EMAILS.includes(user.email.trim().toLowerCase())) {
+  if (!user || !isConfiguredAdminEmail(user.email)) {
     return null;
   }
 
