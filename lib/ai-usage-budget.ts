@@ -107,6 +107,14 @@ function seoDraftPricing() {
   return { contextTokens, inputRate, outputRate };
 }
 
+export function isSeoDraftBudgetConfigured(): boolean {
+  return (
+    getSeoDraftBudgetLimit() !== null &&
+    seoDraftPricing() !== null &&
+    getGlobalAiDailyRequestLimit() !== null
+  );
+}
+
 function tokenCost(
   inputTokens: number,
   outputTokens: number,
