@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   findContactContentIssue,
+  inspirationPublisherName,
   isApprovedAmazonCaUrl,
   isApprovedAmazonTrackingUrl,
   isSafeInspirationText,
@@ -96,6 +97,16 @@ assert.equal(
   isSafeInspirationText("Oak & Beam Renovations"),
   true,
   "company names without contact information should remain publishable",
+);
+assert.equal(
+  inspirationPublisherName("admin", null, "Brand"),
+  "QuoteXbert Inspiration",
+  "admin-curated posts should use the official editorial publisher name",
+);
+assert.equal(
+  inspirationPublisherName("contractor", "Oak & Beam Renovations", "Sam"),
+  "Oak & Beam Renovations",
+  "contractor posts should retain their approved company identity",
 );
 assert.equal(
   isSafeInspirationText("The kitchen refresh. It feels bright and welcoming."),

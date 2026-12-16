@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSeoAdmin } from "@/lib/seo/admin-auth";
 import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
+import { inspirationPublisherName } from "@/lib/inspiration/safety";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,9 @@ export async function GET() {
                 id: true,
                 role: true,
                 displayName: true,
-                contractorProfile: { select: { companyName: true } },
+                contractorProfile: {
+                  select: { companyName: true, isActive: true },
+                },
               },
             },
             products: {
@@ -154,11 +157,14 @@ export async function GET() {
       posts: posts.map((post) => ({
         ...post,
         previewUrl: `/api/admin/inspiration/posts/${encodeURIComponent(post.id)}/image`,
-        creatorName:
-          (post.author.role === "contractor" &&
-            post.author.contractorProfile?.companyName) ||
-          post.author.displayName ||
-          "QuoteXbert member",
+        creatorName: inspirationPublisherName(
+          post.author.role,
+          post.author.role === "contractor" &&
+            post.author.contractorProfile?.isActive
+            ? post.author.contractorProfile.companyName
+            : null,
+          post.author.displayName,
+        ),
       })),
       reports,
       products,
