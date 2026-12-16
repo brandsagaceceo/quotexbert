@@ -30,7 +30,7 @@ else process.env.QUOTEXBERT_AI_ENABLED = originalFlag;
 
 assert.equal(OPENAI_MODELS.homeownerAssistant, "gpt-6-astra");
 assert.equal(OPENAI_MODELS.quickEstimator, "gpt-4o");
-assert.equal(OPENAI_MODELS.seoDrafting, "gpt-4o-mini");
+assert.equal(OPENAI_MODELS.seoDrafting, "gpt-5.4-mini");
 
 assert.deepEqual(
   parseAssistantChatInput({
