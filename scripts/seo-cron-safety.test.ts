@@ -45,7 +45,10 @@ async function main() {
   const config = JSON.parse(readFileSync("vercel.json", "utf8")) as {
     crons: Array<{ path: string }>;
   };
-  assert.equal(config.crons.some((cron) => cron.path === "/api/cron/seo-drafts"), false);
+  assert.deepEqual(
+    config.crons.find((cron) => cron.path === "/api/cron/seo-drafts"),
+    { path: "/api/cron/seo-drafts", schedule: "0 14 * * 1,3,5" },
+  );
   const originalSecret = process.env.CRON_SECRET;
   const originalFlag = process.env.SEO_DRAFT_AUTOMATION_ENABLED;
   const originalAutoPublishFlag = process.env.SEO_AUTO_PUBLISH_ENABLED;

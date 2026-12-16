@@ -2,8 +2,10 @@ import { blogPostMetadata } from "@/app/blog/blog-metadata";
 import {
   getSeoDraftingClient,
   OPENAI_MODELS,
+  isAiFeatureEnabled,
 } from "@/lib/openai-client";
 import {
+  isSeoDraftBudgetConfigured,
   reserveGlobalAiRequest,
   reserveSeoDraftSpend,
   settleSeoDraftSpend,
@@ -220,8 +222,13 @@ export async function generateNextSeoDraft() {
 }
 
 export function isSeoDraftAutomationEnabled() {
-  // Keep drafting off until a real application-side monetary cap is enforced.
-  return false;
+  return (
+    isAiFeatureEnabled("SEO_DRAFT_AUTOMATION_ENABLED") &&
+    process.env.SEO_DRAFT_BUDGET_APPROVED === "true" &&
+    process.env.SEO_DRAFT_PROVIDER_LIMIT_VERIFIED === "true" &&
+    getSeoDraftingClient() !== null &&
+    isSeoDraftBudgetConfigured()
+  );
 }
 
 export function getNextPublicationSlot(now = new Date()) {

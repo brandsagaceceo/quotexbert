@@ -87,8 +87,10 @@ those production facts.
 
 - Existing implementation: `app\admin\blog`, `app\api\admin\seo-articles`,
   `app\api\cron\seo-drafts`, `lib\seo` and `lib\ai-usage-budget.ts`.
-  The existing cron is Monday, Wednesday and Friday at 14:00 UTC. Drafting is
-  hard-disabled; automatic publication remains disabled.
+  The Vercel cron is scheduled for Monday, Wednesday and Friday at 14:00 UTC.
+  Drafting remains disabled unless all spending safeguards, the dedicated key
+  and explicit approval flags are configured; automatic publication remains
+  disabled.
 - Local PostgreSQL tests cover simultaneous monetary reservations, exhaustion,
   persistent holds, missing usage, reconciliation, month-boundary accounting,
   duplicate slot constraints, admin approval, explicit publication and sitemap
@@ -96,15 +98,17 @@ those production facts.
   Real provider reconciliation, generation-level deduplication and full metadata
   rendering remain outstanding.
 - Before activation, verify a supported model, conservative context/token
-  pricing and dedicated provider key; obtain explicit spending approval. Set
-  `SEO_DRAFT_OPENAI_API_KEY`, `SEO_DRAFT_BUDGET_APPROVED`,
+  pricing and dedicated provider key; obtain explicit spending approval and
+  verify the provider-enforced cap. Set `SEO_DRAFT_AUTOMATION_ENABLED`,
+  `SEO_DRAFT_OPENAI_API_KEY`,
+  `SEO_DRAFT_BUDGET_APPROVED`, `SEO_DRAFT_PROVIDER_LIMIT_VERIFIED`,
   `SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS`,
   `SEO_DRAFT_CONTEXT_WINDOW_TOKENS`,
   `SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION`,
   `SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION`,
   `AI_GLOBAL_DAILY_REQUEST_LIMIT` and `CRON_SECRET` only through authorized
-  configuration. Verify provider limits and billing reconciliation before a
-  separately reviewed change removes the hard block. Keep human approval.
+  configuration. Verify provider limits and billing reconciliation before
+  enabling drafting. Keep human approval before publication.
 - On uncertainty, retain reservations, disable drafting and investigate provider
   billing; do not silently release unknown charges. Existing SEO migration
   history and recovery must be verified before schema changes.

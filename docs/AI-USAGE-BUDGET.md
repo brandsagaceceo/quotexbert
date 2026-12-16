@@ -18,11 +18,12 @@ other existing AI features. It does not replace provider-side spending limits,
 alerts, model-access restrictions, or billing monitoring. Configure those
 controls independently before enabling paid inference.
 
-SEO drafting also requires `SEO_DRAFT_BUDGET_APPROVED=true` and a separate
+SEO drafting also requires `SEO_DRAFT_BUDGET_APPROVED=true`,
+`SEO_DRAFT_PROVIDER_LIMIT_VERIFIED=true`, and a separate
 `SEO_DRAFT_OPENAI_API_KEY`; it will not fall back to `OPENAI_API_KEY` or accept
-the same key. Drafting is currently hard-disabled even if the flags and key are
-set: the required application-side monetary cap has not been verified and
-approved for use.
+the same key. The cron remains fail-closed unless the feature flag, both
+spending approvals, the dedicated key, valid monthly cap and pricing values,
+and the global daily request limit are all configured.
 The draft workflow now includes a persistent, serializable monthly reservation
 ledger in the existing analytics table. It retains the full worst-case request
 reservation for the UTC month; unknown outcomes remain reserved in later months
@@ -39,15 +40,14 @@ maximum possible input. Missing, invalid or exhausted configuration denies
 inference; database errors and unknown provider outcomes retain reservations.
 Reservations cover this dedicated drafting workflow only.
 
-Before removing the hard block, verify the approved model, its prices,
-context limit and supported response format, validate the ledger against a
-real isolated PostgreSQL database including concurrent requests and failures,
-and obtain explicit spending approval. An isolated PostgreSQL test now checks
-concurrent reservations, exhaustion, unresolved holds, reconciliation and
-month-boundary accounting; it does not verify actual provider billing or all
-failure modes. Verify provider billing reconciliation. Then
-configure a provider-enforced monthly hard limit on the dedicated key as an
-additional safeguard. Provider enforcement can lag, so actual spend may
-slightly exceed the configured limit. The approval flag is an operator
-attestation, not verification of either limit. Scheduled public article
-publishing is not enabled by this cron.
+Before enabling drafting, verify the approved model, its prices, context limit
+and supported response format, validate the ledger against a real isolated
+PostgreSQL database including concurrent requests and failures, and obtain
+explicit spending approval. Set `SEO_DRAFT_PROVIDER_LIMIT_VERIFIED=true` only
+after confirming a provider-enforced monthly hard limit on the dedicated key.
+Provider enforcement can lag, so actual spend may slightly exceed the
+configured limit. The verification flag is an operator attestation, not proof
+of provider billing behavior. The isolated PostgreSQL test checks concurrent
+reservations, exhaustion, unresolved holds, reconciliation and month-boundary
+accounting; it does not verify actual provider billing or all failure modes.
+Scheduled public article publishing is not enabled by this cron.

@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
   const shouldDraft = isSeoDraftAutomationEnabled();
   if (!shouldDraft) {
     return NextResponse.json({
-      skipped: "SEO draft automation is disabled; an application-side spending cap is required.",
+      skipped:
+        "SEO draft automation is disabled or its spending safeguards are incomplete.",
     });
   }
 
