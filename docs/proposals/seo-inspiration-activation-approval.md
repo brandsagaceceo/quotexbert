@@ -2,9 +2,13 @@
 
 ## Current state
 
-- The publisher display change in this branch presents admin-curated posts as
-  **QuoteXbert Inspiration** while retaining the authenticated admin as the
-  audit actor. It does not create or rename a user account.
+- The publisher display change was released separately in PR #38 at merge
+  commit `a7c3e1874a6462d3606f727fbca8e41092feaa0a`. Both Vercel Production
+  deployments (`quotexbert` and `quotexbert-production`) completed
+  successfully. Admin-curated posts display as **QuoteXbert Inspiration**
+  while the authenticated admin remains the audit actor; no user account was
+  created or renamed. The live moderation page remains sign-in-gated and is
+  open in Chrome for administrator authentication.
 - The six licensed candidates in
   [`inspiration-launch-candidates.json`](../../content/inspiration-launch-candidates.json)
   are prepared offline, not submitted, and not published. Submission requires
