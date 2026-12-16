@@ -22,9 +22,9 @@
 - The approved-product endpoint returned HTTP 200 with the Amazon disclosure
   and zero approved products for the kitchen, bathroom, basement, deck, living
   room, and before/after categories. The six licensed-stock candidates in
-  `content/inspiration-launch-candidates.json` remain unsubmitted; owner visual
-  approval and administrator moderation approval are required before
-  publication. No AI or affiliate products were used.
+  `content/inspiration-launch-candidates.json` are now in the moderation queue
+  and remain unpublished, pending owner visual approval and administrator
+  moderation approval. No AI or affiliate products were used.
 - The active browser showed an authenticated contractor navigation, but the
   account was not identified as a designated test account. No contractor lead
   data or private messages were opened. Social, Swipe, Professional,

@@ -22,10 +22,11 @@ This is the single development checklist for the existing QuoteXbert platform.
   against Production; do not repeat that investigation or apply another base
   Feed migration.
 - The public Feed currently has no approved posts. Six licensed-stock
-  candidates are prepared but remain unsubmitted in
-  `content/inspiration-launch-candidates.json`; owner visual approval and
-  administrator moderation approval are still required. With no posts, live
-  likes, saves, double-tap, share, and image interactions were not exercised.
+  candidates in `content/inspiration-launch-candidates.json` have been
+  submitted and remain pending moderation; none is published. Owner visual
+  approval and administrator moderation approval are still required. With no
+  approved posts, live likes, saves, double-tap, share, and image interactions
+  were not exercised.
 - No designated test contractor account and clearly identified test jobs were
   available for this run. Do not inspect live customer leads or submit test
   content; authenticated Social, Swipe, Professional, contractor moderation,
@@ -1878,7 +1879,7 @@ Recommendation: evaluate Terra for routine work and Astra for approved complex t
   - Status: LIVE / MODERATION AND AUTHENTICATED QA OPEN
   - Deployment: Production commit `899f904a` is assigned to `www.quotexbert.com`; the Feed and Job Board social-mode flags are enabled. The base Feed schema was verified before release; no additional base migration is needed.
   - Live checks: Single-photo Feed, categories/search UI, settings, dark-theme persistence, and mobile Feed navigation/exit were checked. Mobile Feed scroll restoration failed when returning from Home; a narrow fix is prepared and awaits release verification. The public Feed is empty; post interactions cannot be exercised without approved posts.
-  - Prepared content: Six licensed-stock drafts are in `content/inspiration-launch-candidates.json`, remain unsubmitted, and require owner visual approval plus administrator moderation approval. No AI-generated assets or affiliate links were added.
+  - Prepared content: Six licensed-stock drafts in `content/inspiration-launch-candidates.json` have been submitted to the moderation queue and remain unpublished, pending owner visual approval and administrator moderation approval. No AI-generated assets or affiliate links were added.
   - Remaining work: Run live likes/saves/sharing and contractor submission/moderation checks with approved content and a designated test account. Social, Swipe, and Professional Job Board modes require an authorized test contractor and clearly identified test jobs. The six queried affiliate categories currently have no approved catalogue matches.
   - Keep advanced galleries gated pending their separate migration approval; keep unapproved credit pricing and paid services disabled.
 - Batch C: Unified AI assistant and existing Saved Projects.

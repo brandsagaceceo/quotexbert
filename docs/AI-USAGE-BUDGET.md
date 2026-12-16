@@ -65,13 +65,13 @@ uplift: 272,000 input tokens, 825,000 USD micros per million input tokens, and
 against the provider's current pricing and deployment region before enabling the
 feature. Scheduled publication is separately gated by its production flags,
 database setting, and per-article approval and schedule authorization. The
-proposed CAD $20 monthly amount uses the prior Bank of Canada reference rate
+proposed CAD $5 monthly amount uses the prior Bank of Canada reference rate
 of USD $1 = CAD $1.4412 plus a 20% adverse-FX allowance, or CAD $1.72944 per
-USD. The USD ceiling is $11.564437, rounded down to
-`SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=11560000` (USD $11.56; CAD $19.9923264
-at the buffered rate). A provider hard limit of no more than USD $11.00 is
-proposed as an additional buffer, not verified or approved. Provider-side
-limits can lag and may slightly exceed their configured value.
+USD. The exact USD ceiling is $2.891109; round down to
+`SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=2890000` (USD $2.89; CAD $4.9980816 at
+the buffered rate). A provider hard limit of no more than USD $2.75 is proposed
+as an additional buffer, not verified or approved. Provider-side limits can
+lag and may slightly exceed their configured value.
 
 The `quotexbert-production` Vercel project-variable search returned no `SEO_`
 matches across its project environments. The dedicated key, application cap,

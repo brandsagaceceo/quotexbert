@@ -7,16 +7,19 @@
   deployments (`quotexbert` and `quotexbert-production`) completed
   successfully. Admin-curated posts display as **QuoteXbert Inspiration**
   while the authenticated admin remains the audit actor; no user account was
-  created or renamed. The live moderation page remains sign-in-gated and is
-  open in Chrome for administrator authentication.
+  created or renamed. The moderation page is open with an authenticated
+  administrator session.
+- The public creator-name fix was merged in PR #39 as
+  `d2f583f4100fc80f274185fbb7794bac1e670055`. Both Vercel Production deployment
+  checks were still pending at last check; verify deployment and public Feed
+  endpoints before calling this update live.
 - The six licensed candidates in
   [`inspiration-launch-candidates.json`](../../content/inspiration-launch-candidates.json)
-  are prepared offline, not submitted, and not published. Submission requires
-  an authenticated administrator session. Opening
-  `https://www.quotexbert.com/admin/inspiration` redirected to sign-in with
-  that route as the return destination. No login, submission, approval, or
-  publication was performed; the page is open for the administrator to
-  authenticate.
+  were submitted through the authenticated moderation form and are pending
+  review, not published. Their post IDs are recorded in that JSON. The owner
+  must visually approve each image and caption; an administrator must then
+  complete the existing image-rights and anti-solicitation review before
+  publishing.
 - The nine concepts below are text prompts only. No images were generated,
   no provider was called, and no generation cost was incurred.
 - SEO draft generation now has a fail-closed configuration gate and uses
@@ -32,8 +35,10 @@
   created without customer rows and set to expire after one day.
 - Neon’s historical preview now resolves to Dec 15, 2026 7:58 pm (EST) on the
   disposable rehearsal branch; the public schema preview at that point shows
-  no tables. No restore was performed. A restore replaces branch data and
-  schema, so the final restore action still requires explicit confirmation.
+  no tables. No restore was performed. The user authorized restoring only this
+  disposable branch to that point; execution is blocked because the available
+  Neon Console session is signed out. A restore replaces that branch's data and
+  schema. Never restore Production.
 - In the `quotexbert-production` Vercel project, the Production environment
   has `AI_GLOBAL_DAILY_REQUEST_LIMIT` and `CRON_SECRET` entries. Their values
   remain masked; the daily limit’s value could not be verified because Vercel
@@ -45,8 +50,9 @@
   covered concurrent reservations and reservation reconciliation; the
   expected unresolved-usage warning was emitted. No production database was
   touched.
-- No production database, Vercel environment variable, article, or Feed record
-  has been changed. No price, subscription, or customer balance was touched.
+- No production schema, Vercel environment variable, SEO article, price,
+  subscription, or customer balance was changed. Six Feed drafts were created
+  in the moderation queue; none has been approved or published.
 
 ## Feed review candidates
 
@@ -160,13 +166,13 @@ design concept and must not be presented as a completed customer renovation.
 
 ### Drafting and spend controls
 
-The proposed monthly cap is **CAD $20**, not approved spending. The application
+The proposed monthly cap is **CAD $5**, not approved spending. The application
 ledger is denominated in USD micros. Using the Bank of Canada reference rate
 from the prior pricing review, USD $1 = CAD $1.4412, with a 20% adverse-FX
 allowance the buffered rate is CAD $1.72944 per USD. The exact ceiling is USD
-$11.564437; round the application cap down to
-`SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=11560000` (USD $11.56). At the buffered
-rate this is CAD $19.9923264. Reconfirm the exchange rate before activation.
+$2.891109; round the application cap down to
+`SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=2890000` (USD $2.89). At the buffered
+rate this is CAD $4.9980816. Reconfirm the exchange rate before activation.
 
 The [official `gpt-5.4-mini` model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
 lists $0.75/M input and $4.50/M output, a 272,000-token maximum input, and
@@ -178,7 +184,7 @@ the actual account region and current provider pricing before enabling:
 SEO_DRAFT_AUTOMATION_ENABLED=true
 SEO_DRAFT_BUDGET_APPROVED=true
 SEO_DRAFT_OPENAI_API_KEY=<dedicated key; never reuse OPENAI_API_KEY>
-SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=11560000
+SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=2890000
 SEO_DRAFT_CONTEXT_WINDOW_TOKENS=272000
 SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION=825000
 SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION=4950000
@@ -187,7 +193,7 @@ CRON_SECRET=<existing Vercel cron secret; verify it is configured>
 ```
 
 Configure an OpenAI project or API-key **monthly hard spend limit** at no more
-than USD $11.00 as an additional buffer, and verify its actual enforcement
+than USD $2.75 as an additional buffer, and verify its actual enforcement
 setting before enabling. This is a proposed safeguard, not a verified setting
 or spending approval. OpenAI notes that hard-limit enforcement is not
 instantaneous and may slightly exceed the configured amount; exchange-rate and
@@ -225,9 +231,10 @@ Publication remains gated separately by
 `SEO_SCHEDULED_PUBLISHING_LIVE_APPROVED`, the database setting, and an
 administrator's approval plus explicit per-article schedule authorization.
 The database seed sets `autoPublish=false`, `paused=false`, and `weeklyLimit=3`.
-Keep scheduled-publishing flags disabled and the settings paused until the
-administrator approves the publishing workflow. No article should be generated
-before the spending approval.
+Keep `autoPublish=false` and all scheduled-publishing flags disabled. Require
+administrator approval for each article before publication; do not enable
+automatic publication. No article should be generated before the spending
+approval.
 
 ### Exact additive database change
 
@@ -259,9 +266,10 @@ execution rather than masking partial or drifted schema.
    found the three proposed tables, four non-primary-key indexes, and the safe
    settings row. Neon’s historical preview resolves to Dec 15, 2026 7:58 pm
    (EST) on that branch, where the public schema preview shows no tables.
-   Restoring to that point would replace only the disposable branch's schema
-   and data. Do not execute the restore without explicit confirmation; no
-   restore has occurred.
+   The user authorized restoring only that disposable branch to the exact
+   point. The current Neon Console session is signed out, so the restore has
+   not occurred; authenticate, recheck the selected branch and timestamp, then
+   execute only this disposable-branch restore. Never restore Production.
 4. Only after explicit approval, apply the exact SQL in
    [`seo-publishing-schema.sql`](./seo-publishing-schema.sql) to the confirmed
    production database in one transaction. Verify all columns/indexes and the
@@ -297,9 +305,9 @@ The remaining explicit decisions are:
    production database, after rechecking the snapshot and migration history.
    It creates only `seo_publishing_settings`,
    `seo_publishing_events`, and `seo_content_update_proposals`.
-2. **Draft spending:** approve a CAD $20 monthly ceiling represented by the
-   USD $11.56 application cap above, plus an OpenAI dedicated-key hard monthly
-   limit no higher than USD $11.00. The required key is not configured as a
+2. **Draft spending:** approve a CAD $5 monthly ceiling represented by the
+   USD $2.89 application cap above, plus an OpenAI dedicated-key hard monthly
+   limit no higher than USD $2.75. The required key is not configured as a
    project variable; shared-variable scope and the provider hard-limit setting
    remain unverified. The guarded database test passed, but drafting remains
    disabled pending key, cap, and spending approval.
@@ -310,4 +318,5 @@ The remaining explicit decisions are:
 Automatic publication remains disabled; require administrator review before
 publishing any article. Until the separate approvals and checks above are
 complete, do not apply SQL, set spend-approval flags, generate images or
-articles, schedule public publishing, or submit/publish Feed posts.
+articles, schedule public publishing, or approve/publish the six pending Feed
+drafts.
