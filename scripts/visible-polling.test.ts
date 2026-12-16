@@ -115,3 +115,10 @@ test("inbox and chat wire only non-alert polling to visibility", () => {
     assert.equal(stopped, true);
   }
 });
+
+test("notification bell delegates polling to the visible-page scheduler", () => {
+  const source = fs.readFileSync("components/NotificationBell.tsx", "utf8");
+  assert.match(source, /startVisiblePolling\(fetchNotifications,\s*30000\)/);
+  assert.doesNotMatch(source, /setInterval\(fetchNotifications,\s*30000\)/);
+  assert.match(source, /document\.visibilityState === "visible"\)\s*fetchNotifications\(\)/);
+});
