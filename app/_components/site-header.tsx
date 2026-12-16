@@ -6,6 +6,7 @@ import { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import Logo from "@/components/Logo";
 import NotificationBell from "@/components/NotificationBell";
+import { isAdminUser } from "@/lib/admin-access";
 import { useClerk } from "@clerk/nextjs";
 import { ChevronDown } from "lucide-react";
 
@@ -26,6 +27,13 @@ export default function SiteHeader() {
   const { signOut } = useClerk();
   const headerRef = useRef<HTMLElement>(null);
   const isContractor = isSignedIn && user?.role === "contractor";
+  const workspaceLinks = [
+    ...(isAdminUser(user) ? [{ href: "/admin", label: "Admin Dashboard" }] : []),
+    ...(isContractor ? [{ href: "/contractor/dashboard", label: "Virtual Office" }] : []),
+    ...(isSignedIn && user?.role === "homeowner"
+      ? [{ href: "/homeowner/dashboard", label: "Homeowner Dashboard" }]
+      : []),
+  ];
 
   useEffect(() => {
     function handleClickOutside(e: PointerEvent) {
@@ -171,9 +179,14 @@ export default function SiteHeader() {
                   <div
                     id="desktop-account-menu"
                     hidden={openDropdown !== "account"}
-                    className="absolute top-full right-0 mt-1.5 w-44 bg-white rounded-xl border border-gray-100 shadow-lg py-1.5 z-50"
+                    className="absolute top-full right-0 mt-1.5 w-56 bg-white rounded-xl border border-gray-100 shadow-lg py-1.5 z-50"
                   >
-                    <Link href="/profile" onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-brand/5 hover:text-brand transition-colors">Profile</Link>
+                    {workspaceLinks.map(({ href, label }) => (
+                      <Link key={href} href={href} onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-brand/5 hover:text-brand transition-colors">
+                        {label}
+                      </Link>
+                    ))}
+                    <Link href="/profile" onClick={() => setOpenDropdown(null)} className="block px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-brand/5 hover:text-brand transition-colors">Profile &amp; Settings</Link>
                     <button
                       type="button"
                       onClick={() => { signOut(); setOpenDropdown(null); }}
@@ -296,11 +309,16 @@ export default function SiteHeader() {
             {isSignedIn && user ? (
               <>
                 <p className="px-3 pb-1 text-xs font-semibold text-gray-500">Account</p>
+                {workspaceLinks.map(({ href, label }) => (
+                  <Link key={href} href={href} onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
+                    {label}
+                  </Link>
+                ))}
                 <Link href="/messages" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
                   Messages
                 </Link>
                 <Link href="/profile" onClick={closeMenus} className="block py-3 px-3 text-sm font-semibold text-gray-700 hover:text-brand hover:bg-brand/5 rounded-lg transition-colors">
-                  Profile
+                  Profile &amp; Settings
                 </Link>
                 <button
                   type="button"
