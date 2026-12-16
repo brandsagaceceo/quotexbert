@@ -20,6 +20,7 @@ import {
   downloadPortfolioImage,
 } from "@/lib/inspiration/media";
 import {
+  inspirationPublisherName,
   isSafeInspirationProduct,
   safeInspirationCreatorName,
   safeInspirationText,
@@ -253,7 +254,8 @@ export async function GET(request: NextRequest) {
             publishedAt: post.publishedAt,
             creator: {
               id: post.author.id,
-              name: safeInspirationCreatorName(
+              name: inspirationPublisherName(
+                post.author.role,
                 contractor?.companyName,
                 post.author.displayName,
               ),

@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
 import {
+  inspirationPublisherName,
   isSafeInspirationProduct,
   isSafeInspirationText,
   safeInspirationCreatorName,
@@ -205,7 +206,8 @@ export async function GET(
           publishedAt: post.publishedAt,
           creator: {
             id: post.author.id,
-            name: safeInspirationCreatorName(
+            name: inspirationPublisherName(
+              post.author.role,
               contractor?.companyName,
               post.author.displayName,
             ),
