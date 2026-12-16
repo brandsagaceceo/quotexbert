@@ -56,6 +56,7 @@ export async function PATCH(
         publicationPermissionAt: true,
         clientPermissionAt: true,
         contentType: true,
+        imageRightsSource: true,
       },
     });
     if (!post)
@@ -174,7 +175,11 @@ export async function PATCH(
         where: { id: post.authorId },
         select: { role: true },
       });
-      if (author?.role === "contractor" && !post.clientPermissionAt) {
+      if (
+        author?.role === "contractor" &&
+        post.imageRightsSource === "owned" &&
+        !post.clientPermissionAt
+      ) {
         return NextResponse.json(
           {
             error:
