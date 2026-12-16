@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
 import {
+  isOfficialInspirationPublisher,
   inspirationPublisherName,
   isSafeInspirationProduct,
   isSafeInspirationText,
@@ -61,6 +62,7 @@ export async function GET(
             id: true,
             displayName: true,
             role: true,
+            email: true,
             contractorProfile: {
               select: {
                 companyName: true,
@@ -210,9 +212,15 @@ export async function GET(
               post.author.role,
               contractor?.companyName,
               post.author.displayName,
+              post.author.email,
             ),
             profileUrl: `/feed/creators/${encodeURIComponent(post.author.id)}`,
-            verified: contractor?.verified ?? false,
+            verified: isOfficialInspirationPublisher(
+              post.author.role,
+              post.author.email,
+            )
+              ? false
+              : (contractor?.verified ?? false),
           },
           products: post.products
             .map(({ product }) => product)

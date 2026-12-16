@@ -41,6 +41,7 @@ export async function GET() {
             author: {
               select: {
                 id: true,
+                email: true,
                 role: true,
                 displayName: true,
                 contractorProfile: {
@@ -164,6 +165,7 @@ export async function GET() {
             ? post.author.contractorProfile.companyName
             : null,
           post.author.displayName,
+          post.author.email,
         ),
       })),
       reports,

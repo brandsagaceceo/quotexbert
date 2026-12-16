@@ -1,3 +1,5 @@
+import { isConfiguredAdminEmail } from "@/lib/seo/admin-emails";
+
 export type ContactContentIssue =
   | "email"
   | "phone"
@@ -9,8 +11,7 @@ export type ContactContentIssue =
 
 const EMAIL_PATTERN =
   /[\w.!#$%&'*+/=?^_`{|}~-]+(?:\s*(?:@|\[at\]|\(at\)|\bat\b)\s*)[\w-]+(?:\s*(?:\.|\[dot\]|\(dot\)|\bdot\b)\s*[\w-]+)+/i;
-const PHONE_PATTERN =
-  /(?<!\d)(?:\+|00)?(?:\d[\s()./-]*){9,14}\d(?!\d)/;
+const PHONE_PATTERN = /(?<!\d)(?:\+|00)?(?:\d[\s()./-]*){9,14}\d(?!\d)/;
 const LINK_PATTERN =
   /(?:https?:\/\/|www\s*\.\s*|\b(?:[a-z0-9-]+\.)+[a-z]{2,63}\b|\b[a-z0-9-]+\s+\.\s+[a-z]{2,63}\b)/i;
 const STREET_ADDRESS_PATTERN =
@@ -79,12 +80,22 @@ export function safeInspirationCreatorName(
     : "QuoteXbert member";
 }
 
+export function isOfficialInspirationPublisher(
+  role: string | null | undefined,
+  email: string | null | undefined,
+): boolean {
+  return role === "admin" || isConfiguredAdminEmail(email);
+}
+
 export function inspirationPublisherName(
   role: string | null | undefined,
   companyName: string | null | undefined,
   displayName: string | null | undefined,
+  email?: string | null,
 ): string {
-  if (role === "admin") return "QuoteXbert Inspiration";
+  if (isOfficialInspirationPublisher(role, email)) {
+    return "QuoteXbert Inspiration";
+  }
   return safeInspirationCreatorName(companyName, displayName);
 }
 
