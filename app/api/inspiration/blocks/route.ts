@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAuthUser } from "@/lib/server-auth";
 import { canWriteInspirationContent } from "@/lib/inspiration/feature-flags";
-import { safeInspirationCreatorName } from "@/lib/inspiration/safety";
+import { inspirationPublisherName } from "@/lib/inspiration/safety";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +34,8 @@ export async function GET() {
     return NextResponse.json({
       blocks: blocks.map((block) => ({
         creatorId: block.blockedId,
-        name: safeInspirationCreatorName(
+        name: inspirationPublisherName(
+          block.blocked.role,
           block.blocked.role === "contractor" &&
             block.blocked.contractorProfile?.isActive
             ? block.blocked.contractorProfile.companyName

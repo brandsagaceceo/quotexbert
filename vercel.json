@@ -81,6 +81,14 @@
     {
       "path": "/api/cron/relist-inactive-jobs",
       "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/cron/seo-drafts",
+      "schedule": "0 14 * * 1,3,5"
+    },
+    {
+      "path": "/api/cron/seo-publishing",
+      "schedule": "0 15 * * 1,3,5"
     }
   ]
 }

@@ -101,14 +101,20 @@ const mondayAfterSlot = getNextPublicationSlot(
 assert.equal(mondayAfterSlot.toISOString(), "2026-03-04T14:00:00.000Z");
 
 async function verifyDraftSafety() {
-  const originalFlag = process.env.SEO_DRAFT_AUTOMATION_ENABLED;
-  const originalApproval = process.env.SEO_DRAFT_BUDGET_APPROVED;
-  const originalSharedKey = process.env.OPENAI_API_KEY;
-  const originalDraftKey = process.env.SEO_DRAFT_OPENAI_API_KEY;
+  const envKeys = [
+    "SEO_DRAFT_AUTOMATION_ENABLED",
+    "SEO_DRAFT_BUDGET_APPROVED",
+    "SEO_DRAFT_OPENAI_API_KEY",
+    "OPENAI_API_KEY",
+    "AI_GLOBAL_DAILY_REQUEST_LIMIT",
+    "SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS",
+    "SEO_DRAFT_CONTEXT_WINDOW_TOKENS",
+    "SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION",
+    "SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION",
+  ] as const;
+  const originalEnv = new Map(envKeys.map((key) => [key, process.env[key]]));
   try {
-    delete process.env.SEO_DRAFT_AUTOMATION_ENABLED;
-    delete process.env.SEO_DRAFT_BUDGET_APPROVED;
-    delete process.env.SEO_DRAFT_OPENAI_API_KEY;
+    for (const key of envKeys) delete process.env[key];
     process.env.OPENAI_API_KEY = "test-shared-key";
     assert.equal(isSeoDraftAutomationEnabled(), false);
     process.env.SEO_DRAFT_AUTOMATION_ENABLED = "true";
@@ -119,16 +125,30 @@ async function verifyDraftSafety() {
     process.env.SEO_DRAFT_OPENAI_API_KEY = "test-dedicated-key";
     assert.ok(getSeoDraftingClient());
     assert.equal(isSeoDraftAutomationEnabled(), false);
+
+    process.env.AI_GLOBAL_DAILY_REQUEST_LIMIT = "100";
+    process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = "13877324";
+    process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "272000";
+    process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "825000";
+    process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "4950000";
+    assert.equal(isSeoDraftAutomationEnabled(), true);
+
+    process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "271999";
+    assert.equal(isSeoDraftAutomationEnabled(), false);
+    process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "272000";
+    process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "824999";
+    assert.equal(isSeoDraftAutomationEnabled(), false);
+    process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "825000";
+
+    delete process.env.AI_GLOBAL_DAILY_REQUEST_LIMIT;
+    assert.equal(isSeoDraftAutomationEnabled(), false);
+    delete process.env.SEO_DRAFT_AUTOMATION_ENABLED;
     assert.deepEqual(await generateNextSeoDraft(), { kind: "disabled" });
   } finally {
-    if (originalFlag === undefined) delete process.env.SEO_DRAFT_AUTOMATION_ENABLED;
-    else process.env.SEO_DRAFT_AUTOMATION_ENABLED = originalFlag;
-    if (originalApproval === undefined) delete process.env.SEO_DRAFT_BUDGET_APPROVED;
-    else process.env.SEO_DRAFT_BUDGET_APPROVED = originalApproval;
-    if (originalSharedKey === undefined) delete process.env.OPENAI_API_KEY;
-    else process.env.OPENAI_API_KEY = originalSharedKey;
-    if (originalDraftKey === undefined) delete process.env.SEO_DRAFT_OPENAI_API_KEY;
-    else process.env.SEO_DRAFT_OPENAI_API_KEY = originalDraftKey;
+    for (const [key, value] of originalEnv) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
 }
 

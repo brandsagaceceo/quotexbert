@@ -1,10 +1,13 @@
 # QuoteXbert development handoff
 
-## Current Production release — 2026-12-15
+## Current Production release — 2026-12-16
 
-- Production is served by merged commit `899f904a1348768b8d729e819eab3327437e10b1`
-  (Vercel deployment `5x1w78Ns6T5EpCmEUev6dLoCfQdB`, Ready, assigned to
-  `www.quotexbert.com`). The approved gates are on:
+- The public creator-name fix is merged as
+  `d2f583f4100fc80f274185fbb7794bac1e670055`. The
+  `quotexbert-production` Vercel deployment reports success, while the
+  separate `quotexbert` deployment is still pending. The live public Feed API
+  responds with no published posts, so creator-name and profile rendering
+  cannot yet be runtime-verified. The approved gates are on:
   `INSPIRATION_FEED_ENABLED=true`, `INSPIRATION_DATABASE_READY=true`, and
   `NEXT_PUBLIC_JOB_BOARD_SOCIAL_MODES_ENABLED=true`. No migration, billing,
   subscription, balance, or customer-data changes were made for this release.
@@ -18,13 +21,14 @@
   contractor navigation. Scroll restoration failed after leaving at Y=600 and
   returning from Home; a narrow fix is prepared in the current branch and
   awaits release verification. No approved posts were available, so likes,
-  saves, double-tap, sharing, and image interactions were not tested.
+  saves, double-tap, sharing, image interactions, and public creator-profile
+  rendering were not tested.
 - The approved-product endpoint returned HTTP 200 with the Amazon disclosure
   and zero approved products for the kitchen, bathroom, basement, deck, living
   room, and before/after categories. The six licensed-stock candidates in
-  `content/inspiration-launch-candidates.json` remain unsubmitted; owner visual
-  approval and administrator moderation approval are required before
-  publication. No AI or affiliate products were used.
+  `content/inspiration-launch-candidates.json` are now in the moderation queue
+  and remain unpublished, pending owner visual approval and administrator
+  moderation approval. No AI or affiliate products were used.
 - The active browser showed an authenticated contractor navigation, but the
   account was not identified as a designated test account. No contractor lead
   data or private messages were opened. Social, Swipe, Professional,
@@ -843,7 +847,7 @@ their test cluster stopped; no production migration was run.
 | Area | Built and locally checked | Enabled or production verified |
 | --- | --- | --- |
 | Images | Browser and Sharp server compression for profile, portfolio and Feed display uploads, with a practical 500 KiB target; portfolio upload fixed; loading/failure states on Feed, portfolio and blog images. Lead/evidence originals and logos are preserved. | Production size, quality, browser and storage behavior not verified. Other photo inputs, blog uploads, dedicated thumbnails and broader responsive work remain incomplete. |
-| Inspiration Feed | Existing posts, likes, saves, comments, sharing, categories, moderation and approved product links; new gated approved-post publishing and unpaid curated pending-review drafts. | Production Feed is live under the three approved release gates; its base schema was verified before release. It currently has no approved posts. Six licensed-stock candidates remain unsubmitted for owner visual and administrator moderation approval. Likes/saves and media actions are untested live without posts; text screening cannot replace human image, QR and rights review. Paid generation remains unimplemented. |
+| Inspiration Feed | Existing posts, likes, saves, comments, sharing, categories, moderation and approved product links; new gated approved-post publishing and unpaid curated pending-review drafts. | Production Feed is live under the three approved release gates; its base schema was verified before release. It currently has no approved posts. Six licensed-stock candidates are in the moderation queue, unpublished, and await owner visual and administrator moderation approval. Likes/saves and media actions are untested live without approved posts; text screening cannot replace human image, QR and rights review. Paid generation remains unimplemented. |
 | SEO blogs | Existing GTA/Durham topics, internal links and sitemap; preferences for three, four or five weekday slots, defaulting to Monday/Wednesday/Friday at 14:00 UTC; explicit per-article authorization and gated publication. | No new publishing flag or scheduler was enabled. Paid draft generation remains hard-disabled. The proposed settings/event table SQL is not a production migration; review actual history and definitions, verify backup and obtain approval before any production DDL. Images and live editorial flow remain incomplete. |
 | Amazon Associates | Existing approved catalogue, disclosures and Feed/blog links; category-based visualizer recommendations; optional outbound click events via existing analytics. Clicks are not sales or commissions. | Live Feed lookup returned HTTP 200 with disclosure but zero approved products in the six starter categories. Do not add affiliate links to those posts unless approved products become available. Production tag, analytics and broader product permissions remain unverified; do not scrape or rehost restricted imagery. |
 | Renovation assistant | Existing popup supports homeowner and contractor context, private editable job drafts, explicit confirmations, reviewed text handoffs and attaching owned results to existing projects. | Guided AI and spending retain existing gates. Cross-device conversation history, direct photo handoff and live end-to-end testing remain outstanding. |
@@ -1044,11 +1048,11 @@ Home; the focused fix is prepared but not yet production-verified.
 Search/category UI had no content to filter.
 
 The approved-product endpoint returned HTTP 200 with the Amazon disclosure and
-no approved product matches in the six starter categories. The prepared
-licensed-stock candidates remain unsubmitted and require owner visual approval
-and administrator moderation approval. Do not publish, submit test content, or
-access contractor lead data until the designated test account and test records
-are confirmed.
+no approved product matches in the six starter categories. The six licensed-
+stock candidates are pending in the moderation queue and require owner visual
+approval and administrator moderation approval. Do not publish, submit test
+content, or access contractor lead data until the designated test account and
+test records are confirmed.
 
 Earlier Feed-focused validation remains documented above. See the [master task
 list and release plan](./FEATURE-RELEASE-READINESS.md) for broader coverage and
@@ -1114,8 +1118,8 @@ provider or cloud database was used.
    recovery point.
 2. **Feed:** The Production Feed is enabled under the approved flags and the
    public route loads. No approved posts are published; six licensed-stock
-   candidates remain unsubmitted pending owner visual and administrator
-   moderation approval. Human review of image contact details, QR codes,
+   candidates are pending in the moderation queue and need owner visual and
+   administrator moderation approval. Human review of image contact details, QR codes,
    private information and image rights remains mandatory. Live like/save/media
    actions and contractor posting restrictions remain unverified until there
    are approved posts and a designated test account; do not submit test content

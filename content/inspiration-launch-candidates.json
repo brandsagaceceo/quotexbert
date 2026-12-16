@@ -1,12 +1,13 @@
 {
   "publisher": "QuoteXbert Inspiration",
-  "submissionState": "prepared_offline_not_submitted",
+  "submissionState": "submitted_pending_moderation",
   "moderationRequired": true,
   "affiliateProducts": [],
   "affiliateDisclosure": null,
   "posts": [
     {
       "slug": "modern-kitchen-renovation-inspiration",
+      "postId": "cmxphfc3m0001jx088xa3cz6h",
       "title": "A Brighter, More Modern Kitchen",
       "category": "kitchen-renovation",
       "contentType": "tip",
@@ -23,6 +24,7 @@
     },
     {
       "slug": "luxury-bathroom-renovation-inspiration",
+      "postId": "cmxphfdw80005jx08ytye17aq",
       "title": "A Spa-Like Bathroom Retreat",
       "category": "bathroom-renovation",
       "contentType": "tip",
@@ -39,6 +41,7 @@
     },
     {
       "slug": "finished-basement-inspiration",
+      "postId": "cmxphfg0u0009jx08ryw9nsl6",
       "title": "A Finished Basement for Everyday Living",
       "category": "basement-renovation",
       "contentType": "tip",
@@ -55,6 +58,7 @@
     },
     {
       "slug": "backyard-deck-inspiration",
+      "postId": "cmxphfiem000djx081aawcv50",
       "title": "A Backyard Deck for Relaxed Evenings",
       "category": "decks-fences",
       "contentType": "tip",
@@ -71,6 +75,7 @@
     },
     {
       "slug": "modern-living-room-inspiration",
+      "postId": "cmxphfkmo000hjx0816s3gbcb",
       "title": "A Calm, Modern Living Room",
       "category": "living-room",
       "contentType": "tip",
@@ -87,6 +92,7 @@
     },
     {
       "slug": "renovated-house-facade-before-after",
+      "postId": "cmxphfmdj000ljx08zwk3sb7e",
       "title": "Before & After: A House Facade Restored",
       "category": "before-after",
       "contentType": "before_after",

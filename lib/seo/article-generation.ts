@@ -4,6 +4,8 @@ import {
   OPENAI_MODELS,
 } from "@/lib/openai-client";
 import {
+  getGlobalAiDailyRequestLimit,
+  isSeoDraftBudgetConfigured,
   reserveGlobalAiRequest,
   reserveSeoDraftSpend,
   settleSeoDraftSpend,
@@ -220,8 +222,13 @@ export async function generateNextSeoDraft() {
 }
 
 export function isSeoDraftAutomationEnabled() {
-  // Keep drafting off until a real application-side monetary cap is enforced.
-  return false;
+  return (
+    process.env.SEO_DRAFT_AUTOMATION_ENABLED === "true" &&
+    process.env.SEO_DRAFT_BUDGET_APPROVED === "true" &&
+    getSeoDraftingClient() !== null &&
+    getGlobalAiDailyRequestLimit() !== null &&
+    isSeoDraftBudgetConfigured()
+  );
 }
 
 export function getNextPublicationSlot(now = new Date()) {

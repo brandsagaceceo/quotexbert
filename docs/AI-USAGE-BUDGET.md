@@ -18,11 +18,12 @@ other existing AI features. It does not replace provider-side spending limits,
 alerts, model-access restrictions, or billing monitoring. Configure those
 controls independently before enabling paid inference.
 
-SEO drafting also requires `SEO_DRAFT_BUDGET_APPROVED=true` and a separate
-`SEO_DRAFT_OPENAI_API_KEY`; it will not fall back to `OPENAI_API_KEY` or accept
-the same key. Drafting is currently hard-disabled even if the flags and key are
-set: the required application-side monetary cap has not been verified and
-approved for use.
+SEO drafting also requires `SEO_DRAFT_AUTOMATION_ENABLED=true`,
+`SEO_DRAFT_BUDGET_APPROVED=true`, and a separate `SEO_DRAFT_OPENAI_API_KEY`; it
+will not fall back to `OPENAI_API_KEY` or accept the same key. It remains
+disabled unless the dedicated key, positive monthly cap, model pricing and
+context configuration, and shared daily request limit are all present. Missing
+or invalid configuration fails closed.
 The draft workflow now includes a persistent, serializable monthly reservation
 ledger in the existing analytics table. It retains the full worst-case request
 reservation for the UTC month; unknown outcomes remain reserved in later months
@@ -39,7 +40,7 @@ maximum possible input. Missing, invalid or exhausted configuration denies
 inference; database errors and unknown provider outcomes retain reservations.
 Reservations cover this dedicated drafting workflow only.
 
-Before removing the hard block, verify the approved model, its prices,
+Before enabling drafting, verify the approved model, its prices,
 context limit and supported response format, validate the ledger against a
 real isolated PostgreSQL database including concurrent requests and failures,
 and obtain explicit spending approval. An isolated PostgreSQL test now checks
@@ -51,3 +52,32 @@ additional safeguard. Provider enforcement can lag, so actual spend may
 slightly exceed the configured limit. The approval flag is an operator
 attestation, not verification of either limit. Scheduled public article
 publishing is not enabled by this cron.
+
+The guarded database-backed test was run against the prescribed isolated local
+PostgreSQL cluster with `scripts/local-test-postgres.ps1 -Action start`,
+`-Action migrate`, and `-Action test-budget`. It passed, including concurrency
+and reservation-reconciliation checks; the expected unresolved-usage
+reservation warning was emitted. No production database was touched.
+
+The current proposal uses `gpt-5.4-mini` with a conservative 10% regional-rate
+uplift: 272,000 input tokens, 825,000 USD micros per million input tokens, and
+4,950,000 USD micros per million output tokens. These rates must be rechecked
+against the provider's current pricing and deployment region before enabling the
+feature. Scheduled publication is separately gated by its production flags,
+database setting, and per-article approval and schedule authorization. The
+proposed CAD $5 monthly amount uses the prior Bank of Canada reference rate
+of USD $1 = CAD $1.4412 plus a 20% adverse-FX allowance, or CAD $1.72944 per
+USD. The exact USD ceiling is $2.891109; round down to
+`SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=2890000` (USD $2.89; CAD $4.9980816 at
+the buffered rate). A provider hard limit of no more than USD $2.75 is proposed
+as an additional buffer, not verified or approved. Provider-side limits can
+lag and may slightly exceed their configured value.
+
+The `quotexbert-production` Vercel project-variable search returned no `SEO_`
+matches across its project environments. The dedicated key, application cap,
+model configuration, and SEO feature gates are therefore not configured as
+project variables. The Production entries for `AI_GLOBAL_DAILY_REQUEST_LIMIT`
+and `CRON_SECRET` exist, but their values remain masked; Vercel required
+additional email verification to reveal the daily limit, and that verification
+was not initiated. Shared-variable scope was not verified. Do not treat this
+configuration check as proof that paid drafting is ready.
