@@ -10,9 +10,10 @@
   created or renamed. The moderation page is open with an authenticated
   administrator session.
 - The public creator-name fix was merged in PR #39 as
-  `d2f583f4100fc80f274185fbb7794bac1e670055`. Both Vercel Production deployment
-  checks were still pending at last check; verify deployment and public Feed
-  endpoints before calling this update live.
+  `d2f583f4100fc80f274185fbb7794bac1e670055`. The
+  `quotexbert-production` deployment reports success, and the public Feed API
+  responds, but currently returns no posts; runtime creator/profile rendering
+  remains unverified. The separate `quotexbert` deployment is still pending.
 - The six licensed candidates in
   [`inspiration-launch-candidates.json`](../../content/inspiration-launch-candidates.json)
   were submitted through the authenticated moderation form and are pending
