@@ -7,17 +7,40 @@ import ts from "typescript";
 async function main() {
   const browser = await chromium.launch({
     headless: true,
-    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}),
+    ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+      ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
+      : {}),
   });
   try {
-    const source = readFileSync(join(process.cwd(), "app", "contractor", "dashboard", "page.tsx"), "utf8");
-    const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS } }).outputText;
+    const source = readFileSync(
+      join(process.cwd(), "app", "contractor", "dashboard", "page.tsx"),
+      "utf8",
+    );
+    const compiled = ts.transpileModule(source, {
+      compilerOptions: {
+        jsx: ts.JsxEmit.React,
+        module: ts.ModuleKind.CommonJS,
+      },
+    }).outputText;
     const page = await browser.newPage();
     try {
       await page.setContent('<div id="root"></div>');
-      await page.addScriptTag({ path: join(dirname(require.resolve("react")), "umd", "react.development.js") });
-      await page.addScriptTag({ path: join(dirname(require.resolve("react-dom")), "umd", "react-dom.development.js") });
-      await page.addScriptTag({ content: `
+      await page.addScriptTag({
+        path: join(
+          dirname(require.resolve("react")),
+          "umd",
+          "react.development.js",
+        ),
+      });
+      await page.addScriptTag({
+        path: join(
+          dirname(require.resolve("react-dom")),
+          "umd",
+          "react-dom.development.js",
+        ),
+      });
+      await page.addScriptTag({
+        content: `
         window.fetch = async (url) => {
           if (url.indexOf("/api/contractors/") === 0) return { ok: true, json: async () => ({ success: true, contractor: { companyName: "Sample Renovation", verified: true } }) };
           if (url.indexOf("/api/jobs?") === 0) return { ok: true, json: async () => ({ jobs: [] }) };
@@ -46,9 +69,12 @@ async function main() {
         };
         ${compiled}
         ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(exports.default));
-      ` });
+      `,
+      });
 
-      await page.getByRole("heading", { name: "Contractor Virtual Office" }).waitFor();
+      await page
+        .getByRole("heading", { name: "Contractor Virtual Office" })
+        .waitFor();
       const links = [
         ["CRM & Customer Management", "/contractor/customers"],
         ["Calendar & Appointments", "/contractor/appointments"],
@@ -57,7 +83,9 @@ async function main() {
         ["Job Finances & Receipts", "/profile?tab=accepted-jobs"],
       ];
       for (const [label, href] of links) {
-        const card = page.locator("a").filter({ has: page.getByText(label, { exact: true }) });
+        const card = page
+          .locator("a")
+          .filter({ has: page.getByText(label, { exact: true }) });
         await card.waitFor({ state: "visible" });
         assert.equal(await card.getAttribute("href"), href);
       }
@@ -70,4 +98,7 @@ async function main() {
   }
 }
 
-main().catch((error) => { console.error(error); process.exitCode = 1; });
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
