@@ -134,10 +134,10 @@ async function verifyDraftSafety() {
     assert.equal(isSeoDraftAutomationEnabled(), false);
     assert.deepEqual(await generateNextSeoDraft(), { kind: "disabled" });
 
-    process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = "1000000";
-    process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "128000";
-    process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "150000";
-    process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "600000";
+    process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = "2890000";
+    process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "272000";
+    process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "825000";
+    process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "4950000";
     process.env.AI_GLOBAL_DAILY_REQUEST_LIMIT = "10";
     assert.equal(isSeoDraftAutomationEnabled(), true);
 

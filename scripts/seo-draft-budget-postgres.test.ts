@@ -13,10 +13,10 @@ async function main() {
 
   assert.equal(await prisma.analytics.count({ where: { eventName: "seo_drafting_spend" } }), 0,
     "Use a clean local budget ledger; refusing to alter existing entries");
-  process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = "1500";
-  process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "1000";
-  process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "1000000";
-  process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "1000000";
+  process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = "226875";
+  process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "272000";
+  process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "825000";
+  process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "4950000";
 
   const ownedIds: string[] = [];
   try {
@@ -40,11 +40,11 @@ async function main() {
       where: { id: { in: ownedIds } },
       select: { timestamp: true, eventData: true },
     });
-    assert.equal(summarizeSeoDraftSpend(unresolved, 1500, nextMonth).remainingMicros, 0);
+    assert.equal(summarizeSeoDraftSpend(unresolved, 226875, nextMonth).remainingMicros, 0);
     await settleSeoDraftSpend(reservation, { input_tokens: 100, output_tokens: 50 });
     const budget = await getSeoDraftBudget();
-    assert.equal(budget?.confirmedMicros, 150);
-    assert.equal(budget?.heldMicros, 1500);
+    assert.equal(budget?.confirmedMicros, 330);
+    assert.equal(budget?.heldMicros, 226875);
     assert.equal(budget?.unresolvedCount, 0);
     assert.equal(await reserveSeoDraftSpend(500), null);
 
@@ -52,7 +52,7 @@ async function main() {
       where: { id: { in: ownedIds } },
       select: { timestamp: true, eventData: true },
     });
-    assert.equal(summarizeSeoDraftSpend(entries, 1500, nextMonth).remainingMicros, 1500);
+    assert.equal(summarizeSeoDraftSpend(entries, 226875, nextMonth).remainingMicros, 226875);
     console.log("Isolated PostgreSQL SEO budget concurrency and reconciliation tests passed");
   } finally {
     if (ownedIds.length) {

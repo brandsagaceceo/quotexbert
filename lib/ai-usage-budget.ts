@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 const DAILY_USAGE_EVENT = "ai_application_usage";
 const SEO_SPEND_EVENT = "seo_drafting_spend";
 const MICROS_PER_DOLLAR = 1_000_000;
+const SEO_DRAFT_MIN_INPUT_TOKENS = 272_000;
+const SEO_DRAFT_MIN_INPUT_RATE = 825_000;
+const SEO_DRAFT_MIN_OUTPUT_RATE = 4_950_000;
 
 export type AiUsageFeature =
   | "homeowner_assistant"
@@ -103,7 +106,16 @@ function seoDraftPricing() {
   const outputRate = positiveInteger(
     process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION,
   );
-  if (!contextTokens || !inputRate || !outputRate) return null;
+  if (
+    !contextTokens ||
+    contextTokens < SEO_DRAFT_MIN_INPUT_TOKENS ||
+    !inputRate ||
+    inputRate < SEO_DRAFT_MIN_INPUT_RATE ||
+    !outputRate ||
+    outputRate < SEO_DRAFT_MIN_OUTPUT_RATE
+  ) {
+    return null;
+  }
   return { contextTokens, inputRate, outputRate };
 }
 

@@ -40,6 +40,12 @@ maximum possible input. Missing, invalid or exhausted configuration denies
 inference; database errors and unknown provider outcomes retain reservations.
 Reservations cover this dedicated drafting workflow only.
 
+The approved SEO model is `gpt-5.4-mini`. Its current standard API rates are
+USD $0.75 input and $4.50 output per million tokens. The activation gate
+requires at least 272,000 input tokens, $0.825 input and $4.95 output per
+million tokens, providing a 10% rate allowance. Reconfirm current pricing
+before activation; see the [official model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini).
+
 Before enabling drafting, verify the approved model, its prices, context limit
 and supported response format, validate the ledger against a real isolated
 PostgreSQL database including concurrent requests and failures, and obtain
