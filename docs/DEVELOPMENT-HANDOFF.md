@@ -1,42 +1,59 @@
 # QuoteXbert development handoff
 
-## Current Production release — 2026-12-15
+## Current Production release — 2026-12-16
 
-- Production is served by merged commit `899f904a1348768b8d729e819eab3327437e10b1`
-  (Vercel deployment `5x1w78Ns6T5EpCmEUev6dLoCfQdB`, Ready, assigned to
-  `www.quotexbert.com`). The approved gates are on:
+- The `live` branch now includes PR #35, merge commit
+  `04262196cc9fe58f2e77be1b17a488db24dc9d2c`. Both Vercel project checks
+  passed. The public homepage and `/feed` were opened after the merge and
+  showed the Feed entry points and Feed experience. The three previously
+  approved gates remain the release configuration:
   `INSPIRATION_FEED_ENABLED=true`, `INSPIRATION_DATABASE_READY=true`, and
   `NEXT_PUBLIC_JOB_BOARD_SOCIAL_MODES_ENABLED=true`. No migration, billing,
-  subscription, balance, or customer-data changes were made for this release.
+  subscription, balance, or customer-data changes were made.
 - The base Feed schema was already verified against the actual Production
   database. Do not repeat that investigation or apply another base Feed
   migration.
-- Desktop checks passed for the Feed route, settings, category/search UI,
-  Following empty state, and dark-theme preference persistence/appearance.
-  At a 390px mobile viewport there was no horizontal overflow; the authenticated
-  Feed displayed one five-link navigation, and Home restored the normal
-  contractor navigation. Scroll restoration failed after leaving at Y=600 and
-  returning from Home; a narrow fix is prepared in the current branch and
-  awaits release verification. No approved posts were available, so likes,
-  saves, double-tap, sharing, and image interactions were not tested.
-- The approved-product endpoint returned HTTP 200 with the Amazon disclosure
-  and zero approved products for the kitchen, bathroom, basement, deck, living
-  room, and before/after categories. The six licensed-stock candidates in
-  `content/inspiration-launch-candidates.json` remain unsubmitted; owner visual
-  approval and administrator moderation approval are required before
-  publication. No AI or affiliate products were used.
-- The active browser showed an authenticated contractor navigation, but the
-  account was not identified as a designated test account. No contractor lead
-  data or private messages were opened. Social, Swipe, Professional,
-  contractor anti-solicitation, and moderation workflows remain unverified
-  until an authorized test account and clearly identified test records are
-  available.
+- PR #35 adds the desktop primary-navigation and mobile-menu Feed links, a
+  homepage Feed CTA, and admin shortcuts to existing SEO, Feed moderation,
+  affiliate, and diagnostics routes. On the live mobile homepage the Feed
+  entry appeared once in the menu. On `/feed`, settings and category/search
+  controls rendered at 390px with no horizontal overflow. After hydration, one
+  five-control Feed navigation was present (Home, Feed, Create Post, Messages,
+  Profile), with no normal mobile navigation duplicated inside the Feed.
+  Dark-theme persistence and the PR #34 scroll-restoration fix were verified
+  in the earlier release checks. The current browser was unauthenticated, so
+  role-specific profile destinations and authenticated messaging were not
+  exercised.
+- The public Feed remains empty. The six licensed-stock candidates in
+  `content/inspiration-launch-candidates.json` are prepared but unsubmitted;
+  owner visual approval and administrator moderation approval are still
+  required. The post API currently attributes submissions to the signed-in
+  administrator ("Brand"), so do not publish them as QuoteXbert Inspiration
+  until the official creator identity is resolved. No AI imagery or affiliate
+  products were used. The approved-product endpoint previously returned zero
+  products for these categories.
+- The live `/admin` route only reached its account-checking state in the
+  unauthenticated browser. Admin dashboard shortcuts are included in the
+  release, but authenticated dashboard verification remains outstanding.
+  Social, Swipe, Professional Job Board, moderation, contractor posting
+  restrictions, likes, saves, and post interactions require an authorized
+  test account and clearly identified test records; no customer leads or
+  private messages were opened.
+- SEO drafting and publishing remain disabled: the automation guard is
+  hard-coded off pending an application-side spend cap, and `vercel.json` has
+  no authenticated SEO draft/publish cron schedules. No production SEO
+  migration or configuration was changed. Before activation, approve a
+  finite monthly AI spend cap and review production migration history plus a
+  verified recovery point. The repository migration
+  `prisma/migrations/20261104130000_add_seo_article_workflow/migration.sql`
+  covers `seo_articles`; `SeoPublishingSettings`, `SeoPublishingEvent`, and
+  `SeoContentUpdateProposal` have no corresponding migration SQL in the
+  repository. Production schema status remains unconfirmed.
 - Keep billing and unapproved paid features disabled. Still-unapproved pricing
   decisions: credit-to-CAD conversion; credit-pack sizes/prices; category
   unlock costs and dollar equivalents; subscription lead entitlements, limits,
-  and renewal rules. For a critical regression, promote the prior Production
-  deployment from `bfc80bb` and set all three gates to false; no SQL rollback
-  is required.
+  and renewal rules. For a critical regression, roll back to the previous
+  Production deployment from `1a899355`; no SQL rollback is required.
 
 ## Live continuation — private project completion
 

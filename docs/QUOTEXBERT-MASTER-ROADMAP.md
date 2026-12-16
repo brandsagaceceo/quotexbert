@@ -4,43 +4,55 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
-## Live release status — Feed and Job Board (2026-12-15)
+## Live release status — Feed discovery and admin shortcuts (2026-12-16)
 
-- Production is served by merged commit `899f904a1348768b8d729e819eab3327437e10b1`
-  (Vercel deployment `5x1w78Ns6T5EpCmEUev6dLoCfQdB`, Ready, assigned to
-  `www.quotexbert.com`). The approved gates are on:
+- The `live` branch includes PR #35 at merge commit
+  `04262196cc9fe58f2e77be1b17a488db24dc9d2c`; both Vercel project checks
+  passed. The public homepage and `/feed` were checked after merge. The
+  approved Feed and Job Board gates remain
   `INSPIRATION_FEED_ENABLED=true`, `INSPIRATION_DATABASE_READY=true`, and
-  `NEXT_PUBLIC_JOB_BOARD_SOCIAL_MODES_ENABLED=true`. No migration, billing,
-  subscription, balance, or customer-data changes were made for this release.
-- Live checks: homepage and `/feed` load; Feed settings, category/search UI,
-  Following empty state, persisted dark preference, and the dark Feed palette
-  were checked. At a mobile viewport, the Feed shows one five-link navigation;
-  Home returns to the normal contractor navigation. No horizontal overflow was
-  observed. A scroll-restoration check found that leaving at Y=600 and
-  returning reset to the top; a focused fix is prepared in the current branch
-  and awaits release verification. The base Feed schema was already verified
-  against Production; do not repeat that investigation or apply another base
-  Feed migration.
-- The public Feed currently has no approved posts. Six licensed-stock
-  candidates are prepared but remain unsubmitted in
-  `content/inspiration-launch-candidates.json`; owner visual approval and
-  administrator moderation approval are still required. With no posts, live
-  likes, saves, double-tap, share, and image interactions were not exercised.
-- No designated test contractor account and clearly identified test jobs were
-  available for this run. Do not inspect live customer leads or submit test
-  content; authenticated Social, Swipe, Professional, contractor moderation,
-  and anti-solicitation workflows remain unverified.
-- The live approved-product endpoint returned HTTP 200 with zero approved
-  products for the six candidate categories (kitchen, bathroom, basement,
-  deck, living room, and before/after); the Amazon disclosure was present.
-  Publish these candidates without affiliate links unless approved products
-  become available.
-- Keep unapproved pricing and paid services disabled. Remaining pricing
-  decisions are the credit-to-CAD rate, credit-pack sizes/prices, category
-  unlock costs and dollar equivalents, and subscription lead entitlements,
-  limits, and renewal rules. If a critical release issue appears, promote the
-  prior Production deployment from `bfc80bb` and set all three gates to false;
-  no SQL rollback is required.
+  `NEXT_PUBLIC_JOB_BOARD_SOCIAL_MODES_ENABLED=true`. No production migration,
+  billing, subscription, balance, or customer-data change was made. The base
+  Feed schema was verified previously; do not repeat that investigation or
+  apply another base Feed migration.
+- Discoverability shipped: desktop primary-navigation and mobile-menu Feed
+  links, a homepage Feed CTA, and admin shortcuts to existing SEO, Feed
+  moderation, affiliate, and diagnostics routes. The live mobile homepage
+  displayed one Feed menu entry. The live `/feed` displayed settings,
+  categories, search, For You, Following, and Saved controls. At a 390px
+  viewport, the Feed displayed exactly one five-control bar (Home, Feed, Create
+  Post, Messages, Profile), no duplicate normal mobile navigation, and no
+  horizontal overflow. Earlier release checks verified dark-theme persistence
+  and the PR #34 scroll-restoration fix. This browser was unauthenticated, so
+  authenticated messaging and role-specific profile destinations remain
+  unverified.
+- The public Feed is still empty. Six licensed-stock candidates are prepared
+  in `content/inspiration-launch-candidates.json`, but remain unsubmitted
+  pending owner visual approval and administrator moderation. The current
+  post API assigns authorship to the signed-in administrator ("Brand"); resolve
+  the official QuoteXbert Inspiration identity before publishing under that
+  account. No AI images were generated. No approved Amazon products were
+  available for the candidate categories, so no affiliate links were added.
+- The `/admin` route reached its account-checking state without an authorized
+  login. Admin shortcuts shipped, but authenticated dashboard verification is
+  outstanding. Social, Swipe, and Professional Job Board modes, contractor
+  anti-solicitation, moderation, likes, saves, and other post interactions
+  still need an authorized role-specific test account and clearly identified
+  test records. Do not inspect live customer leads or submit test content.
+- SEO automation is still disabled. Its enablement guard awaits an application
+  spend cap; authenticated SEO draft/publish cron schedules are absent from
+  `vercel.json`. No SEO production migration/configuration was changed. Approve
+  a finite monthly AI spend limit and review production migration history plus
+  a verified recovery point before activation. The existing
+  `20261104130000_add_seo_article_workflow` migration covers `seo_articles`,
+  while `SeoPublishingSettings`, `SeoPublishingEvent`, and
+  `SeoContentUpdateProposal` have no matching migration SQL in this repository;
+  actual production schema status remains unconfirmed.
+- Keep unapproved billing and paid services off. Outstanding pricing decisions:
+  credit-to-CAD conversion; credit-pack sizes/prices; category unlock costs and
+  dollar equivalents; subscription-covered lead entitlements, limits, and
+  renewal rules. For a critical regression, roll back to the previous
+  Production deployment from `1a899355`; no SQL rollback is required.
 
 ## Live feature increment — private project completion
 
