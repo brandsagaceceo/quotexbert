@@ -56,7 +56,7 @@ test("viewport changes enable mobile polling and unsubscribe on cleanup", () => 
   assert.equal(listener, undefined);
 });
 
-for (const endpoint of ["/api/notifications", "/api/threads"]) {
+for (const endpoint of ["/api/threads"]) {
   test(`${endpoint} badge polls only while mobile and signed in`, async () => {
     const { code, dependencies } = effectContaining(endpoint);
     assert.match(dependencies, /\bisMobile\b/);
@@ -65,6 +65,7 @@ for (const endpoint of ["/api/notifications", "/api/threads"]) {
     const listeners = new Map<string, () => void>();
     const context = {
       isMobile: false,
+      isFeedPage: false,
       isSignedIn: true,
       authUser: { id: "user" },
       fetch: async () => {

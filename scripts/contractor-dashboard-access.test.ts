@@ -75,12 +75,13 @@ async function main() {
       await page
         .getByRole("heading", { name: "Contractor Virtual Office" })
         .waitFor();
-      const links = [
+      const links: Array<[string, string]> = [
         ["CRM & Customer Management", "/contractor/customers"],
         ["Calendar & Appointments", "/contractor/appointments"],
         ["Active Projects", "/profile?tab=accepted-jobs"],
         ["Quotes", "/contractor/quotes"],
         ["Job Finances & Receipts", "/profile?tab=accepted-jobs"],
+        ["Credit Balances", "/contractor/subscriptions?tab=credits"],
       ];
       for (const [label, href] of links) {
         const card = page

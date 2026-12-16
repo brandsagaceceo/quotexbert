@@ -3,6 +3,8 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { getNotificationActionUrl } from "@/lib/notification-action-url";
+import { getNotificationDropdownLayout } from "@/lib/notifications/dropdown-layout";
+import { startVisiblePolling } from "@/lib/visible-polling";
 
 interface Notification {
   id: string;
@@ -80,8 +82,8 @@ export default function NotificationBell() {
   useEffect(() => {
     if (!authUser?.id) return;
 
-    fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000);
+    if (document.visibilityState === "visible") fetchNotifications();
+    const stopPolling = startVisiblePolling(fetchNotifications, 30000);
 
     // Sync badge when mark-all-read fires from notifications page
     const handleAllRead = () => {
@@ -91,7 +93,7 @@ export default function NotificationBell() {
     window.addEventListener('notifications:allRead', handleAllRead);
 
     return () => {
-      clearInterval(interval);
+      stopPolling();
       window.removeEventListener('notifications:allRead', handleAllRead);
     };
   }, [authUser?.id]);
@@ -339,23 +341,12 @@ export default function NotificationBell() {
         onClick={() => {
           if (!isOpen && bellRef.current) {
             const rect = bellRef.current.getBoundingClientRect();
-            const dropdownWidth = 384; // w-96
-            // Align right edge of dropdown to right edge of button, but clamp to viewport
-            let right = window.innerWidth - rect.right;
-            if (right < 8) right = 8;
-            // On very small screens, use left-aligned instead
-            const left = rect.left + window.scrollX;
-            const useLeft = rect.right - dropdownWidth < 8;
-            const topPos = rect.bottom + 8;
-            // Reserve space for bottom nav (64px) + safe area (~20px) so popup never runs off screen
-            const maxH = Math.max(200, window.innerHeight - topPos - 84);
-            setDropdownStyle({
-              position: 'fixed',
-              top: topPos,
-              ...(useLeft ? { left: Math.max(8, left) } : { right }),
-              width: Math.min(dropdownWidth, window.innerWidth - 16),
-              maxHeight: maxH,
+            const layout = getNotificationDropdownLayout({
+              buttonRect: rect,
+              viewportWidth: window.innerWidth,
+              viewportHeight: window.innerHeight,
             });
+            setDropdownStyle({ position: "fixed", ...layout });
           }
           setIsOpen(!isOpen);
         }}

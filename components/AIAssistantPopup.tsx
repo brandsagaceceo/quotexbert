@@ -30,6 +30,19 @@ interface GuidedJobDraft {
   photos: string[];
 }
 
+function getAssistantPanelLayout(isMobile: boolean, keyboardOffset: number, viewportHeight: number) {
+  return {
+    bottom: keyboardOffset > 0
+      ? `${keyboardOffset + 8}px`
+      : 'calc(var(--bottom-nav-height, 64px) + env(safe-area-inset-bottom, 0px) + 0.75rem)',
+    maxHeight: keyboardOffset > 0
+      ? `${Math.max(0, viewportHeight - 16)}px`
+      : isMobile
+        ? 'calc(100dvh - var(--bottom-nav-height, 64px) - env(safe-area-inset-bottom, 0px) - 2rem)'
+        : '80vh',
+  };
+}
+
 export default function AIAssistantPopup() {
   const auth = useAuth();
   const { userId, isLoaded } = useClerkAuth();
@@ -56,6 +69,7 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showHelperBubble, setShowHelperBubble] = useState(false);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
+  const [visualViewportHeight, setVisualViewportHeight] = useState(0);
   const [guidedAiEnabled, setGuidedAiEnabled] = useState(false);
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [photoUploadBusy, setPhotoUploadBusy] = useState(false);
@@ -272,7 +286,9 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
     const handleViewportChange = () => {
       const kbHeight = window.innerHeight - vv.height - vv.offsetTop;
       setKeyboardOffset(Math.max(0, kbHeight));
+      setVisualViewportHeight(vv.height);
     };
+    handleViewportChange();
     vv.addEventListener('resize', handleViewportChange);
     vv.addEventListener('scroll', handleViewportChange);
     return () => {
@@ -1158,6 +1174,11 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
 
   if (!sessionReady) return null;
   const projectBrief = buildAssistantProjectBrief(projectNotes, messages);
+  const panelLayout = getAssistantPanelLayout(
+    typeof window !== 'undefined' && window.innerWidth < 768,
+    keyboardOffset,
+    visualViewportHeight || (typeof window !== 'undefined' ? window.innerHeight : 0)
+  );
 
   return (
     <>
@@ -1221,12 +1242,9 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
           id="quotexbert-ai-panel"
           tabIndex={-1}
           ref={chatWindowRef}
-          className="fixed z-50 w-full max-w-sm sm:max-w-md md:max-w-lg lg:w-96 right-0 left-0 sm:left-auto sm:right-4 mx-auto sm:mx-0 bg-white rounded-2xl shadow-2xl border-2 border-rose-200 flex flex-col overflow-hidden"
+          className="fixed z-50 w-auto max-w-sm left-2 right-2 sm:w-full sm:max-w-md md:max-w-lg lg:w-96 sm:left-auto sm:right-4 mx-auto sm:mx-0 bg-white rounded-2xl shadow-2xl border-2 border-rose-200 flex flex-col overflow-hidden"
           style={{
-            maxHeight: '80vh',
-            bottom: keyboardOffset > 0
-              ? `${keyboardOffset + 8}px`
-              : 'calc(var(--bottom-nav-height, 64px) + env(safe-area-inset-bottom, 0px) + 0.75rem)',
+            ...panelLayout,
           }}
         >
           {/* Header */}
@@ -1300,7 +1318,7 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
           )}
 
           {/* Messages */}
-          <div className="flex-1 p-4 space-y-4 overflow-y-auto bg-gradient-to-b from-gray-50 to-white" style={{ minHeight: '120px', maxHeight: 'calc(80vh - 160px)' }}>
+          <div className="min-h-0 flex-1 p-4 space-y-4 overflow-y-auto bg-gradient-to-b from-gray-50 to-white">
             {messages.map((msg, idx) => (
               <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div className={`max-w-[85vw] sm:max-w-[85%] ${msg.role === 'user' ? 'bg-brand text-white' : 'bg-white border-2 border-gray-200'} rounded-2xl p-3 shadow-md`}>

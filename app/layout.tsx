@@ -5,6 +5,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import SiteHeader from "./_components/site-header";
 import SiteFooter from "./_components/site-footer";
 import MobileBottomNav from "@/components/MobileBottomNav";
+import FeedHistoryTracker from "@/components/FeedHistoryTracker";
 import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { ToastProvider } from "@/components/ToastProvider";
 import dynamicImport from "next/dynamic";
@@ -264,6 +265,7 @@ export default async function RootLayout({
         className={`${interSans.variable} ${interMono.variable} antialiased bg-white text-[var(--ink-900)]`}
       >
         <ToastProvider>
+          {!isSensitiveCustomerReview && <FeedHistoryTracker />}
           {!isSensitiveCustomerReview && <GoogleAnalytics
             GA_MEASUREMENT_ID={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID}
             GTM_ID={process.env.NEXT_PUBLIC_GTM_ID}

@@ -12,7 +12,6 @@ import {
   Briefcase,
   User,
   Plus,
-  Bell,
   Sparkles,
   FileEdit,
   X,
@@ -24,7 +23,6 @@ export default function MobileBottomNav() {
   const { isSignedIn, authUser } = useAuth();
   const isFeedPage = pathname === "/feed" || pathname.startsWith("/feed/");
   const [showPostChoice, setShowPostChoice] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -40,32 +38,6 @@ export default function MobileBottomNav() {
   useEffect(() => {
     setShowPostChoice(false);
   }, [pathname]);
-
-  useEffect(() => {
-    if (!isMobile || isFeedPage || !isSignedIn || !authUser?.id) return;
-
-    const fetchUnread = () => {
-      fetch(`/api/notifications?userId=${authUser.id}`)
-        .then((res) => res.json())
-        .then((data) => {
-          // Use server-computed unreadCount directly — avoids being limited by client-side take:100
-          setUnreadCount(data.unreadCount ?? 0);
-        })
-        .catch(() => {});
-    };
-
-    if (document.visibilityState === "visible") fetchUnread();
-    const stopPolling = startVisiblePolling(fetchUnread, 30000);
-
-    // Clear badge immediately when the notifications page marks all as read
-    const handleAllRead = () => setUnreadCount(0);
-    window.addEventListener('notifications:allRead', handleAllRead);
-
-    return () => {
-      stopPolling();
-      window.removeEventListener('notifications:allRead', handleAllRead);
-    };
-  }, [isFeedPage, isMobile, isSignedIn, authUser?.id]);
 
   useEffect(() => {
     if (!isMobile || isFeedPage || !isSignedIn || !authUser?.id) return;
@@ -93,10 +65,6 @@ export default function MobileBottomNav() {
       window.removeEventListener('messages:read', handleMessagesRead);
     };
   }, [isFeedPage, isMobile, isSignedIn, authUser?.id]);
-
-  if (!isSignedIn || !authUser) {
-    return null;
-  }
 
   if (isFeedPage) {
     const profileHref = "/profile";
@@ -127,7 +95,7 @@ export default function MobileBottomNav() {
                 }`}
               >
                 <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                <span className="mt-0.5 text-[9px] font-medium leading-tight">{item.label}</span>
+                <span className="mt-0.5 text-[10px] font-medium leading-tight">{item.label}</span>
               </Link>
             );
           })}
@@ -136,11 +104,15 @@ export default function MobileBottomNav() {
     );
   }
 
+  if (!isSignedIn || !authUser) {
+    return null;
+  }
+
   if (authUser.role === "contractor") {
     const contractorItems = [
       { href: "/", label: "Home", icon: Home, active: pathname === "/" },
       { href: "/contractor/jobs", label: "Jobs", icon: Briefcase, active: pathname.startsWith("/contractor/jobs") },
-      { href: "/notifications", label: "Alerts", icon: Bell, active: pathname === "/notifications", badge: unreadCount },
+      { href: "/feed", label: "Feed", icon: Sparkles, active: false },
       { href: "/messages", label: "Messages", icon: MessageCircle, active: pathname === "/messages", badge: unreadMessageCount },
       { href: "/profile", label: "Profile", icon: User, active: pathname === "/profile" },
     ];
@@ -152,23 +124,28 @@ export default function MobileBottomNav() {
         <div className="grid grid-cols-5 h-11">
           {contractorItems.map((item) => {
             const Icon = item.icon;
+            const badge =
+              "badge" in item && typeof item.badge === "number"
+                ? item.badge
+                : 0;
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={item.active ? "page" : undefined}
                 className={`relative flex flex-col items-center justify-center h-full transition-colors ${
                   item.active ? "text-brand" : "text-gray-500 hover:text-brand"
                 }`}
               >
                 <span className="relative">
                   <Icon className="h-[18px] w-[18px] shrink-0" />
-                  {"badge" in item && item.badge > 0 && (
+                  {badge > 0 && (
                     <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-0.5 flex items-center justify-center bg-rose-600 text-white text-[9px] font-bold rounded-full leading-none">
-                      {item.badge > 99 ? "99+" : item.badge}
+                      {badge > 99 ? "99+" : badge}
                     </span>
                   )}
                 </span>
-                <span className="text-[9px] mt-0.5 font-medium leading-tight">{item.label}</span>
+                <span className="text-[10px] mt-0.5 font-medium leading-tight">{item.label}</span>
               </Link>
             );
           })}
@@ -177,10 +154,10 @@ export default function MobileBottomNav() {
     );
   }
 
-  // Homeowner: Home | Jobs | [Post Job center] | Messages | Profile
+  // Homeowner: Home | Feed | [Post Job center] | Messages | Profile
   const leftItems = [
     { href: "/", label: "Home", icon: Home, active: pathname === "/" },
-    { href: "/notifications", label: "Alerts", icon: Bell, active: pathname === "/notifications", badge: unreadCount },
+    { href: "/feed", label: "Feed", icon: Sparkles, active: false },
   ];
   const rightItems = [
     { href: "/messages", label: "Messages", icon: MessageCircle, active: pathname === "/messages", badge: unreadMessageCount },
@@ -200,19 +177,13 @@ export default function MobileBottomNav() {
             <Link
               key={item.href}
               href={item.href}
+              aria-current={item.active ? "page" : undefined}
               className={`relative flex flex-col items-center justify-center h-full transition-colors ${
                 item.active ? "text-brand" : "text-gray-500 hover:text-brand"
               }`}
             >
-              <span className="relative">
-                <Icon className="h-[18px] w-[18px] shrink-0" />
-                {"badge" in item && item.badge > 0 && (
-                  <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-0.5 flex items-center justify-center bg-rose-600 text-white text-[9px] font-bold rounded-full leading-none">
-                    {item.badge > 99 ? "99+" : item.badge}
-                  </span>
-                )}
-              </span>
-              <span className="text-[9px] mt-0.5 font-medium leading-tight">{item.label}</span>
+              <Icon className="h-[18px] w-[18px] shrink-0" />
+              <span className="text-[10px] mt-0.5 font-medium leading-tight">{item.label}</span>
             </Link>
           );
         })}
@@ -236,23 +207,28 @@ export default function MobileBottomNav() {
         {/* Right two items */}
         {rightItems.map((item) => {
           const Icon = item.icon;
+          const badge =
+            "badge" in item && typeof item.badge === "number"
+              ? item.badge
+              : 0;
           return (
             <Link
               key={item.href}
               href={item.href}
+              aria-current={item.active ? "page" : undefined}
               className={`relative flex flex-col items-center justify-center h-full transition-colors ${
                 item.active ? "text-brand" : "text-gray-500 hover:text-brand"
               }`}
             >
               <span className="relative">
                 <Icon className="h-[18px] w-[18px] shrink-0" />
-                {"badge" in item && item.badge > 0 && (
+                {badge > 0 && (
                   <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-0.5 flex items-center justify-center bg-rose-600 text-white text-[9px] font-bold rounded-full leading-none">
-                    {item.badge > 99 ? "99+" : item.badge}
+                    {badge > 99 ? "99+" : badge}
                   </span>
                 )}
               </span>
-              <span className="text-[9px] mt-0.5 font-medium leading-tight">{item.label}</span>
+              <span className="text-[10px] mt-0.5 font-medium leading-tight">{item.label}</span>
             </Link>
           );
         })}

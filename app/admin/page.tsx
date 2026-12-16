@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { isAdminUser } from "@/lib/admin-access";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-const ADMIN_EMAILS = ['brandsagaceo@gmail.com', 'quotexbert@gmail.com'];
 import LoadingState from "@/components/ui/LoadingState";
 import { 
   ChartBarIcon, 
@@ -22,7 +22,7 @@ export default function AdminDashboard() {
 
   // Guard: only admin emails may access this page
   useEffect(() => {
-    if (!authLoading && (!user || !ADMIN_EMAILS.includes(user.email || ''))) {
+    if (!authLoading && !isAdminUser(user)) {
       router.push('/');
     }
   }, [user, authLoading, router]);
@@ -107,7 +107,7 @@ export default function AdminDashboard() {
     }
   ];
 
-  if (authLoading || !user || !ADMIN_EMAILS.includes(user.email || '')) {
+  if (authLoading || !isAdminUser(user)) {
     return (
       <LoadingState
         fullScreen
