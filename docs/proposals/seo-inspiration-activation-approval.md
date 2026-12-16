@@ -8,13 +8,39 @@
 - The six licensed candidates in
   [`inspiration-launch-candidates.json`](../../content/inspiration-launch-candidates.json)
   are prepared offline, not submitted, and not published. Submission requires
-  an authenticated administrator session. The public admin page rendered its
-  form, but no administrator session was available for a production write.
+  an authenticated administrator session. Opening
+  `https://www.quotexbert.com/admin/inspiration` redirected to sign-in with
+  that route as the return destination. No login, submission, approval, or
+  publication was performed; the page is open for the administrator to
+  authenticate.
 - The nine concepts below are text prompts only. No images were generated,
   no provider was called, and no generation cost was incurred.
 - SEO draft generation now has a fail-closed configuration gate and uses
   `gpt-5.4-mini`. The three weekly cron schedules are prepared in
   [`vercel.json`](../../vercel.json), but this branch is not deployed.
+- A manual Neon production recovery snapshot was created and verified:
+  `production at 2026-12-16 00:56:25 UTC`; it does not expire.
+- The exact SQL below was rehearsed successfully in one transaction on the
+  schema-only disposable Neon branch `seo-ddl-rehearsal-20261215`
+  (`br-ancient-firefly-ah4eqhxu`). Verification found the three proposed
+  tables, four declared non-primary-key indexes, and one settings row with
+  `autoPublish=false`, `paused=false`, and `weeklyLimit=3`. The branch was
+  created without customer rows and set to expire after one day.
+- Neon’s historical preview now resolves to Dec 15, 2026 7:58 pm (EST) on the
+  disposable rehearsal branch; the public schema preview at that point shows
+  no tables. No restore was performed. A restore replaces branch data and
+  schema, so the final restore action still requires explicit confirmation.
+- In the `quotexbert-production` Vercel project, the Production environment
+  has `AI_GLOBAL_DAILY_REQUEST_LIMIT` and `CRON_SECRET` entries. Their values
+  remain masked; the daily limit’s value could not be verified because Vercel
+  required additional email verification. A search of project variables across
+  environments returned no `SEO_` matches. The Shared-variable scope was not
+  verified. No environment variables were changed.
+- The guarded PostgreSQL budget test passed against the isolated local cluster
+  using the existing script’s start, migrate, and test-budget actions. It
+  covered concurrent reservations and reservation reconciliation; the
+  expected unresolved-usage warning was emitted. No production database was
+  touched.
 - No production database, Vercel environment variable, article, or Feed record
   has been changed. No price, subscription, or customer balance was touched.
 
@@ -132,9 +158,11 @@ design concept and must not be presented as a completed customer renovation.
 
 The proposed monthly cap is **CAD $20**, not approved spending. The application
 ledger is denominated in USD micros. Using the Bank of Canada reference rate
-from the prior pricing review, USD $1 = CAD $1.4412, the proposed value is
-`SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=13877324` (USD $13.877324). Reconfirm
-the exchange rate before activation.
+from the prior pricing review, USD $1 = CAD $1.4412, with a 20% adverse-FX
+allowance the buffered rate is CAD $1.72944 per USD. The exact ceiling is USD
+$11.564437; round the application cap down to
+`SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=11560000` (USD $11.56). At the buffered
+rate this is CAD $19.9923264. Reconfirm the exchange rate before activation.
 
 The [official `gpt-5.4-mini` model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
 lists $0.75/M input and $4.50/M output, a 272,000-token maximum input, and
@@ -146,7 +174,7 @@ the actual account region and current provider pricing before enabling:
 SEO_DRAFT_AUTOMATION_ENABLED=true
 SEO_DRAFT_BUDGET_APPROVED=true
 SEO_DRAFT_OPENAI_API_KEY=<dedicated key; never reuse OPENAI_API_KEY>
-SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=13877324
+SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS=11560000
 SEO_DRAFT_CONTEXT_WINDOW_TOKENS=272000
 SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION=825000
 SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION=4950000
@@ -155,17 +183,23 @@ CRON_SECRET=<existing Vercel cron secret; verify it is configured>
 ```
 
 Configure an OpenAI project or API-key **monthly hard spend limit** at no more
-than USD $13.87 (the proposed CAD equivalent rounded down), and verify its
-actual enforcement setting before enabling. OpenAI notes that hard-limit
-enforcement is not instantaneous and may slightly exceed the configured
-amount; exchange-rate and settlement differences also mean this cannot promise
-an exact CAD invoice ceiling. See [OpenAI spend limits](https://developers.openai.com/api/docs/guides/spend-limits).
+than USD $11.00 as an additional buffer, and verify its actual enforcement
+setting before enabling. This is a proposed safeguard, not a verified setting
+or spending approval. OpenAI notes that hard-limit enforcement is not
+instantaneous and may slightly exceed the configured amount; exchange-rate and
+settlement differences also mean this cannot promise an exact CAD invoice
+ceiling. See [OpenAI spend limits](https://developers.openai.com/api/docs/guides/spend-limits).
 
-The two `SEO_DRAFT_*` approval flags must remain `false` or unset until the
-budget and provider-enforced monthly hard limit are explicitly approved and
-configured. The global daily limit is shared with the homeowner assistant:
-inspect its current value and request impact before changing it; this package
-does not propose a new value.
+The project-variable search returned no `SEO_` entries, so the dedicated key,
+application budget, model parameters, and SEO drafting and publishing flags
+are not configured as project variables. Do not enable the two `SEO_DRAFT_*`
+approval flags until the budget and provider-enforced monthly hard limit are
+explicitly approved and configured. The existing
+`AI_GLOBAL_DAILY_REQUEST_LIMIT` and `CRON_SECRET` entries are present in
+Production, but their values are masked; the daily-limit value requires
+additional Vercel email verification and has not been read. The global daily
+limit is shared with the homeowner assistant; retain it and assess its request
+impact before any change. This package proposes no new daily-limit value.
 
 The existing monthly ledger writes reservation events to `analytics`; no
 additional spending-ledger table is proposed. Before migration approval,
@@ -211,15 +245,19 @@ execution rather than masking partial or drifted schema.
 
 1. Confirm the Neon production project, root branch, database, and current
    migration history; do not use `prisma db push`.
-2. In Neon, create a pre-change recovery branch/snapshot from the current
-   production head. Confirm it is visible in the project and has a distinct
-   branch ID/endpoint. On that isolated branch, verify `public.seo_articles`,
-   `public.analytics`, the Feed tables, and the absence of the three proposed
-   SEO tables in the `public` schema. Verify `public.analytics` columns and
-   indexes before considering the SQL.
-3. On a disposable child branch, rehearse the additive SQL, verify the three
-   tables and safe settings row, and rehearse restoring that child to a point
-   before the SQL. Do not rehearse a restore against production.
+2. The manual pre-change Neon production snapshot is verified:
+   `production at 2026-12-16 00:56:25 UTC`, expiry never. Before execution,
+   reconfirm the production project, root branch, database, migration history,
+   and snapshot availability. The production analytics ledger columns and
+   indexes were independently verified earlier; do not alter them.
+3. The exact additive SQL was rehearsed on schema-only disposable branch
+   `seo-ddl-rehearsal-20261215` (`br-ancient-firefly-ah4eqhxu`). Verification
+   found the three proposed tables, four non-primary-key indexes, and the safe
+   settings row. Neon’s historical preview resolves to Dec 15, 2026 7:58 pm
+   (EST) on that branch, where the public schema preview shows no tables.
+   Restoring to that point would replace only the disposable branch's schema
+   and data. Do not execute the restore without explicit confirmation; no
+   restore has occurred.
 4. Only after explicit approval, apply the exact SQL in
    [`seo-publishing-schema.sql`](./seo-publishing-schema.sql) to the confirmed
    production database in one transaction. Verify all columns/indexes and the
@@ -241,21 +279,31 @@ execution rather than masking partial or drifted schema.
 
 Neon's documented restore behavior is linked at
 [Instant restore](https://neon.com/docs/postgres/backup-restore/branch-restore).
-No Neon recovery branch, snapshot, or restore rehearsal has been created or
-verified during this task. That account-specific verification remains a
-pre-migration approval gate.
+The production snapshot, disposable SQL rehearsal, and guarded PostgreSQL
+budget test are verified. The historical point is selected and previewed on
+the disposable branch, but the restore action remains pending explicit
+confirmation. No production migration has been applied.
 
 ## Release approval requested
 
-Approve this package only after reviewing:
+The remaining explicit decisions are:
 
-1. the fail-closed drafting code and the Preview build/test results;
-2. the exact additive SQL and pre-migration Neon recovery evidence;
-3. the CAD $20 monthly draft-spend cap, dedicated provider key, provider-side
-   hard limit, and existing shared daily request limit; and
-4. the release commit and Preview checks produced after this branch is pushed.
+1. **Database:** approve applying the exact transaction in
+   [`seo-publishing-schema.sql`](./seo-publishing-schema.sql) to the confirmed
+   production database, after rechecking the snapshot and migration history.
+   It creates only `seo_publishing_settings`,
+   `seo_publishing_events`, and `seo_content_update_proposals`.
+2. **Draft spending:** approve a CAD $20 monthly ceiling represented by the
+   USD $11.56 application cap above, plus an OpenAI dedicated-key hard monthly
+   limit no higher than USD $11.00. The required key is not configured as a
+   project variable; shared-variable scope and the provider hard-limit setting
+   remain unverified. The guarded database test passed, but drafting remains
+   disabled pending key, cap, and spending approval.
+3. **Deployment:** approve a release only after the current branch has passing
+   Preview checks and a release commit is identified. No production deployment
+   is requested in this package.
 
-Until then, do not apply SQL, set spend-approval flags, generate images or
-articles, schedule public publishing, or publish Feed posts. After release,
-submit the six licensed candidates through the existing moderation form as
-pending drafts; do not publish them without moderator approval.
+Automatic publication remains disabled; require administrator review before
+publishing any article. Until the separate approvals and checks above are
+complete, do not apply SQL, set spend-approval flags, generate images or
+articles, schedule public publishing, or submit/publish Feed posts.
