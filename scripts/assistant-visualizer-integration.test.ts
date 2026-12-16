@@ -120,9 +120,17 @@ test("contractor approves the displayed maximum before the assistant can spend",
 
 test("contractor office navigation gives guidance without AI spending or automatic navigation", async () => {
   for (const [inputValue, href] of [
+    ["Open my Virtual Office", "/contractor/dashboard"],
+    ["How do I set up my contractor profile?", "/profile"],
+    ["Find jobs that fit my service area", "/contractor/jobs"],
+    ["Open my quotes", "/contractor/quotes"],
     ["Open my customers", "/contractor/customers"],
+    ["How can I manage my customers?", "/contractor/customers"],
     ["Open my calendar", "/contractor/appointments"],
+    ["Schedule an appointment", "/contractor/appointments"],
     ["Open my finances", "/profile?tab=accepted-jobs"],
+    ["Open expenses and receipts", "/profile?tab=accepted-jobs"],
+    ["How can I understand project profitability?", "/profile?tab=accepted-jobs"],
     ["Open my AutoPilot settings", "/contractor/settings"],
   ] as const) {
     type Message = { role: string; content: string; actions?: Array<{ href: string }> };
@@ -141,6 +149,56 @@ test("contractor office navigation gives guidance without AI spending or automat
     assert.equal(messages[1]?.actions?.[0]?.href, href);
   }
   assert.equal(getContractorOfficeNavigationIntent("How should I follow up with my customers?"), null);
+});
+
+test("homeowner navigation stays free and routes to existing workflows", async () => {
+  for (const [inputValue, href] of [
+    ["Where can I start a photo estimate?", "/#estimator-tool"],
+    ["Post my renovation job", "/create-lead"],
+    ["Find contractors for my project", "/contractors"],
+    ["How do I compare quotes?", "/homeowner/quotes"],
+    ["Open my saved projects", "/homeowner/saved-projects"],
+    ["Can I view my estimate history?", "/homeowner/estimates"],
+    ["Help me navigate this website", "/#estimator-tool"],
+  ] as const) {
+    type Message = { role: string; content: string; actions?: Array<{ href: string }> };
+    let messages: Message[] = [];
+    const context = {
+      inputValue, assistantPhotos: [], assistantBusy: false, photoUploadBusy: false,
+      isSignedIn: true, authUser: { id: "homeowner-1", role: "homeowner" }, guidedAiEnabled: true, userType: "homeowner",
+      getAssistantNavigationIntent, getContractorOfficeNavigationIntent,
+      setMessages: (update: (previous: Message[]) => Message[]) => { messages = update(messages); },
+      setInputValue: () => {},
+      window: { confirm: () => { throw new Error("Navigation must not request AI spending"); } },
+      fetch: () => { throw new Error("Navigation must not call AI"); },
+    };
+    const { handleSendMessage } = vm.runInNewContext(code, context) as { handleSendMessage: () => Promise<void> };
+    await handleSendMessage();
+    assert.equal(messages[1]?.actions?.[0]?.href, href);
+  }
+});
+
+test("guests are directed to sign in before private homeowner workspaces", async () => {
+  for (const inputValue of [
+    "Open my saved projects",
+    "How do I compare quotes?",
+    "Can I view my estimate history?",
+  ]) {
+    type Message = { role: string; content: string; actions?: Array<{ href: string }> };
+    let messages: Message[] = [];
+    const context = {
+      inputValue, assistantPhotos: [], assistantBusy: false, photoUploadBusy: false,
+      isSignedIn: false, authUser: null, guidedAiEnabled: true, userType: null,
+      getAssistantNavigationIntent, getContractorOfficeNavigationIntent,
+      setMessages: (update: (previous: Message[]) => Message[]) => { messages = update(messages); },
+      setInputValue: () => {},
+      window: { confirm: () => { throw new Error("Navigation must not request AI spending"); } },
+      fetch: () => { throw new Error("Private navigation must not call AI"); },
+    };
+    const { handleSendMessage } = vm.runInNewContext(code, context) as { handleSendMessage: () => Promise<void> };
+    await handleSendMessage();
+    assert.equal(messages[1]?.actions?.[0]?.href, "/sign-in");
+  }
 });
 
 test("shared photo and Passport navigation does not call AI or request credits", async () => {

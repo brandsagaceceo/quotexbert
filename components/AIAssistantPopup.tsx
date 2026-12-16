@@ -290,16 +290,20 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
       actions: isSignedIn 
         ? userType === 'homeowner'
           ? [
-              { label: '📸 Get Instant Quote', href: '/#instant-quote', variant: 'primary' },
+              { label: '📸 Get Instant Quote', href: '/#estimator-tool', variant: 'primary' },
               { label: '📄 Quote Generator', href: '/ai-quote', variant: 'secondary' },
               { label: 'Visualize a Renovation', href: '/visualizer', variant: 'secondary' },
               { label: 'Prepare a Project', href: '/create-lead', variant: 'secondary' },
               { label: '👷 Browse Contractors', href: '/contractors', variant: 'secondary' },
+              { label: 'Saved Projects', href: '/homeowner/saved-projects', variant: 'secondary' },
+              { label: 'Compare Quotes', href: '/homeowner/quotes', variant: 'secondary' },
             ]
           : [
               { label: '📋 Browse Jobs', href: '/contractor/jobs', variant: 'primary' },
+              { label: 'Virtual Office', href: '/contractor/dashboard', variant: 'secondary' },
               { label: '💼 My Profile', href: '/profile', variant: 'secondary' },
               { label: 'Manage Quotes', href: '/contractor/quotes', variant: 'secondary' },
+              { label: 'AutoPilot Settings', href: '/contractor/settings', variant: 'secondary' },
               { label: '📖 View Terms', href: '#', variant: 'secondary' },
             ]
         : [
@@ -572,14 +576,16 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
   const handleSendMessage = async () => {
     const message = inputValue.trim();
     if ((!message && assistantPhotos.length === 0) || assistantBusy || photoUploadBusy) return;
-    const navigationIntent = getAssistantNavigationIntent(message);
+    const navigationIntent = assistantPhotos.length === 0
+      ? getAssistantNavigationIntent(message)
+      : null;
     const officeIntent = isSignedIn && userType === 'contractor' && assistantPhotos.length === 0
       ? getContractorOfficeNavigationIntent(message) : null;
     const changeOrdersIntent = isSignedIn && Boolean(userType) && assistantPhotos.length === 0 &&
       /^(open|show) my change requests[.!?]*$/i.test(message);
     const sharedPhotosIntent = isSignedIn && Boolean(userType) && assistantPhotos.length === 0 &&
       /^(open|show) my shared (?:project |progress )?photos[.!?]*$/i.test(message);
-    if (!officeIntent && !changeOrdersIntent && !sharedPhotosIntent && navigationIntent !== 'visualizer' && guidedAiEnabled && isSignedIn && userType === 'contractor' &&
+    if (!officeIntent && !changeOrdersIntent && !sharedPhotosIntent && !navigationIntent && guidedAiEnabled && isSignedIn && userType === 'contractor' &&
         !window.confirm('This AI request may use contractor AI credits. Continue?')) return;
 
     const userMsg: Message = {
@@ -592,10 +598,14 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
 
     if (officeIntent) {
       const guidance: Record<typeof officeIntent, Message> = {
+        office: { role: 'assistant', content: 'The existing Virtual Office dashboard links to your jobs, customers, appointments and accepted work. Opening it does not enable automation or send messages.', actions: [{ label: 'Open Virtual Office', href: '/contractor/dashboard', variant: 'primary' }] },
+        profile: { role: 'assistant', content: 'Update your contractor profile and service categories in the existing profile area. Keep credentials, service area and portfolio details accurate; opening these pages does not publish edits.', actions: [{ label: 'Open Contractor Profile', href: '/profile', variant: 'primary' }, { label: 'Manage Service Categories', href: '/profile?tab=categories', variant: 'secondary' }] },
+        jobs: { role: 'assistant', content: 'Browse available jobs and review their scope, location and eligibility before deciding whether to respond. Opening the job board does not submit a bid.', actions: [{ label: 'Browse Jobs', href: '/contractor/jobs', variant: 'primary' }, { label: 'Check My Profile', href: '/profile', variant: 'secondary' }] },
+        quotes: { role: 'assistant', content: 'Use the existing quote workspace to review and manage your quotes. Manual quote work remains available without AI; AI-assisted drafting is separate and stays behind the existing prepaid-credit approval.', actions: [{ label: 'Manage Quotes', href: '/contractor/quotes', variant: 'primary' }] },
         customers: { role: 'assistant', content: 'When available, your private customers page lets you manage contacts, follow-ups and private projects. It does not send messages automatically.', actions: [{ label: 'Open private customers', href: '/contractor/customers', variant: 'primary' }] },
         timeline: { role: 'assistant', content: 'When available, open a customer record, choose Manage private projects, and open its private timeline. Your entries are not sent to the customer and do not confirm completion.', actions: [{ label: 'Open private customers', href: '/contractor/customers', variant: 'primary' }] },
         appointments: { role: 'assistant', content: 'When available, your calendar combines job and private customer appointments. Confirmations are not sent automatically.', actions: [{ label: 'Open appointment calendar', href: '/contractor/appointments', variant: 'primary' }] },
-        finances: { role: 'assistant', content: 'When available, open an accepted job or private customer project to record expenses and revenue. A quoted value is not received revenue.', actions: [{ label: 'Open accepted jobs', href: '/profile?tab=accepted-jobs', variant: 'primary' }, { label: 'Open private customers', href: '/contractor/customers', variant: 'secondary' }] },
+        finances: { role: 'assistant', content: 'When available, open an accepted job or private customer project to record actual expenses, receipts and revenue. A quoted or planned amount is not received revenue; these manual records are not a complete profit or tax calculation.', actions: [{ label: 'Open accepted jobs', href: '/profile?tab=accepted-jobs', variant: 'primary' }, { label: 'Open private customers', href: '/contractor/customers', variant: 'secondary' }] },
         autopilot: { role: 'assistant', content: 'Review your AutoPilot settings and availability there. Opening settings does not enable AI or send a response.', actions: [{ label: 'Open contractor settings', href: '/contractor/settings', variant: 'primary' }] },
       };
       setMessages((prev) => [...prev, guidance[officeIntent]]);
@@ -652,6 +662,153 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
           { label: 'Open Visualizer', href: '/visualizer', variant: 'secondary' },
         ],
       }]);
+      return;
+    }
+
+    if (navigationIntent) {
+      let guidance: Message;
+      switch (navigationIntent) {
+        case 'site_navigation':
+          guidance = userType === 'contractor'
+            ? {
+                role: 'assistant',
+                content: 'Your contractor workspace includes the Virtual Office, job board, profile, quote workspace and AutoPilot settings. Page navigation is free; AI-assisted actions remain behind the existing credit controls.',
+                actions: [
+                  { label: 'Virtual Office', href: '/contractor/dashboard', variant: 'primary' },
+                  { label: 'Browse Jobs', href: '/contractor/jobs', variant: 'secondary' },
+                  { label: 'Contractor Profile', href: '/profile', variant: 'secondary' },
+                  { label: 'Manage Quotes', href: '/contractor/quotes', variant: 'secondary' },
+                  { label: 'AutoPilot Settings', href: '/contractor/settings', variant: 'secondary' },
+                ],
+              }
+            : {
+                role: 'assistant',
+                content: 'Homeowners can use the existing estimator, visualizer, contractor directory and project workspace. Opening these pages does not start an AI action.',
+                actions: [
+                  { label: 'Quick Estimator', href: '/#estimator-tool', variant: 'primary' },
+                  { label: 'Find Contractors', href: '/contractors', variant: 'secondary' },
+                  ...(isSignedIn
+                    ? [
+                        { label: 'Saved Projects', href: '/homeowner/saved-projects', variant: 'secondary' as const },
+                        { label: 'Compare Quotes', href: '/homeowner/quotes', variant: 'secondary' as const },
+                      ]
+                    : [{ label: 'Create a Free Account', href: '/sign-up', variant: 'secondary' as const }]),
+                ],
+              };
+          break;
+        case 'photo_estimate':
+          guidance = userType === 'contractor'
+            ? {
+                role: 'assistant',
+                content: 'For contractor estimates, use the existing quote workspace. Opening it is free; any AI-assisted drafting remains subject to the existing prepaid-credit approval.',
+                actions: [{ label: 'Open Contractor Quotes', href: '/contractor/quotes', variant: 'primary' }],
+              }
+            : {
+                role: 'assistant',
+                content: 'Open the existing Quick Estimator to describe the renovation and optionally add photos. Submitting an estimate is a separate action; review the assumptions and sign in if prompted.',
+                actions: [{ label: 'Open Quick Estimator', href: '/#estimator-tool', variant: 'primary' }],
+              };
+          break;
+        case 'post_job':
+          guidance = userType === 'contractor'
+            ? {
+                role: 'assistant',
+                content: 'Contractors browse homeowner projects from the job board rather than posting homeowner jobs. Reviewing listings does not submit a bid.',
+                actions: [{ label: 'Browse Contractor Jobs', href: '/contractor/jobs', variant: 'primary' }],
+              }
+            : !isSignedIn
+              ? {
+                  role: 'assistant',
+                  content: 'Posting a renovation project is free for homeowners but requires an account. You can review the existing project form before submitting.',
+                  actions: [
+                    { label: 'Create a Free Account', href: '/sign-up', variant: 'primary' },
+                    { label: 'Prepare a Project', href: '/create-lead', variant: 'secondary' },
+                  ],
+                }
+              : {
+                  role: 'assistant',
+                  content: 'Use the existing project form to describe the work, budget and timing, then review everything before posting it to contractors.',
+                  actions: [{ label: 'Prepare a Project', href: '/create-lead', variant: 'primary' }],
+                };
+          break;
+        case 'find_contractors':
+          guidance = {
+            role: 'assistant',
+            content: 'Browse the existing contractor directory by trade and location. Review profiles and confirm credentials and scope directly before hiring.',
+            actions: [{ label: 'Browse Contractors', href: '/contractors', variant: 'primary' }],
+          };
+          break;
+        case 'compare_quotes':
+          guidance = userType === 'contractor'
+            ? {
+                role: 'assistant',
+                content: 'Open your contractor quote workspace to review your own quotes. Homeowner quote comparison is private to the homeowner account.',
+                actions: [{ label: 'Manage My Quotes', href: '/contractor/quotes', variant: 'primary' }],
+              }
+            : !isSignedIn
+              ? {
+                  role: 'assistant',
+                  content: 'Quote comparison is available in the homeowner workspace after you sign in.',
+                  actions: [
+                    { label: 'Sign In', href: '/sign-in', variant: 'primary' },
+                    { label: 'Create a Free Account', href: '/sign-up', variant: 'secondary' },
+                  ],
+                }
+              : {
+                  role: 'assistant',
+                  content: 'Compare up to three quotes for the same project in your homeowner workspace. Review scope, line items, status, taxes and exclusions—not price alone.',
+                  actions: [{ label: 'Compare My Quotes', href: '/homeowner/quotes', variant: 'primary' }],
+                };
+          break;
+        case 'saved_projects':
+          guidance = userType === 'contractor'
+            ? {
+                role: 'assistant',
+                content: 'Saved project drafts are private to homeowner accounts. Contractors can manage their profile or browse available jobs.',
+                actions: [
+                  { label: 'Contractor Profile', href: '/profile', variant: 'primary' },
+                  { label: 'Browse Jobs', href: '/contractor/jobs', variant: 'secondary' },
+                ],
+              }
+            : !isSignedIn
+              ? {
+                  role: 'assistant',
+                  content: 'Saved project drafts are private to your homeowner account. Sign in or create a free account to open them.',
+                  actions: [
+                    { label: 'Sign In', href: '/sign-in', variant: 'primary' },
+                    { label: 'Create a Free Account', href: '/sign-up', variant: 'secondary' },
+                  ],
+                }
+              : {
+                  role: 'assistant',
+                  content: 'Your private project drafts and saved planning details are available in the homeowner workspace.',
+                  actions: [{ label: 'Open Saved Projects', href: '/homeowner/saved-projects', variant: 'primary' }],
+                };
+          break;
+        case 'estimate_history':
+          guidance = userType === 'contractor'
+            ? {
+                role: 'assistant',
+                content: 'Homeowner estimate history is private to homeowner accounts. You can review your contractor quotes in the existing quote workspace.',
+                actions: [{ label: 'Manage Contractor Quotes', href: '/contractor/quotes', variant: 'primary' }],
+              }
+            : !isSignedIn
+              ? {
+                  role: 'assistant',
+                  content: 'Estimate history is private to your homeowner account. Sign in or create a free account to view it.',
+                  actions: [
+                    { label: 'Sign In', href: '/sign-in', variant: 'primary' },
+                    { label: 'Create a Free Account', href: '/sign-up', variant: 'secondary' },
+                  ],
+                }
+              : {
+                  role: 'assistant',
+                  content: 'Your estimates and their details are available in your homeowner workspace.',
+                  actions: [{ label: 'View My Estimates', href: '/homeowner/estimates', variant: 'primary' }],
+                };
+          break;
+      }
+      setMessages((prev) => [...prev, guidance]);
       return;
     }
 
@@ -854,39 +1011,6 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
             { label: '💳 View Plans', href: '/contractor/subscriptions', variant: 'secondary' },
           ]
         };
-      } else if (navigationIntent === 'saved_projects') {
-        response = authUser?.role === 'contractor'
-          ? {
-              role: 'assistant',
-              content: 'Saved project drafts are private to homeowner accounts. You can manage your contractor profile or browse available jobs.',
-              actions: [
-                { label: '⚙️ Contractor Profile', href: '/profile', variant: 'primary' },
-                { label: '📋 Browse Jobs', href: '/contractor/jobs', variant: 'secondary' },
-              ],
-            }
-          : {
-              role: 'assistant',
-              content: 'Your private saved project drafts are available in your homeowner workspace.',
-              actions: [
-                { label: '📂 Open Saved Projects', href: '/homeowner/saved-projects', variant: 'primary' },
-              ],
-            };
-      } else if (navigationIntent === 'estimate_history') {
-        response = authUser?.role === 'contractor'
-          ? {
-              role: 'assistant',
-              content: 'Homeowner estimate history is private to homeowner accounts. To draft a contractor quote, use the existing AI quote tool.',
-              actions: [
-                { label: '📄 Draft a Contractor Quote', href: '/ai-quote', variant: 'primary' },
-              ],
-            }
-          : {
-              role: 'assistant',
-              content: 'Your estimates and their details are available in your homeowner workspace.',
-              actions: [
-                { label: '📊 View My Estimates', href: '/homeowner/estimates', variant: 'primary' },
-              ],
-            };
       } else if (
         lowerInput.includes('quote') ||
         lowerInput.includes('cost') ||
@@ -1225,15 +1349,22 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
               {(userType === 'contractor' ? [
                 { label: 'Improve my profile', question: 'Help me improve my contractor profile without inventing credentials.' },
                 { label: 'Prepare a quote', question: 'Help me prepare a clear quote scope and identify missing details.' },
+                { label: 'Virtual Office', question: 'Open my Virtual Office' },
+                { label: 'Find suitable jobs', question: 'Find jobs that fit my service area' },
+                { label: 'Manage quotes', question: 'Open my quotes' },
                 { label: 'Customers', question: 'Open my customers' },
                 { label: 'Project timeline', question: 'Open my private project timeline' },
                 { label: 'Calendar', question: 'Open my calendar' },
-                { label: 'Finances', question: 'Open my finances' },
+                { label: 'Expenses & receipts', question: 'Open my expenses and receipts' },
                 { label: 'AutoPilot', question: 'Open my AutoPilot settings' },
               ] : [
                 { label: 'Plan my project', question: 'Help me plan my renovation and ask about missing scope, budget, materials and design details.' },
                 { label: 'Photo guidance', question: 'What photos and measurements would help improve my renovation estimate?' },
                 { label: 'Prepare a job draft', question: 'Prepare a private editable job draft using the details I provided. Ask about anything missing.' },
+                { label: 'Photo estimate', question: 'Where can I start a photo estimate?' },
+                { label: 'Find contractors', question: 'Find contractors for my project' },
+                { label: 'Compare quotes', question: 'How do I compare quotes?' },
+                { label: 'Saved projects', question: 'Open my saved projects' },
               ]).map((action) => (
                 <button key={action.label} type="button" onClick={() => setInputValue(action.question)} className="rounded-full border border-rose-200 bg-white px-3 py-1 text-xs font-semibold text-brand hover:bg-rose-100">{action.label}</button>
               ))}
