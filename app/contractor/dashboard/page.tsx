@@ -28,6 +28,7 @@ import {
   Calendar,
   CheckCircle,
   Users,
+  Receipt,
 } from "lucide-react";
 
 const TRUST_MESSAGES = [
@@ -163,18 +164,18 @@ export default function ContractorDashboard() {
 
   const quickActions = [
     {
-      label: "Appointments",
+      label: "Calendar & Appointments",
       href: "/contractor/appointments",
       icon: Calendar,
       color: "bg-slate-700 hover:bg-slate-800",
-      description: "View upcoming job appointments",
+      description: "View and manage job appointments",
     },
     {
-      label: "Private Customers",
+      label: "CRM & Customer Management",
       href: "/contractor/customers",
       icon: Users,
       color: "bg-slate-700 hover:bg-slate-800",
-      description: "Manage contacts and follow-ups",
+      description: "Manage private contacts and follow-ups",
     },
     {
       label: "Browse Jobs",
@@ -184,11 +185,25 @@ export default function ContractorDashboard() {
       description: "Find new renovation projects",
     },
     {
-      label: "My Accepted Jobs",
+      label: "Active Projects",
       href: "/profile?tab=accepted-jobs",
       icon: CheckCircle,
       color: "bg-emerald-600 hover:bg-emerald-700",
-      description: "View your active projects",
+      description: "View accepted jobs and active projects",
+    },
+    {
+      label: "Quotes",
+      href: "/contractor/quotes",
+      icon: FileText,
+      color: "bg-slate-700 hover:bg-slate-800",
+      description: "Review and manage contractor quotes",
+    },
+    {
+      label: "Job Finances & Receipts",
+      href: "/profile?tab=accepted-jobs",
+      icon: Receipt,
+      color: "bg-slate-700 hover:bg-slate-800",
+      description: "Open an accepted job for manual actuals, receipts and per-job profit estimates",
     },
     {
       label: "Demand Heat Map",
@@ -237,12 +252,11 @@ export default function ContractorDashboard() {
         {/* Header */}
         <div className="mb-5">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
-            Welcome back,{" "}
-            {contractorProfile?.companyName || authUser?.name || "Contractor"}!
-            👋
+            Contractor Virtual Office
           </h1>
           <p className="mt-1 text-sm sm:text-base text-gray-600">
-            Here's your performance overview and quick actions
+            Welcome back, {contractorProfile?.companyName || authUser?.name || "Contractor"}.
+            Manage your customers, schedule, projects, quotes and job finances here.
           </p>
         </div>
 
