@@ -118,6 +118,22 @@ export default function HomeownerDashboard() {
       stat: stats.savedProjects > 0 ? `${stats.savedProjects} saved` : null
     },
     {
+      title: "Compare Contractor Quotes",
+      description: "Review quotes for your renovation projects",
+      href: "/homeowner/quotes",
+      icon: CheckCircle2,
+      color: "from-indigo-600 to-blue-600",
+      stat: null
+    },
+    {
+      title: "Photo Renovation Visualizer",
+      description: "Explore visual ideas for your renovation",
+      href: "/visualizer",
+      icon: Camera,
+      color: "from-violet-600 to-purple-600",
+      stat: null
+    },
+    {
       title: "My Posted Jobs",
       description: "Track your posted jobs and contractor responses",
       href: "/homeowner/jobs",

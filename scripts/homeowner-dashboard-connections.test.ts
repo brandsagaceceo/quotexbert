@@ -44,12 +44,14 @@ async function render(
       React.createElement("a", { href }, children),
     Home: icon, FileText: icon, Briefcase: icon, MessageSquare: icon,
     CheckCircle2: icon, Camera: icon, TrendingUp: icon, Clock: icon, BookOpen: icon,
+    countUnreadMessages: (threads: Array<{ unreadCount?: number }>) =>
+      threads.reduce((total, thread) => total + (thread.unreadCount ?? 0), 0),
     fetch: async (url: string) => {
       requests.push(url);
       return {
         ok: scenario !== "unauthorized" || !url.startsWith("/api/homeowner/jobs"),
         json: async () => url.startsWith("/api/homeowner/jobs") ? (scenario === "malformed" ? { jobs: [] } : [{ status: "open" }]) :
-          url.startsWith("/api/notifications") ? { notifications: [{ read: false, type: "NEW_MESSAGE" }] } :
+          url.startsWith("/api/threads") ? { threads: [{ unreadCount: 1 }] } :
           url.startsWith("/api/ai-estimates") ? { success: true, estimates: [{}, {}] } :
           { success: true, savedProjects: [{}] },
       };
@@ -78,6 +80,8 @@ test("dashboard links estimates and private projects to their existing pages", a
   assert.ok(result.requests.includes("/api/saved-projects"));
   assert.match(result.html, /href="\/homeowner\/estimates"[^>]*>[\s\S]*?My Saved Estimates/);
   assert.match(result.html, /href="\/homeowner\/saved-projects"[^>]*>[\s\S]*?My Saved Projects/);
+  assert.match(result.html, /href="\/homeowner\/quotes"[^>]*>[\s\S]*?Compare Contractor Quotes/);
+  assert.match(result.html, /href="\/visualizer"[^>]*>[\s\S]*?Photo Renovation Visualizer/);
   const stats = result.updates.find((value) => value && typeof value === "object") as {
     savedEstimates: number; savedProjects: number; postedJobs: number; unreadMessages: number;
   };

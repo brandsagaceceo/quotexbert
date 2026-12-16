@@ -81,6 +81,7 @@ async function main() {
         ["Active Projects", "/profile?tab=accepted-jobs"],
         ["Quotes", "/contractor/quotes"],
         ["Job Finances & Receipts", "/profile?tab=accepted-jobs"],
+        ["Credit Balances", "/contractor/subscriptions?tab=credits"],
       ];
       for (const [label, href] of links) {
         const card = page

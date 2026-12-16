@@ -244,6 +244,13 @@ export default function ContractorDashboard() {
       color: "bg-slate-700 hover:bg-slate-800",
       description: "Manage your plan",
     },
+    {
+      label: "Credit Balances",
+      href: "/contractor/subscriptions?tab=credits",
+      icon: CreditCard,
+      color: "bg-slate-700 hover:bg-slate-800",
+      description: "View separate lead and AI balances and current purchasing status",
+    },
   ];
 
   return (
