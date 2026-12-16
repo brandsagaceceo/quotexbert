@@ -83,22 +83,42 @@ async function main() {
     process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = value;
     assert.equal(getSeoDraftBudgetLimit(), null);
   }
-  process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = "1500";
-  process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "1000";
-  process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "1000000";
-  process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "1000000";
+  process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = "226875";
+  process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "271999";
+  process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "825000";
+  process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "4950000";
+  assert.equal(
+    await reserveSeoDraftSpend(500),
+    null,
+    "understated context must deny inference",
+  );
+  process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "272000";
+  process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "824999";
+  assert.equal(
+    await reserveSeoDraftSpend(500),
+    null,
+    "understated input price must deny inference",
+  );
+  process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "825000";
+  process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "4949999";
+  assert.equal(
+    await reserveSeoDraftSpend(500),
+    null,
+    "understated output price must deny inference",
+  );
+  process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "4950000";
   const first = await reserveSeoDraftSpend(500);
   assert.ok(first);
-  assert.equal(first.reservedMicros, 1500);
+  assert.equal(first.reservedMicros, 226875);
   assert.equal(
     await reserveSeoDraftSpend(500),
     null,
     "full budget must deny another request",
   );
   await settleSeoDraftSpend(first, { input_tokens: 100, output_tokens: 50 });
-  const summary = summarizeSeoDraftSpend(entries, 1500);
-  assert.equal(summary.confirmedMicros, 150);
-  assert.equal(summary.heldMicros, 1500);
+  const summary = summarizeSeoDraftSpend(entries, 226875);
+  assert.equal(summary.confirmedMicros, 330);
+  assert.equal(summary.heldMicros, 226875);
   assert.equal(summary.remainingMicros, 0);
   assert.equal(summary.unresolvedCount, 0);
   assert.equal(
@@ -111,15 +131,18 @@ async function main() {
   const unresolved = await reserveSeoDraftSpend(500);
   assert.ok(unresolved);
   await settleSeoDraftSpend(unresolved, undefined);
-  assert.equal(summarizeSeoDraftSpend(entries, 1500).unresolvedCount, 1);
+  assert.equal(summarizeSeoDraftSpend(entries, 226875).unresolvedCount, 1);
   const later = new Date();
   later.setUTCMonth(later.getUTCMonth() + 2);
-  assert.equal(summarizeSeoDraftSpend(entries, 1500, later).heldMicros, 1500);
+  assert.equal(
+    summarizeSeoDraftSpend(entries, 226875, later).heldMicros,
+    226875,
+  );
   await settleSeoDraftSpend(unresolved, {
-    input_tokens: 1001,
+    input_tokens: 272001,
     output_tokens: 1,
   });
-  assert.equal(summarizeSeoDraftSpend(entries, 1500).unresolvedCount, 1);
+  assert.equal(summarizeSeoDraftSpend(entries, 226875).unresolvedCount, 1);
   failTransaction = true;
   assert.equal(
     await reserveSeoDraftSpend(500),
@@ -131,7 +154,7 @@ async function main() {
     () =>
       summarizeSeoDraftSpend(
         [{ timestamp: new Date(), eventData: { reservedMicros: -1 } }],
-        1500,
+        226875,
       ),
     /InvalidSeoSpendRecord/,
   );
