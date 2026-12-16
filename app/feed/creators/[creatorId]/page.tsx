@@ -3,8 +3,8 @@ import InspirationFeed from "@/components/InspirationFeed";
 import { prisma } from "@/lib/prisma";
 import { isInspirationFeedEnabled } from "@/lib/inspiration/feature-flags";
 import {
+  inspirationPublisherName,
   reviewedInspirationImageWhere,
-  safeInspirationCreatorName,
 } from "@/lib/inspiration/safety";
 
 interface CreatorPageProps {
@@ -38,7 +38,8 @@ export async function generateMetadata({
         .catch(() => null)
     : null;
   const creator = post?.author;
-  const name = safeInspirationCreatorName(
+  const name = inspirationPublisherName(
+    creator?.role,
     creator?.role === "contractor" && creator.contractorProfile?.isActive
       ? creator.contractorProfile.companyName
       : null,

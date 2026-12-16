@@ -79,6 +79,15 @@ export function safeInspirationCreatorName(
     : "QuoteXbert member";
 }
 
+export function inspirationPublisherName(
+  role: string | null | undefined,
+  companyName: string | null | undefined,
+  displayName: string | null | undefined,
+): string {
+  if (role === "admin") return "QuoteXbert Inspiration";
+  return safeInspirationCreatorName(companyName, displayName);
+}
+
 export function isSafeInspirationProduct(product: {
   name: string;
   merchant: string;

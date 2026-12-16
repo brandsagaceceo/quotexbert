@@ -83,46 +83,54 @@ async function main() {
     process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = value;
     assert.equal(getSeoDraftBudgetLimit(), null);
   }
-  process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = "1500";
-  process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "1000";
-  process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "1000000";
-  process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "1000000";
-  const first = await reserveSeoDraftSpend(500);
+  process.env.SEO_DRAFT_MONTHLY_BUDGET_MICRODOLLARS = "249150";
+  process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "271999";
+  process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "825000";
+  process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "4950000";
+  assert.equal(await reserveSeoDraftSpend(5000), null);
+  process.env.SEO_DRAFT_CONTEXT_WINDOW_TOKENS = "272000";
+  process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "824999";
+  assert.equal(await reserveSeoDraftSpend(5000), null);
+  process.env.SEO_DRAFT_INPUT_USD_MICROS_PER_MILLION = "825000";
+  process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "4949999";
+  assert.equal(await reserveSeoDraftSpend(5000), null);
+  process.env.SEO_DRAFT_OUTPUT_USD_MICROS_PER_MILLION = "4950000";
+  const first = await reserveSeoDraftSpend(5000);
   assert.ok(first);
-  assert.equal(first.reservedMicros, 1500);
+  assert.equal(first.reservedMicros, 249150);
   assert.equal(
-    await reserveSeoDraftSpend(500),
+    await reserveSeoDraftSpend(5000),
     null,
     "full budget must deny another request",
   );
   await settleSeoDraftSpend(first, { input_tokens: 100, output_tokens: 50 });
-  const summary = summarizeSeoDraftSpend(entries, 1500);
-  assert.equal(summary.confirmedMicros, 150);
-  assert.equal(summary.heldMicros, 1500);
+  const summary = summarizeSeoDraftSpend(entries, 249150);
+  assert.equal(summary.confirmedMicros, 330);
+  assert.equal(summary.heldMicros, 249150);
   assert.equal(summary.remainingMicros, 0);
   assert.equal(summary.unresolvedCount, 0);
   assert.equal(
-    await reserveSeoDraftSpend(500),
+    await reserveSeoDraftSpend(5000),
     null,
     "settlement must retain the conservative hold",
   );
 
   entries.length = 0;
-  const unresolved = await reserveSeoDraftSpend(500);
+  const unresolved = await reserveSeoDraftSpend(5000);
   assert.ok(unresolved);
   await settleSeoDraftSpend(unresolved, undefined);
-  assert.equal(summarizeSeoDraftSpend(entries, 1500).unresolvedCount, 1);
+  assert.equal(summarizeSeoDraftSpend(entries, 249150).unresolvedCount, 1);
   const later = new Date();
   later.setUTCMonth(later.getUTCMonth() + 2);
-  assert.equal(summarizeSeoDraftSpend(entries, 1500, later).heldMicros, 1500);
+  assert.equal(summarizeSeoDraftSpend(entries, 249150, later).heldMicros, 249150);
   await settleSeoDraftSpend(unresolved, {
-    input_tokens: 1001,
-    output_tokens: 1,
+    input_tokens: 272001,
+    output_tokens: 5000,
   });
-  assert.equal(summarizeSeoDraftSpend(entries, 1500).unresolvedCount, 1);
+  assert.equal(summarizeSeoDraftSpend(entries, 249150).unresolvedCount, 1);
   failTransaction = true;
   assert.equal(
-    await reserveSeoDraftSpend(500),
+    await reserveSeoDraftSpend(5000),
     null,
     "transaction conflicts must deny inference",
   );
@@ -131,7 +139,7 @@ async function main() {
     () =>
       summarizeSeoDraftSpend(
         [{ timestamp: new Date(), eventData: { reservedMicros: -1 } }],
-        1500,
+        249150,
       ),
     /InvalidSeoSpendRecord/,
   );

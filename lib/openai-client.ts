@@ -3,7 +3,7 @@ import OpenAI from "openai";
 export const OPENAI_MODELS = {
   quickEstimator: "gpt-4o",
   homeownerAssistant: "gpt-6-astra",
-  seoDrafting: "gpt-4o-mini",
+  seoDrafting: "gpt-5.4-mini",
   costEffective: "gpt-4o-mini",
   visualizer: "dall-e-3",
 } as const;
