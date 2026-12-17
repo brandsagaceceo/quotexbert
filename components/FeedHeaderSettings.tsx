@@ -11,8 +11,10 @@ import {
   Sun,
   Users,
 } from "lucide-react";
+import { getFeedSettingsMenuLayout } from "@/lib/inspiration/feed-settings-menu-layout";
 
 type FeedTheme = "light" | "dark" | "system";
+type FeedMenuLayout = ReturnType<typeof getFeedSettingsMenuLayout>;
 const THEME_STORAGE_KEY = "qx-inspiration-feed-theme";
 
 const THEME_OPTIONS: { value: FeedTheme; label: string; icon: typeof Sun }[] = [
@@ -24,8 +26,10 @@ const THEME_OPTIONS: { value: FeedTheme; label: string; icon: typeof Sun }[] = [
 export default function FeedHeaderSettings() {
   const [theme, setTheme] = useState<FeedTheme>("system");
   const [open, setOpen] = useState(false);
+  const [menuLayout, setMenuLayout] = useState<FeedMenuLayout | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -45,6 +49,44 @@ export default function FeedHeaderSettings() {
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsideClick);
       document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      setMenuLayout(null);
+      return;
+    }
+
+    const updateMenuLayout = () => {
+      const trigger = triggerRef.current;
+      const menu = menuRef.current;
+      if (!trigger || !menu) return;
+
+      const triggerRect = trigger.getBoundingClientRect();
+      const bottomNav = document.querySelector<HTMLElement>(
+        'nav[aria-label="Feed navigation"]',
+      );
+      const bottomBoundary = bottomNav?.getClientRects().length
+        ? bottomNav.getBoundingClientRect().top
+        : window.innerHeight;
+      setMenuLayout(
+        getFeedSettingsMenuLayout({
+          triggerTop: triggerRect.top,
+          triggerBottom: triggerRect.bottom,
+          viewportHeight: window.innerHeight,
+          bottomBoundary,
+          menuHeight: menu.scrollHeight,
+        }),
+      );
+    };
+
+    updateMenuLayout();
+    window.addEventListener("resize", updateMenuLayout);
+    window.visualViewport?.addEventListener("resize", updateMenuLayout);
+    return () => {
+      window.removeEventListener("resize", updateMenuLayout);
+      window.visualViewport?.removeEventListener("resize", updateMenuLayout);
     };
   }, [open]);
 
@@ -97,13 +139,24 @@ export default function FeedHeaderSettings() {
       </button>
       {open && (
         <div
+          ref={menuRef}
           id="feed-settings-menu"
           role="menu"
           aria-label="Feed settings"
-          className="absolute left-0 right-auto top-full z-40 mt-2 w-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-rose-100 bg-white p-2 shadow-xl min-[26rem]:left-auto min-[26rem]:right-0"
+          className="absolute left-0 right-auto z-40 w-60 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-rose-100 bg-white p-2 shadow-xl min-[26rem]:left-auto min-[26rem]:right-0"
           style={{
-            maxHeight:
-              "calc(100dvh - var(--bottom-nav-height, 44px) - env(safe-area-inset-bottom, 0px) - 9rem)",
+            top:
+              menuLayout?.placement === "above"
+                ? "auto"
+                : "calc(100% + 0.5rem)",
+            bottom:
+              menuLayout?.placement === "above"
+                ? "calc(100% + 0.5rem)"
+                : "auto",
+            maxHeight: menuLayout
+              ? `${menuLayout.maxHeight}px`
+              : "calc(100dvh - var(--bottom-nav-height, 44px) - env(safe-area-inset-bottom, 0px) - 9rem)",
+            visibility: menuLayout ? "visible" : "hidden",
           }}
         >
           <p
