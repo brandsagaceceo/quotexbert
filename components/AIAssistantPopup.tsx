@@ -30,15 +30,27 @@ interface GuidedJobDraft {
   photos: string[];
 }
 
-function getAssistantPanelLayout(isMobile: boolean, keyboardOffset: number, viewportHeight: number) {
+function getAssistantPanelLayout(
+  isMobile: boolean,
+  keyboardOffset: number,
+  viewportHeight: number,
+) {
+  const keyboardHeight = `${Math.max(0, viewportHeight - 16)}px`;
+  const mobileHeight =
+    'min(80dvh, calc(100dvh - var(--bottom-nav-height, 64px) - env(safe-area-inset-bottom, 0px) - 2rem))';
   return {
     bottom: keyboardOffset > 0
       ? `${keyboardOffset + 8}px`
       : 'calc(var(--bottom-nav-height, 64px) + env(safe-area-inset-bottom, 0px) + 0.75rem)',
-    maxHeight: keyboardOffset > 0
-      ? `${Math.max(0, viewportHeight - 16)}px`
+    height: keyboardOffset > 0
+      ? keyboardHeight
       : isMobile
-        ? 'calc(100dvh - var(--bottom-nav-height, 64px) - env(safe-area-inset-bottom, 0px) - 2rem)'
+        ? mobileHeight
+        : undefined,
+    maxHeight: keyboardOffset > 0
+      ? keyboardHeight
+      : isMobile
+        ? mobileHeight
         : '80vh',
   };
 }
@@ -1363,7 +1375,10 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
           </div>
 
           {ownerId && (
-            <div className="flex flex-wrap gap-2 border-t border-rose-100 bg-rose-50/60 px-4 py-2" aria-label="Suggested actions">
+            <div
+              className="min-h-0 overflow-y-auto flex flex-wrap gap-2 border-t border-rose-100 bg-rose-50/60 px-4 py-2"
+              aria-label="Suggested actions"
+            >
               {(userType === 'contractor' ? [
                 { label: 'Improve my profile', question: 'Help me improve my contractor profile without inventing credentials.' },
                 { label: 'Prepare a quote', question: 'Help me prepare a clear quote scope and identify missing details.' },
@@ -1443,7 +1458,7 @@ function AssistantSession({ auth: { authUser, isSignedIn } }: { auth: ReturnType
           )}
 
           {/* Input */}
-          <div className="p-4 border-t-2 border-gray-100 bg-white">
+          <div className="shrink-0 p-4 border-t-2 border-gray-100 bg-white">
             {guidedAiEnabled && isSignedIn && userType === 'homeowner' && (
               <div className="mb-2 flex items-center justify-between text-xs text-gray-600">
                 <label className="inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 hover:bg-gray-50">

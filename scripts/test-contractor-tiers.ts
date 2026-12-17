@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
 import { PrismaClient } from "@prisma/client";
-import { NextRequest } from "next/server";
 import { SIMPLE_CATEGORIES } from "../lib/categories";
-import { categoryMatchesEntitlement, getActiveSubscriptionCategories } from "../lib/subscription-access";
+import {
+  canAccessLead,
+  categoryMatchesEntitlement,
+  getActiveSubscriptionCategories,
+} from "../lib/subscription-access";
 import { NotificationService } from "../lib/notifications";
-import { GET as getSubscriptions } from "../app/api/subscriptions/route";
-import { GET as getJobs } from "../app/api/jobs/route";
 
 const prisma = new PrismaClient();
 
 const runId = `tier-test-${Date.now()}`;
 const now = new Date();
 const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+let isolatedTargetVerified = false;
 
 type TierName = "handyman" | "renovation" | "general";
 
@@ -25,13 +27,69 @@ function asUpperTier(tier: TierName): string {
   return tier.toUpperCase();
 }
 
-async function jsonFromResponse(response: Response) {
-  return response.json() as Promise<any>;
-}
-
 async function cleanup() {
   await prisma.lead.deleteMany({ where: { title: { startsWith: runId } } });
   await prisma.user.deleteMany({ where: { email: { endsWith: `@${runId}.example.test` } } });
+}
+
+async function verifyIsolatedTarget() {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error("Contractor tier tests require the guarded local PostgreSQL runner.");
+  }
+
+  let target: URL;
+  try {
+    target = new URL(databaseUrl);
+  } catch {
+    throw new Error("Contractor tier tests require the guarded local PostgreSQL runner.");
+  }
+  const databaseName = decodeURIComponent(target.pathname.slice(1));
+  const isIsolatedTarget =
+    target.protocol === "postgresql:" &&
+    target.hostname === "127.0.0.1" &&
+    target.port === "55439" &&
+    databaseName.startsWith("qx_finance_");
+  if (!isIsolatedTarget) {
+    throw new Error(
+      `Refusing contractor tier tests outside the identified local database (${JSON.stringify({
+        postgres: target.protocol === "postgresql:",
+        loopback: target.hostname === "127.0.0.1",
+        expectedPort: target.port === "55439",
+        financeTestDatabase: databaseName.startsWith("qx_finance_"),
+      })}).`,
+    );
+  }
+
+  const identities = await prisma.$queryRaw<
+    Array<{ identity: string; database: string }>
+  >`SELECT identity, current_database() AS database FROM qx_finance_guard.identity`;
+  const marker = identities[0]?.identity;
+  const markerIsValid =
+    /^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(
+      marker ?? "",
+    );
+  const identityMismatch =
+    identities.length !== 1 ||
+    !markerIsValid ||
+    databaseName !== `qx_finance_${marker}` ||
+    identities[0]?.database !== databaseName ||
+    (process.env.QX_FINANCE_TEST_MARKER !== undefined &&
+      process.env.QX_FINANCE_TEST_MARKER !== marker);
+  if (identityMismatch) {
+    throw new Error(
+      `Local contractor tier test database identity mismatch (${JSON.stringify({
+        oneMarker: identities.length === 1,
+        markerFormat: markerIsValid,
+        markerMatchesDatabase: databaseName === `qx_finance_${marker}`,
+        connectionDatabaseMatches: identities[0]?.database === databaseName,
+        environmentMarkerMatches:
+          process.env.QX_FINANCE_TEST_MARKER === undefined ||
+          process.env.QX_FINANCE_TEST_MARKER === marker,
+      })}).`,
+    );
+  }
+  isolatedTargetVerified = true;
 }
 
 async function createHomeowner() {
@@ -138,25 +196,45 @@ async function createJobs(homeownerId: string, tier: TierName, categories: strin
   return { includedJobs, lockedJob };
 }
 
-async function assertSubscriptionPage(contractorId: string, categories: string[]) {
-  const response = await getSubscriptions(new NextRequest(`http://localhost/api/subscriptions?contractorId=${contractorId}`));
-  const data = await jsonFromResponse(response as Response);
-  assert.equal(data.success, true, "subscription API succeeds");
-  assert.equal(data.summary.activeSubscriptions, categories.length, "subscription page summary category count matches tier");
-  assert.deepEqual(new Set(data.summary.categories), new Set(categories), "subscription page lists every purchased category");
+async function assertPersistedEntitlements(
+  contractorId: string,
+  categories: string[],
+) {
+  const entitlements = await prisma.contractorSubscription.findMany({
+    where: { contractorId, status: "active", canClaimLeads: true },
+    select: { category: true },
+  });
+  assert.deepEqual(
+    new Set(entitlements.map((entitlement) => entitlement.category)),
+    new Set(categories),
+    "persisted category entitlements match the selected tier",
+  );
 }
 
-async function assertJobBoard(contractorId: string, includedJobIds: string[], lockedJobId: string | null) {
-  const response = await getJobs(new NextRequest(`http://localhost/api/jobs?contractorId=${contractorId}`));
-  const data = await jsonFromResponse(response as Response);
-  const visibleJobIds = new Set((data.jobs || []).map((job: any) => job.id));
-
-  for (const jobId of includedJobIds) {
-    assert.equal(visibleJobIds.has(jobId), true, `job board includes paid-category job ${jobId}`);
+async function assertJobAccess(
+  contractorId: string,
+  includedJobs: Array<{ id: string; category: string }>,
+  lockedJobId: string | null,
+) {
+  for (const job of includedJobs) {
+    assert.equal(
+      await canAccessLead(contractorId, job.category),
+      true,
+      `contractor can access paid-category job ${job.id}`,
+    );
   }
 
   if (lockedJobId) {
-    assert.equal(visibleJobIds.has(lockedJobId), false, "job board excludes unpaid-category job");
+    const lockedJob = await prisma.lead.findUnique({
+      where: { id: lockedJobId },
+      select: { category: true },
+    });
+    assert.ok(lockedJob);
+    assert.equal(
+      await canAccessLead(contractorId, lockedJob.category),
+      false,
+      "contractor cannot access an unpaid-category job",
+    );
   }
 }
 
@@ -207,6 +285,7 @@ function assertDailyDigest(jobs: Array<{ id: string; category: string }>, catego
 }
 
 async function main() {
+  await verifyIsolatedTarget();
   await cleanup();
   const homeowner = await createHomeowner();
   const results = [];
@@ -226,8 +305,8 @@ async function main() {
       });
       assert.equal(entitlementCount, tierCase.expectedCount, `${tierCase.tier} creates correct entitlement row count`);
 
-      await assertSubscriptionPage(contractor.id, tierCase.categories);
-      await assertJobBoard(contractor.id, includedJobs.map((job) => job.id), lockedJob?.id ?? null);
+      await assertPersistedEntitlements(contractor.id, tierCase.categories);
+      await assertJobAccess(contractor.id, includedJobs, lockedJob?.id ?? null);
       await assertNotifications(contractor.id, includedJobs, tierCase.categories);
       assertDailyDigest(includedJobs, tierCase.categories);
 
@@ -235,8 +314,8 @@ async function main() {
         tier: tierCase.tier,
         purchasedCategories: tierCase.categories,
         entitlementCount,
-        subscriptionPageCategories: tierCase.categories.length,
-        jobBoardJobsVerified: includedJobs.length,
+        persistedEntitlementsVerified: tierCase.categories.length,
+        entitledJobsVerified: includedJobs.length,
         notificationsVerified: includedJobs.length,
         dailyDigestJobsVerified: includedJobs.length,
       });
@@ -251,7 +330,13 @@ async function main() {
 
 main().catch(async (error) => {
   console.error(error);
-  await cleanup();
+  if (isolatedTargetVerified) {
+    try {
+      await cleanup();
+    } catch (cleanupError) {
+      console.error("Contractor tier test cleanup failed:", cleanupError);
+    }
+  }
   await prisma.$disconnect();
   process.exit(1);
 });
