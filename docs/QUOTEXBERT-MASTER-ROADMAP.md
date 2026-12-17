@@ -4,43 +4,39 @@ Status legend: DONE, PARTIAL, BLOCKED, NOT STARTED, DEFERRED.
 
 This is the single development checklist for the existing QuoteXbert platform.
 
-## Live release status — Feed and Job Board (2026-12-15)
+## Live release status — Feed navigation and mobile layout (2026-12-17)
 
-- Production is served by merged commit `899f904a1348768b8d729e819eab3327437e10b1`
-  (Vercel deployment `5x1w78Ns6T5EpCmEUev6dLoCfQdB`, Ready, assigned to
-  `www.quotexbert.com`). The approved gates are on:
-  `INSPIRATION_FEED_ENABLED=true`, `INSPIRATION_DATABASE_READY=true`, and
-  `NEXT_PUBLIC_JOB_BOARD_SOCIAL_MODES_ENABLED=true`. No migration, billing,
-  subscription, balance, or customer-data changes were made for this release.
-- Live checks: homepage and `/feed` load; Feed settings, category/search UI,
-  Following empty state, persisted dark preference, and the dark Feed palette
-  were checked. At a mobile viewport, the Feed shows one five-link navigation;
-  Home returns to the normal contractor navigation. No horizontal overflow was
-  observed. A scroll-restoration check found that leaving at Y=600 and
-  returning reset to the top; a focused fix is prepared in the current branch
-  and awaits release verification. The base Feed schema was already verified
-  against Production; do not repeat that investigation or apply another base
-  Feed migration.
-- The public Feed currently has no approved posts. Six licensed-stock
-  candidates are prepared but remain unsubmitted in
-  `content/inspiration-launch-candidates.json`; owner visual approval and
-  administrator moderation approval are still required. With no posts, live
-  likes, saves, double-tap, share, and image interactions were not exercised.
-- No designated test contractor account and clearly identified test jobs were
-  available for this run. Do not inspect live customer leads or submit test
-  content; authenticated Social, Swipe, Professional, contractor moderation,
-  and anti-solicitation workflows remain unverified.
-- The live approved-product endpoint returned HTTP 200 with zero approved
-  products for the six candidate categories (kitchen, bathroom, basement,
-  deck, living room, and before/after); the Amazon disclosure was present.
-  Publish these candidates without affiliate links unless approved products
-  become available.
-- Keep unapproved pricing and paid services disabled. Remaining pricing
-  decisions are the credit-to-CAD rate, credit-pack sizes/prices, category
-  unlock costs and dollar equivalents, and subscription lead entitlements,
-  limits, and renewal rules. If a critical release issue appears, promote the
-  prior Production deployment from `bfc80bb` and set all three gates to false;
-  no SQL rollback is required.
+- Production is served by merged commit
+  `e2f8c706049a36a872f4254581d93249ae538fda`. Both Vercel Production
+  deployments (`quotexbert-production` and `quotexbert`) reported success.
+  The base Feed schema was previously verified; this release made no database
+  changes and did not repeat that investigation.
+- Live checks on `www.quotexbert.com`: the Feed exit link returns to the main
+  website; the main mobile navigation includes Feed; entering Feed switches to
+  exactly five Feed controls (Home, Feed, Create Post, Messages, Profile), and
+  leaving restores the normal navigation. Feed settings open, dark preference
+  survives reload, and System theme can be restored.
+- The settings menu stayed inside the viewport, did not overlap Feed
+  navigation, and caused no horizontal document overflow at 320x320, 320x780,
+  375x800, 390x844, 430x932, 768x1024, and 1440x900. The short-viewport
+  overlap reproduced after the prior release was fixed in this increment.
+- No authenticated like/save/follow/comment/report/share workflow or private
+  role dashboard was exercised; no designated test accounts were available.
+  Existing published editorial content was not modified.
+- The owner reported that Virtual Office A1-A4 tables were applied. This
+  workspace has no Production `DATABASE_URL`, so schema and migration history
+  could not be independently verified and no Prisma migration was resolved.
+  No Virtual Office flags were changed. Keep paid receipt AI, private-project
+  additions, and unverified storage gated until their dependencies are checked.
+- SEO paid drafting remains disabled pending the dedicated key and spending
+  safeguards; manual article approval remains required. Marketing Centre and
+  advanced Feed activation remain gated pending their approved dependencies.
+  No billing, subscription, credit-balance, customer-data, or production
+  database changes were made.
+- Next: obtain scoped read access to verify the already-applied Virtual Office
+  schema and migration history, then configure only the approved manual feature
+  flags and test with authorized homeowner, contractor, and administrator
+  accounts. Do not apply unapproved migrations or pricing changes.
 
 ## Live feature increment — private project completion
 
