@@ -23,6 +23,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-te
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-feed
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-job-acceptance
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-finance
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-contractor-tiers
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-credit-adjustments
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-pricing-audit-proposal
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\local-test-postgres.ps1 -Action test-stripe-offline
@@ -68,6 +69,11 @@ is established leaves the database in place and reports its name for inspection.
 
 The finance test exercises application ledger services, not Stripe webhooks,
 checkout, authenticated routes, actual trial issuance or production data.
+
+`test-contractor-tiers` checks persisted category entitlements and lead-access
+decisions in a uniquely named disposable database. It verifies its loopback-only
+connection and identity marker before creating or deleting any fixtures. Its
+notifications are in-app only; email and SMS are explicitly disabled.
 
 `test-credit-adjustments` uses the same safeguards and tests the existing admin
 adjustment route against PostgreSQL with fictional identities, including
